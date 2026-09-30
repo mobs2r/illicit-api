@@ -82,13 +82,14 @@ function cardSvg(data, image, icon, rankIcon) {
   const outcomeColor = data.outcomeTone === 'win' ? '#7ce0b6' : data.outcomeTone === 'loss' ? '#ff929e' : data.outcomeTone === 'draw' ? '#f8d36b' : '#edeaff';
   const pill = (x, w, text) => '<rect x="' + x + '" y="96" width="' + w + '" height="30" rx="15" fill="#353145" stroke="#58516c"/><text x="' + (x+w/2) + '" y="116" text-anchor="middle" font-size="15" fill="#e2def5">' + escape(text) + '</text>';
   const lock = (x,y,size) => '<svg x="' + x + '" y="' + y + '" width="' + (size*.875) + '" height="' + size + '" viewBox="0 0 448 512"><path fill="currentColor" d="' + lockPath + '"/></svg>';
+  const key = (x,y,size) => '<svg x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24"><path d="M14 7a5 5 0 1 1-3.5 8.5L3 23H1v-4l7.5-7.5A5 5 0 0 1 14 7Z" transform="translate(1 -4)" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="7" r="1.2" fill="currentColor"/></svg>';
   const fit = (value, max, size) => [...String(value || '')].length > max ? ' textLength="' + (max*size*.55) + '" lengthAdjust="spacingAndGlyphs"' : '';
   const nameLabel = value => {
     const chars = [...String(value || '')];
     let units = 0, result = '';
     for (const char of chars) {
       const width = /[MW@]|[^\x00-\x7f]/.test(char) ? 1.05 : .65;
-      if (units + width > 10.2) return result.trimEnd() + '…';
+      if (units + width > 13.6) return result.trimEnd() + '…';
       units += width; result += char;
     }
     return result;
@@ -96,13 +97,13 @@ function cardSvg(data, image, icon, rankIcon) {
   const mapX = icon && !data.private ? 170 : 48;
   const rating = !data.private && data.rankInfo?.mode === 'premier' ? premierBadge(data.rankInfo.value,48,478,120,48) : '';
   const bitmap = (buffer,x,y,w,h) => '<image x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" xlink:href="data:image/png;base64,' + buffer.toString('base64') + '"/>';
-  const identities = data.private || data.hideIdentity ? '' : '<text x="48" y="335" class="label">PLAYER</text><text x="48" y="374" font-size="30" clip-path="url(#wearer)">' + escape(nameLabel(data.wearer)) + '</text>' +
-    (data.holder ? '<g color="#b5abd8">' + lock(402,348,23) + '</g><text x="448" y="335" class="label">KEYHOLDER</text><text x="448" y="374" font-size="30" clip-path="url(#holder)">' + escape(nameLabel(data.holder)) + '</text>' : '');
+  const identities = data.private || data.hideIdentity ? '' : '<g aria-label="Wearer" color="#b5abd8">' + lock(48,322,24) + '</g><text x="84" y="345" font-size="26" clip-path="url(#wearer)">' + escape(nameLabel(data.wearer)) + '</text>' +
+    (data.holder ? '<g aria-label="Keyholder" color="#b5abd8">' + key(48,367,24) + '</g><text x="84" y="390" font-size="26" clip-path="url(#holder)">' + escape(nameLabel(data.holder)) + '</text>' : '');
   return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">' +
     '<defs><linearGradient id="shade" x2="1" y2="0"><stop stop-color="#201e2d" stop-opacity=".94"/><stop offset="1" stop-color="#201e2d" stop-opacity=".54"/></linearGradient>' +
     '<linearGradient id="bottom" x2="0" y2="1"><stop stop-color="#201e2d" stop-opacity="0"/><stop offset="1" stop-color="#201e2d"/></linearGradient>' +
     '<clipPath id="clip"><rect width="1200" height="630" rx="28"/></clipPath>' +
-    '<clipPath id="wearer"><rect x="48" y="340" width="330" height="46"/></clipPath><clipPath id="holder"><rect x="448" y="340" width="330" height="46"/></clipPath>' +
+    '<clipPath id="wearer"><rect x="84" y="317" width="384" height="36"/></clipPath><clipPath id="holder"><rect x="84" y="362" width="384" height="36"/></clipPath>' +
     '<style>.label{font-size:15px;letter-spacing:2px;fill:#bcb4cf}</style></defs>' +
     '<g clip-path="url(#clip)" font-family="Questrial,DejaVu Sans,sans-serif" fill="#f4f0ff">' +
     '<rect width="1200" height="630" fill="#2e2c3d"/>' + (image && !data.private ? bitmap(image,0,0,1200,630) : '') +

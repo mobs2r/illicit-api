@@ -1,6 +1,6 @@
 'use strict';
 window.StrikeSettings = (() => {
-  const modes = {premier:'Premier',competitive:'Competitive',wingman:'Wingman',rush:'Rush'};
+  const modes = {premier:'Premier',competitive:'Competitive',wingman:'Wingman'};
   const flags = ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze','topFraggerEnabled','bottomFraggerEnabled','negativeKdPenaltyEnabled','lossStreakPenaltyEnabled','humiliationPenaltyEnabled','teamKillPenaltyEnabled','manualApproval','leaderboardEnabled'];
   const dailyTaskDefinitions = [
     ['win','Win a match','Count wins across matches.'],
@@ -13,9 +13,9 @@ window.StrikeSettings = (() => {
     ['clutchesWon','Clutches','Count won clutches across matches.']
   ];
   const dailyTaskPenalty = {win:1800,positive_kd:900,top_frag:1200,kills:300,assists:180,headshots:120,mvps:300,clutchesWon:600};
-  const modeNotes={rush:'Experimental · current Rush replay format may not parse.'};
+  const modeNotes={};
   function render(config = {}) {
-    const selected = config.enabledModes || ['premier','competitive','wingman','rush'];
+    const selected = config.enabledModes || Object.keys(modes);
     const values = {...config,
       kickPenaltyEnabled: config.kickPenaltyEnabled ?? config.kickPenaltySeconds > 0,
       coopEnabled: config.coopEnabled ?? config.coopBonusSeconds > 0,

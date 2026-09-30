@@ -17,7 +17,7 @@ function parseSetting(command){
   if(toggle)return {key:toggle[1],value:toggle[2]==='on'};
   const task=/^(?:settings )?task (off|win|positive_kd|top_frag)(?::([1-9]|10))?$/.exec(command);
   if(task)return {key:'task',value:task[1],target:Math.max(1,Number(task[2])||1)};
-  const mode=/^mode (premier|competitive|wingman|rush) (on|off)$/.exec(command);
+  const mode=/^mode (premier|competitive|wingman) (on|off)$/.exec(command);
   return mode?{key:'mode',mode:mode[1],value:mode[2]==='on'}:null;
 }
 async function changeSetting(deps,source,steamId,setting){

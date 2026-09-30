@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Questrial&family=Nunito:wght@500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Questrial&family=Nunito:wght@500&family=Inter:wght@400;900&display=swap');
 .official-rank { object-fit: contain; flex: 0 0 auto; }
 
 :root {
@@ -96,11 +96,11 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .setup-help ol { padding-left: 20px; color: var(--muted); line-height: 1.65; }
 .setup-help a { color: var(--red); }
 .site-footer { margin-top: 36px; padding: 28px 0 12px; border-top: 1px solid var(--line); }
-.footer-brands { display: flex; align-items: center; width: max-content; max-width: 100%; gap: 12px; }
-.illicit-brand { font: 850 16px/1.1 system-ui,sans-serif; letter-spacing: .12em; color: var(--ink); text-decoration: none; }
-.illicit-brand small { display: block; margin-top: 5px; font-size: 9px; font-weight: 600; letter-spacing: .27em; color: var(--muted); }
-.brand-cross { display: grid; place-items: center; flex: 0 0 18px; color: var(--muted); font-size: 22px; }
-.chaster-brand { display: flex; align-items: center; gap: 10px; color: #fff; font: 500 24px Nunito,system-ui,sans-serif; text-decoration: none; }
+.footer-brands { display: grid; grid-template-columns: max-content 18px max-content; align-items: center; width: max-content; max-width: 100%; column-gap: 16px; }
+.illicit-brand { font: 900 17px/1.1 Inter,system-ui,sans-serif; letter-spacing: 2.1px; color: var(--ink); text-decoration: none; }
+.illicit-brand small { display: block; margin-top: 7px; font-size: 7.5px; font-weight: 400; letter-spacing: 2.6px; color: #c4bdd5; }
+.brand-cross { display: grid; place-items: center; width: 18px; height: 24px; color: #a89cbf; font-size: 19px; line-height: 1; }
+.chaster-brand { display: flex; align-items: center; gap: 7px; color: #f7f7fb; font: 500 23px/1 Nunito,system-ui,sans-serif; text-decoration: none; }
 .site-footer nav { display: flex; align-items: center; justify-content: space-between; width: min(100%, 272px); gap: 12px; margin: 22px 0 14px; }
 .site-footer nav a { color: var(--ink); font-size: 13px; line-height: 1.5; white-space: nowrap; text-decoration: none; }
 .site-footer p { font-size: 12px; }
@@ -331,6 +331,16 @@ legend {padding:0;margin-bottom:12px;font-size:17px}
 .settings-open #app {min-height:calc(100vh - 32px);align-content:start}
 .settings-open #app>:not(.hero-row):not(#connectionSection):not(#setupResult):not(#refreshState) {display:none}
 .settings-open .site-footer {display:none}
+.community-open #app > :not(#communitySection),.community-open .site-footer {display:none!important}
+.community-open #communitySection {display:block;margin:0;min-height:360px}
+.community-open #app {overflow:auto}
+.community-tabs {display:flex;gap:8px;margin:16px 0}
+.community-tabs [aria-pressed="true"] {border-color:var(--red);background:#302d43}
+.community-match {display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line-soft)}
+.community-match>div {flex:1}
+.community-match small {display:block;color:var(--muted);margin-top:5px}
+#communityContent {min-height:260px}
+#openCommunity {font-size:12px;padding:7px 10px}
 [hidden] {display:none!important}
 .breakdown {display:grid;gap:0;max-height:300px;overflow:auto}
 .breakdown>div {display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px;line-height:1.5}

@@ -1,7 +1,7 @@
 'use strict';
 const { participants } = require('./workspace');
 const fail = (code, message) => Object.assign(new Error(message), { statusCode: code });
-const DEFAULTS = Object.freeze({ enabled: false, discreet: true, performance: true, publicFeed: false });
+const DEFAULTS = Object.freeze({ enabled: true, discreet: true, performance: true, publicFeed: false });
 const BOT_URL = 'https://steamcommunity.com/id/xlsl/';
 const finalStates = new Set(['applied','partial','failed','skipped']);
 const number = value => Math.max(0, Math.min(100000, Math.trunc(Number(value) || 0)));
@@ -57,6 +57,15 @@ function createNotifications(deps) {
     const result = await pool.query('SELECT enabled, discreet, performance, identity_only, share_connection, public_feed FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2', [who.id, who.actor]);
     const latest = await pool.query('SELECT status, last_result, sent_at FROM chasterstrike_card_deliveries WHERE session_id=$1 AND recipient_user_id=$2 ORDER BY created_at DESC LIMIT 1', [who.id,who.actor]);
     return { ...DEFAULTS, ...result.rows[0], shareConnection:result.rows[0]?.share_connection===true, publicFeed:result.rows[0]?.public_feed===true, identityOnly:result.rows.length?result.rows[0].identity_only===true:true, available: deps.enabled(), bot:await botHealth(), botUrl: BOT_URL, delivery: latest.rows[0] || null };
+  }
+  async function initialize(source) {
+    const who=participants(source);
+    if(source.session.lock.status!=='locked')return;
+    const steamId=await deps.steamIdentity(who.actor,who.lockId);
+    if(!/^7656119\d{10}$/.test(steamId||''))return;
+    await pool.query(`INSERT INTO chasterstrike_card_preferences
+      (session_id,chaster_user_id,steam_id,enabled,discreet,identity_only,performance)
+      VALUES($1,$2,$3,true,true,true,true) ON CONFLICT(session_id,chaster_user_id) DO NOTHING`,[who.id,who.actor,steamId]);
   }
   async function changePreference(source,key,value,expectedSteam) {
     const columns={cards:'enabled',private:'discreet',performance:'performance',publicFeed:'public_feed'};
@@ -223,7 +232,7 @@ function createNotifications(deps) {
       }
     } finally { running = false; }
   }
-  return { preference, register, tick, deliver, scan, changePreference, queueMessage };
+  return { preference, initialize, register, tick, deliver, scan, changePreference, queueMessage };
 }
 
 function resolverTransport(url, token, fetchImpl = fetch) {

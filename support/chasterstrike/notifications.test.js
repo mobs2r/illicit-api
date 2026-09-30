@@ -9,6 +9,14 @@ const source={role:'wearer',userId:'wearer',session:{sessionId:'session',lock:{_
 const detailed={enabled:true,discreet:false,performance:true};
 const visible={displayRemainingTime:true,hideTimeLogs:false};
 const log={action_status:'applied',map_name:'de_mirage',stats:{kills:24,deaths:12,assists:7,result:'win',clutchesWon:2},applied_actions:[{name:'remove_time',seconds:600}],planned_actions:[{name:'remove_time',seconds:1800}]};
+test('linked participants receive persistent card defaults without overwriting opt-outs',async()=>{
+  const queries=[],service=createNotifications({pool:{query:async(sql,args)=>queries.push([sql,args])},steamIdentity:async()=> '76561198000000001'});
+  const live={...source,session:{...source.session,lock:{...source.session.lock,status:'locked'}}};
+  for(const actor of [live,{...live,role:'keyholder',userId:'holder'}])await service.initialize(actor);
+  assert.deepEqual(queries.map(q=>q[1][1]),['wearer','holder']);
+  assert.ok(queries.every(q=>q[0].includes('ON CONFLICT(session_id,chaster_user_id) DO NOTHING')));
+  assert.equal(DEFAULTS.enabled,true);
+});
 
 test('chat preference updates touch only requested field and cancel only actor queued cards',async()=>{
   const queries=[],steam='76561198000000001';let released=0;
@@ -103,7 +111,7 @@ test('holder cannot read or write wearer notifications and request recipient IDs
   const service=createNotifications(deps);service.register({post:(url,...handlers)=>routes.set(url,handlers.at(-1))},()=>{});
   const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
   const holder={...source,role:'keyholder',userId:'holder'};
-  assert.equal((await service.preference(holder)).enabled,false);
+  assert.equal((await service.preference(holder)).enabled,true);
   assert.deepEqual(queries[0][1],['session','holder']);queries.length=0;
   await routes.get('/api/chasterstrike/extension/notifications')({chasterExtensionSession:holder,body:{...detailed,steamId:'76561198000000002'}},res);
   assert.equal(res.code,undefined);assert.equal(queries.find(([sql])=>sql.startsWith('INSERT'))[1][1],'holder');queries.length=0;

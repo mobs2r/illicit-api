@@ -10,12 +10,21 @@ function harness(send=async()=>({})) {
     chat:{sendFriendMessage:async(...args)=>{calls.push(['send',...args]);return send(...args);}}}};
   return {calls,friends,resolver,bot:new SteamMessenger(resolver)};
 }
-test('bot accepts only an opted-in incoming request, never sends unsolicited friend requests',async()=>{
+test('status checks only accept incoming requests and do not initiate requests',async()=>{
   const h=harness();
   assert.equal((await h.bot.status(id,true)).status,'add_friend');assert.equal(h.calls.length,0);
   h.friends[id]=2;
   assert.equal((await h.bot.status(id,false)).status,'add_friend');assert.equal(h.calls.length,0);
   assert.equal((await h.bot.status(id,true)).status,'ready');assert.deepEqual(h.calls,[['add',id]]);
+});
+test('explicit onboarding invites once and respects blocked, pending and existing friendships',async()=>{
+  const h=harness();await Promise.all([h.bot.requestFriend(id),h.bot.requestFriend(id)]);assert.equal(h.calls.length,1);
+  for(const [relationship,status] of [[1,'blocked'],[3,'ready'],[4,'sent'],[5,'blocked'],[6,'blocked']]){
+    const x=harness();x.friends[id]=relationship;assert.equal((await x.bot.requestFriend(id)).status,status);assert.equal(x.calls.length,0);
+  }
+  const x=harness();x.resolver.steam.addFriend=async()=>{x.calls.push('attempt');throw Error('uncertain');};
+  assert.equal((await x.bot.requestFriend(id)).status,'unknown');await x.bot.requestFriend(id);assert.equal(x.calls.length,1);
+  x.resolver.steamOnline=false;assert.deepEqual(await x.bot.requestFriend('76561198000000002'),{status:'offline',retryable:true});
 });
 
 test('background acceptance handles incoming requests without Cards opt-in and never initiates requests',async()=>{

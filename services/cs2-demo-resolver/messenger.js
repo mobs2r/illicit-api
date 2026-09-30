@@ -12,6 +12,8 @@ class SteamMessenger {
     this.friendAttempts = new Map();
     this.friendJobs = new Map();
     this.accepting = false;
+    this.outgoingFriends = new Map();
+    this.outgoingTimes = [];
   }
   health() {
     return { online: this.resolver.steamOnline === true && this.resolver.steam?.steamID?.getSteamID64() === BOT_STEAM_ID, autoAccept: true };
@@ -43,6 +45,26 @@ class SteamMessenger {
       await this.acceptFriend(steamId);
     }
     return { status: steam.myFriends?.[steamId] === 3 ? 'ready' : 'add_friend' };
+  }
+  async requestFriend(steamId) {
+    if (!steamIdValid(steamId) || steamId===BOT_STEAM_ID)return {status:'blocked'};
+    if (!this.health().online)return {status:'offline',retryable:true};
+    const relationship=this.resolver.steam.myFriends?.[steamId]||0;
+    if(relationship===3)return {status:'ready'};
+    if(relationship===4)return {status:'sent'};
+    if(![0,2].includes(relationship))return {status:'blocked'};
+    if(relationship===2){await this.acceptFriend(steamId);return {status:this.resolver.steam.myFriends?.[steamId]===3?'ready':'unknown'};}
+    if(this.outgoingFriends.has(steamId))return this.outgoingFriends.get(steamId);
+    const now=Date.now();
+    this.outgoingTimes=this.outgoingTimes.filter(time=>now-time<60000);
+    if(this.outgoingTimes.length>=3)return {status:'rate_limited',retryable:true};
+    if(this.outgoingFriends.size>=10000)return {status:'busy',retryable:true};
+    this.outgoingTimes.push(now);
+    const job=Promise.resolve().then(()=>this.resolver.steam.addFriend(steamId))
+      .then(()=>({status:this.resolver.steam.myFriends?.[steamId]===3?'ready':'sent'}))
+      .catch(()=>({status:'unknown'}));
+    this.outgoingFriends.set(steamId,job);
+    return job;
   }
   async send({ id, steamId, message, imageUrl }) {
     if (!/^[a-f0-9-]{36}$/.test(String(id || '')) || !steamIdValid(steamId)

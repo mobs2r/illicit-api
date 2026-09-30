@@ -218,3 +218,30 @@ BEGIN
   END LOOP;
 END;
 $$;
+
+-- New-lock card defaults and restart-safe Steam invitations; never overwrite opt-outs.
+ALTER TABLE public.chasterstrike_card_preferences ALTER COLUMN enabled SET DEFAULT true;
+CREATE TABLE IF NOT EXISTS public.chasterstrike_bot_onboarding (
+  session_id text PRIMARY KEY REFERENCES public.chasterstrike_extension_sessions(session_id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','done')),
+  next_attempt_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_bot_onboarding ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_bot_onboarding FROM PUBLIC,anon,authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_onboarding_pending ON public.chasterstrike_bot_onboarding(next_attempt_at) WHERE status='queued';
+CREATE TABLE IF NOT EXISTS public.chasterstrike_friend_requests (
+  steam_id text PRIMARY KEY CHECK(steam_id ~ '^7656119[0-9]{10}$'),
+  session_id text NOT NULL REFERENCES public.chasterstrike_extension_sessions(session_id) ON DELETE CASCADE,
+  chaster_user_id text NOT NULL,
+  lock_id text NOT NULL,
+  status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','sending','sent','ready','blocked','cancelled','unknown')),
+  attempts integer NOT NULL DEFAULT 0,
+  next_attempt_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_friend_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_friend_requests FROM PUBLIC,anon,authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_friend_requests_pending ON public.chasterstrike_friend_requests(next_attempt_at) WHERE status='queued';
+CREATE INDEX IF NOT EXISTS chasterstrike_friend_requests_session ON public.chasterstrike_friend_requests(session_id);
+CREATE INDEX IF NOT EXISTS chasterstrike_shared_matches ON public.chasterstrike_demo_logs(analyzed_at DESC,id DESC)
+  WHERE public_feed=true AND action_status IN ('applied','partial','skipped');

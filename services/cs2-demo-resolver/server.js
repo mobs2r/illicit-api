@@ -150,10 +150,11 @@ const server = http.createServer((req, res) => {
       });
     }
     if (req.method === 'POST' && (url.pathname === '/resolve' || url.pathname === '/')) return resolveRequest(req, res);
-    if (req.method === 'POST' && ['/messages', '/messages/status', '/messages/health', '/commands/poll', '/commands/reply'].includes(url.pathname)) {
+    if (req.method === 'POST' && ['/messages', '/messages/status', '/messages/health', '/messages/friend', '/commands/poll', '/commands/reply'].includes(url.pathname)) {
       if (!timingSafeTokenMatches(req.headers.authorization, SHARED_TOKEN)) return json(res, 401, { error: 'Invalid resolver credentials.' });
       const body = await jsonBody(req);
       if (url.pathname === '/messages/health') return json(res, 200, messenger.health());
+      if (url.pathname === '/messages/friend') return json(res, 200, await messenger.requestFriend(body.steamId));
       if (url.pathname === '/commands/poll') return json(res, 200, commands.poll());
       if (url.pathname === '/commands/reply') return json(res, 200, await commands.reply(body));
       return json(res, 200, url.pathname === '/messages' ? await messenger.send(body) : await messenger.status(body.steamId, body.accept === true));

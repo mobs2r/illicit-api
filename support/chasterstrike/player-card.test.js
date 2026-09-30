@@ -82,8 +82,13 @@ test('cards reuse the map badge and footer logo styling without exposing private
   const privateSvg=cardSvg(cardData(log,{discreet:true},lock),image,icon);
   assert.doesNotMatch(privateSvg,/<image|mobs2r|Keyholder|Mirage|18,452|14.3/);
   const long=cardSvg(cardData(log,prefs,{...lock,user:{username:'W'.repeat(30)},keyholder:{_id:'holder',username:'W'.repeat(30)}}));
-  assert.equal((long.match(/WWWWWWWWW…/g)||[]).length,2);
+  assert.equal((long.match(/W{12}…/g)||[]).length,2);
   assert.match(long,/clip-path="url\(#wearer\)"/);assert.match(long,/clip-path="url\(#holder\)"/);
+  assert.match(normal,/aria-label="Wearer"/);assert.match(normal,/aria-label="Keyholder"/);
+  assert.match(normal,/>mobs2r<.*>Keyholder</s);
+  assert.match(normal,/id="holder"><rect x="84" y="362" width="384"/);
+  const self=cardSvg(cardData(log,prefs,{...lock,keyholder:null}));
+  assert.match(self,/>mobs2r</);assert.doesNotMatch(self,/aria-label="Keyholder"/);
 });
 if(require.main===module && process.argv.includes('--preview')){
   const fs=require('node:fs'),os=require('node:os'),path=require('node:path');

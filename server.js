@@ -15488,6 +15488,7 @@ require('./support/chasterstrike/match-leaderboard').registerMatchLeaderboard(ap
 const strikePublicFeed = require('./support/chasterstrike/public-feed');
 const strikeParticipantDeps = { pool, chasterApi: chasterExtensionApiJson, steamIdentity: strikeWorkspace.steamIdentity };
 strikePublicFeed.registerPublicFeed(app,{...strikeParticipantDeps,rateLimit,ensureSchema:ensureAuthSchemaReady,requireUser,requireAdultAccess});
+require('./support/chasterstrike/community').registerCommunity(app,requireChasterExtensionMainSession,{pool,rateLimit,ensureSchema:ensureAuthSchemaReady});
 const strikeNotifications = createNotifications({
   cards: strikeCards,
   pool, ensureSchema: ensureAuthSchemaReady, rateLimit, saveSession: saveChasterExtensionSession,
@@ -15496,6 +15497,11 @@ const strikeNotifications = createNotifications({
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
 strikeNotifications.register(app, requireChasterExtensionMainSession);
+const strikeBotOnboarding = require('./support/chasterstrike/bot-onboarding').createBotOnboarding({
+  pool,ensureSchema:ensureAuthSchemaReady,steamIdentity:strikeWorkspace.steamIdentity,chasterApi:chasterExtensionApiJson,
+  enabled:()=>dbConnected&&CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  transport:resolverTransport(CS2_DEMO_RESOLVER_URL,CS2_DEMO_RESOLVER_TOKEN)
+});
 const strikeDisputes = require('./support/chasterstrike/disputes').createDisputes({
   pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
   queueMessage: strikeNotifications.queueMessage, applyResult: applyChasterStrikeResult
@@ -15562,6 +15568,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       const steamId = await chasterStrikeSteamId(accountId);
       readiness.steam = { linked: Boolean(steamId), idSuffix: steamId?.slice(-4) };
     }
+    await strikeNotifications.initialize(source);
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
       netTimeSeconds: recent.rows.length ? Number(recent.rows[0].lock_net_seconds) : 0,
@@ -28399,6 +28406,7 @@ if(process.env.CHASTER_PARSER_DIAGNOSTIC_ID){
   }).catch(()=>console.warn('[parser-check] Diagnostic unavailable')),45000).unref?.();
 }
 const chasterStrikeNotificationInterval = setInterval(() => {
+  strikeBotOnboarding.tick().catch(() => console.warn('Steam bot onboarding deferred.'));
   strikeNotifications.tick().catch(() => console.warn('Steam notification delivery deferred.'));
 }, 30000);
 chasterStrikeNotificationInterval.unref?.();

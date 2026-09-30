@@ -1,6 +1,6 @@
 'use strict';
 const MODES = Object.freeze(['premier','competitive','wingman','rush','casual','retakes','armsrace','deathmatch']);
-const DEFAULT_MODES = Object.freeze(['premier','competitive','wingman','rush']);
+const DEFAULT_MODES = Object.freeze(['premier','competitive','wingman']);
 function demoMode(header, events, rank, liveRows=[]) {
   const vars = {};
   for(const event of events){const name=event.cvarname??event.name;if(event.event_name==='server_cvar'&&['game_type','game_mode'].includes(name))vars[name]=String(event.cvarvalue??event.value);}
