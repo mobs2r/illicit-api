@@ -27,9 +27,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       if(part==='check')return route.fulfill({json:{status:'ready',bot:{...fixture.notifications.bot,friendCount:28}}});
       if(part==='community'){
         const body=route.request().postDataJSON();
-        return route.fulfill({json:{hasNext:!body.page,items:body.kind==='matches'
-          ?[{id:'community-match',mapName:'de_mirage',displayName:'Public <Player>',result:'win',kills:12,deaths:4,assists:2}]
-          :Array.from({length:5},(_,i)=>({rank:(body.page||0)*5+i+1,name:'Public <Player>',wins:5,matches:10,kills:120,deaths:100}))}});
+        return route.fulfill({json:{hasNext:!body.page,items:Array.from({length:5},(_,i)=>({id:'community-'+((body.page||0)*5+i),mapName:['de_mirage','de_inferno','de_overpass'][i%3],gameMode:i%2?'wingman':'premier',displayName:i===4?null:'Public <Player>',steamUrl:i===4?null:'https://steamcommunity.com/profiles/76561198000000001',rank:i===4?null:i%2?{mode:'wingman',value:0}:{mode:'premier',value:8464},result:['win','loss','tie'][i%3],roundsWon:13,roundsLost:9,kills:24,deaths:15,assists:7,headshots:12,mvps:3,clutchesWon:1,analyzedAt:'2026-09-30T18:00:00Z'}))}});
       }
       if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Wearer',wins:3,matches:4,kills:50,deaths:20}]}});
       if(part==='configuration')return route.fulfill({json:{config:fixture.session.config}});
@@ -96,17 +94,26 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.equal(await page.locator('#settingsForm').count(),editable?1:0,'Refresh preserves role visibility');
       await page.locator('#closeSettings').click();
       await page.locator('#openCommunity').click();
-      await page.locator('#communityContent tbody tr').first().waitFor();
-      assert.equal(await page.locator('#communityContent tbody tr').count(),5);
-      assert.equal(await page.locator('#communityContent td').nth(1).textContent(),'Public <Player>');
-      assert.equal(await page.locator('#communityContent img').count(),0,'User text is escaped');
+      await page.locator('.community-match').first().waitFor();
+      assert.equal(await page.locator('.community-match').count(),5);
+      assert.equal(await page.locator('[data-community-kind],#communityContent table').count(),0,'One feed, no ranking tabs or tables');
+      assert.equal(await page.locator('.community-player').first().locator('a').textContent(),'Public <Player>');
+      assert.equal(await page.locator('.community-player').first().locator('a').getAttribute('href'),'https://steamcommunity.com/profiles/76561198000000001');
+      assert.equal(await page.locator('.community-player').first().locator('player').count(),0,'Player name is escaped');
+      assert.equal(await page.locator('.community-player .rating-badge').count(),2);
+      assert.equal(await page.locator('.community-player .official-rank').count(),2);
+      assert.equal(await page.locator('.community-player').last().textContent(),'Anonymous');
+      assert.match(await page.locator('.community-people').textContent(),/Holder/);
+      assert.match(await page.locator('.community-result').first().textContent(),/WIN13 \/ 9/);
+      assert.equal(await page.locator('.site-footer').isVisible(),true);
       await page.locator('#communityNext').click();
-      await page.waitForFunction(()=>document.querySelector('#communityContent td')?.textContent==='6');
-      await page.locator('[data-community-kind="matches"]').click();await page.locator('.community-match').waitFor();
+      await page.locator('[data-feed-id="community-5"]').waitFor();
       await page.locator('#closeCommunity').click();
     }
     Object.assign(fixture,{role:'wearer',selfLock:false});
     await page.goto('https://strike.test/?test=held#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));
+    // Standalone screenshots emulate the Chaster backdrop; iframe transparency has its own paint test.
+    await page.addStyleTag({content:'html {background:linear-gradient(#353145,#272533)}'});
     for(const width of [1280,390]){
       await page.setViewportSize({width,height:850});
       await page.evaluate(()=>document.fonts.ready);
@@ -128,6 +135,11 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.deepEqual(pair,{equal:true,sideBySide:width>700});
       await page.screenshot({path:path.join(os.tmpdir(),`strike-bot-settings-${width}.png`),animations:'disabled'});
       await page.locator('#closeSettings').click();
+      await page.locator('#openCommunity').click();
+      await page.locator('.community-match').first().waitFor();
+      assert.equal(await page.locator('#communitySection').evaluate(el=>el.scrollWidth>el.clientWidth),false,'Feed fits on mobile');
+      await page.screenshot({path:path.join(os.tmpdir(),`strike-community-${width}.png`),animations:'disabled'});
+      await page.locator('#closeCommunity').click();
     }
     fixture.holderSteamProfile=null;
     await page.goto('https://strike.test/?test=unlinkedholder#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));await page.locator('#openSettings').click();

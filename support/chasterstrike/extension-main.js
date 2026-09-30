@@ -3,7 +3,7 @@ const app = document.getElementById('app');
 let sessionToken='', lastSnapshot=null, refreshing=false, setupDirty=false, saving=false;
 let snapshotAt=0, timerAvailable=false;
 let settingsOpen=false, replayTimer=null;
-let communityOpen=false,communityPage=0,communityKind='leaderboard',communityRequest=0;
+let communityOpen=false,communityPage=0,communityRequest=0;
 let historyPage=0;
 let reliefOnly=false;
 const matchesPerPage=5;
@@ -177,15 +177,31 @@ async function loadCommunity(){
   const previous=document.getElementById('communityPrevious'),next=document.getElementById('communityNext');
   previous.disabled=true;next.disabled=true;
   try{
-    let result=await api(communityKind==='keyholder'?'leaderboard':'community',{kind:communityKind,page:communityPage});
+    const result=await api('community',{page:communityPage});
     if(request!==communityRequest||!communityOpen)return;
-    if(communityKind==='keyholder')result={items:result.leaderboard.slice(communityPage*5,communityPage*5+5),hasNext:result.leaderboard.length>(communityPage+1)*5};
     const rows=result.items||[];
-    target.innerHTML=!rows.length?'<p class="field-help">No shared matches yet.</p>':communityKind==='matches'
-      ?rows.map(r=>`<article class="community-match">${mapIcon(r.mapName)}<div><strong>${esc(mapNames[r.mapName]||r.mapName||'CS2')}</strong><small>${esc(r.displayName||'Anonymous')}</small>${rankBadge(r.rank)}</div><span>${esc({win:'Win',loss:'Loss',tie:'Draw'}[r.result]||'Match')}<small>${Number(r.kills)||0} / ${Number(r.deaths)||0} / ${Number(r.assists)||0}</small></span></article>`).join('')
-      :`<table><thead><tr><th>#</th><th>Player</th><th>Wins</th><th>Matches</th><th>K/D</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${Number(r.rank)}</td><td>${esc(r.name)}${r.you?' · You':''}</td><td>${Number(r.wins)||0}</td><td>${Number(r.matches)||0}</td><td>${((Number(r.kills)||0)/Math.max(1,Number(r.deaths)||0)).toFixed(2)}</td></tr>`).join('')}</tbody></table>`;
+    target.innerHTML=rows.length?rows.map(communityMatchMarkup).join(''):'<div class="community-empty"><strong>No shared matches yet.</strong><p>Public matches will appear here.</p></div>';
     previous.disabled=communityPage===0;next.disabled=!result.hasNext;
+    previous.parentElement.hidden=communityPage===0&&!result.hasNext;
+    if(communityPage>0)target.scrollIntoView({block:'nearest'});
   }catch(error){if(request===communityRequest)target.textContent=error.message;}
+}
+function communityPeopleMarkup(data){
+  // Personal context only: never derive people from old sessions or publish them in feed responses.
+  const people=[['Wearer',data.lock?.wearer,data.role==='wearer'],['Keyholder',data.lock?.keyholder,data.role==='keyholder']].filter(([,profile])=>profile?.username);
+  return people.length?`<aside class="community-people" aria-label="Your lock"><small>Your lock</small>${people.map(([role,profile,you])=>`<a href="https://chaster.app/user/${encodeURIComponent(profile.username)}" target="_blank" rel="noopener noreferrer">${profileAvatar(profile.avatarUrl,profile.username)}<span><strong>${esc(profile.username)}${you?' <small>(You)</small>':''}</strong><small>${role}</small></span></a>`).join('')}</aside>`:'';
+}
+function communityMatchMarkup(row){
+  const date=new Date(row.analyzedAt),dateText=Number.isFinite(date.getTime())?date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const name=esc(row.displayName||'Anonymous');
+  const profile=row.displayName&&/^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}$/.test(row.steamUrl||'')?`<a href="${esc(row.steamUrl)}" target="_blank" rel="noopener noreferrer">${name}</a>`:name;
+  const result={win:['WIN','relief'],loss:['LOSS','time-added'],tie:['DRAW','draw']}[row.result]||['MATCH',''];
+  const score=Number.isInteger(row.roundsWon)&&Number.isInteger(row.roundsLost)?`${row.roundsWon} / ${row.roundsLost}`:'—';
+  const mode={premier:'Premier',competitive:'Competitive',wingman:'Wingman'}[row.gameMode]||'CS2';
+  const own=(lastSnapshot?.analyses||[]).find(item=>item.id===row.id);
+  const confirmed=own?.appliedActions?.length&&['applied','partial'].includes(own.actionStatus)?actionsTotal(own.appliedActions):null;
+  const extra=[['Headshots',row.headshots],['MVPs',row.mvps],['Clutches',row.clutchesWon]].filter(([,value])=>Number.isInteger(value));
+  return `<article class="community-match" data-feed-id="${esc(row.id)}"><header class="community-match-heading">${mapIcon(row.mapName)}<div><h3>${esc(mapNames[row.mapName]||row.mapName||'CS2')}</h3><small>${mode}${dateText?` · ${esc(dateText)}`:''}</small></div><div class="community-result ${result[1]}"><strong>${result[0]}</strong><span>${score}</span></div></header><div class="community-player"><strong>${profile}</strong>${rankBadge(row.rank)}</div><div class="community-stats"><div><small>K / D / A</small><strong>${Number(row.kills)||0} / ${Number(row.deaths)||0} / ${Number(row.assists)||0}</strong></div>${extra.map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')}${confirmed!==null?`<div><small>Relief</small><strong class="${confirmed>0?'time-added':confirmed<0?'relief':''}">${duration(confirmed)}</strong></div>`:''}</div></article>`;
 }
 addEventListener('keydown',event=>{if(event.key==='Escape'){if(settingsOpen){event.preventDefault();showSettings(false,true);}else if(communityOpen){event.preventDefault();showCommunity(false,true);}}});
 function roundView(match,round,button){
@@ -326,7 +342,7 @@ function render(data) {
     ${data.role==='keyholder'&&!identity.holderLinked?'<p class="field-help">Link Steam for Co-Op.</p>':''}
       ${canEditRules?`<form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button></div></form>`:StrikeSettings.preview(config)}
     </div></section>
-    <section class="connection-section" id="communitySection" hidden><div class="section-heading"><h2>Leaderboard</h2><button class="button secondary" id="closeCommunity" type="button">Back</button></div><div class="community-tabs" role="group" aria-label="Leaderboard view"><button class="button secondary" data-community-kind="leaderboard" type="button">Community</button>${config.leaderboardEnabled&&data.lock?.keyholder?'<button class="button secondary" data-community-kind="keyholder" type="button">Keyholder</button>':''}<button class="button secondary" data-community-kind="matches" type="button">Matches</button></div><div id="communityContent" class="leaderboard-content" aria-live="polite"></div><div class="history-pagination"><button class="button secondary" id="communityPrevious" type="button">Previous</button><button class="button secondary" id="communityNext" type="button">Next</button></div></section>
+    <section class="connection-section" id="communitySection" hidden><div class="section-heading"><h2>Community</h2><button class="button secondary" id="closeCommunity" type="button">Back</button></div>${communityPeopleMarkup(data)}<div id="communityContent" class="community-feed" aria-live="polite" aria-label="Shared matches"></div><nav class="history-pagination" aria-label="Community pages" hidden><button class="button secondary" id="communityPrevious" type="button">Previous</button><button class="button secondary" id="communityNext" type="button">Next</button></nav></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
     ${disputeQueue(data)}
     <section class="feed">${historyMarkup(rows,ready,linked,showFrontSetup?matchSetupMarkup(identity,true):'')}</section>
@@ -336,11 +352,9 @@ function render(data) {
   const exportButton=document.createElement('button');exportButton.type='button';exportButton.id='exportData';exportButton.className='icon-button';exportButton.textContent='⇩';exportButton.setAttribute('aria-label','Export data');exportButton.title='Export data';
   const heroTools=document.createElement('span'),refreshButton=document.getElementById('refreshSession');heroTools.className='hero-tools';refreshButton.before(heroTools);heroTools.append(exportButton,gear,refreshButton);
   refreshButton.innerHTML='<span aria-hidden="true">↻</span>';
-  const communityButton=document.createElement('button');communityButton.type='button';communityButton.id='openCommunity';communityButton.className='button secondary';communityButton.textContent='Leaderboard';communityButton.setAttribute('aria-controls','communitySection');heroTools.before(communityButton);
+  const communityButton=document.createElement('button');communityButton.type='button';communityButton.id='openCommunity';communityButton.className='button secondary';communityButton.textContent='Community';communityButton.setAttribute('aria-controls','communitySection');heroTools.before(communityButton);
   communityButton.onclick=()=>showCommunity(true,true);
   document.getElementById('closeCommunity').onclick=()=>showCommunity(false,true);
-  const selectCommunity=kind=>{communityKind=kind;communityPage=0;for(const b of app.querySelectorAll('[data-community-kind]'))b.setAttribute('aria-pressed',String(b.dataset.communityKind===kind));loadCommunity();};
-  for(const button of app.querySelectorAll('[data-community-kind]')){button.setAttribute('aria-pressed',String(button.dataset.communityKind===communityKind));button.onclick=()=>selectCommunity(button.dataset.communityKind);}
   document.getElementById('communityPrevious').onclick=()=>{communityPage=Math.max(0,communityPage-1);loadCommunity();};
   document.getElementById('communityNext').onclick=()=>{communityPage++;loadCommunity();};
   gear.onclick=()=>showSettings(!settingsOpen,true);

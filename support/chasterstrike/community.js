@@ -9,23 +9,19 @@ const SHARED=`FROM chasterstrike_demo_logs l
       AND s.chaster_user_id=p.chaster_user_id AND p.steam_id=l.player_steam_id
       AND s.status='active' AND s.deleted_at IS NULL AND p.public_feed=true
       AND p.discreet=false AND p.identity_only=false)`;
-async function loadCommunity(pool,{kind='leaderboard',page=0}={}) {
+function feedMatch(row) {
+  const stats=publicStats(row.stats,row),source=row.stats||{};
+  const count=value=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.min(100000,Math.floor(value))):null;
+  return {id:row.id,...stats,
+    steamUrl:!row.discreet&&!row.identity_only&&/^7656119\d{10}$/.test(row.player_steam_id||'')?`https://steamcommunity.com/profiles/${row.player_steam_id}`:null,
+    roundsWon:count(source.roundsWon),roundsLost:count(source.roundsLost),
+    headshots:count(source.headshots),mvps:count(source.mvps),clutchesWon:count(source.clutchesWon)};
+}
+async function loadCommunity(pool,{page=0}={}) {
   const offset=Math.max(0,Math.min(200,Number.isSafeInteger(page)?page:0))*5;
-  if(kind==='matches'){
-    const {rows}=await pool.query(`SELECT l.id,l.map_name,l.player_name,l.stats,l.analyzed_at,l.public_identity AS identity_only
-      ${SHARED} ORDER BY l.analyzed_at DESC,l.id DESC LIMIT 6 OFFSET $1`,[offset]);
-    return {kind,hasNext:rows.length>5,items:rows.slice(0,5).map(row=>({id:row.id,...publicStats(row.stats,row)}))};
-  }
-  const {rows}=await pool.query(`SELECT l.player_steam_id,
-      (array_agg(l.player_name ORDER BY l.analyzed_at DESC,l.id DESC))[1] AS name,
-      COUNT(*)::int AS matches,COUNT(*) FILTER(WHERE l.stats->>'result'='win')::int AS wins,
-      COALESCE(SUM((l.stats->>'kills')::int),0)::int AS kills,
-      COALESCE(SUM((l.stats->>'deaths')::int),0)::int AS deaths
-    ${SHARED} AND l.public_identity=false GROUP BY l.player_steam_id
-    ORDER BY wins DESC,kills DESC,l.player_steam_id LIMIT 6 OFFSET $1`,[offset]);
-  return {kind:'leaderboard',hasNext:rows.length>5,items:rows.slice(0,5).map((r,i)=>({
-    rank:offset+i+1,name:String(r.name||'Player').slice(0,80),matches:r.matches,wins:r.wins,kills:r.kills,deaths:r.deaths
-  }))};
+  const {rows}=await pool.query(`SELECT l.id,l.map_name,l.player_name,l.player_steam_id,l.stats,l.analyzed_at,l.public_identity AS identity_only
+    ${SHARED} ORDER BY l.analyzed_at DESC,l.id DESC LIMIT 6 OFFSET $1`,[offset]);
+  return {kind:'matches',hasNext:rows.length>5,items:rows.slice(0,5).map(feedMatch)};
 }
 function registerCommunity(app,authenticate,deps){
   app.post('/api/chasterstrike/extension/community',authenticate,async(req,res)=>{
@@ -36,7 +32,7 @@ function registerCommunity(app,authenticate,deps){
       if(!deps.rateLimit(`strike-community:${who.actor}`,60000,30))return res.status(429).json({error:'Try again shortly.'});
       await deps.ensureSchema();
       res.json(await loadCommunity(deps.pool,req.body));
-    }catch(error){res.status(error.statusCode||503).json({error:'Leaderboard unavailable.'});}
+    }catch(error){res.status(error.statusCode||503).json({error:'Community feed unavailable.'});}
   });
 }
-module.exports={registerCommunity,loadCommunity,SHARED};
+module.exports={registerCommunity,loadCommunity,feedMatch,SHARED};
