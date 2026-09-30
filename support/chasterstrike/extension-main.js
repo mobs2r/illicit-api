@@ -88,14 +88,15 @@ function mapIcon(map) {
   return `<span class="map-icon${known?'':' map-icon-missing'}" title="${esc(mapNames[map]||map||'Map')}" aria-hidden="true">${known?`<img src="${mapIconBase}${map}.png" alt="" width="40" height="40" referrerpolicy="no-referrer" decoding="async">`:''}<span class="map-icon-fallback">?</span></span>`;
 }
 function rankBadge(rank) {
-  if(!rank || !Number.isInteger(rank.value) || rank.value<0)return '<span class="rank-missing">Not recorded</span>';
+  if(!rank || !Number.isInteger(rank.value) || rank.value<0)return '';
   if(rank.mode==='premier'&&rank.value<=50000)return `<span class="rating-badge">${premierBadge(rank.value)}</span>`;
   if(['competitive','wingman'].includes(rank.mode)&&rank.value<=18){
     const base='https://raw.githubusercontent.com/Juknum/counter-strike-icons/master/cs2/panorama/images/icons/skillgroups/';
     const asset=rank.mode==='wingman'?(rank.value===0?'wingman_none.svg':`wingman${rank.value}.svg`):(rank.value===0?'skillgroup_none.svg':`skillgroup${rank.value}.svg`);
-    return `<span class="skill-badge"><img class="official-rank" src="${base}${asset}" width="72" height="28" alt="" referrerpolicy="no-referrer"><span>${rankNames[rank.value]}</span></span>`;
+    const label=`${rank.mode==='wingman'?'Wingman':'Competitive'} · ${rankNames[rank.value]}`;
+    return `<span class="skill-badge" title="${label}"><img class="official-rank" src="${base}${asset}" width="72" height="28" alt="${label}" referrerpolicy="no-referrer"></span>`;
   }
-  return '<span class="rank-missing">Not recorded</span>';
+  return '';
 }
 function clockLabel(value){
   const seconds=Math.max(0,Math.floor(value)),days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60);
@@ -154,7 +155,7 @@ function roundView(match,round,button){
   match.querySelectorAll('[data-round]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
   const allEvents=round.events||[],events=allEvents.filter(e=>!reliefOnly||e.involved&&Number.isFinite(e.seconds)&&e.seconds!==0);
   panel.hidden=false;
-  panel.innerHTML=`<div class="section-heading"><h3>Round ${Number(round.n)}</h3><span>${Number(round.kills)||0}K / ${Number(round.deaths)||0}D / ${Number(round.assists)||0}A</span></div><label class="feed-filter"><input type="checkbox" data-relief-only ${reliefOnly?'checked':''}> Only my +/− time events</label>${events.length?`<div class="replay-controls"><button type="button" class="button secondary" data-replay>Replay</button><button type="button" class="button secondary" data-next>Next</button><button type="button" class="button secondary" data-all>All</button><span class="field-help">Event-by-event replay</span></div><ol class="killfeed">${events.map(feedEvent).join('')}</ol><p class="field-help">Scoring contributions, not individually applied changes; the confirmed match total is in Summary.${round.eventsTruncated?' Feed shortened for this round.':''}</p>`:`<p class="field-help">${allEvents.length?'No time-changing events for you in this round.':'Event replay is unavailable for this older demo.'}</p>`}`;
+  panel.innerHTML=`<div class="section-heading"><h3>Round ${Number(round.n)}</h3><span>${Number(round.kills)||0}K / ${Number(round.deaths)||0}D / ${Number(round.assists)||0}A</span></div><label class="feed-filter"><input type="checkbox" data-relief-only ${reliefOnly?'checked':''}> My relief only</label>${events.length?`<div class="replay-controls"><button type="button" class="button secondary" data-replay>Replay</button><button type="button" class="button secondary" data-next>Next</button><button type="button" class="button secondary" data-all>All</button></div><ol class="killfeed">${events.map(feedEvent).join('')}</ol><p class="field-help">Event scores · confirmed total in Summary.${round.eventsTruncated?' Feed shortened.':''}</p>`:`<p class="field-help">${allEvents.length?'No relief events.':'Replay unavailable.'}</p>`}`;
   panel.querySelector('[data-relief-only]').onchange=event=>{reliefOnly=event.target.checked;roundView(match,round,button);};
   let visible=events.length;
   const draw=()=>panel.querySelectorAll('.killfeed li').forEach((el,i)=>el.hidden=i>=visible);
@@ -170,9 +171,10 @@ function matchRow(item) {
   const s=item.stats||{}, applied=item.appliedActions?.length>0, total=actionsTotal(applied?item.appliedActions:item.plannedActions);
   const date=new Date(item.playedAt||item.analyzedAt); const time=Number.isNaN(date.getTime())?'':date.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
   const metric=(label,value)=>`<div><small>${label}</small><strong>${esc(value)}</strong></div>`;
-  return `<details class="match" id="match-${esc(item.id)}"><summary><span class="match-art">${mapIcon(item.mapName)}</span><span class="match-name"><strong>${esc(mapNames[item.mapName]||item.mapName||'CS2')}</strong><small>${esc(time)}</small><span class="listing-rank" title="Starting rank recorded in this demo">${s.rank?`<span class="listing-mode">${s.rank.mode==='premier'?'Premier':s.rank.mode==='wingman'?'Wingman':'Competitive'}</span>${rankBadge(s.rank)}`:'<span class="rank-missing">Rank not recorded</span>'}</span></span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':total>0?'time-added':''}">${duration(total)}</span><span class="chevron" aria-hidden="true">⌄</span></summary>
-    <div class="match-body"><div class="match-rank"><small>${s.rank?.mode==='premier'?'Premier · Starting rating':s.rank?.mode==='wingman'?'Wingman · Starting rank':s.rank?.mode==='competitive'?'Competitive · Starting map rank':'Rank'}</small>${rankBadge(s.rank)}</div><div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
-    ${s.kicked?'<p class="event-note">Confirmed kick</p>':''}${s.coop?'<p class="event-note relief">Keyholder Co-Op verified</p>':''}
+  const rank=rankBadge(s.rank);
+  return `<details class="match" id="match-${esc(item.id)}"><summary><span class="match-art">${mapIcon(item.mapName)}</span><span class="match-name"><strong>${esc(mapNames[item.mapName]||item.mapName||'CS2')}</strong><small>${esc(time)}</small>${rank?`<span class="listing-rank">${rank}</span>`:''}</span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':total>0?'time-added':''}">${duration(total)}</span><span class="chevron" aria-hidden="true">⌄</span></summary>
+    <div class="match-body">${rank?`<div class="match-rank">${rank}</div>`:''}<div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
+    ${s.kicked?'<p class="event-note">Kicked</p>':''}${s.coop?'<p class="event-note relief">Keyholder Co-Op</p>':''}
     ${s.modeWarning?`<p class="event-note">${esc(s.modeWarning)}</p>`:''}
     <div class="round-strip" aria-label="Rounds">${(s.rounds||[]).map((r,i)=>`<button type="button" data-round="${i}" aria-label="Round ${Number(r.n)}" aria-pressed="false" class="${r.won===true?'won':r.won===false?'lost':''}">${Number(r.n)}</button>`).join('')}</div>
     <section class="round-detail" aria-label="Selected round" hidden></section>
@@ -200,7 +202,7 @@ function notificationSettings(data) {
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><a class="field-help" href="https://omerta.chat/chaster-strike/feed" target="_blank" rel="noopener noreferrer">Community ↗</a><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function matchSetupMarkup(identity, compact = false){
-  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Connect match history</strong><span class="field-help">Steam is linked. Paste a share link or code.</span></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="220" placeholder="Paste Steam link or CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">Connect match history to begin.</span></div></form>`;
+  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Match history</strong></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="220" placeholder="Steam link or CSGO- code"></label></div><div class="actions"><button class="button" type="submit">Save</button></div></form>`;
 }
 function normalizeShareCodeInput(value) {
   let decoded=String(value||'');try{decoded=decodeURIComponent(decoded);}catch(_){}
@@ -250,7 +252,7 @@ function render(data) {
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${notificationSettings(data)}
       ${data.role==='wearer'&&linked&&!showFrontSetup?matchSetupMarkup(identity):''}
-    ${data.role==='keyholder'?`<p class="field-help">${identity.holderLinked?'Your Steam account is linked for Co-Op.':'Connect your Steam account above to enable Co-Op rewards.'}</p>`:''}
+    ${data.role==='keyholder'&&!identity.holderLinked?'<p class="field-help">Link Steam for Co-Op.</p>':''}
       ${canEditRules?`<form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button></div></form>`:''}
     </div></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>

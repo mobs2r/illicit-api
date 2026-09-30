@@ -121,7 +121,7 @@ function cardSvg(data, image, icon, rankIcon) {
     '<rect x="868" y="200" width="4" height="16" rx="2" fill="' + color + '"/><text x="885" y="214" font-size="14" letter-spacing="1.5" fill="#c7bfd8">' + escape(data.timeLabel) + '</text>' +
     '<text x="995" y="318" text-anchor="middle" font-size="' + (data.time.length>10?35:data.time.length>7?53:76) + '" fill="' + color + '">' + escape(data.time) + '</text>' +
     '<path d="M48 437H1152" stroke="#51495f"/>' +
-    '<text x="48" y="473" class="label">' + (rating ? 'PREMIER' : data.rankMode === 'wingman' ? 'WINGMAN' : data.rankMode === 'competitive' ? 'COMPETITIVE' : data.rankMode === 'premier' ? 'PREMIER' : '') + '</text>' + (rating || (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'') + '<text x="'+(rankIcon&&!data.private?172:48)+'" y="509" font-size="23"' + fit(data.rankValue ?? data.rank,45,23) + '>' + escape(data.rankValue ?? data.rank) + '</text>') +
+    (data.hideIdentity ? '' : rating || (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'')) +
     '<text x="1152" y="473" text-anchor="end" class="label">' + (data.stats ? 'K / D / A' : '') + '</text><text x="1152" y="509" text-anchor="end" font-size="25">' + escape(data.stats.replace(/ K| D| A/g,'')) + '</text>' +
     '<rect x="0" y="542" width="1200" height="88" fill="#201e2d"/><path d="M48 542H1152" stroke="#51495f"/>' +
     '<g aria-label="Illicit Corporation"><text x="48" y="580" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="48" y="601" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
