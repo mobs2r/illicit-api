@@ -79,7 +79,7 @@ async function showMatchLeaderboard(match,item){
   try{
     const result=await api('match-leaderboard',{analysisId:item.id});
     if(!target.isConnected)return;
-    target.innerHTML=result.players?.length?`<table><thead><tr><th>#</th><th>Player</th><th>K / D / A</th><th>Chaster</th></tr></thead><tbody>${result.players.map(p=>`<tr><td>${Number(p.rank)}</td><td>${esc(p.name)}${p.you?' · You':''}</td><td>${Number(p.kills)} / ${Number(p.deaths)} / ${Number(p.assists)}</td><td>${p.chasterShared===true?'<span class="badge ready">Connected</span>':'<span class="field-help">Not shared</span>'}</td></tr>`).join('')}</tbody></table><p class="field-help">Demo K/D/A · Connections appear only when shared. Private and unlinked accounts are indistinguishable.</p>`:result.disabled?'Leaderboard disabled for this lock.':'Player standings were not recorded for this older analysis.';
+    target.innerHTML=result.players?.length?`<table><thead><tr><th>#</th><th>Player</th><th>K / D / A</th><th>Chaster</th></tr></thead><tbody>${result.players.map(p=>`<tr><td>${Number(p.rank)}</td><td>${esc(p.name)}${p.you?' · You':''}</td><td>${Number(p.kills)} / ${Number(p.deaths)} / ${Number(p.assists)}</td><td>${p.chasterShared===true?'<span class="badge ready">Connected</span>':'<span class="field-help">Not shared</span>'}</td></tr>`).join('')}</tbody></table>`:result.disabled?'Leaderboard disabled for this lock.':'Player standings were not recorded for this older analysis.';
   }catch(error){target.textContent=error.message;}
   finally{delete target.dataset.loading;}
 }
@@ -180,7 +180,7 @@ function matchRow(item) {
     <section class="match-summary"><div class="section-heading"><h3>Summary</h3></div><div class="playercard-preview" aria-live="polite"></div><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(line.label)}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></section>
     <section class="match-leaderboard"><h3>Leaderboard</h3><div class="match-roster field-help" aria-live="polite">Open the match to load players.</div></section>
     ${lastSnapshot?.role==='wearer'&&item.actionStatus==='pending'?`<section class="dispute-panel"><h3>Dispute</h3><p class="field-help">Flag a cheater or griefer for your keyholder. Time stays unchanged until they decide.</p><form class="dispute-form" data-analysis-id="${esc(item.id)}"><label><span>Scope</span><select name="scope"><option value="match">Whole match</option><option value="round">Round</option><option value="kill">Kill</option></select></label><label class="dispute-round"><span>Round</span><select name="roundNumber">${(s.rounds||[]).map(r=>`<option value="${Number(r.n)}">${Number(r.n)}</option>`).join('')}</select></label><label class="dispute-event" hidden><span>Event</span><select name="eventIndex">${(s.rounds||[]).flatMap(r=>(r.events||[]).map((e,i)=>`<option value="${i}">Round ${Number(r.n)} · ${esc(e.label||e.kind||'Event')}</option>`)).join('')}</select></label><label><span>Message</span><textarea name="message" maxlength="1200" required placeholder="What should your keyholder review?"></textarea></label><button class="button secondary" type="submit">Submit</button><span class="field-help dispute-status" role="status"></span></form></section>`:''}
-    <p class="field-help">${item.actionStatus==='review'?'Dispute sent to your keyholder. No time change has been applied.':['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':applied?'Applied changes are shown above.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p></div></details>`;
+    ${item.actionStatus==='applied'?'':`<p class="field-help">${item.actionStatus==='review'?'Dispute sent to your keyholder. No time change has been applied.':['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p>`}</div></details>`;
 }
 function disputeQueue(data) {
   if (data.role !== 'keyholder') return '';
@@ -201,7 +201,11 @@ function notificationSettings(data) {
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><a class="field-help" href="https://omerta.chat/chaster-strike/feed" target="_blank" rel="noopener noreferrer">Community ↗</a><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function matchSetupMarkup(identity, compact = false){
-  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Connect match history</strong><span class="field-help">Steam is linked. Add your CS2 codes once.</span></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">Connect match history to begin.</span></div></form>`;
+  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Connect match history</strong><span class="field-help">Steam is linked. Paste a share link or code.</span></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="220" placeholder="Paste Steam link or CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">Connect match history to begin.</span></div></form>`;
+}
+function normalizeShareCodeInput(value) {
+  let decoded=String(value||'');try{decoded=decodeURIComponent(decoded);}catch(_){}
+  return decoded.match(/CSGO(?:-[A-Za-z0-9]{5}){5}/)?.[0] || String(value||'');
 }
 function historyMarkup(rows,ready,linked,setupMarkup=''){
   const pages=Math.max(1,Math.ceil(rows.length/matchesPerPage));
@@ -267,6 +271,10 @@ function render(data) {
   document.getElementById('refreshSession').onclick=()=>refresh();
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;
   document.getElementById('matchSetup')?.addEventListener('submit',saveMatches);
+  document.getElementById('matchSetup')?.elements.latestShareCode?.addEventListener('input',event=>{
+    const normalized=normalizeShareCodeInput(event.target.value);
+    if(normalized!==event.target.value)event.target.value=normalized;
+  });
   document.getElementById('settingsForm').addEventListener('submit',saveSettings);
   document.getElementById('settingsForm').addEventListener('input', event => {
     if (event.target.matches('input[type="range"]')) event.target.parentElement.querySelector('output').value = event.target.value;
@@ -321,5 +329,5 @@ async function refresh() {
 }
 sessionToken=hashToken('mainToken');
 history.replaceState(null, '', location.pathname);
-if(sessionToken){refresh();setInterval(()=>{if(!document.hidden&&!saving)refresh();},15000);setInterval(updateClock,1000);addEventListener('focus',()=>refresh());}
+if(sessionToken){refresh();setInterval(updateClock,1000);}
 else app.innerHTML='<div class="loading"><h2>Chaster-Strike</h2><p>Open this extension from your Chaster lock.</p></div>';

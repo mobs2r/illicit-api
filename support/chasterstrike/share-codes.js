@@ -6,7 +6,13 @@ const CS2_SHARE_CODE_PATTERN = /^CSGO(?:-[A-Za-z0-9]{5}){5}$/;
 const STEAM_GAME_AUTH_CODE_PATTERN = /^[A-Za-z0-9]{4}-[A-Za-z0-9]{5}-[A-Za-z0-9]{4}$/;
 
 function normalizeCs2ShareCode(value) {
-  const normalized = String(value || '').trim();
+  const raw = String(value || '').trim();
+  let decoded = raw;
+  try { decoded = decodeURIComponent(raw); } catch (_) { /* validation below returns the normal user-facing error */ }
+  // CS2 copies a steam://rungame URI to the clipboard. Pull the share code
+  // out of that URI so users do not have to delete the launch prefix.
+  const copied = decoded.match(/CSGO(?:-[A-Za-z0-9]{5}){5}/);
+  const normalized = copied ? copied[0] : decoded;
   if (!CS2_SHARE_CODE_PATTERN.test(normalized)) {
     const error = new Error('Enter a complete CS2 sharing code (CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx).');
     error.code = 'INVALID_CS2_SHARE_CODE';

@@ -11,6 +11,7 @@ const {
 
 const shareCode = 'CSGO-ZT42K-Jabcd-K1234-5pqrs-Oixyz';
 assert.equal(normalizeCs2ShareCode(` ${shareCode} `), shareCode);
+assert.equal(normalizeCs2ShareCode(`steam://rungame/730/76561202255233023/+csgo_download_match%20${shareCode}`), shareCode);
 assert.equal(maskCs2ShareCode(shareCode), 'CSGO-•••••-•••••-•••••-•••••-Oixyz');
 assert.throws(() => normalizeCs2ShareCode('CSGO-too-short'), /complete CS2 sharing code/);
 
