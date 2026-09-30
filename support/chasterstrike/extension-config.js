@@ -82,6 +82,7 @@ async function start() {
     document.getElementById('settingsControls').innerHTML=StrikeSettings.render(loadedConfiguration);
     document.getElementById('settingsControls').addEventListener('input', event => {
       if (event.target.matches('input[type="range"]')) event.target.parentElement.querySelector('output').value = event.target.value;
+      StrikeSettings.updatePreview(form);
     });
     loading.hidden = true;
     form.hidden = false;

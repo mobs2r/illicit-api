@@ -282,6 +282,7 @@ module.exports = {
   cleanExtensionToken,
   normalizeExtensionConfiguration,
   publicMainSession,
+  publicLock,
   webhookAuthorizationMatches,
   webhookEvent
 };

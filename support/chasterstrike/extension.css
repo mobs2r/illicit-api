@@ -17,7 +17,7 @@
 * { box-sizing: border-box; }
 input, select { color-scheme: dark; }
 [hidden] { display: none !important; }
-html, body { min-height: 100%; background: var(--page); }
+html, body { min-height: 100%; background: transparent; }
 
 body {
   margin: 0;
@@ -364,7 +364,6 @@ legend {padding:0;margin-bottom:12px;font-size:17px}
 .unavailable {opacity:.65}
 .settings-open #app {min-height:calc(100vh - 32px);align-content:start}
 .settings-open #app>:not(.hero-row):not(#connectionSection):not(#setupResult):not(#refreshState) {display:none}
-.settings-open .site-footer {display:none}
 .community-open #app > :not(#communitySection),.community-open .site-footer {display:none!important}
 .community-open #communitySection {display:block;margin:0;min-height:360px}
 .community-open #app {overflow:auto}
@@ -379,6 +378,16 @@ legend {padding:0;margin-bottom:12px;font-size:17px}
 .breakdown {display:grid;gap:0;max-height:300px;overflow:auto}
 .breakdown>div {display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px;line-height:1.5}
 .breakdown strong {white-space:nowrap;font-weight:400}
+.roster-pills {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.roster-pills a {text-decoration:none;white-space:nowrap}
+.roster-timer {font-variant-numeric:tabular-nums}
+.match-roster {overflow-x:auto}
+.match-roster td>a {text-decoration:none;color:var(--ink)}
+.match-roster td>a:hover,.site-footer a:hover {text-decoration:underline}
+.site-footer .footer-credit {font-size:11px;margin:0}
+.footer-credit a {color:var(--ink);text-decoration:none}
+.lock-heading {min-width:0}
+.lock-heading h2 {overflow-wrap:anywhere}
 .event-note {font-size:13px;color:#f3a0ae}
 .feed-empty {display:grid;place-items:center;gap:12px;padding:42px 12px;border:1px dashed var(--line);border-radius:12px;text-align:center}
 .feed-empty>span {font-size:36px;color:var(--red)}

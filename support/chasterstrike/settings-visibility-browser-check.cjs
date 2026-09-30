@@ -16,7 +16,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       holderLinks:{chaster:'https://chaster.app/user/Holder',steam:'https://steamcommunity.com/profiles/76561198000000002'},holderSteamProfile:{profileUrl:'https://steamcommunity.com/profiles/76561198000000002',username:'Steam Holder',avatarUrl:'https://strike.test/bot-avatar.png'},
       lock:{title:'Test',wearer:{username:'Wearer',avatarUrl:'https://strike.test/bot-avatar.png'},keyholder:{username:'Holder',avatarUrl:'https://strike.test/bot-avatar.png'},status:'locked',timer:{state:'active',remainingSeconds:7200},elapsed:{state:'running',seconds:86400}},netTimeSeconds:600,
       session:{config:normalizeExtensionConfiguration({})},
-      analyses:[{id:'wingman',mapName:'de_inferno',actionStatus:'applied',stats:{rank:{mode:'wingman',value:0}}},
+      analyses:[{id:'wingman',mapName:'de_inferno',actionStatus:'applied',stats:{rank:{mode:'wingman',value:0},breakdown:[{label:'MATCH · 7 assists',seconds:-315},{label:'MATCH · Win reward',seconds:-1800},{label:'RANK · Premier · 1.20× penalties',seconds:60}],rounds:[{n:1,events:[]}] }},
         {id:'competitive',mapName:'de_mirage',actionStatus:'applied',stats:{rank:{mode:'competitive',value:12}}},
         {id:'unknown',mapName:'de_dust2',actionStatus:'applied',stats:{}}],
       readiness:{matchHistoryConnected:true,resolverOnline:true,automationEnabled:true},
@@ -32,8 +32,10 @@ const {normalizeExtensionConfiguration}=require('./extension');
           :Array.from({length:5},(_,i)=>({rank:(body.page||0)*5+i+1,name:'Public <Player>',wins:5,matches:10,kills:120,deaths:100}))}});
       }
       if(part==='leaderboard')return route.fulfill({json:{leaderboard:[{rank:1,name:'Wearer',wins:3,matches:4,kills:50,deaths:20}]}});
+      if(part==='configuration')return route.fulfill({json:{config:fixture.session.config}});
+      if(part==='match-leaderboard')return route.fulfill({json:{players:[{rank:1,name:'Player <One>',kills:12,deaths:3,assists:2,you:true,steamUrl:'https://steamcommunity.com/profiles/76561198000000001',chasterShared:true,chasterUrl:'https://chaster.app/user/Wearer',timer:{state:'frozen',remainingSeconds:3600}},{rank:2,name:'Unlinked',kills:1,deaths:2,assists:0,steamUrl:'https://steamcommunity.com/profiles/76561198000000002',chasterShared:false}]}});
       if(url.pathname.startsWith('/api/'))return route.fulfill({json:fixture});
-      const file={'main.js':'extension-main.js','settings.js':'settings-ui.js',
+      const file={'main.js':'extension-main.js','settings.js':'settings-ui.js','config.js':'extension-config.js','config':'extension-config.html',
         'premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js',
         'extension.css':'extension.css'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),
@@ -42,9 +44,22 @@ const {normalizeExtensionConfiguration}=require('./extension');
     for(const [role,selfLock,editable] of [['wearer',false,false],['keyholder',false,true],['wearer',true,true]]){
       Object.assign(fixture,{role,selfLock});
       await page.goto(`https://strike.test/?role=${role}&selfLock=${selfLock}#`+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));
+      assert.equal(await page.locator('.lock-heading h2').textContent(),`Welcome, ${role==='keyholder'?'Holder':'Wearer'}!`);
       await page.locator('#openSettings').click();
       assert.deepEqual(await page.locator('.listing-rank').allTextContents(),['',''],'Rank listings are icon-only');
-      assert.deepEqual(await page.locator('.match-rank').allTextContents(),['',''],'Expanded ranks are icon-only');
+      assert.equal(await page.locator('.match-rank').count(),0,'No duplicate expanded rank');
+      assert.equal(await page.locator('.scoring-preview').isVisible(),true,'Wearer can read the contract');
+      assert.equal(await page.locator('.site-footer').isVisible(),true,'Footer remains visible in settings');
+      assert.equal(await page.locator('.footer-credit a').getAttribute('href'),'https://chaster.app/user/mobs2r');
+      assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+      if(editable){
+        await page.locator('[name="topFraggerEnabled"]').uncheck();
+        assert.doesNotMatch(await page.locator('.scoring-preview').textContent(),/Top Fragger/);
+        await page.locator('[name="bottomFraggerEnabled"]').check();
+        assert.match(await page.locator('.scoring-preview').textContent(),/Bottom Fragger\+20m/);
+        await page.locator('[name="dailyTask_kills"]').check();
+        assert.match(await page.locator('.scoring-preview').textContent(),/Kills ×1 · Missed\+5m/);
+      }
       assert.equal(await page.locator('#match-wingman .listing-rank img').getAttribute('alt'),'Wingman · Unranked');
       assert.equal(await page.locator('#match-unknown .listing-rank,#match-unknown .match-rank').count(),0,'Missing ranks are not invented');
       assert.equal(await page.locator('#settingsForm').count(),editable?1:0,`${role}, selfLock=${selfLock}`);
@@ -66,6 +81,16 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.match(await page.locator('#profileRemaining').textContent(),/0[12]:[0-5][0-9]:[0-5][0-9]/);
       assert.equal(await page.locator('#matchSetup').count(),role==='wearer'?1:0,'Wearer retains Steam history controls');
       await page.locator('#closeSettings').click();
+      await page.locator('#match-wingman > summary').click();
+      await page.locator('#match-wingman .match-roster table').waitFor();
+      assert.match(await page.locator('#match-wingman .match-roster').textContent(),/Player <One> \(You\)/);
+      assert.equal(await page.locator('#match-wingman .roster-pills a').count(),2);
+      assert.match(await page.locator('#match-wingman .roster-pills').first().textContent(),/Connected❄ 01:00:00/);
+      assert.match(await page.locator('#match-wingman .match-roster').textContent(),/Null/);
+      assert.match(await page.locator('#match-wingman .breakdown').textContent(),/7 Assists.*Win Reward.*1.20× Penalties/);
+      await page.locator('#match-wingman [data-round]').click();
+      assert.equal((await page.locator('#match-wingman .feed-filter').textContent()).trim(),'Relief');
+      await page.locator('#match-wingman > summary').click();
       await page.locator('#refreshSession').click();
       await page.locator('#openSettings').click();
       assert.equal(await page.locator('#settingsForm').count(),editable?1:0,'Refresh preserves role visibility');
@@ -124,6 +149,16 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await page.locator('.feed .match').first().evaluate(el=>getComputedStyle(el).animationName),'none');
     assert.equal(await page.locator('#openSettings').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+    await page.goto('https://strike.test/config#'+encodeURIComponent(JSON.stringify({partnerConfigurationToken:'fixture-token'})));
+    await page.locator('#configForm').waitFor();
+    assert.match(await page.locator('.scoring-preview').textContent(),/Top Fragger/);
+    await page.locator('[name="topFraggerEnabled"]').uncheck();
+    await page.locator('[name="bottomFraggerEnabled"]').check();
+    assert.doesNotMatch(await page.locator('.scoring-preview').textContent(),/Top Fragger/);
+    assert.match(await page.locator('.scoring-preview').textContent(),/Bottom Fragger\+20m/);
+    await page.locator('[name="bombEnabled"]').uncheck();
+    assert.doesNotMatch(await page.locator('.scoring-preview').textContent(),/Bomb Plant|Bomb Defuse/);
+    assert.equal(await page.locator('.footer-credit a').getAttribute('href'),'https://chaster.app/user/mobs2r');
     assert.deepEqual(errors,[]);
     console.log('Browser checks passed: role visibility, icon-only ranks, Rush removed, in-app leaderboard pagination, escaped names, centered footer and mobile layout.');
   } finally {await browser.close();}

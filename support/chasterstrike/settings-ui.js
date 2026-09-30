@@ -14,6 +14,36 @@ window.StrikeSettings = (() => {
   ];
   const dailyTaskPenalty = {win:1800,positive_kd:900,top_frag:1200,kills:300,assists:180,headshots:120,mvps:300,clutchesWon:600};
   const modeNotes={};
+  const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function preview(config = {}) {
+    const modern=!config.scoring||config.scoring==='rank_v2';
+    const preset=modern?'balanced':config.preset||'balanced';
+    const bases={merciful:{kill:120,death:120,assist:.35,headshot:15,win:-900,loss:300,mvp:-120,kd:-1200,first:30,multi:30,clutch:120,cap:5400},balanced:{kill:150,death:180,assist:.3,headshot:15,win:-600,loss:600,mvp:-120,kd:-1200,first:60,multi:45,clutch:150,cap:10800},strict:{kill:150,death:300,assist:.25,headshot:10,win:-300,loss:1200,mvp:-60,kd:-600,first:90,multi:30,clutch:120,cap:21600}};
+    const base=bases[preset]||bases.balanced;
+    const kill=modern?150:config.killCredit??base.kill;
+    const rows=[['Win Reward',modern?-1800:base.win],['Defeat',modern?3600:base.loss]];
+    if(modern)rows.push(['Draw',600]);
+    rows.push(['Kill',-kill],['Death',modern?180:config.deathTax??base.death],['Assist',-kill*(modern?0.3:config.assistFraction??base.assist)],['Headshot',-base.headshot],['MVP',base.mvp],['K/D ≥ 1.5',base.kd],['First Death',base.first],['Multi-Kill',-base.multi],['Clutch Won',-base.clutch]);
+    if(modern){
+      for(const [key,label,seconds,defaultOn] of [['topFraggerEnabled','Top Fragger',-1200,true],['bottomFraggerEnabled','Bottom Fragger',1200,false],['negativeKdPenaltyEnabled','Negative K/D',900,true],['lossStreakPenaltyEnabled','3-Loss Streak',1800,true],['humiliationPenaltyEnabled','Humiliation Death',300,true],['teamKillPenaltyEnabled','Team Kill',600,true]])if(config[key]??defaultOn)rows.push([label,seconds]);
+    } else rows.push(['K/D < 0.75',preset==='merciful'?300:900]);
+    const kick=config.kickPenaltyEnabled===true?600:config.kickPenaltyEnabled===false?0:config.kickPenaltySeconds||0;
+    const coop=config.coopEnabled===true?300:config.coopEnabled===false?0:config.coopBonusSeconds||0;
+    if(kick)rows.push(['Kick Penalty',kick]);
+    if(coop)rows.push(['Keyholder Co-Op',-coop]);
+    if(modern&&config.bombEnabled!==false)rows.push(['Bomb Plant',-60],['Bomb Defuse',-90]);
+    if(modern&&config.hostageEnabled!==false)rows.push(['Hostage Rescue',-90]);
+    if(modern&&config.flashesEnabled!==false)rows.push(['Enemy Flash ≥ 1s',-10],['Team Flash',20]);
+    const tasks=!modern?[]:Array.isArray(config.dailyTasks)?config.dailyTasks:config.dailyTask?.kind!=='none'&&config.dailyTask?.kind?[config.dailyTask]:[];
+    for(const task of tasks){const definition=dailyTaskDefinitions.find(row=>row[0]===task.kind);if(definition)rows.push([`${definition[1]} ×${task.target} · Missed`,dailyTaskPenalty[task.kind]*task.target]);}
+    const amount=seconds=>`${seconds<0?'−':'+'}${Number((Math.abs(seconds)/(Math.abs(seconds)>=60?60:1)).toFixed(2))}${Math.abs(seconds)>=60?'m':'s'}`;
+    const caps=config.dailyReliefCapSeconds==null?(modern?'Unlimited Relief':'Match Relief Limit −30m'):`Daily Relief Limit ${amount(-config.dailyReliefCapSeconds)}`;
+    return `<section class="scoring-preview" aria-label="Contract preview"><div><strong>Contract Preview</strong><small>${config.manualApproval?'Manual Review':'Automatic'}</small></div><p>${escape((config.enabledModes||Object.keys(modes)).map(mode=>modes[mode]||mode).join(' · ')||'No Modes Selected')}</p><div class="scoring-preview-grid">${rows.map(([label,seconds])=>`<span>${escape(label)}<b class="${seconds<0?'relief':'time-added'}">${amount(seconds)}</b></span>`).join('')}${config.clutchFreeze?'<span>Severe Loss <b>Freeze</b></span>':''}</div><p>${caps} · Match Penalty Limit ${amount(base.cap)}${modern||config.scoring==='rank_v1'?' · Penalties Scale With Rank':''}</p></section>`;
+  }
+  function updatePreview(form) {
+    const current=form.querySelector('.scoring-preview');
+    if(current)current.outerHTML=preview(read(form));
+  }
   function render(config = {}) {
     const selected = config.enabledModes || Object.keys(modes);
     const values = {...config,
@@ -24,8 +54,7 @@ window.StrikeSettings = (() => {
     const configuredTasks = Array.isArray(config.dailyTasks) ? config.dailyTasks : config.dailyTask?.kind && config.dailyTask.kind !== 'none' ? [config.dailyTask] : [];
     const taskMap = new Map(configuredTasks.map(task => [task.kind, Math.max(1, Math.min(10, Number(task.target) || 1))]));
     const toggle = (key,label,help) => `<label class="toggle"><input name="${key}" type="checkbox" ${values[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
-    const taskPreview = taskMap.size ? [...taskMap].map(([kind,target]) => `${dailyTaskDefinitions.find(row => row[0] === kind)?.[1] || kind} ×${target}`).join(' · ') : 'No daily tasks';
-    return `<section class="scoring-preview" aria-label="Contract preview"><div><strong>Contract preview</strong><small>One rank-scaled policy</small></div><div class="scoring-preview-grid"><span>Win <b class="relief">−30m</b></span><span>Draw <b class="time-added">+10m</b></span><span>Defeat <b class="time-added">+1h</b></span><span>Top frag <b class="relief">−20m</b></span></div><p>${taskPreview}. Higher ranks increase performance penalties.</p></section><fieldset class="mode-settings"><legend>Modes</legend><div class="settings-toggles">${Object.entries(modes).map(([key,label])=>`<label class="toggle"><input type="checkbox" name="enabledModes" value="${key}" ${selected.includes(key)?'checked':''}><span><strong>${label}</strong>${modeNotes[key]?`<small>${modeNotes[key]}</small>`:''}</span></label>`).join('')}</div><p class="field-help">Only selected, identified modes count. Some modes do not provide downloadable demos; selection does not enable recording.</p></fieldset>
+    return `${preview(config)}<fieldset class="mode-settings"><legend>Modes</legend><div class="settings-toggles">${Object.entries(modes).map(([key,label])=>`<label class="toggle"><input type="checkbox" name="enabledModes" value="${key}" ${selected.includes(key)?'checked':''}><span><strong>${label}</strong>${modeNotes[key]?`<small>${modeNotes[key]}</small>`:''}</span></label>`).join('')}</div><p class="field-help">Only selected modes count.</p></fieldset>
       <fieldset><legend>Rules</legend><div class="settings-toggles">
       ${toggle('kickPenaltyEnabled','Kick Penalty','+10m for a verified kick.')}
       ${toggle('coopEnabled','Keyholder Co-Op','−5m for verified same-team play with your keyholder.')}
@@ -49,5 +78,5 @@ window.StrikeSettings = (() => {
     const dailyTasks = dailyTaskDefinitions.filter(([kind]) => fields.has(`dailyTask_${kind}`)).map(([kind]) => ({kind,target:Math.max(1,Math.min(10,Number(fields.get(`dailyTaskTarget_${kind}`))||1))}));
     return {scoring:'rank_v2',enabledModes:fields.getAll('enabledModes'),...Object.fromEntries(flags.map(key=>[key,fields.has(key)])),dailyTasks,dailyTask:dailyTasks[0] || {kind:'none',target:0}};
   }
-  return {render,read};
+  return {render,read,preview,updatePreview};
 })();
