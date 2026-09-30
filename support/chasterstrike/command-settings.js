@@ -26,6 +26,7 @@ async function changeSetting(deps,source,steamId,setting){
     if(key==='task')return {...previous,dailyTasks:value==='off'?[]:[{kind:value,target}],dailyTask:value==='off'?{kind:'none',target:0}:{kind:value,target}};
     return {...previous,[RULES[key]]:value};
   },steamId);
+  if (key === 'task') return `Daily tasks: ${value === 'off' ? 'off' : `${value} ×${target}`}. Saved for future analyses. Existing results are unchanged.`;
   return `${key==='freeze'?'Automatic freeze':mode||key}: ${value?'on':'off'}. Saved for future analyses. Existing results are unchanged.`;
 }
 module.exports={RULES,USAGE,parseSetting,changeSetting};
