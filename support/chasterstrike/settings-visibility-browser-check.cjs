@@ -13,13 +13,13 @@ const {normalizeExtensionConfiguration}=require('./extension');
     page.on('pageerror',error=>errors.push(error.message));
     const fixture={auth:{signedIn:true},role:'wearer',selfLock:false,
       identity:{steamId:'76561198000000001',wearerLinked:true,holderLinked:true},
-      lock:{title:'Test',keyholder:{username:'Holder'},status:'locked'},
+      lock:{title:'Test',wearer:{username:'Wearer',avatarUrl:'https://strike.test/bot-avatar.png'},keyholder:{username:'Holder',avatarUrl:'https://strike.test/bot-avatar.png'},status:'locked',timer:{state:'active',remainingSeconds:7200},elapsed:{state:'running',seconds:86400}},netTimeSeconds:600,
       session:{config:normalizeExtensionConfiguration({})},
       analyses:[{id:'wingman',mapName:'de_inferno',actionStatus:'applied',stats:{rank:{mode:'wingman',value:0}}},
         {id:'competitive',mapName:'de_mirage',actionStatus:'applied',stats:{rank:{mode:'competitive',value:12}}},
         {id:'unknown',mapName:'de_dust2',actionStatus:'applied',stats:{}}],
       readiness:{matchHistoryConnected:true,resolverOnline:true,automationEnabled:true},
-      notifications:{enabled:true,discreet:false,performance:true,available:true,bot:{online:true,autoAccept:true,level:12,friendCount:27,friendCapacity:310,avatarUrl:'https://strike.test/bot-avatar.png'}}};
+      notifications:{enabled:true,discreet:false,performance:true,available:true,bot:{online:true,autoAccept:true,level:13,friendCount:27,friendCapacity:315,avatarUrl:'https://strike.test/bot-avatar.png'}}};
     await page.route('https://strike.test/**',route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();
       if(part==='bot-avatar.png')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#786da6"/></svg>'});
@@ -49,13 +49,16 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.equal(await page.locator('#settingsForm').count(),editable?1:0,`${role}, selfLock=${selfLock}`);
       assert.equal(await page.locator('#settingsForm [value="rush"]').count(),0);
       assert.equal(await page.locator('#notificationsForm').isVisible(),true,'Personal preferences remain available');
-      assert.equal(await page.locator('.steam-level').textContent(),'12');
-      assert.match(await page.locator('.bot-capacity').textContent(),/27 \/ 310/);
-      assert.equal(await page.locator('.bot-avatar').evaluate(img=>img.complete&&img.naturalWidth>0),true);
-      await page.locator('#notificationsForm [name="enabled"]').uncheck();
-      await page.locator('#checkBot').click();
-      await page.waitForFunction(()=>document.querySelector('.bot-capacity').textContent.includes('28 / 310'));
-      assert.equal(await page.locator('#notificationsForm [name="enabled"]').isChecked(),false,'Checking bot preserves unsaved preferences');
+      assert.equal(await page.locator('.steam-level').textContent(),'13');
+      assert.match(await page.locator('.bot-capacity').textContent(),/27 \/ 315/);
+      assert.equal(await page.locator('.bot-setting .profile-avatar img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+      assert.equal(await page.locator('#checkBot').count(),0);
+      assert.doesNotMatch(await page.locator('.bot-setting').textContent(),/Steam level|Check|Add ↗/);
+      assert.equal(await page.locator('.bot-setting .profile-link').getAttribute('href'),'https://steamcommunity.com/id/xlsl/');
+      assert.equal(await page.locator('.player-setting .profile-link strong').textContent(),role==='keyholder'?'Holder':'Wearer');
+      assert.equal(await page.locator('#profileRelief').textContent(),'+10m');
+      assert.equal(await page.locator('#profileRelief').getAttribute('class'),'time-added');
+      assert.match(await page.locator('#profileRemaining').textContent(),/0[12]:[0-5][0-9]:[0-5][0-9]/);
       assert.equal(await page.locator('#matchSetup').count(),role==='wearer'?1:0,'Wearer retains Steam history controls');
       await page.locator('#closeSettings').click();
       await page.locator('#refreshSession').click();
@@ -89,9 +92,22 @@ const {normalizeExtensionConfiguration}=require('./extension');
         return {above:bot.bottom<=cards.top,equal:Math.max(...toggles)-Math.min(...toggles)<1,overflow:form.scrollWidth>form.clientWidth};
       });
       assert.deepEqual(layout,{above:true,equal:true,overflow:false});
+      const pair=await page.locator('.settings-profiles').evaluate(el=>{const [bot,player]=[...el.children].map(n=>n.getBoundingClientRect());return {equal:Math.abs(bot.width-player.width)<1,sideBySide:Math.abs(bot.top-player.top)<1};});
+      assert.deepEqual(pair,{equal:true,sideBySide:width>700});
       await page.screenshot({path:path.join(os.tmpdir(),`strike-bot-settings-${width}.png`),animations:'disabled'});
       await page.locator('#closeSettings').click();
     }
+    fixture.lock.timer={state:'hidden',remainingSeconds:null};
+    await page.goto('https://strike.test/?test=hidden#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));await page.locator('#openSettings').click();
+    assert.equal(await page.locator('#profileRemaining .timer-eye-off').count(),1);
+    assert.equal(await page.locator('#profileRemaining').textContent(),'Hidden');
+    fixture.lock.timer={state:'frozen',remainingSeconds:3600};
+    await page.goto('https://strike.test/?test=frozen#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));await page.locator('#openSettings').click();
+    assert.equal(await page.locator('#profileRemaining .timer-frozen-visual').count(),1);
+    fixture.auth.signedIn=false;
+    await page.goto('https://strike.test/?test=signedout#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));await page.locator('#openSettings').click();
+    assert.equal(await page.locator('.player-setting').count(),0,'No connected profile when signed out');
+    await page.locator('#closeSettings').click();
     await page.emulateMedia({reducedMotion:'no-preference'});
     assert.equal(await page.locator('.feed .match').first().evaluate(el=>getComputedStyle(el).animationName),'strike-enter');
     await page.emulateMedia({reducedMotion:'reduce'});

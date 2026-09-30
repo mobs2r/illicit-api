@@ -127,6 +127,15 @@ function publicLock(lockValue) {
   const elapsedRunning=lock.status==='locked';
   const elapsedEnd=elapsedRunning?Date.now():Date.parse(date(lock.unlockedAt)||(lock.status==='deserted'?date(lock.archivedAt):null));
   const elapsedSeconds=startDate&&Number.isFinite(elapsedEnd)&&elapsedEnd>=Date.parse(startDate)?Math.floor((elapsedEnd-Date.parse(startDate))/1000):null;
+  const profile = person => {
+    if (!person.username) return null;
+    let avatarUrl = null;
+    try {
+      const url = new URL(person.avatarUrl);
+      if (url.protocol === 'https:' && !url.username && !url.password && url.href.length <= 2048) avatarUrl = url.href;
+    } catch (_) {}
+    return {username:String(person.username).slice(0,80), avatarUrl};
+  };
   return {
     id: cleanIdentifier(lock._id) || null,
     title: String(lock.title || 'Chaster lock').slice(0, 160),
@@ -140,8 +149,8 @@ function publicLock(lockValue) {
       remainingSeconds
     },
     elapsed: {state:elapsedSeconds===null?'unavailable':elapsedRunning?'running':'stopped',seconds:elapsedSeconds},
-    wearer: user.username ? { username: String(user.username).slice(0, 80) } : null,
-    keyholder: keyholder.username ? { username: String(keyholder.username).slice(0, 80) } : null
+    wearer: profile(user),
+    keyholder: profile(keyholder)
   };
 }
 

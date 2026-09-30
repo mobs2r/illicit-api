@@ -22,6 +22,7 @@ officialMaps.add('rush_001');mapNames.rush_001='Rush';
 app.addEventListener('error',event=>{
   if(event.target.matches?.('.map-icon img')){event.target.hidden=true;event.target.parentElement.classList.add('map-icon-missing');}
   if(event.target.matches?.('.official-rank,.feed-icon'))event.target.hidden=true;
+  if(event.target.matches?.('.profile-avatar img'))event.target.hidden=true;
 },true);
 const weaponIcons=new Set('ak47 aug awp bayonet bizon cz75a deagle decoy elite famas fiveseven flashbang g3sg1 galil galilar glock hegrenade hkp2000 inferno knife knife_butterfly knife_canis knife_cord knife_default_ct knife_default_t knife_falchion knife_flip knife_gut knife_karambit knife_m9_bayonet knife_push knife_survival_bowie knife_tactical knife_ursus m249 m4a1 m4a1_silencer m4a1_silencer_off mac10 mag7 molotov mp5sd mp7 mp9 negev nova p250 p90 revolver sawedoff scar20 sg556 smokegrenade ssg08 taser tec9 ump45 usp usp_silencer usp_silencer_off xm1014'.split(' '));
 function eventIcon(name,label){
@@ -125,6 +126,10 @@ function updateClock() {
   if(net){net.textContent=Number.isFinite(netTime)&&!(netTime===0&&unconfirmed)?duration(netTime):'—';net.className=netTime>0?'time-added':netTime<0?'relief':'';}
   const netNote=document.getElementById('netTimeNote');
   if(netNote)netNote.textContent=unconfirmed?`${unconfirmed} unconfirmed`:'';
+  const playerTime=document.getElementById('profileRemaining'),playerTotal=document.getElementById('profileTotal'),playerRelief=document.getElementById('profileRelief');
+  if(playerTime){playerTime.innerHTML=value.innerHTML;playerTime.setAttribute('aria-label',label);}
+  if(playerTotal&&total)playerTotal.textContent=total.textContent;
+  if(playerRelief&&net){playerRelief.textContent=net.textContent;playerRelief.className=net.className;}
 }
 function holderProfiles(data) {
   const links=data.holderLinks||{},name=data.lock?.keyholder?.username;
@@ -214,14 +219,25 @@ function disputeQueue(data) {
   const rows=(data.disputes||[]).filter(row=>row.status==='pending');
   return `<section class="dispute-queue"><div class="section-heading"><h2>Disputes</h2><span class="badge ${rows.length?'attention':'ready'}">${rows.length?`${rows.length} pending`:'Clear'}</span></div>${rows.length?rows.map(row=>`<article class="dispute-card"><strong>${esc(row.analysis?.mapName||'CS2')} · ${esc(row.scope==='match'?'Whole match':`${row.scope} ${row.roundNumber||''}`)}</strong><p>${esc(row.message)}</p><small>${Number(row.analysis?.kills)||0} K / ${Number(row.analysis?.deaths)||0} D / ${Number(row.analysis?.assists)||0} A</small><div class="actions"><button class="button" data-dispute-decision="allow" data-dispute-id="${esc(row.id)}">Allow</button><button class="button secondary" data-dispute-decision="reject" data-dispute-id="${esc(row.id)}">Reject</button></div></article>`).join(''):'<p class="field-help">Wearer disputes will appear here when your review is needed.</p>'}</section>`;
 }
+function profileAvatar(url,name) {
+  return `<span class="profile-avatar"><span aria-hidden="true">${esc((name||'?').slice(0,1).toUpperCase())}</span>${url?`<img src="${esc(url)}" alt="" width="44" height="44" referrerpolicy="no-referrer">`:''}</span>`;
+}
+function connectedProfileMarkup(data) {
+  if(!data.auth?.signedIn||!data.identity?.steamId||!['wearer','keyholder'].includes(data.role))return '';
+  const holder=data.role==='keyholder',profile=holder?data.lock?.keyholder:data.lock?.wearer;
+  if(!profile?.username)return '';
+  const link=`https://chaster.app/user/${encodeURIComponent(profile.username)}`;
+  const wearer=data.lock?.wearer?.username;
+  const relation=holder?`<span>Wearer</span> ${wearer?`<a href="https://chaster.app/user/${encodeURIComponent(wearer)}" target="_blank" rel="noopener noreferrer">${esc(wearer)}</a>`:'—'}`:data.selfLock?'<span class="session-role">Self-Lock</span>':`<span>Keyholder</span> ${holderProfiles(data)}`;
+  return `<section class="player-setting profile-setting" aria-label="Your Chaster-Strike profile"><div class="profile-heading"><a class="profile-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${profileAvatar(profile.avatarUrl,profile.username)}<strong>${esc(profile.username)}</strong></a><span class="session-role">${holder?'Keyholder':'Wearer'}</span></div><div class="profile-stats"><div><small>Remaining</small><strong id="profileRemaining">—</strong></div><div><small>Total</small><strong id="profileTotal">—</strong></div><div><small>Relief</small><strong id="profileRelief">—</strong></div></div><div class="profile-relation">${relation}</div></section>`;
+}
 function botProfileMarkup(bot = {}) {
   const online=bot.online===true,label=online?'Online':bot.online===false?'Offline':'Unknown';
   const level=Number.isInteger(bot.level)?bot.level:null, count=Number.isInteger(bot.friendCount)?bot.friendCount:null;
   const capacity=Number.isInteger(bot.friendCapacity)?bot.friendCapacity:null;
   const known=count!==null&&capacity!==null;
-  return `<div class="bot-identity">${bot.avatarUrl?`<img class="bot-avatar" src="${esc(bot.avatarUrl)}" alt="Chaster-Strike bot" width="64" height="64">`:'<span class="bot-avatar bot-avatar-placeholder" aria-label="Avatar unavailable">CS</span>'}<div><strong>Chaster-Strike</strong><span id="botOnline" class="badge ${online?'ready':'attention'}" role="status"><span class="status-dot"></span>${label}</span></div></div>
-    <div class="bot-level"><span class="steam-level" aria-label="Steam level ${level??'unavailable'}">${level??'—'}</span><span>Steam level</span></div>
-    <div class="bot-capacity"><div><span>Friends</span><strong>${count??'—'} <span>/ ${capacity??'—'}</span></strong></div>${known?`<progress value="${Math.min(count,capacity)}" max="${capacity}" aria-label="Friend capacity"></progress><small>${Math.max(0,capacity-count)} slots available</small>`:'<small>Capacity unavailable</small>'}</div>`;
+  return `<div class="profile-heading"><a class="profile-link" href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer" title="Add Chaster-Strike on Steam">${profileAvatar(bot.avatarUrl,'Chaster-Strike')}<strong>Chaster-Strike</strong></a><span class="steam-level" aria-label="Steam level ${level??'unavailable'}" title="Steam level">${level??'—'}</span></div>
+    <div class="bot-capacity"><div><span id="botOnline" class="bot-status ${online?'relief':''}" role="status"><span class="status-dot"></span>${label}</span><strong title="Friends / capacity">${count??'—'} <span>/ ${capacity??'—'}</span><span class="sr-only"> friends</span></strong></div>${known?`<progress value="${Math.min(count,capacity)}" max="${capacity}" aria-label="Friend capacity"></progress>`:''}</div>`;
 }
 function notificationSettings(data) {
   if(!data.notifications)return '';
@@ -231,7 +247,7 @@ function notificationSettings(data) {
   const status=n.delivery?.reason==='add_friend'?'Add the bot to receive cards.':states[n.delivery?.status]||'';
   const bot=n.bot||{};
   return `<form id="notificationsForm" class="contract-form">
-    <section class="bot-setting" aria-label="Steam bot"><div id="botProfile" class="bot-profile">${botProfileMarkup(bot)}</div><div class="bot-links"><small>Friend requests accepted automatically.</small><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add ↗</a><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button></div></section>
+    <div class="settings-profiles"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}</section>${connectedProfileMarkup(data)}</div>
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide name & rank from your card.')}
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
@@ -336,11 +352,6 @@ function render(data) {
   for(const button of app.querySelectorAll('[data-dispute-decision]'))button.addEventListener('click',async event=>{const b=event.currentTarget;b.disabled=true;try{await api('dispute-decision',{disputeId:b.dataset.disputeId,decision:b.dataset.disputeDecision});await refresh();}catch(error){b.disabled=false;alert(error.message);}});
   const privacyToggle=document.querySelector('#notificationsForm [name="discreet"]');
   if(privacyToggle){privacyToggle.addEventListener('change',()=>{privacyToggle.dataset.changed='true';});if(data.notifications.discreet&&!data.notifications.identityOnly)privacyToggle.title='Your previous full-privacy setting stays active until you change this switch.';}
-  document.getElementById('checkBot')?.addEventListener('click',async event=>{
-    const button=event.currentTarget, status=document.getElementById('notificationStatus');button.disabled=true;status.textContent='Checking…';
-    try {const result=await api('notifications/check');status.textContent=({ready:'Friends. Ready to send.',add_friend:'Send the bot a friend request; it will accept automatically.',offline:'Bot reconnecting. Try again shortly.',unavailable:'Messaging unavailable.'})[result.status]||'Connect your linked Steam account.';document.getElementById('botProfile').innerHTML=botProfileMarkup(result.bot||{});}
-    catch(e){status.textContent=e.message;}finally{button.disabled=false;}
-  });
   for(const form of app.querySelectorAll('form')) form.addEventListener('input',()=>{form.dataset.dirty='true';setupDirty=true;});
 }
 async function loginSteam() {
