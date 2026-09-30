@@ -268,6 +268,9 @@ function render(data) {
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;
   document.getElementById('matchSetup')?.addEventListener('submit',saveMatches);
   document.getElementById('settingsForm').addEventListener('submit',saveSettings);
+  document.getElementById('settingsForm').addEventListener('input', event => {
+    if (event.target.matches('input[type="range"]')) event.target.parentElement.querySelector('output').value = event.target.value;
+  });
   document.getElementById('notificationsForm')?.addEventListener('submit',event=>{
     const fields=new FormData(event.currentTarget);
     const privacy=event.currentTarget.elements.discreet;

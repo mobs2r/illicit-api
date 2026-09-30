@@ -17,6 +17,7 @@ const MODERN_OUTCOMES = Object.freeze({
   drawPenaltySeconds: 600,
   lossPenaltySeconds: 3600,
   topFraggerRewardSeconds: -1200,
+  bottomFraggerPenaltySeconds: 1200,
   negativeKdPenaltySeconds: 900,
   lossStreakPenaltySeconds: 1800,
   lossStreakThreshold: 3,
@@ -24,6 +25,21 @@ const MODERN_OUTCOMES = Object.freeze({
   teamKillPenaltySeconds: 600,
   dailyTaskPenaltySeconds: 1800
 });
+
+const DAILY_TASK_PENALTIES = Object.freeze({win:1800,positive_kd:900,top_frag:1200,kills:300,assists:180,headshots:120,mvps:300,clutchesWon:600});
+const DAILY_TASK_KINDS = Object.freeze(Object.keys(DAILY_TASK_PENALTIES));
+
+function normalizeDailyTasks(value) {
+  const source = Array.isArray(value.dailyTasks) ? value.dailyTasks : value.dailyTask ? [value.dailyTask] : [];
+  const unique = new Map();
+  for (const item of source) {
+    const kind = String(item?.kind || '');
+    if (!DAILY_TASK_KINDS.includes(kind)) continue;
+    const target = Math.max(1, Math.min(10, Math.floor(Number(item?.target) || 1)));
+    unique.set(kind, { kind, target, penaltySeconds: DAILY_TASK_PENALTIES[kind] });
+  }
+  return [...unique.values()];
+}
 
 function isPunishmentPreset(value) {
   return Object.prototype.hasOwnProperty.call(PRESETS, value);
@@ -37,10 +53,10 @@ function normalizeContract(value = {}) {
   const scoring = value.scoring ?? 'legacy';
   if (!['legacy', 'rank_v1', 'rank_v2'].includes(scoring)) throw new Error('Invalid scoring policy');
   if(modern){
-    for(const key of ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze','topFraggerEnabled','negativeKdPenaltyEnabled','lossStreakPenaltyEnabled','humiliationPenaltyEnabled','teamKillPenaltyEnabled'])if(value[key]!==undefined&&typeof value[key]!=='boolean')throw new Error(`Invalid contract ${key}`);
+    for(const key of ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze','topFraggerEnabled','bottomFraggerEnabled','negativeKdPenaltyEnabled','lossStreakPenaltyEnabled','humiliationPenaltyEnabled','teamKillPenaltyEnabled'])if(value[key]!==undefined&&typeof value[key]!=='boolean')throw new Error(`Invalid contract ${key}`);
     const modes=value.enabledModes ?? DEFAULT_MODES;
     if(!Array.isArray(modes)||modes.some(m=>!MODES.includes(m)))throw new Error('Invalid match modes');
-    const taskKind=['none','win','positive_kd','top_frag'].includes(value.dailyTask?.kind)?value.dailyTask.kind:'none';
+    const dailyTasks=normalizeDailyTasks(value);
     return {preset,scoring,killCredit:150,deathTax:180,assistFraction:.3,
       dailyReliefCapSeconds:null,officialOnly:true,
       kickPenaltySeconds:value.kickPenaltyEnabled===true?600:0,
@@ -49,11 +65,13 @@ function normalizeContract(value = {}) {
       bombEnabled:value.bombEnabled!==false,hostageEnabled:value.hostageEnabled!==false,flashesEnabled:value.flashesEnabled!==false,
       clutchFreeze:value.clutchFreeze===true,enabledModes:[...new Set(modes)],
       topFraggerEnabled:value.topFraggerEnabled!==false,
+      bottomFraggerEnabled:value.bottomFraggerEnabled===true,
       negativeKdPenaltyEnabled:value.negativeKdPenaltyEnabled!==false,
       lossStreakPenaltyEnabled:value.lossStreakPenaltyEnabled!==false,
       humiliationPenaltyEnabled:value.humiliationPenaltyEnabled!==false,
       teamKillPenaltyEnabled:value.teamKillPenaltyEnabled!==false,
-      dailyTask:{kind:taskKind,penaltySeconds:taskKind==='none'?0:taskKind==='positive_kd'?900:taskKind==='top_frag'?1200:MODERN_OUTCOMES.dailyTaskPenaltySeconds}};
+      dailyTasks,
+      dailyTask:dailyTasks[0] || {kind:'none',target:0,penaltySeconds:0}};
   }
   const bounded = (key, fallback, min, max) => {
     const n = value[key] ?? fallback;
@@ -83,7 +101,8 @@ function contractIsTighter(next, previous) {
     if(a.bombEnabled!==b.bombEnabled||a.hostageEnabled!==b.hostageEnabled||a.flashesEnabled!==b.flashesEnabled)return false;
     for(const key of ['kickPenaltyEnabled','negativeKdPenaltyEnabled','lossStreakPenaltyEnabled','humiliationPenaltyEnabled','teamKillPenaltyEnabled'])if(b[key]===true&&a[key]!==true)return false;
     if(b.topFraggerEnabled===false&&a.topFraggerEnabled===true)return false;
-    if(b.dailyTask?.kind!=='none'&&(a.dailyTask?.kind==='none'||a.dailyTask?.penaltySeconds<b.dailyTask.penaltySeconds))return false;
+    if(b.bottomFraggerEnabled===true&&a.bottomFraggerEnabled!==true)return false;
+    for(const task of b.dailyTasks){const candidate=a.dailyTasks.find(item=>item.kind===task.kind);if(!candidate||candidate.target<task.target)return false;}
   }
   const order = ['merciful', 'balanced', 'strict'];
   return order.indexOf(a.preset) >= order.indexOf(b.preset)
@@ -121,10 +140,17 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   if (modern && stats.result === 'win') line('MATCH · Win reward', MODERN_OUTCOMES.winRewardSeconds);
   else if (!modern && stats.result === 'win') line('MATCH · Win reward', rules.win);
   if (modern && contract.topFraggerEnabled && stats.topFragger === true) line('MATCH · Top fragger reward', MODERN_OUTCOMES.topFraggerRewardSeconds);
+  if (modern && contract.bottomFraggerEnabled && stats.bottomFragger === true) line('MATCH · Bottom fragger penalty', MODERN_OUTCOMES.bottomFraggerPenaltySeconds, true);
   if (modern && contract.lossStreakPenaltyEnabled && Number(stats.lossStreak) >= MODERN_OUTCOMES.lossStreakThreshold) line(`MATCH · ${MODERN_OUTCOMES.lossStreakThreshold}-match loss streak`, MODERN_OUTCOMES.lossStreakPenaltySeconds, true);
   if (modern && contract.humiliationPenaltyEnabled && count(stats.humiliationDeaths)) line(`MATCH · ${count(stats.humiliationDeaths)} humiliation ${count(stats.humiliationDeaths) === 1 ? 'death' : 'deaths'}`, count(stats.humiliationDeaths) * MODERN_OUTCOMES.humiliationPenaltySeconds, true);
   if (modern && contract.teamKillPenaltyEnabled && count(stats.teamKills)) line(`MATCH · ${count(stats.teamKills)} team ${count(stats.teamKills) === 1 ? 'kill' : 'kills'}`, count(stats.teamKills) * MODERN_OUTCOMES.teamKillPenaltySeconds, true);
-  if (modern && contract.dailyTask?.kind !== 'none' && stats.dailyTask?.completed === false) line(`DAILY TASK · ${contract.dailyTask.kind.replace('_',' ')}`, contract.dailyTask.penaltySeconds, true);
+  if (modern && contract.dailyTasks.length) {
+    const states = Array.isArray(stats.dailyTasks) ? stats.dailyTasks : stats.dailyTask ? [stats.dailyTask] : [];
+    for (const task of contract.dailyTasks) {
+      const state = states.find(item => item?.kind === task.kind) || (stats.dailyTask && !stats.dailyTask.kind && task === contract.dailyTasks[0] ? stats.dailyTask : null);
+      if (state?.completed === false) line(`DAILY TASK · ${task.kind.replace('_',' ')}${task.target > 1 ? ` ×${task.target}` : ''}`, task.penaltySeconds * task.target, true);
+    }
+  }
   if (kd >= 1.5) line('MATCH · 1.50+ K/D reward', rules.greatKd);
   if (count(stats.mvps)) line(`MATCH · ${count(stats.mvps)} MVPs`, count(stats.mvps) * rules.mvp);
   if (stats.kick?.verified === true) line('MATCH · Confirmed kick', contract.kickPenaltySeconds);

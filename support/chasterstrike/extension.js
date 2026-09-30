@@ -239,6 +239,7 @@ function publicMatchStats(value) {
     result[key] = Math.max(0, Math.min(100000, Number(s[key]) || 0));
   }
   result.topFragger = s.topFragger === true;
+  result.bottomFragger = s.bottomFragger === true;
   result.result = ['win','loss','tie'].includes(s.result) ? s.result : 'unknown';
   result.gameMode = MODES.includes(s.gameMode) ? s.gameMode : 'unknown';
   result.rank = normalizeRank(s.rank, s.mapName);

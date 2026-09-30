@@ -19,7 +19,7 @@ function editableConfiguration(source, previous, input) {
   const who = participants(source);
   const next = normalizeExtensionConfiguration(input);
   if (who.role === 'wearer' && !who.selfLock) {
-    if (JSON.stringify(next.dailyTask) !== JSON.stringify(previous.dailyTask)) throw fail(403, 'Only your keyholder can change the daily task.');
+    if (JSON.stringify(next.dailyTasks) !== JSON.stringify(previous.dailyTasks)) throw fail(403, 'Only your keyholder can change daily tasks.');
     if (!contractIsTighter(next, previous) || previous.manualApproval && !next.manualApproval
       || !previous.leaderboardEnabled && next.leaderboardEnabled) throw fail(403, 'Only your keyholder can relax the current settings.');
   }

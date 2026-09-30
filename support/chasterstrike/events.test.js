@@ -20,6 +20,15 @@ test('single rank policy folds creator outcomes and opt-in punishments into one 
   const draw=buildPunishmentPlan({...base,result:'tie'},'balanced',contract);
   assert.ok(draw.breakdown.some(row=>row.label==='MATCH · Draw'&&row.seconds===600));
 });
+test('modern contracts support bounded daily task targets and bottom-fragger penalties',()=>{
+  const contract=normalizeContract({scoring:'rank_v2',bottomFraggerEnabled:true,dailyTasks:[{kind:'kills',target:3},{kind:'top_frag',target:2}]});
+  assert.deepEqual(contract.dailyTasks.map(task=>[task.kind,task.target]),[['kills',3],['top_frag',2]]);
+  const plan=buildPunishmentPlan({ ...base, result:'loss', bottomFragger:true, dailyTasks:[{kind:'kills',completed:false},{kind:'top_frag',completed:false}] },'balanced',contract);
+  assert.ok(plan.breakdown.some(row=>row.label==='MATCH · Bottom fragger penalty'&&row.seconds===1200));
+  assert.ok(plan.breakdown.some(row=>row.label==='DAILY TASK · kills ×3'&&row.seconds===900));
+  assert.ok(plan.breakdown.some(row=>row.label==='DAILY TASK · top frag ×2'&&row.seconds===2400));
+  assert.equal(normalizeContract({scoring:'rank_v2',dailyTasks:[{kind:'kills',target:999}]}).dailyTasks[0].target,10);
+});
 test('v2 accepts switches only, fixes amounts server-side and removes both relief caps',()=>{
   const c=normalizeExtensionConfiguration({scoring:'rank_v2',killCredit:999999,deathTax:0,kickPenaltySeconds:0,coopBonusSeconds:999999,dailyReliefCapSeconds:0,kickPenaltyEnabled:true,coopEnabled:true});
   assert.equal(c.killCredit,150);assert.equal(c.deathTax,180);assert.equal(c.kickPenaltySeconds,600);assert.equal(c.coopBonusSeconds,300);assert.equal(c.dailyReliefCapSeconds,null);

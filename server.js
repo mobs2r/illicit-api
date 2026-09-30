@@ -15770,6 +15770,16 @@ function chasterStrikeTaskComplete(stats, kind) {
   return false;
 }
 
+function chasterStrikeTaskProgress(rows, kind) {
+  if (kind === 'win') return rows.filter(row => row?.stats?.result === 'win').length;
+  if (kind === 'positive_kd') return rows.filter(row => Number(row?.stats?.kdRatio) >= 1).length;
+  if (kind === 'top_frag') return rows.filter(row => row?.stats?.topFragger === true).length;
+  if (kind === 'kills' || kind === 'assists' || kind === 'headshots' || kind === 'mvps' || kind === 'clutchesWon') {
+    return rows.reduce((sum, row) => sum + Math.max(0, Number(row?.stats?.[kind]) || 0), 0);
+  }
+  return 0;
+}
+
 // Add lock-local history context before calculating a new judgement. This
 // keeps streaks and daily task misses in the one rank-based policy without
 // changing the immutable result of an older analysis.
@@ -15783,8 +15793,8 @@ async function enrichChasterStrikeScoringContext(accountId, lockId, stats, contr
     lossStreak++;
   }
   stats.lossStreak = lossStreak;
-  const task = contract.dailyTask;
-  if (!task || task.kind === 'none') return stats;
+  const tasks = Array.isArray(contract.dailyTasks) ? contract.dailyTasks : contract.dailyTask?.kind && contract.dailyTask.kind !== 'none' ? [contract.dailyTask] : [];
+  if (!tasks.length) return stats;
   const now = new Date();
   const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const previousStart = new Date(todayStart.getTime() - 86400000);
@@ -15793,8 +15803,15 @@ async function enrichChasterStrikeScoringContext(accountId, lockId, stats, contr
     ORDER BY analyzed_at ASC`, [accountId, lockId, previousStart.toISOString(), todayStart.toISOString()]);
   if (!previous.rows.length) return stats;
   const previousDate = previousStart.toISOString().slice(0, 10);
-  const alreadyJudged = recent.rows.some(row => row.stats?.dailyTask?.date === previousDate);
-  if (!alreadyJudged) stats.dailyTask = { kind: task.kind, date: previousDate, completed: !previous.rows.every(row => !chasterStrikeTaskComplete(row.stats, task.kind)) };
+  const alreadyJudged = recent.rows.some(row => row.stats?.dailyTasks?.some(task => task?.date === previousDate) || row.stats?.dailyTask?.date === previousDate);
+  if (!alreadyJudged) {
+    stats.dailyTasks = tasks.map(task => {
+      const progress = chasterStrikeTaskProgress(previous.rows, task.kind);
+      return { kind: task.kind, target: task.target || 1, date: previousDate, progress, completed: progress >= (task.target || 1) };
+    });
+    // Keep the first state available to older rows and legacy judgements.
+    stats.dailyTask = stats.dailyTasks[0];
+  }
   return stats;
 }
 

@@ -80,6 +80,9 @@ async function start() {
     if (!response.ok) throw new Error(data.error || 'Configuration could not be loaded.');
     loadedConfiguration = data.config || {};
     document.getElementById('settingsControls').innerHTML=StrikeSettings.render(loadedConfiguration);
+    document.getElementById('settingsControls').addEventListener('input', event => {
+      if (event.target.matches('input[type="range"]')) event.target.parentElement.querySelector('output').value = event.target.value;
+    });
     loading.hidden = true;
     form.hidden = false;
     tellParent('capabilities', { features: { save: true } });

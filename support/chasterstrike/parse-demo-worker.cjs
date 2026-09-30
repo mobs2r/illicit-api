@@ -205,6 +205,7 @@ function main() {
   const playerRoster=roster.find(row=>row.steamId===steamId),team=playerRoster?.team||0;
   const teammates=team?[...roster].filter(row=>row.team===team):[];
   const topFragger=teammates.length>0&&playerRoster?playerRoster.kills===Math.max(...teammates.map(row=>row.kills)):false;
+  const bottomFragger=teammates.length>1&&playerRoster?playerRoster.kills===Math.min(...teammates.map(row=>row.kills)):false;
   const teamKills=deaths.filter(event=>{
     const attacker=stringValue(event,'attacker_steamid','attacker_xuid'),victim=stringValue(event,'user_steamid','userid_steamid','user_xuid');
     return attacker===steamId&&victim!==steamId&&team&&roster.find(row=>row.steamId===victim)?.team===team;
@@ -228,7 +229,7 @@ function main() {
     clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
     playerName, playerSteamId: steamId,
     roster,
-    topFragger,teamKills,humiliationDeaths,
+    topFragger,bottomFragger,teamKills,humiliationDeaths,
     kills: kills.length, deaths: playerDeaths, assists, headshots,
     headshotPercent: kills.length ? Math.round((headshots / kills.length) * 1000) / 10 : 0,
     kdRatio: Math.round(kdRatio * 100) / 100, roundsWon: rounds.won, roundsLost: rounds.lost, mvps, result
