@@ -36,6 +36,20 @@ test('Steam metadata failure is contained and does not interfere with messaging'
   assert.equal(h.bot.botHealth().level,null);
   h.friends[id]=3;assert.equal((await h.bot.status(id)).status,'ready');
 });
+test('explicit bot checks await fresh Steam levels and coalesce concurrent queries',async()=>{
+  const h=harness();let requests=0,finish;
+  h.bot.profile={level:12,avatarUrl:'avatar'};
+  h.bot.profileCheckedAt=Date.now()-6000;
+  h.resolver.steam.getSteamLevels=()=>{requests++;return new Promise(resolve=>{finish=()=>resolve({users:{[BOT_STEAM_ID]:13}});});};
+  h.resolver.steam.getPersonas=async()=>({personas:{}});
+  assert.equal((await h.bot.readBotProfile()).level,12,'Ordinary reads use the cache');
+  const first=h.bot.readBotProfile(true),second=h.bot.readBotProfile(true);
+  await Promise.resolve();assert.equal(requests,1);finish();
+  const results=await Promise.all([first,second]);
+  assert.deepEqual(results.map(value=>value.level),[13,13]);
+  assert.equal((await h.bot.readBotProfile(true)).level,13);
+  assert.equal(requests,1,'Repeated clicks respect the global cooldown');
+});
 test('status checks only accept incoming requests and do not initiate requests',async()=>{
   const h=harness();
   assert.equal((await h.bot.status(id,true)).status,'add_friend');assert.equal(h.calls.length,0);

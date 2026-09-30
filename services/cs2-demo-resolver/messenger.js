@@ -32,9 +32,12 @@ class SteamMessenger {
     steam.on('error', reset);
     steam.on('loggedOn', () => { reset(); void this.refreshProfile(); });
   }
-  async refreshProfile() {
-    if (!this.health().online || Date.now() - this.profileCheckedAt < 300000) return;
+  async refreshProfile(force = false) {
+    if (!this.health().online) return;
     if (this.profileRequest) return this.profileRequest;
+    // Explicit checks bypass the normal cache, with a short global cooldown
+    // so multiple extension visitors cannot flood Steam with profile queries.
+    if (Date.now() - this.profileCheckedAt < (force ? 5000 : 300000)) return;
     const steam = this.resolver.steam;
     this.profileCheckedAt = Date.now();
     this.profileRequest = (async () => {
@@ -50,6 +53,10 @@ class SteamMessenger {
       if (this.profile.level === null || !this.profile.avatarUrl) this.profileCheckedAt = Date.now() - 240000;
     })().finally(() => { this.profileRequest = null; });
     return this.profileRequest;
+  }
+  async readBotProfile(force = false) {
+    await this.refreshProfile(force);
+    return this.botHealth();
   }
   botHealth() {
     const health = this.health();

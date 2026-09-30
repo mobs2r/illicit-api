@@ -147,6 +147,22 @@ test('bot health is cached, reflects actual connectivity, and fails to Unknown',
   const failed=harness();failed.deps.transport=async()=>{throw Error('private upstream detail');};
   assert.deepEqual((await failed.service.preference(source)).bot,{online:null,autoAccept:false});
 });
+test('Check forwards a live profile refresh and returns only aggregate bot data',async()=>{
+  const routes=new Map(),calls=[];
+  const h=harness();
+  h.deps.ensureSchema=async()=>{};h.deps.rateLimit=()=>true;
+  h.deps.transport=async(route,body)=>{
+    calls.push([route,body]);
+    return route==='/messages/status'?{status:'ready'}:{online:true,level:13,friendCount:27,friends:{secret:3}};
+  };
+  h.service.register({post:(url,...handlers)=>routes.set(url,handlers.at(-1))},()=>{});
+  const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;}};
+  await routes.get('/api/chasterstrike/extension/notifications/check')({chasterExtensionSession:source},res);
+  assert.equal(res.code,undefined);
+  assert.deepEqual(calls.at(-1),['/messages/health',{refresh:true}]);
+  assert.equal(res.body.bot.level,13);assert.equal(res.body.bot.friendCapacity,315);
+  assert.equal(JSON.stringify(res.body).includes('secret'),false);
+});
 
 test('privacy version persists for the authenticated actor without rewriting legacy preferences',async()=>{
   const routes=new Map(),queries=[];
