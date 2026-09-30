@@ -33,9 +33,9 @@ function rankPenalty(stats) {
 }
 
 function rankIconUrl(rank) {
-  if (!rank || !['competitive','wingman'].includes(rank.mode) || !Number.isInteger(rank.value) || rank.value<1 || rank.value>18) return null;
-  const base='https://raw.githubusercontent.com/SteamTracking/GameTracking-CS2/7b3f687448014af149377517bf243b87e43ca9a2/csgo/pak01_dir/';
-  return base+(rank.mode==='wingman'?'resource/flash/econ/status_icons/skillgroup'+rank.value+'_wingman.png':'materials/panorama/images/icons/skillgroups/skillgroup'+rank.value+'.png');
+  if (!rank || !['competitive','wingman'].includes(rank.mode) || !Number.isInteger(rank.value) || rank.value<0 || rank.value>18) return null;
+  const base='https://raw.githubusercontent.com/Juknum/counter-strike-icons/master/cs2/panorama/images/icons/skillgroups/';
+  return base+(rank.mode==='wingman' ? (rank.value===0?'wingman_none.svg':`wingman${rank.value}.svg`) : (rank.value===0?'skillgroup_none.svg':`skillgroup${rank.value}.svg`));
 }
 
 module.exports = { RANK_NAMES, normalizeRank, rankEvidence, rankPenalty, rankIconUrl };

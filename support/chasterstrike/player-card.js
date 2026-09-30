@@ -14,6 +14,8 @@ function cardData(log, prefs, lock) {
   const privateCard = hideIdentity && prefs.identityOnly !== true && prefs.identity_only !== true;
   const hidden = privateCard || lock.hideTimeLogs !== false;
   const stats = log.stats || {}, rank = normalizeRank(stats.rank, log.map_name);
+  const roundsWon = Number.isInteger(Number(stats.roundsWon)) ? Math.max(0, Number(stats.roundsWon)) : null;
+  const roundsLost = Number.isInteger(Number(stats.roundsLost)) ? Math.max(0, Number(stats.roundsLost)) : null;
   const confirmed = ['applied','partial'].includes(log.action_status);
   const seconds = confirmed ? (Array.isArray(log.applied_actions) ? log.applied_actions : []).reduce((sum,a) => sum + (['add_time','remove_time'].includes(a.name) && Number.isSafeInteger(a.seconds) && a.seconds >= 0 && a.seconds <= 31536000 ? a.seconds * (a.name === 'add_time' ? 1 : -1) : 0),0) : null;
   const playedAt = Number.isFinite(stats.matchTime) && stats.matchTime > 0 && stats.matchTime < 4102444800 ? stats.matchTime * 1000 : log.analyzed_at;
@@ -31,7 +33,10 @@ function cardData(log, prefs, lock) {
     rankInfo: hideIdentity ? null : rank,
     time: hidden ? privateCard ? 'Private' : 'Hidden' : seconds === null ? log.action_status === 'pending' ? 'Pending' : log.action_status === 'skipped' ? '0m' : 'Unconfirmed' : `${seconds > 0 ? '+' : seconds < 0 ? '−' : ''}${Math.round(Math.abs(seconds)/6)/10}m`,
     tone: hidden || seconds === null || seconds === 0 ? 'neutral' : seconds > 0 ? 'added' : 'removed',
-    timeLabel: hidden ? 'TIME PRIVATE' : log.action_status === 'partial' ? 'CONFIRMED CHANGE' : 'TIME CHANGE',
+    timeLabel: hidden ? 'TIME PRIVATE' : 'RELIEF',
+    outcome: privateCard ? '' : ({win:'WIN',loss:'LOSS',tie:'DRAW'}[stats.result] || 'MATCH'),
+    outcomeScore: privateCard ? '' : roundsWon !== null && roundsLost !== null ? `${roundsWon} / ${roundsLost}` : '—',
+    outcomeTone: privateCard ? 'neutral' : stats.result === 'win' ? 'win' : stats.result === 'loss' ? 'loss' : stats.result === 'tie' ? 'draw' : 'neutral',
     result: privateCard ? '' : ({win:'VICTORY',loss:'MATCH COMPLETE',tie:'DRAW'}[stats.result] || 'MATCH COMPLETE'),
     stats: privateCard || prefs.performance === false ? '' : `${Math.max(0,Math.min(1000,Number(stats.kills)||0))} K  /  ${Math.max(0,Math.min(1000,Number(stats.deaths)||0))} D  /  ${Math.max(0,Math.min(1000,Number(stats.assists)||0))} A`
   };
@@ -74,6 +79,7 @@ async function rankMedia(rank) {
 function cardSvg(data, image, icon, rankIcon) {
   if (data.hideIdentity) { data={...data,wearer:'',holder:'',rank:'',rankValue:'',rankInfo:null};rankIcon=null; }
   const color = data.tone === 'added' ? '#ff929e' : data.tone === 'removed' ? '#7ce0b6' : '#edeaff';
+  const outcomeColor = data.outcomeTone === 'win' ? '#7ce0b6' : data.outcomeTone === 'loss' ? '#ff929e' : data.outcomeTone === 'draw' ? '#f8d36b' : '#edeaff';
   const pill = (x, w, text) => '<rect x="' + x + '" y="96" width="' + w + '" height="30" rx="15" fill="#353145" stroke="#58516c"/><text x="' + (x+w/2) + '" y="116" text-anchor="middle" font-size="15" fill="#e2def5">' + escape(text) + '</text>';
   const lock = (x,y,size) => '<svg x="' + x + '" y="' + y + '" width="' + (size*.875) + '" height="' + size + '" viewBox="0 0 448 512"><path fill="currentColor" d="' + lockPath + '"/></svg>';
   const fit = (value, max, size) => [...String(value || '')].length > max ? ' textLength="' + (max*size*.55) + '" lengthAdjust="spacingAndGlyphs"' : '';
@@ -108,6 +114,9 @@ function cardSvg(data, image, icon, rankIcon) {
     '<text x="' + mapX + '" y="231" font-size="58"' + fit(data.mapName,18,58) + '>' + escape(data.mapName) + '</text>' +
     '<text x="' + (mapX+2) + '" y="271" font-size="17" letter-spacing="2" fill="#c5bdda">' + escape(data.result) + '</text>' +
     identities +
+    '<rect x="500" y="167" width="314" height="224" rx="22" fill="#201e2d" fill-opacity=".85" stroke="#585065"/>' +
+    '<rect x="530" y="200" width="4" height="16" rx="2" fill="' + outcomeColor + '"/><text x="547" y="214" font-size="14" letter-spacing="1.5" fill="#c7bfd8">RESULT</text>' +
+    '<text x="657" y="300" text-anchor="middle" font-size="58" fill="' + outcomeColor + '">' + escape(data.outcome) + '</text><text x="657" y="348" text-anchor="middle" font-size="26" fill="#edeaff">' + escape(data.outcomeScore) + '</text>' +
     '<rect x="838" y="167" width="314" height="224" rx="22" fill="#201e2d" fill-opacity=".85" stroke="#585065"/>' +
     '<rect x="868" y="200" width="4" height="16" rx="2" fill="' + color + '"/><text x="885" y="214" font-size="14" letter-spacing="1.5" fill="#c7bfd8">' + escape(data.timeLabel) + '</text>' +
     '<text x="995" y="318" text-anchor="middle" font-size="' + (data.time.length>10?35:data.time.length>7?53:76) + '" fill="' + color + '">' + escape(data.time) + '</text>' +

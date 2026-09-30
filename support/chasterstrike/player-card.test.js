@@ -28,8 +28,16 @@ test('cards show confirmed signed time, Chaster identities, demo rank and self/t
   assert.equal(cardData({...log,applied_actions:[{name:'remove_time',seconds:600}]},prefs,lock).time,'−10m');
   assert.equal(cardData(log,prefs,{...lock,keyholder:null}).selfLock,true);
   for(const action_status of ['pending','failed','processing'])assert.doesNotMatch(cardData({...log,action_status},prefs,lock).time,/14|999/);
-  assert.equal(cardData({...log,action_status:'partial'},prefs,lock).timeLabel,'CONFIRMED CHANGE');
+  assert.equal(cardData({...log,action_status:'partial'},prefs,lock).timeLabel,'RELIEF');
   assert.equal(cardData({...log,action_status:'pending'},prefs,lock).time,'Pending');
+});
+test('playercards show colored result and score bubbles with mode labels',()=>{
+  const data=cardData({...log,stats:{...log.stats,result:'win',roundsWon:13,roundsLost:9,rank:{source:'demo',mode:'competitive',map:'de_mirage',value:0}}},prefs,lock);
+  const svg=cardSvg(data,null,null);
+  assert.equal(data.timeLabel,'RELIEF');
+  assert.equal(data.outcome,'WIN');assert.equal(data.outcomeScore,'13 / 9');
+  assert.match(svg,/>RESULT<.*>WIN<.*>13 \/ 9</s);
+  assert.match(svg,/>COMPETITIVE</);
 });
 test('private cards omit identifying information and hidden time never leaks',()=>{
   const privateCard=cardData(log,{...prefs,discreet:true},lock),text=cardSvg(privateCard);

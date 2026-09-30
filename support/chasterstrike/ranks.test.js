@@ -23,9 +23,11 @@ test('demo ranks separate Premier, map Competitive and Wingman, not other player
 
 test('Valve rank icons are separate for Competitive and Wingman, never fabricated for Premier',()=>{
   const {rankIconUrl}=require('./ranks');
-  assert.match(rankIconUrl(rank('competitive',9)),/icons\/skillgroups\/skillgroup9\.png$/);
-  assert.match(rankIconUrl(rank('wingman',9)),/status_icons\/skillgroup9_wingman\.png$/);
-  for(const value of [null,rank('premier',18000),rank('competitive',0),rank('competitive',19)])assert.equal(rankIconUrl(value),null);
+  assert.match(rankIconUrl(rank('competitive',9)),/cs2\/panorama\/images\/icons\/skillgroups\/skillgroup9\.svg$/);
+  assert.match(rankIconUrl(rank('wingman',9)),/cs2\/panorama\/images\/icons\/skillgroups\/wingman9\.svg$/);
+  assert.match(rankIconUrl(rank('competitive',0)),/skillgroup_none\.svg$/);
+  assert.match(rankIconUrl(rank('wingman',0)),/wingman_none\.svg$/);
+  for(const value of [null,rank('premier',18000),rank('competitive',19)])assert.equal(rankIconUrl(value),null);
 });
 
 test('snapshot property failures do not discard recorded rank or team evidence',()=>{
