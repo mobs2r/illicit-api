@@ -45,10 +45,11 @@ class SteamCommands {
     }
     const input = event.message.trim().toLowerCase();
     const match = /^!match\s+([1-5])$/.exec(input);
+    const pet = /^!(?:last|card)\s+([a-z0-9_.-]{1,80})$/.exec(input);
     const name = /^!(status|last|help|queue|matches|rank|stats|result|settings|links|ping|card|history|commands|modes|rules)$/.exec(input)?.[1];
     const setting=/^!(?:settings\s+)?(cards|private|performance|kick|coop|bombs|hostages|flashes|freeze|review|leaderboard)\s+(on|off)$/.exec(input);
     const mode=/^!mode\s+(premier|competitive|wingman)\s+(on|off)$/.exec(input);
-    const command = setting?`${setting[1]} ${setting[2]}`:mode?`mode ${mode[1]} ${mode[2]}`:match ? `match ${match[1]}` : ({card:'last',history:'matches',commands:'help'})[name] || name || 'help';
+    const command = pet?`last ${pet[1]}`:setting?`${setting[1]} ${setting[2]}`:mode?`mode ${mode[1]} ${mode[2]}`:match ? `match ${match[1]}` : ({card:'last',history:'matches',commands:'help'})[name] || name || 'help';
     const id = crypto.randomUUID();
     this.jobs.set(id, { id, steamId, command, createdAt: now, leaseUntil: 0, state: 'queued', timestamp });
   }

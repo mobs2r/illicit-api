@@ -110,11 +110,24 @@ async function uploadCard(steam, steamId, url, progress, probeHost = null) {
   const width = probeHost ? 1 : 1200, height = probeHost ? 1 : 630;
   if (bytes.length < 33 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a'
     || bytes.toString('ascii', 12, 16) !== 'IHDR' || bytes.readUInt32BE(16) !== width || bytes.readUInt32BE(20) !== height) throw Error('Invalid card image');
-  const uploadId = randomBytes(20).toString('hex');
-  const file = { file_name: `${Date.now()}_${uploadId.slice(0, 12)}_chaster-strike.png`, file_sha: uploadId,
-    file_type: 'image/png', file_image_width: width, file_image_height: height };
+  const newFile = () => {
+    const uploadId = randomBytes(20).toString('hex');
+    return {file_name:`${Date.now()}_${uploadId.slice(0,12)}_chaster-strike.png`,file_sha:uploadId,
+      file_type:'image/png',file_image_width:width,file_image_height:height};
+  };
+  let file = newFile(), begin;
   progress.stage = 'authorize';
-  const begin = await post('beginfileupload', { ...file, file_size: bytes.length });
+  try { begin = await post('beginfileupload', { ...file, file_size: bytes.length }); }
+  catch (error) {
+    // Steam sometimes rejects authorization with EResult 16. No image has
+    // been delivered at this point. Refresh once, inside the original timeout;
+    // never replay a commit or turn an uncertain delivery into a duplicate.
+    if (probeHost || error.steamResult !== 16 || error.httpStatus !== 400 || signal.aborted) throw error;
+    state.cookie = state.sessionId = null;
+    await webSession(steam,state);
+    file = newFile();
+    begin = await post('beginfileupload',{...file,file_size:bytes.length},false);
+  }
   const result = begin.result;
   if (!result || !/^\d+$/.test(String(result.ugcid)) || !begin.hmac || !Number.isFinite(Number(begin.timestamp))) throw Error('Invalid Steam upload authorization');
   const target = uploadURL(result);

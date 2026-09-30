@@ -4,7 +4,7 @@ const { cardData } = require('./player-card');
 const {RULES,USAGE,parseSetting,changeSetting}=require('./command-settings');
 const HELP = [
   '• !status — connections and processing',
-  '• !last — latest playercard',
+  '• !last [pet] — latest playercard (e.g. !last mobs2r)',
   '• !match 1–5 — recent card (1 = newest)',
   '• !matches — five recent matches',
   '• !result — result and confirmed time change',
@@ -49,6 +49,8 @@ function createCommands(deps) {
     if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
     if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/xlsl/';
     const selection=/^match ([1-5])$/.exec(command);
+    const pet=/^last ([a-z0-9_.-]{1,80})$/i.exec(command)?.[1]?.toLowerCase();
+    if(pet)command='last';
     const setting=parseSetting(command);
     if (!selection && !setting && !['last','status','queue','matches','rank','stats','result','settings','modes','rules'].includes(command)) return HELP;
     const candidates = await deps.pool.query(CANDIDATES, [steamId]);
@@ -62,10 +64,19 @@ function createCommands(deps) {
       const recipient=wearerSteam===steamId ? row.chaster_user_id : lock.keyholder?._id && await deps.steamIdentity(lock.keyholder._id,row.lock_id)===steamId ? lock.keyholder._id : null;
       if(!recipient)continue;
       valid.push({ row, lock, recipient, wearerSteam, live });
-      if (valid.length > 1) return 'More than one active session is linked. Open the extension on the lock you want to inspect.';
+      if (valid.length > 1 && command!=='last') return 'More than one active session is linked. Open the extension on the lock you want to inspect.';
     }
     if (!valid.length) return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
-    const { row, lock, recipient, wearerSteam, live } = valid[0];
+    const selected=pet?valid.filter(item=>String(item.lock.user?.username||'').toLowerCase()===pet):valid;
+    if(!selected.length)return 'No active linked pet matches that name. Use their Chaster username, for example !last mobs2r.';
+    if(selected.length>1){
+      if(!pet){
+        const names=[...new Set(valid.map(item=>String(item.lock.user?.username||'')))].filter(name=>/^[a-z0-9_.-]{1,80}$/i.test(name));
+        if(names.length>1)return 'More than one active session is linked. Choose a pet:\n'+names.map(name=>`• !last ${name}`).join('\n');
+      }
+      return 'More than one active session is linked for this pet. Open the extension on the lock you want to inspect.';
+    }
+    const { row, lock, recipient, wearerSteam, live } = selected[0];
     const source={role:recipient===row.chaster_user_id?'wearer':'keyholder',userId:recipient,session:{...live,sessionId:row.session_id,lock}};
     if(setting){
       try{return await changeSetting(deps,source,steamId,setting);}

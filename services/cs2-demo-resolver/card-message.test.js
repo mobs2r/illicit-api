@@ -5,6 +5,28 @@ const { cardFixture, imageUrl } = require('./card-fixture.cjs');
 const id = '76561198000000001';
 const steam = () => ({ steamID: {}, myFriends: { [id]: 3 } });
 
+test('Steam authorization error 16 refreshes once with a new upload identity before one commit',async()=>{
+  const client=steam();let starts=0,logins=0;
+  const f=cardFixture(client,{fetch:async url=>{
+    if(url.includes('/beginfileupload/')&&++starts===1)return Response.json({success:16,message:'A server error occurred. (16)'},{status:400});
+  }});
+  const login=client.webLogOn;client.webLogOn=()=>{logins++;login();};
+  await sendCard(client,id,imageUrl);
+  assert.equal(logins,1);assert.equal(starts,2);
+  const begin=f.calls.filter(call=>call.url.includes('/beginfileupload/'));
+  assert.notEqual(begin[0].body.get('file_sha'),begin[1].body.get('file_sha'));
+  assert.equal(begin[0].signal,begin[1].signal,'Retry shares the original request deadline');
+  const commits=f.calls.filter(call=>call.url.includes('/commitfileupload/'));
+  assert.equal(commits.length,1);assert.equal(commits[0].body.get('file_sha'),begin[1].body.get('file_sha'));
+});
+test('persistent authorization failure stays retryable, but commit error 16 is never replayed',async()=>{
+  for(const phase of ['beginfileupload','commitfileupload']){
+    const client=steam(),f=cardFixture(client,{fetch:async url=>url.includes('/'+phase+'/')?Response.json({success:16},{status:400}):null});
+    await assert.rejects(sendCard(client,id,imageUrl),error=>error.beforeDelivery===(phase==='beginfileupload'));
+    assert.equal(f.calls.filter(call=>call.url.includes('/'+phase+'/')).length,phase==='beginfileupload'?2:1);
+  }
+});
+
 test('native image upload commits once to recipient without sending BBCode or leaking cookies to image hosts', async () => {
   const client = steam(), f = cardFixture(client);
   assert.deepEqual(await sendCard(client, id, imageUrl), { image: true, sent: true });

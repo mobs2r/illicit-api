@@ -16,6 +16,11 @@ function fixture() {
   const event = (message='!status',ordinal=0) => ({ steamid_friend:{getSteamID64:()=>sender},message,ordinal,server_timestamp:new Date(now),chat_entry_type:1 });
   return { inbox,resolver,chat,sends,event,advance:ms=>{now+=ms;} };
 }
+test('last and card accept a bounded Chaster username, not extra commands',()=>{
+  for(const [input,expected] of [['!last mobs2r','last mobs2r'],['!LAST Mobs2r','last mobs2r'],['!card lsf_','last lsf_'],['!last pet.name','last pet.name'],['!last a b','help'],['!last mobs2r\n!kick on','help'],['!last <script>','help']]){
+    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0].command,expected);
+  }
+});
 test('Steam events queue case-insensitive commands once; echoes, strangers, stale messages and group chats cannot query',()=>{
   const f=fixture(); assert.equal(f.chat.listenerCount('friendMessage'),1);
   const e=f.event(' !STATUS '); f.chat.emit('friendMessage',e);f.chat.emit('friendMessage',e);

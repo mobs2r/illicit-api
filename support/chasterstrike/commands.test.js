@@ -20,6 +20,23 @@ function fixture() {
       throw Error('Unexpected SQL');}},transport:async(route,body)=>{state.sends.push([route,body]);return {commands:[]};} };
   return {state,deps,service:createCommands(deps)};
 }
+test('keyholders choose a pet for last, with live role checks and recipient-specific privacy',async()=>{
+  const f=fixture(),holderSteam='76561198000000009',issued=[];
+  f.state.candidates=['mobs2r','secondpet','stranger'].map(name=>({session_id:name,lock_id:'lock-'+name,chaster_user_id:name}));
+  f.deps.chasterApi=async path=>{const name=path.split('/').at(-1);return {lock:{_id:'lock-'+name,user:{_id:name,username:name},keyholder:{_id:name==='stranger'?'other-holder':'holder'},status:'locked',displayRemainingTime:true,hideTimeLogs:false}};};
+  f.deps.steamIdentity=async who=>who==='holder'?holderSteam:who==='other-holder'?'76561198000000008':steamId;
+  f.deps.cards={issue:async args=>{issued.push(args);return {imageUrl:'card'};}};
+  const choice=await f.service.answer('last',holderSteam,true);
+  assert.match(choice,/• !last mobs2r\n• !last secondpet/);assert.doesNotMatch(choice,/stranger/);assert.equal(issued.length,0);
+  assert.deepEqual(await f.service.answer('last Mobs2r',holderSteam,true),{imageUrl:'card'});
+  assert.equal(issued[0].sessionId,'mobs2r');assert.equal(issued[0].recipient,'holder');assert.equal(issued[0].steamId,holderSteam);
+  assert.ok(f.state.queries.some(([sql,args])=>sql===LATEST&&args[0]==='lock-mobs2r'&&args[1]===steamId));
+  assert.ok(f.state.queries.some(([sql,args])=>sql!==CANDIDATES&&sql.includes('card_preferences')&&args[0]==='mobs2r'&&args[1]==='holder'));
+  assert.match(await f.service.answer('last stranger',holderSteam,true),/No active linked pet/);assert.equal(issued.length,1);
+  f.state.candidates=f.state.candidates.slice(0,1);
+  assert.deepEqual(await f.service.answer('last',holderSteam,true),{imageUrl:'card'},'Single pet needs no selector');
+  assert.ok(f.state.queries.every(([sql])=>!/^\s*(UPDATE|INSERT|DELETE)/i.test(sql)));
+});
 test('status verifies sender and session, reports configuration, and works with automatic notifications off',async()=>{
   const {service,state}=fixture();const text=await service.answer('status',steamId,true);
   assert.match(text,/Steam: connected/);assert.match(text,/Resolver: ready/);assert.match(text,/Automatic reports: off/);assert.match(text,/2 queued/);
