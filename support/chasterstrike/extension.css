@@ -169,7 +169,7 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
 .main-extension .panel {border-radius:14px;padding:24px;gap:20px}
 .hero-actions {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -399,4 +399,28 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .listing-rank .skill-badge>span:last-child {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .listing-rank .skill-emblem {font-size:10px;padding:0 3px;letter-spacing:0}
 .listing-rank .rank-missing {font-size:10px}
+/* Short, restrained motion: no looping decoration or layout shifts. */
+@keyframes strike-enter {from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes strike-spin {to{transform:rotate(360deg)}}
+.main-extension :is(.button,.icon-button,.toggle,.match>summary,.holder-steam) {
+  transition:background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease;
+}
+.main-extension :is(.button,.icon-button,.holder-steam):active:not(:disabled) {transform:scale(.97)}
+.main-extension :is(.button,.icon-button):focus-visible {outline:2px solid var(--red);outline-offset:3px}
+@media(hover:hover){
+  .main-extension :is(.button,.icon-button,.holder-steam):hover:not(:disabled){transform:translateY(-1px);border-color:#827b9d;box-shadow:0 3px 10px #0002}
+  .main-extension .match>summary:hover{background:#ffffff04}
+  .main-extension .toggle:hover{border-color:#625b76}
+}
+.main-extension .feed>.match {animation:strike-enter 220ms ease-out backwards}
+.main-extension .feed>.match:nth-child(2){animation-delay:25ms}
+.main-extension .feed>.match:nth-child(3){animation-delay:50ms}
+.main-extension .feed>.match:nth-child(4){animation-delay:75ms}
+.main-extension .feed>.match:nth-child(5){animation-delay:100ms}
+.main-extension .match[open]>.match-body,
+.settings-open #connectionSection,.community-open #communitySection,
+.community-match {animation:strike-enter 180ms ease-out}
+.main-extension .chevron {transition:transform 180ms ease}
+#refreshSession>span {display:inline-block}
+#refreshSession[aria-busy="true"]>span {animation:strike-spin 700ms linear infinite}
 @media(max-width:420px){.holder-value{font-size:16px;gap:5px}.listing-rank{gap:4px}.listing-rank .skill-emblem{display:none}.listing-mode{font-size:9px}}

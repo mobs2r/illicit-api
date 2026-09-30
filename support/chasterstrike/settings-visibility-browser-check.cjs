@@ -74,6 +74,11 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.equal(bounds.overflow,false);
       await page.screenshot({path:path.join(os.tmpdir(),`strike-layout-${width}.png`)});
     }
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    assert.equal(await page.locator('.feed .match').first().evaluate(el=>getComputedStyle(el).animationName),'strike-enter');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await page.locator('.feed .match').first().evaluate(el=>getComputedStyle(el).animationName),'none');
+    assert.equal(await page.locator('#openSettings').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
     assert.deepEqual(errors,[]);
     console.log('Browser checks passed: role visibility, icon-only ranks, Rush removed, in-app leaderboard pagination, escaped names, centered footer and mobile layout.');
   } finally {await browser.close();}

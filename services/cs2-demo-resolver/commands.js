@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const { BOT_STEAM_ID } = require('./messenger');
 const { validCard, sendCard } = require('./card-message');
 class SteamCommands {
-  constructor(resolver, now = Date.now) {
+  constructor(resolver, now = Date.now, feedback = null) {
     this.resolver = resolver;
     this.now = now;
     this.jobs = new Map();
@@ -11,6 +11,8 @@ class SteamCommands {
     this.limits = new Map();
     this.attached = null;
     this.lastPoll = 0;
+    this.feedback = feedback;
+    this.maintaining = false;
   }
   attach() {
     const chat = this.resolver.steam?.chat;
@@ -25,7 +27,7 @@ class SteamCommands {
     if (!this.resolver.steamOnline || steam?.steamID?.getSteamID64() !== BOT_STEAM_ID
       || !/^7656119\d{10}$/.test(steamId || '') || steamId === BOT_STEAM_ID || steam.myFriends?.[steamId] !== 3
       || event.local_echo || event.chat_entry_type !== 1 || typeof event.message !== 'string'
-      || event.message.length > 100 || !event.message.trim().startsWith('!')
+      || event.message.length > (/^\s*!feedback(?:\s|$)/i.test(event.message)?1024:100) || !event.message.trim().startsWith('!')
       || !Number.isFinite(timestamp) || now - timestamp > 300000 || timestamp > now + 30000
       || !Number.isInteger(event.ordinal) || event.ordinal < 0) return;
     this.prune();
@@ -35,6 +37,12 @@ class SteamCommands {
     if (recent.length >= 6) return;
     this.limits.set(steamId, [...recent, now]);
     this.seen.set(key, now);
+    const feedback=/^\s*!feedback(?:\s+([\s\S]*))?$/i.exec(event.message);
+    if(feedback){
+      const id=crypto.randomUUID();
+      this.jobs.set(id,{id,steamId,command:'feedback',feedbackText:feedback[1]||'',createdAt:now,leaseUntil:0,state:'queued',timestamp});
+      return;
+    }
     const input = event.message.trim().toLowerCase();
     const match = /^!match\s+([1-5])$/.exec(input);
     const name = /^!(status|last|help|queue|matches|rank|stats|result|settings|links|ping|card|history|commands|modes|rules)$/.exec(input)?.[1];
@@ -55,7 +63,7 @@ class SteamCommands {
     this.prune();
     const commands = [];
     for (const job of this.jobs.values()) {
-      if (job.state !== 'queued' || job.leaseUntil > this.now()) continue;
+      if (job.command === 'feedback' || job.state !== 'queued' || job.leaseUntil > this.now()) continue;
       job.leaseUntil = this.now() + 60000;
       commands.push({ id: job.id, steamId: job.steamId, command: job.command });
       if (commands.length === 10) break;
@@ -66,7 +74,8 @@ class SteamCommands {
     return {
       commandsReady: Boolean(this.attached && this.attached === this.resolver.steam?.chat && this.resolver.steamOnline
         && this.resolver.steam?.steamID?.getSteamID64() === BOT_STEAM_ID),
-      commandWorkerReady: this.lastPoll > 0 && this.now() - this.lastPoll < 30000
+      commandWorkerReady: this.lastPoll > 0 && this.now() - this.lastPoll < 30000,
+      feedbackReady: this.feedback?.ready() === true
     };
   }
   async reply({ id, message, imageUrl }) {
@@ -90,12 +99,20 @@ class SteamCommands {
     return { status: job.state };
   }
   async maintain() {
-    this.prune();
-    for (const job of this.jobs.values()) {
-      if (job.state === 'queued' && this.now() - job.createdAt > 120000) {
-        await this.reply({ id: job.id, message: 'The report service is temporarily unavailable. Please retry your command shortly.' });
+    if(this.maintaining)return;
+    this.maintaining=true;
+    try{
+      this.prune();
+      await this.feedback?.prepare().catch(()=>{});
+      for (const job of this.jobs.values()) {
+        if(job.command==='feedback'&&job.state==='queued'){
+          job.feedbackReply ||= this.feedback?await this.feedback.replyFor(job):'Feedback is temporarily unavailable.';
+          await this.reply({id:job.id,message:job.feedbackReply});
+        }else if (job.state === 'queued' && this.now() - job.createdAt > 120000) {
+          await this.reply({ id: job.id, message: 'The report service is temporarily unavailable. Please retry your command shortly.' });
+        }
       }
-    }
+    }finally{this.maintaining=false;}
   }
 }
 module.exports = { SteamCommands };

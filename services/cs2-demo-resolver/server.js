@@ -9,6 +9,7 @@ const { fetchValveReplay, normalizeShareCode, timingSafeTokenMatches } = require
 const { SteamGcResolver } = require('./steam-gc');
 const { SteamMessenger } = require('./messenger');
 const { SteamCommands } = require('./commands');
+const { SteamFeedback } = require('./feedback');
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const SHARED_TOKEN = String(process.env.RESOLVER_SHARED_TOKEN || '').trim();
@@ -27,7 +28,8 @@ const gc = new SteamGcResolver({
   requestTimeoutMs: process.env.STEAM_GC_TIMEOUT_MS
 });
 const messenger = new SteamMessenger(gc);
-const commands = new SteamCommands(gc);
+const feedback = new SteamFeedback(gc,messenger);
+const commands = new SteamCommands(gc,Date.now,feedback);
 
 function json(res, status, body) {
   const payload = Buffer.from(JSON.stringify(body));

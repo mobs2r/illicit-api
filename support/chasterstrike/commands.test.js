@@ -97,7 +97,7 @@ test('real command inbox to worker to Steam reply completes status and last with
   for(const [ordinal,message] of ['!status','!last'].entries())chat.emit('friendMessage',{steamid_friend:{getSteamID64:()=>steamId},message,ordinal,chat_entry_type:1,server_timestamp:new Date()});
   await f.service.tick();
   assert.equal(messages.length,2);assert.ok(messages.some(m=>m.includes('Resolver: ready')));assert.ok(messages.some(m=>m.includes('10 minutes removed')));
-  assert.deepEqual(inbox.health(),{commandsReady:true,commandWorkerReady:true});
+  assert.deepEqual(inbox.health(),{commandsReady:true,commandWorkerReady:true,feedbackReady:false});
   await f.service.tick();assert.equal(messages.length,2);
 });
 

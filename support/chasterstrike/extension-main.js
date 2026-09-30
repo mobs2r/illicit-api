@@ -290,6 +290,7 @@ function render(data) {
   const gear=document.createElement('button');gear.type='button';gear.id='openSettings';gear.className='icon-button';gear.textContent='⚙';gear.setAttribute('aria-label','Settings');gear.setAttribute('aria-controls','connectionSection');gear.title='Settings';
   const exportButton=document.createElement('button');exportButton.type='button';exportButton.id='exportData';exportButton.className='icon-button';exportButton.textContent='⇩';exportButton.setAttribute('aria-label','Export data');exportButton.title='Export data';
   const heroTools=document.createElement('span'),refreshButton=document.getElementById('refreshSession');heroTools.className='hero-tools';refreshButton.before(heroTools);heroTools.append(exportButton,gear,refreshButton);
+  refreshButton.innerHTML='<span aria-hidden="true">↻</span>';
   const communityButton=document.createElement('button');communityButton.type='button';communityButton.id='openCommunity';communityButton.className='button secondary';communityButton.textContent='Leaderboard';communityButton.setAttribute('aria-controls','communitySection');heroTools.before(communityButton);
   communityButton.onclick=()=>showCommunity(true,true);
   document.getElementById('closeCommunity').onclick=()=>showCommunity(false,true);
@@ -353,10 +354,12 @@ function saveSettings(event) {
 }
 async function refresh() {
   if(refreshing||saving||!sessionToken)return;refreshing=true;
+  const refreshButton=document.getElementById('refreshSession');
+  if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}
   try {const data=await api('session');lastSnapshot=data;snapshotAt=performance.now();timerAvailable=true;if(!setupDirty&&!replayTimer)render(data);else updateClock();}
   catch(e) {timerAvailable=false;updateClock();if(lastSnapshot){document.getElementById('refreshState').textContent=e.status===401||e.status===403?'Reopen Chaster-Strike from your lock.':'Connection interrupted. Retrying…';}
     else {app.innerHTML=`<div class="loading"><h2>Unavailable</h2><p class="error">${esc(e.message)}</p><button class="button" id="retry">Retry</button></div>`;document.getElementById('retry').onclick=refresh;}}
-  finally{refreshing=false;}
+  finally{refreshing=false;if(refreshButton?.isConnected){refreshButton.disabled=false;refreshButton.removeAttribute('aria-busy');}}
 }
 sessionToken=hashToken('mainToken');
 history.replaceState(null, '', location.pathname);
