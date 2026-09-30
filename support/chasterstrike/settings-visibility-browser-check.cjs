@@ -19,9 +19,11 @@ const {normalizeExtensionConfiguration}=require('./extension');
         {id:'competitive',mapName:'de_mirage',actionStatus:'applied',stats:{rank:{mode:'competitive',value:12}}},
         {id:'unknown',mapName:'de_dust2',actionStatus:'applied',stats:{}}],
       readiness:{matchHistoryConnected:true,resolverOnline:true,automationEnabled:true},
-      notifications:{enabled:true,discreet:false,performance:true,available:true,bot:{online:true}}};
+      notifications:{enabled:true,discreet:false,performance:true,available:true,bot:{online:true,autoAccept:true,level:12,friendCount:27,friendCapacity:310,avatarUrl:'https://strike.test/bot-avatar.png'}}};
     await page.route('https://strike.test/**',route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();
+      if(part==='bot-avatar.png')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#786da6"/></svg>'});
+      if(part==='check')return route.fulfill({json:{status:'ready',bot:{...fixture.notifications.bot,friendCount:28}}});
       if(part==='community'){
         const body=route.request().postDataJSON();
         return route.fulfill({json:{hasNext:!body.page,items:body.kind==='matches'
@@ -47,6 +49,13 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.equal(await page.locator('#settingsForm').count(),editable?1:0,`${role}, selfLock=${selfLock}`);
       assert.equal(await page.locator('#settingsForm [value="rush"]').count(),0);
       assert.equal(await page.locator('#notificationsForm').isVisible(),true,'Personal preferences remain available');
+      assert.equal(await page.locator('.steam-level').textContent(),'12');
+      assert.match(await page.locator('.bot-capacity').textContent(),/27 \/ 310/);
+      assert.equal(await page.locator('.bot-avatar').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+      await page.locator('#notificationsForm [name="enabled"]').uncheck();
+      await page.locator('#checkBot').click();
+      await page.waitForFunction(()=>document.querySelector('.bot-capacity').textContent.includes('28 / 310'));
+      assert.equal(await page.locator('#notificationsForm [name="enabled"]').isChecked(),false,'Checking bot preserves unsaved preferences');
       assert.equal(await page.locator('#matchSetup').count(),role==='wearer'?1:0,'Wearer retains Steam history controls');
       await page.locator('#closeSettings').click();
       await page.locator('#refreshSession').click();
@@ -73,6 +82,15 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.ok(Math.abs(bounds.left-bounds.right)<1,'Cross centered between logos');
       assert.equal(bounds.overflow,false);
       await page.screenshot({path:path.join(os.tmpdir(),`strike-layout-${width}.png`)});
+      await page.locator('#openSettings').click();
+      const layout=await page.locator('#notificationsForm').evaluate(form=>{
+        const bot=form.querySelector('.bot-setting').getBoundingClientRect(),cards=form.querySelector('[name="enabled"]').closest('label').getBoundingClientRect();
+        const toggles=[...form.querySelectorAll('.notification-toggles label')].map(el=>el.getBoundingClientRect().width);
+        return {above:bot.bottom<=cards.top,equal:Math.max(...toggles)-Math.min(...toggles)<1,overflow:form.scrollWidth>form.clientWidth};
+      });
+      assert.deepEqual(layout,{above:true,equal:true,overflow:false});
+      await page.screenshot({path:path.join(os.tmpdir(),`strike-bot-settings-${width}.png`),animations:'disabled'});
+      await page.locator('#closeSettings').click();
     }
     await page.emulateMedia({reducedMotion:'no-preference'});
     assert.equal(await page.locator('.feed .match').first().evaluate(el=>getComputedStyle(el).animationName),'strike-enter');

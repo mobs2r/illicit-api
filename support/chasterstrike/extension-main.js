@@ -214,17 +214,26 @@ function disputeQueue(data) {
   const rows=(data.disputes||[]).filter(row=>row.status==='pending');
   return `<section class="dispute-queue"><div class="section-heading"><h2>Disputes</h2><span class="badge ${rows.length?'attention':'ready'}">${rows.length?`${rows.length} pending`:'Clear'}</span></div>${rows.length?rows.map(row=>`<article class="dispute-card"><strong>${esc(row.analysis?.mapName||'CS2')} · ${esc(row.scope==='match'?'Whole match':`${row.scope} ${row.roundNumber||''}`)}</strong><p>${esc(row.message)}</p><small>${Number(row.analysis?.kills)||0} K / ${Number(row.analysis?.deaths)||0} D / ${Number(row.analysis?.assists)||0} A</small><div class="actions"><button class="button" data-dispute-decision="allow" data-dispute-id="${esc(row.id)}">Allow</button><button class="button secondary" data-dispute-decision="reject" data-dispute-id="${esc(row.id)}">Reject</button></div></article>`).join(''):'<p class="field-help">Wearer disputes will appear here when your review is needed.</p>'}</section>`;
 }
+function botProfileMarkup(bot = {}) {
+  const online=bot.online===true,label=online?'Online':bot.online===false?'Offline':'Unknown';
+  const level=Number.isInteger(bot.level)?bot.level:null, count=Number.isInteger(bot.friendCount)?bot.friendCount:null;
+  const capacity=Number.isInteger(bot.friendCapacity)?bot.friendCapacity:null;
+  const known=count!==null&&capacity!==null;
+  return `<div class="bot-identity">${bot.avatarUrl?`<img class="bot-avatar" src="${esc(bot.avatarUrl)}" alt="Chaster-Strike bot" width="64" height="64">`:'<span class="bot-avatar bot-avatar-placeholder" aria-label="Avatar unavailable">CS</span>'}<div><strong>Chaster-Strike</strong><span id="botOnline" class="badge ${online?'ready':'attention'}" role="status"><span class="status-dot"></span>${label}</span></div></div>
+    <div class="bot-level"><span class="steam-level" aria-label="Steam level ${level??'unavailable'}">${level??'—'}</span><span>Steam level</span></div>
+    <div class="bot-capacity"><div><span>Friends</span><strong>${count??'—'} <span>/ ${capacity??'—'}</span></strong></div>${known?`<progress value="${Math.min(count,capacity)}" max="${capacity}" aria-label="Friend capacity"></progress><small>${Math.max(0,capacity-count)} slots available</small>`:'<small>Capacity unavailable</small>'}</div>`;
+}
 function notificationSettings(data) {
   if(!data.notifications)return '';
   const n=data.notifications;
   const toggle=(key,label,help)=>`<label class="toggle"><input type="checkbox" name="${key}" ${n[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
   const states={queued:'Queued',sending:'Sending',sent:'Sent',unknown:'Delivery unconfirmed; not resent',cancelled:'Cancelled',expired:'Expired',rejected:'Not delivered'};
   const status=n.delivery?.reason==='add_friend'?'Add the bot to receive cards.':states[n.delivery?.status]||'';
-  const bot=n.bot||{},online=bot.online===true,botLabel=online?'Online':bot.online===false?'Offline':'Unknown';
+  const bot=n.bot||{};
   return `<form id="notificationsForm" class="contract-form">
+    <section class="bot-setting" aria-label="Steam bot"><div id="botProfile" class="bot-profile">${botProfileMarkup(bot)}</div><div class="bot-links"><small>Friend requests accepted automatically.</small><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add ↗</a><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button></div></section>
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide name & rank from your card.')}
-    <div class="bot-setting"><div class="bot-heading"><strong>Bot</strong><span id="botOnline" class="badge ${online?'ready':'attention'}" role="status"><span class="status-dot"></span>${botLabel}</span></div><small>${bot.autoAccept?'Accepts incoming friend requests automatically.':'Friend requests wait until the bot is available.'}</small><div class="bot-links"><a href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer">Add ↗</a><button type="button" class="button secondary" id="checkBot" ${!n.available||!data.auth?.signedIn?'disabled':''}>Check</button></div></div></div>
-    ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}
+    ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function matchSetupMarkup(identity, compact = false){
@@ -329,7 +338,7 @@ function render(data) {
   if(privacyToggle){privacyToggle.addEventListener('change',()=>{privacyToggle.dataset.changed='true';});if(data.notifications.discreet&&!data.notifications.identityOnly)privacyToggle.title='Your previous full-privacy setting stays active until you change this switch.';}
   document.getElementById('checkBot')?.addEventListener('click',async event=>{
     const button=event.currentTarget, status=document.getElementById('notificationStatus');button.disabled=true;status.textContent='Checking…';
-    try {const result=await api('notifications/check');status.textContent=({ready:'Friends. Ready to send.',add_friend:'Send the bot a friend request; it will accept automatically.',offline:'Bot reconnecting. Try again shortly.',unavailable:'Messaging unavailable.'})[result.status]||'Connect your linked Steam account.';const online=document.getElementById('botOnline'),isOnline=['ready','add_friend'].includes(result.status);online.className='badge '+(isOnline?'ready':'attention');online.innerHTML='<span class="status-dot"></span>'+(isOnline?'Online':result.status==='offline'?'Offline':'Unknown');}
+    try {const result=await api('notifications/check');status.textContent=({ready:'Friends. Ready to send.',add_friend:'Send the bot a friend request; it will accept automatically.',offline:'Bot reconnecting. Try again shortly.',unavailable:'Messaging unavailable.'})[result.status]||'Connect your linked Steam account.';document.getElementById('botProfile').innerHTML=botProfileMarkup(result.bot||{});}
     catch(e){status.textContent=e.message;}finally{button.disabled=false;}
   });
   for(const form of app.querySelectorAll('form')) form.addEventListener('input',()=>{form.dataset.dirty='true';setupDirty=true;});

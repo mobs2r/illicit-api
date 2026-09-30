@@ -10,6 +10,32 @@ function harness(send=async()=>({})) {
     chat:{sendFriendMessage:async(...args)=>{calls.push(['send',...args]);return send(...args);}}}};
   return {calls,friends,resolver,bot:new SteamMessenger(resolver)};
 }
+test('bot metadata counts confirmed friends only, refreshes its own profile and never leaks identities',async()=>{
+  const {EventEmitter}=require('node:events');
+  const h=harness();Object.assign(h.resolver.steam,new EventEmitter());
+  h.resolver.steam.on=EventEmitter.prototype.on;h.resolver.steam.emit=EventEmitter.prototype.emit;
+  let requests=0;
+  h.resolver.steam.getSteamLevels=async ids=>{requests++;assert.deepEqual(ids,[BOT_STEAM_ID]);return {users:{[BOT_STEAM_ID]:7}};};
+  h.resolver.steam.getPersonas=async ids=>{assert.deepEqual(ids,[BOT_STEAM_ID]);return {personas:{[BOT_STEAM_ID]:{avatar_url_full:'avatar',player_name:'secret'}}};};
+  h.friends[id]=3;h.friends['pending']=2;h.friends['blocked']=1;h.friends['invited']=4;
+  h.bot.trackProfile();
+  assert.equal(h.bot.botHealth().friendCount,null,'Initial list is not yet loaded');
+  await h.bot.profileRequest;
+  h.resolver.steam.emit('friendsList');
+  assert.deepEqual(h.bot.botHealth(),{online:true,autoAccept:true,avatarUrl:'avatar',level:7,friendCount:1});
+  assert.equal(requests,1,'Profiles are cached instead of queried on every request');
+  h.resolver.steamOnline=false;h.resolver.steam.emit('disconnected');
+  assert.equal(h.bot.botHealth().friendCount,null);assert.equal(h.bot.botHealth().level,null);
+  h.resolver.steamOnline=true;h.resolver.steam.steamID.getSteamID64=()=>id;
+  assert.equal(h.bot.botHealth().friendCount,null);
+});
+test('Steam metadata failure is contained and does not interfere with messaging',async()=>{
+  const h=harness();h.resolver.steam.getSteamLevels=async()=>{throw Error('offline');};
+  h.resolver.steam.getPersonas=async()=>{throw Error('offline');};
+  await h.bot.refreshProfile();
+  assert.equal(h.bot.botHealth().level,null);
+  h.friends[id]=3;assert.equal((await h.bot.status(id)).status,'ready');
+});
 test('status checks only accept incoming requests and do not initiate requests',async()=>{
   const h=harness();
   assert.equal((await h.bot.status(id,true)).status,'add_friend');assert.equal(h.calls.length,0);
@@ -102,7 +128,7 @@ test('resolver messaging HTTP endpoints reject public access and remain safe whe
     const authorized=await fetch(base+'/messages/status',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer local-messaging-test'},body:JSON.stringify({steamId:id,accept:true})});
     assert.deepEqual(await authorized.json(),{status:'offline'});
     const health=await fetch(base+'/messages/health',{method:'POST',headers:{Authorization:'Bearer local-messaging-test'}});
-    assert.deepEqual(await health.json(),{online:false,autoAccept:true});
+    assert.deepEqual(await health.json(),{online:false,autoAccept:true,avatarUrl:null,level:null,friendCount:null});
     const poll=await fetch(base+'/commands/poll',{method:'POST',headers:{Authorization:'Bearer local-messaging-test'}});
     assert.deepEqual(await poll.json(),{commands:[],resolverReady:false});
   } finally { child.kill();await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve)); }

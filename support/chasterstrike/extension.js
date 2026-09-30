@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { isPunishmentPreset, normalizeContract } = require('./rules');
 const { normalizeRank } = require('./ranks');
 const { MODES } = require('./modes');
+const { publicBotProfile } = require('./bot-profile');
 
 const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
   preset: 'balanced',
@@ -183,7 +184,7 @@ function publicMainSession(value, analyses = [], context = {}) {
       identityOnly: context.notifications.identityOnly === true,
       shareConnection: context.notifications.shareConnection === true,
       publicFeed: context.notifications.publicFeed === true,
-      bot: {online: typeof context.notifications.bot?.online==='boolean'?context.notifications.bot.online:null,autoAccept:context.notifications.bot?.autoAccept===true},
+      bot: publicBotProfile(context.notifications.bot),
       performance: context.notifications.performance !== false,
       available: context.notifications.available === true,
       delivery: context.notifications.delivery ? {

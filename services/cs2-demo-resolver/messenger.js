@@ -14,9 +14,50 @@ class SteamMessenger {
     this.accepting = false;
     this.outgoingFriends = new Map();
     this.outgoingTimes = [];
+    this.profile = {};
+    this.profileCheckedAt = 0;
+    this.profileRequest = null;
+    this.friendsLoaded = false;
   }
   health() {
     return { online: this.resolver.steamOnline === true && this.resolver.steam?.steamID?.getSteamID64() === BOT_STEAM_ID, autoAccept: true };
+  }
+  trackProfile() {
+    const steam = this.resolver.steam;
+    if (!steam || this.profileSteam === steam) return;
+    this.profileSteam = steam;
+    steam.on('friendsList', () => { this.friendsLoaded = true; });
+    const reset = () => { this.friendsLoaded = false; this.profileCheckedAt = 0; };
+    steam.on('disconnected', reset);
+    steam.on('error', reset);
+    steam.on('loggedOn', () => { reset(); void this.refreshProfile(); });
+  }
+  async refreshProfile() {
+    if (!this.health().online || Date.now() - this.profileCheckedAt < 300000) return;
+    if (this.profileRequest) return this.profileRequest;
+    const steam = this.resolver.steam;
+    this.profileCheckedAt = Date.now();
+    this.profileRequest = (async () => {
+      const [levels, personas] = await Promise.allSettled([
+        Promise.resolve().then(() => steam.getSteamLevels([BOT_STEAM_ID])),
+        Promise.resolve().then(() => steam.getPersonas([BOT_STEAM_ID]))
+      ]);
+      if (!this.health().online || this.resolver.steam !== steam) return;
+      const level = levels.status === 'fulfilled' ? levels.value?.users?.[BOT_STEAM_ID] : null;
+      this.profile.level = Number.isInteger(level) && level >= 0 ? level : null;
+      const persona = personas.status === 'fulfilled' ? personas.value?.personas?.[BOT_STEAM_ID] : steam.users?.[BOT_STEAM_ID];
+      if (persona?.avatar_url_full) this.profile.avatarUrl = persona.avatar_url_full;
+      if (this.profile.level === null || !this.profile.avatarUrl) this.profileCheckedAt = Date.now() - 240000;
+    })().finally(() => { this.profileRequest = null; });
+    return this.profileRequest;
+  }
+  botHealth() {
+    const health = this.health();
+    void this.refreshProfile();
+    return {...health, avatarUrl:this.profile.avatarUrl || null,
+      level:health.online ? this.profile.level ?? null : null,
+      friendCount:health.online && this.friendsLoaded
+        ? Object.values(this.resolver.steam.myFriends || {}).filter(relationship => relationship === 3).length : null};
   }
   async acceptFriend(steamId) {
     if (!steamIdValid(steamId) || !this.health().online || this.resolver.steam.myFriends?.[steamId] !== 2) return;

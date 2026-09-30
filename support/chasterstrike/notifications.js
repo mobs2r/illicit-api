@@ -1,5 +1,6 @@
 'use strict';
 const { participants } = require('./workspace');
+const { publicBotProfile } = require('./bot-profile');
 const fail = (code, message) => Object.assign(new Error(message), { statusCode: code });
 const DEFAULTS = Object.freeze({ enabled: true, discreet: true, performance: true, publicFeed: false });
 const BOT_URL = 'https://steamcommunity.com/id/xlsl/';
@@ -42,11 +43,11 @@ function createNotifications(deps) {
   const { pool } = deps;
   let running = false;
   let botCache,botCheckedAt=0,botRequest;
-  async function botHealth() {
+  async function botHealth(force = false) {
     if(!deps.enabled())return {online:false,autoAccept:false};
-    if(botCache&&Date.now()-botCheckedAt<10000)return botCache;
+    if(!force&&botCache&&Date.now()-botCheckedAt<10000)return botCache;
     if(!botRequest)botRequest=(async()=>{
-      try{const result=await deps.transport('/messages/health',{});botCache={online:typeof result.online==='boolean'?result.online:null,autoAccept:result.autoAccept===true};}
+      try{const result=await deps.transport('/messages/health',{});botCache=publicBotProfile(result);}
       catch{botCache={online:null,autoAccept:false};}
       botCheckedAt=Date.now();return botCache;
     })().finally(()=>{botRequest=null;});
@@ -140,7 +141,8 @@ function createNotifications(deps) {
     app.post('/api/chasterstrike/extension/notifications/check', authenticate, endpoint(async (req,res,who) => {
       const steamId = await deps.steamIdentity(who.actor,who.lockId);
       if (!steamId || !deps.enabled()) throw fail(409, 'Connect Steam first.');
-      res.json(await deps.transport('/messages/status', { steamId, accept: true }));
+      const result = await deps.transport('/messages/status', { steamId, accept: true });
+      res.json({status:result.status, bot:await botHealth(true)});
     }));
   }
   async function scan() {

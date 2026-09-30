@@ -139,9 +139,9 @@ test('transport never follows redirects, never exposes credentials and fails clo
 });
 
 test('bot health is cached, reflects actual connectivity, and fails to Unknown',async()=>{
-  const h=harness();let calls=0;h.deps.transport=async route=>{calls++;assert.equal(route,'/messages/health');return {online:true,autoAccept:true};};
+  const h=harness();let calls=0;h.deps.transport=async route=>{calls++;assert.equal(route,'/messages/health');return {online:true,autoAccept:true,level:12,friendCount:27,friends:{secret:3}};};
   const results=await Promise.all([h.service.preference(source),h.service.preference(source)]);
-  assert.equal(calls,1);assert.deepEqual(results[0].bot,{online:true,autoAccept:true});
+  assert.equal(calls,1);assert.deepEqual(results[0].bot,{online:true,autoAccept:true,avatarUrl:null,level:12,friendCount:27,friendCapacity:310});
   assert.equal(results[0].identityOnly,true,'New preference UI uses identity-only privacy');
   await h.service.preference(source);assert.equal(calls,1);
   const failed=harness();failed.deps.transport=async()=>{throw Error('private upstream detail');};
