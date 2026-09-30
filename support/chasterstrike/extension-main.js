@@ -257,21 +257,9 @@ function render(data) {
   updateClock();
   const gear=document.createElement('button');gear.type='button';gear.id='openSettings';gear.className='icon-button';gear.textContent='⚙';gear.setAttribute('aria-label','Settings');gear.setAttribute('aria-controls','connectionSection');gear.title='Settings';
   const exportButton=document.createElement('button');exportButton.type='button';exportButton.id='exportData';exportButton.className='icon-button';exportButton.textContent='⇩';exportButton.setAttribute('aria-label','Export data');exportButton.title='Export data';
-  const retryButton=document.createElement('button');retryButton.type='button';retryButton.id='retryQueue';retryButton.className='icon-button';retryButton.textContent='↻';retryButton.setAttribute('aria-label','Retry queued matches');retryButton.title='Retry queued matches';
-  const heroTools=document.createElement('span'),refreshButton=document.getElementById('refreshSession');heroTools.className='hero-tools';refreshButton.before(heroTools);heroTools.append(exportButton,gear,retryButton,refreshButton);
+  const heroTools=document.createElement('span'),refreshButton=document.getElementById('refreshSession');heroTools.className='hero-tools';refreshButton.before(heroTools);heroTools.append(exportButton,gear,refreshButton);
   gear.onclick=()=>showSettings(!settingsOpen,true);
   exportButton.onclick=exportSessionData;
-  retryButton.onclick=async()=>{
-    retryButton.disabled=true;
-    const status=document.getElementById('refreshState');
-    status.textContent='Retrying resolver queue…';
-    try{
-      const result=await api('retry');
-      status.textContent=result.queued?`${result.queued} match${result.queued===1?'':'es'} queued for retry.`:'No failed matches need retrying.';
-      await refresh();
-    }catch(error){status.textContent=error.message;}
-    finally{retryButton.disabled=false;}
-  };
   document.getElementById('closeSettings').onclick=()=>showSettings(false,true);
   showSettings(settingsOpen);
   bindHistory(rows,selectedRounds);
