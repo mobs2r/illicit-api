@@ -2,7 +2,9 @@
 .official-rank { object-fit: contain; flex: 0 0 auto; }
 
 :root {
-  color-scheme: normal;
+  /* Match the embedding canvas scheme so Chromium preserves transparency.
+     A dark-only document paints black over Chaster's normal-scheme canvas. */
+  color-scheme: only light;
   --page: #2e2c3b;
   --ink: #f7f7fb;
   --muted: #b9b7c8;
