@@ -12,7 +12,8 @@ const {normalizeExtensionConfiguration}=require('./extension');
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     const fixture={auth:{signedIn:true},role:'wearer',selfLock:false,
-      identity:{steamId:'76561198000000001',wearerLinked:true,holderLinked:true},
+      identity:{steamId:'76561198000000001',wearerLinked:true,holderLinked:true,steamProfile:{profileUrl:'https://steamcommunity.com/profiles/76561198000000001',username:'Steam Player',avatarUrl:'https://strike.test/bot-avatar.png'}},
+      holderLinks:{chaster:'https://chaster.app/user/Holder',steam:'https://steamcommunity.com/profiles/76561198000000002'},holderSteamProfile:{profileUrl:'https://steamcommunity.com/profiles/76561198000000002',username:'Steam Holder',avatarUrl:'https://strike.test/bot-avatar.png'},
       lock:{title:'Test',wearer:{username:'Wearer',avatarUrl:'https://strike.test/bot-avatar.png'},keyholder:{username:'Holder',avatarUrl:'https://strike.test/bot-avatar.png'},status:'locked',timer:{state:'active',remainingSeconds:7200},elapsed:{state:'running',seconds:86400}},netTimeSeconds:600,
       session:{config:normalizeExtensionConfiguration({})},
       analyses:[{id:'wingman',mapName:'de_inferno',actionStatus:'applied',stats:{rank:{mode:'wingman',value:0}}},
@@ -56,6 +57,10 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.doesNotMatch(await page.locator('.bot-setting').textContent(),/Steam level|Check|Add ↗/);
       assert.equal(await page.locator('.bot-setting .profile-link').getAttribute('href'),'https://steamcommunity.com/id/xlsl/');
       assert.equal(await page.locator('.player-setting .profile-link strong').textContent(),role==='keyholder'?'Holder':'Wearer');
+      assert.equal(await page.locator('.player-setting .settings-steam-profile').getAttribute('href'),fixture.identity.steamProfile.profileUrl);
+      assert.equal(await page.locator('.player-setting .settings-steam-profile img').count(),1,'Steam avatar');
+      assert.equal(await page.locator('.holder-setting').count(),role==='wearer'&&!selfLock?1:0);
+      if(role==='wearer'&&!selfLock)assert.equal(await page.locator('.holder-setting .settings-steam-profile').getAttribute('href'),fixture.holderSteamProfile.profileUrl);
       assert.equal(await page.locator('#profileRelief').textContent(),'+10m');
       assert.equal(await page.locator('#profileRelief').getAttribute('class'),'time-added');
       assert.match(await page.locator('#profileRemaining').textContent(),/0[12]:[0-5][0-9]:[0-5][0-9]/);
@@ -75,6 +80,8 @@ const {normalizeExtensionConfiguration}=require('./extension');
       await page.locator('[data-community-kind="matches"]').click();await page.locator('.community-match').waitFor();
       await page.locator('#closeCommunity').click();
     }
+    Object.assign(fixture,{role:'wearer',selfLock:false});
+    await page.goto('https://strike.test/?test=held#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));
     for(const width of [1280,390]){
       await page.setViewportSize({width,height:850});
       await page.evaluate(()=>document.fonts.ready);
@@ -87,7 +94,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       await page.screenshot({path:path.join(os.tmpdir(),`strike-layout-${width}.png`)});
       await page.locator('#openSettings').click();
       const layout=await page.locator('#notificationsForm').evaluate(form=>{
-        const bot=form.querySelector('.bot-setting').getBoundingClientRect(),cards=form.querySelector('[name="enabled"]').closest('label').getBoundingClientRect();
+        const bot=form.querySelector('.settings-profiles').getBoundingClientRect(),cards=form.querySelector('[name="enabled"]').closest('label').getBoundingClientRect();
         const toggles=[...form.querySelectorAll('.notification-toggles label')].map(el=>el.getBoundingClientRect().width);
         return {above:bot.bottom<=cards.top,equal:Math.max(...toggles)-Math.min(...toggles)<1,overflow:form.scrollWidth>form.clientWidth};
       });
@@ -97,6 +104,10 @@ const {normalizeExtensionConfiguration}=require('./extension');
       await page.screenshot({path:path.join(os.tmpdir(),`strike-bot-settings-${width}.png`),animations:'disabled'});
       await page.locator('#closeSettings').click();
     }
+    fixture.holderSteamProfile=null;
+    await page.goto('https://strike.test/?test=unlinkedholder#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));await page.locator('#openSettings').click();
+    assert.equal(await page.locator('.holder-setting').count(),1);
+    assert.equal(await page.locator('.holder-setting .settings-steam-profile').count(),0);
     fixture.lock.timer={state:'hidden',remainingSeconds:null};
     await page.goto('https://strike.test/?test=hidden#'+encodeURIComponent(JSON.stringify({mainToken:'fixture-token'})));await page.locator('#openSettings').click();
     assert.equal(await page.locator('#profileRemaining .timer-eye-off').count(),1);

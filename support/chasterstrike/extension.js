@@ -5,6 +5,7 @@ const { isPunishmentPreset, normalizeContract } = require('./rules');
 const { normalizeRank } = require('./ranks');
 const { MODES } = require('./modes');
 const { publicBotProfile } = require('./bot-profile');
+const { publicSteamProfile } = require('./steam-profiles');
 
 const DEFAULT_EXTENSION_CONFIGURATION = Object.freeze({
   preset: 'balanced',
@@ -171,6 +172,8 @@ function publicMainSession(value, analyses = [], context = {}) {
     chaster: cleanIdentifier(visibleHolder.username, 80) ? `https://chaster.app/user/${encodeURIComponent(visibleHolder.username)}` : null,
     omerta: /^[1-9]\d{0,9}$/.test(String(holder.omertaUid || '')) ? `https://omerta.chat/?id=${holder.omertaUid}` : null
   } : null;
+  const steamProfile = (profile, id) => publicSteamProfile(profile?.profileUrl === `https://steamcommunity.com/profiles/${id}`
+    ? {steamId:id,username:profile.username,avatar:profile.avatarUrl} : null,id);
   const actions = value => (Array.isArray(value) ? value : []).filter(action => ['add_time', 'remove_time', 'freeze'].includes(action?.name)).map(action => ({ name: action.name, seconds: Math.max(0, Math.min(31536000, Number(action.seconds) || 0)) }));
   return {
     auth: {
@@ -179,12 +182,14 @@ function publicMainSession(value, analyses = [], context = {}) {
     },
     identity: {
       steamId: /^7656119\d{10}$/.test(String(context.identity?.steamId || '')) ? context.identity.steamId : null,
+      steamProfile: context.auth?.signedIn === true ? steamProfile(context.identity?.profile,context.identity?.steamId) : null,
       wearerLinked: context.identity?.wearerLinked === true,
       holderLinked: context.identity?.holderLinked === true
     },
     role: ['wearer', 'keyholder'].includes(source.role) ? source.role : 'viewer',
     selfLock,
     holderLinks,
+    holderSteamProfile: holderLinks?.steam ? steamProfile(holder.profile,holder.steamId) : null,
     netTimeSeconds: typeof context.netTimeSeconds === 'number' && Number.isFinite(context.netTimeSeconds) && Math.abs(context.netTimeSeconds) <= Number.MAX_SAFE_INTEGER ? context.netTimeSeconds : null,
     unconfirmedChanges: Number.isSafeInteger(context.unconfirmedChanges) && context.unconfirmedChanges > 0 ? context.unconfirmedChanges : 0,
     notifications: ['wearer','keyholder'].includes(source.role) && context.notifications ? {

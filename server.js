@@ -15518,6 +15518,7 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
 });
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
+const loadStrikeSteamProfile = require('./support/chasterstrike/steam-profiles').createSteamProfileLoader(fetchSteamProfileSummaries);
 
 app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSession, async (req, res) => {
   setNoStore(res);
@@ -15569,18 +15570,23 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       readiness.steam = { linked: Boolean(steamId), idSuffix: steamId?.slice(-4) };
     }
     await strikeNotifications.initialize(source);
+    const visibleHolderId = source.lockForUser?.keyholder?._id;
+    const [actorProfile, holderProfile] = await Promise.all([
+      loadStrikeSteamProfile(identity.actorSteam),
+      visibleHolderId && visibleHolderId === source.session?.lock?.keyholder?._id ? loadStrikeSteamProfile(identity.holderSteam) : null
+    ]);
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
       netTimeSeconds: recent.rows.length ? Number(recent.rows[0].lock_net_seconds) : 0,
       unconfirmedChanges: recent.rows.length ? Number(recent.rows[0].unconfirmed_changes) : 0,
-      holder: identity.holder,
+      holder: {...identity.holder, profile:holderProfile},
       notifications: await strikeNotifications.preference(source),
       disputes: await strikeDisputes.load(source),
       auth: {
         required: true,
         signedIn: Boolean(identity.actorSteam)
       },
-      identity: { steamId: identity.actorSteam, wearerLinked: Boolean(identity.wearerSteam), holderLinked: Boolean(identity.holderSteam) }
+      identity: { steamId: identity.actorSteam, profile:actorProfile, wearerLinked: Boolean(identity.wearerSteam), holderLinked: Boolean(identity.holderSteam) }
     }));
   } catch (error) {
     logEndpointError(req, error, 'Chaster extension main page failed');

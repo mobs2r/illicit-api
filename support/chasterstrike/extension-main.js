@@ -222,14 +222,24 @@ function disputeQueue(data) {
 function profileAvatar(url,name) {
   return `<span class="profile-avatar"><span aria-hidden="true">${esc((name||'?').slice(0,1).toUpperCase())}</span>${url?`<img src="${esc(url)}" alt="" width="44" height="44" referrerpolicy="no-referrer">`:''}</span>`;
 }
+function steamProfileMarkup(profile) {
+  if(!/^https:\/\/steamcommunity\.com\/profiles\/7656119\d{10}$/.test(profile?.profileUrl||''))return '';
+  return `<a class="settings-steam-profile" href="${esc(profile.profileUrl)}" target="_blank" rel="noopener noreferrer" title="Steam profile">${profileAvatar(profile.avatarUrl,profile.username||'Steam')}<span>${esc(profile.username||'Steam')}</span><small class="steam-service-icon">Steam ↗</small></a>`;
+}
+function keyholderCardMarkup(data) {
+  if(!data.auth?.signedIn||data.role!=='wearer'||data.selfLock||!data.lock?.keyholder?.username)return '';
+  const profile=data.lock.keyholder,link=data.holderLinks?.chaster;
+  if(!/^https:\/\/chaster\.app\/user\/[^/?#]+$/.test(link||''))return '';
+  return `<section class="holder-setting profile-setting" aria-label="Keyholder profile"><div class="profile-heading"><a class="profile-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${profileAvatar(profile.avatarUrl,profile.username)}<strong>${esc(profile.username)}</strong></a><span class="session-role">Keyholder</span></div>${steamProfileMarkup(data.holderSteamProfile)||'<small class="field-help">Steam not linked</small>'}</section>`;
+}
 function connectedProfileMarkup(data) {
   if(!data.auth?.signedIn||!data.identity?.steamId||!['wearer','keyholder'].includes(data.role))return '';
   const holder=data.role==='keyholder',profile=holder?data.lock?.keyholder:data.lock?.wearer;
   if(!profile?.username)return '';
   const link=`https://chaster.app/user/${encodeURIComponent(profile.username)}`;
   const wearer=data.lock?.wearer?.username;
-  const relation=holder?`<span>Wearer</span> ${wearer?`<a href="https://chaster.app/user/${encodeURIComponent(wearer)}" target="_blank" rel="noopener noreferrer">${esc(wearer)}</a>`:'—'}`:data.selfLock?'<span class="session-role">Self-Lock</span>':`<span>Keyholder</span> ${holderProfiles(data)}`;
-  return `<section class="player-setting profile-setting" aria-label="Your Chaster-Strike profile"><div class="profile-heading"><a class="profile-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${profileAvatar(profile.avatarUrl,profile.username)}<strong>${esc(profile.username)}</strong></a><span class="session-role">${holder?'Keyholder':'Wearer'}</span></div><div class="profile-stats"><div><small>Remaining</small><strong id="profileRemaining">—</strong></div><div><small>Total</small><strong id="profileTotal">—</strong></div><div><small>Relief</small><strong id="profileRelief">—</strong></div></div><div class="profile-relation">${relation}</div></section>`;
+  const relation=holder?`<span>Wearer</span> ${wearer?`<a href="https://chaster.app/user/${encodeURIComponent(wearer)}" target="_blank" rel="noopener noreferrer">${esc(wearer)}</a>`:'—'}`:data.selfLock?'<span class="session-role">Self-Lock</span>':'';
+  return `<section class="player-setting profile-setting" aria-label="Your Chaster-Strike profile"><div class="profile-heading"><a class="profile-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${profileAvatar(profile.avatarUrl,profile.username)}<strong>${esc(profile.username)}</strong></a><span class="session-role">${holder?'Keyholder':'Wearer'}</span></div>${steamProfileMarkup(data.identity.steamProfile)}<div class="profile-stats"><div><small>Remaining</small><strong id="profileRemaining">—</strong></div><div><small>Total</small><strong id="profileTotal">—</strong></div><div><small>Relief</small><strong id="profileRelief">—</strong></div></div><div class="profile-relation">${relation}</div></section>`;
 }
 function botProfileMarkup(bot = {}) {
   const online=bot.online===true,label=online?'Online':bot.online===false?'Offline':'Unknown';
@@ -246,8 +256,9 @@ function notificationSettings(data) {
   const states={queued:'Queued',sending:'Sending',sent:'Sent',unknown:'Delivery unconfirmed; not resent',cancelled:'Cancelled',expired:'Expired',rejected:'Not delivered'};
   const status=n.delivery?.reason==='add_friend'?'Add the bot to receive cards.':states[n.delivery?.status]||'';
   const bot=n.bot||{};
+  const holderCard=keyholderCardMarkup(data);
   return `<form id="notificationsForm" class="contract-form">
-    <div class="settings-profiles"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}</section>${connectedProfileMarkup(data)}</div>
+    <div class="settings-profiles${holderCard?' has-holder':''}"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}</section>${connectedProfileMarkup(data)}${holderCard}</div>
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide name & rank from your card.')}
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
