@@ -200,11 +200,14 @@ function notificationSettings(data) {
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><a class="field-help" href="https://omerta.chat/chaster-strike/feed" target="_blank" rel="noopener noreferrer">Community ↗</a><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
-function historyMarkup(rows,ready,linked){
+function matchSetupMarkup(identity, compact = false){
+  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Connect match history</strong><span class="field-help">Steam is linked. Add your CS2 codes once.</span></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">Connect match history to begin.</span></div></form>`;
+}
+function historyMarkup(rows,ready,linked,setupMarkup=''){
   const pages=Math.max(1,Math.ceil(rows.length/matchesPerPage));
   historyPage=Math.max(0,Math.min(historyPage,pages-1));
   const start=historyPage*matchesPerPage;
-  return `<div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?rows.slice(start,start+matchesPerPage).map(matchRow).join(''):`<div class="feed-empty"><span class="chaster-lock-mark" aria-hidden="true"><svg viewBox="0 0 448 512" focusable="false"><path fill="currentColor" d="M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z"/></svg></span><strong>Your next match shows here!</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p></div>`}${rows.length&&pages>1?`<nav class="history-pagination" aria-label="Match history pages"><button type="button" class="button secondary" id="previousMatches" ${historyPage===0?'disabled':''}>Previous</button><button type="button" class="button secondary" id="nextMatches" ${historyPage===pages-1?'disabled':''}>Next</button></nav>`:''}`;
+  return `<div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?`${setupMarkup}${rows.slice(start,start+matchesPerPage).map(matchRow).join('')}`:`<div class="feed-empty"><span class="chaster-lock-mark" aria-hidden="true"><svg viewBox="0 0 448 512" focusable="false"><path fill="currentColor" d="M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z"/></svg></span><strong>Your next match shows here!</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p>${setupMarkup}</div>`}${rows.length&&pages>1?`<nav class="history-pagination" aria-label="Match history pages"><button type="button" class="button secondary" id="previousMatches" ${historyPage===0?'disabled':''}>Previous</button><button type="button" class="button secondary" id="nextMatches" ${historyPage===pages-1?'disabled':''}>Next</button></nav>`:''}`;
 }
 function bindHistory(rows,selectedRounds=new Map()){
   document.getElementById('previousMatches')?.setAttribute('aria-label','Previous matches');
@@ -221,7 +224,8 @@ function bindHistory(rows,selectedRounds=new Map()){
   for(const [id,delta] of [['previousMatches',-1],['nextMatches',1]])document.getElementById(id)?.addEventListener('click',()=>{
     stopReplay();historyPage+=delta;
     const data=lastSnapshot,readiness=data.readiness||{},linked=data.auth?.signedIn===true;
-    app.querySelector('.feed').innerHTML=historyMarkup(data.analyses||[],readiness.matchHistoryConnected&&readiness.resolverOnline&&readiness.automationEnabled,linked);
+    const showFrontSetup=data.role==='wearer'&&linked&&readiness.matchHistoryConnected!==true;
+    app.querySelector('.feed').innerHTML=historyMarkup(data.analyses||[],readiness.matchHistoryConnected&&readiness.resolverOnline&&readiness.automationEnabled,linked,showFrontSetup?matchSetupMarkup(data.identity,true):'');
     bindHistory(data.analyses||[]);
     const target=document.getElementById(id);
     (target&&!target.disabled?target:app.querySelector('.history-pagination button:not(:disabled)'))?.focus({preventScroll:true});
@@ -231,6 +235,7 @@ function render(data) {
   stopReplay();
   const readiness=data.readiness||{}, config=data.session?.config||{}, rows=data.analyses||[], identity=data.identity||{};
   const linked=data.auth?.signedIn===true, connected=readiness.matchHistoryConnected===true;
+  const showFrontSetup=data.role==='wearer'&&linked&&!connected;
   const ready=connected&&readiness.resolverOnline&&readiness.automationEnabled;
   const open=new Set([...app.querySelectorAll('details[open][id]')].map(e=>e.id));
   const selectedRounds=new Map([...app.querySelectorAll('.match [data-round][aria-pressed="true"]')].map(button=>[button.closest('.match').id,Number(button.dataset.round)]));
@@ -240,13 +245,13 @@ function render(data) {
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${notificationSettings(data)}
-      ${data.role==='wearer'&&linked?`<form class="match-setup" id="matchSetup"><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity.steamId)}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="180" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help">${connected?'Match history connected.':'Connect match history to begin.'}</span></div></form>`:''}
+      ${data.role==='wearer'&&linked&&!showFrontSetup?matchSetupMarkup(identity):''}
     ${data.role==='keyholder'?`<p class="field-help">${identity.holderLinked?'Your Steam account is linked for Co-Op.':'Connect your Steam account above to enable Co-Op rewards.'}</p>`:''}
       <form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button>${!data.selfLock&&data.role==='wearer'?'<span class="field-help">Only your keyholder can lower penalties or increase rewards.</span>':''}</div></form>
     </div></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
     ${disputeQueue(data)}
-    <section class="feed">${historyMarkup(rows,ready,linked)}</section>
+    <section class="feed">${historyMarkup(rows,ready,linked,showFrontSetup?matchSetupMarkup(identity,true):'')}</section>
     ${config.leaderboardEnabled&&data.lock?.keyholder?'<details class="connection-section" id="leaderboardSection"><summary>Leaderboard</summary><div id="leaderboardContent" class="leaderboard-content"></div></details>':''}
     <p class="refresh-state" id="refreshState" role="status"></p>`;
   updateClock();

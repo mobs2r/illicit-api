@@ -79,7 +79,17 @@ class SteamGcResolver {
       this.stableTimer = null;
       this.scheduleLoginRetry(error, SteamUser.EResult);
     });
-    this.steam.on('disconnected', () => { this.ready = false; this.steamOnline = false; });
+    this.steam.on('disconnected', () => {
+      this.ready = false;
+      this.steamOnline = false;
+      // Steam can close the socket without emitting an error (for example
+      // after a mobile-auth/session rotation). Keep the worker recoverable
+      // instead of leaving health stuck at starting forever.
+      if (!this.closing) {
+        this.lastError = 'Steam connection closed; reconnecting.';
+        this.scheduleLoginRetry(new Error('NoConnection'), SteamUser.EResult);
+      }
+    });
     this.gc.on('connectedToGC', () => { this.ready = true; this.lastError = null; });
     this.gc.on('disconnectedFromGC', () => { this.ready = false; });
     this.gc.on('error', error => { this.ready = false; this.lastError = error.message; });

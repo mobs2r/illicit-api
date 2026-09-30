@@ -21,12 +21,12 @@ test('Steam fatal session conflicts recover on the same client with a delayed cu
   client.emit('loggedOn');f.resolver.gc.emit('connectedToGC');assert.equal(f.resolver.ready,true);assert.equal(f.resolver.retryAttempts,1);
   f.fire(120000);assert.equal(f.resolver.retryAttempts,0);assert.ok(f.calls.filter(c=>c.games).every(c=>c.games.length===1));
 });
-test('persistent conflicts stop after three retries; invalid credentials and ordinary reconnects do not compete',()=>{
+test('persistent conflicts stop after three retries; invalid credentials do not retry, while silent disconnects recover',()=>{
   const f=fixture();
   for(const ms of [30000,90000,180000]){f.resolver.steam.emit('error',Error('LoggedInElsewhere'));f.fire(ms);}
   f.resolver.steam.emit('error',Error('LoggedInElsewhere'));assert.equal(f.timers.size,0);assert.equal(f.calls.length,4);
   const x=fixture();x.resolver.steam.emit('error',Object.assign(Error('InvalidPassword'),{eresult:5}));assert.equal(x.timers.size,0);
-  x.resolver.steam.emit('disconnected');assert.equal(x.timers.size,0);
+  x.resolver.steam.emit('disconnected');assert.equal(x.timers.size,1);x.fire(30000);assert.deepEqual(x.calls.at(-1),{refreshToken:'fixture-token'});
 });
 test('shutdown cancels recovery, and a stale callback cannot bring a stopped process online',()=>{
   const f=fixture();f.resolver.steam.emit('error',Error('LogonSessionReplaced'));const callback=[...f.timers][0].fn;
