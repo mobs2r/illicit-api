@@ -2,7 +2,25 @@
 const { messageFor, DEFAULTS } = require('./notifications');
 const { cardData } = require('./player-card');
 const {RULES,USAGE,parseSetting,changeSetting}=require('./command-settings');
-const HELP = '!status: connections and processing\n!last: latest playercard\n!match 1–5: a recent playercard (1 = newest)\n!matches: five recent matches\n!result: latest result and confirmed time change as text\n!rank: recorded ranks from five recent matches\n!stats: recent stats\n!queue: processing and retries\n!settings: preferences and controls\n'+USAGE+'\n!links: Chaster, Omerta and bot profile\n!ping: connection check\n!help: commands\nAliases: !card, !history, !commands.\nChanges use your current lock permissions. Chaster-hidden time stays hidden.';
+const HELP = [
+  '• !status — connections and processing',
+  '• !last — latest playercard',
+  '• !match 1–5 — recent card (1 = newest)',
+  '• !matches — five recent matches',
+  '• !result — result and confirmed time change',
+  '• !rank — recorded ranks',
+  '• !stats — recent stats',
+  '• !queue — processing and retries',
+  '• !settings — preferences and controls',
+  USAGE,
+  '• !links — Chaster, Omerta and bot',
+  '• !ping — connection check',
+  '• !help — commands',
+  '• !card — alias for !last',
+  '• !history — alias for !matches',
+  '• !commands — alias for !help',
+  'Chaster-hidden time stays hidden.'
+].join('\n');
 const PRIVATE = 'Match details are private. Open the extension to view what your lock allows. Turn off Private in Settings for chat details; hidden Chaster time stays private.';
 const CANDIDATES = `SELECT s.session_id,s.lock_id,s.chaster_user_id,s.account_id
   FROM chasterstrike_extension_sessions s

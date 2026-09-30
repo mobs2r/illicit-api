@@ -3,7 +3,15 @@ const { MODES } = require('./modes');
 const { participants } = require('./workspace');
 const RULES=Object.freeze({kick:'kickPenaltyEnabled',coop:'coopEnabled',bombs:'bombEnabled',hostages:'hostageEnabled',flashes:'flashesEnabled',freeze:'clutchFreeze',topfrag:'topFraggerEnabled',bottomfrag:'bottomFraggerEnabled',negativekd:'negativeKdPenaltyEnabled',streak:'lossStreakPenaltyEnabled',humiliation:'humiliationPenaltyEnabled',teamkills:'teamKillPenaltyEnabled',review:'manualApproval',leaderboard:'leaderboardEnabled'});
 const PREFERENCES=['cards','private','performance'];
-const USAGE='!cards on/off · !private on/off · !performance on/off\n!kick on/off · !coop on/off · !bombs on/off · !hostages on/off · !flashes on/off · !freeze on/off · !topfrag on/off · !bottomfrag on/off · !negativekd on/off · !streak on/off · !humiliation on/off · !teamkills on/off · !review on/off · !leaderboard on/off\n!mode <mode> on/off · !task off|win[:target]|positive_kd[:target]|top_frag[:target] · !modes · !rules';
+const USAGE=[
+  ...PREFERENCES.map(key=>`• !${key} on/off`),
+  'Rules (keyholder / Self-Lock):',
+  ...Object.keys(RULES).map(key=>`• !${key} on/off`),
+  '• !mode <mode> on/off',
+  '• !task off|win[:target]|positive_kd[:target]|top_frag[:target]',
+  '• !modes — enabled modes',
+  '• !rules — current rules'
+].join('\n');
 function parseSetting(command){
   const toggle=/^(?:settings )?(cards|private|performance|kick|coop|bombs|hostages|flashes|freeze|topfrag|bottomfrag|negativekd|streak|humiliation|teamkills|review|leaderboard) (on|off)$/.exec(command);
   if(toggle)return {key:toggle[1],value:toggle[2]==='on'};

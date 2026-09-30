@@ -238,6 +238,7 @@ function render(data) {
   stopReplay();
   const readiness=data.readiness||{}, config=data.session?.config||{}, rows=data.analyses||[], identity=data.identity||{};
   const linked=data.auth?.signedIn===true, connected=readiness.matchHistoryConnected===true;
+  const canEditRules=data.role==='keyholder'||(data.role==='wearer'&&data.selfLock===true);
   const showFrontSetup=data.role==='wearer'&&linked&&!connected;
   const ready=connected&&readiness.resolverOnline&&readiness.automationEnabled;
   const open=new Set([...app.querySelectorAll('details[open][id]')].map(e=>e.id));
@@ -250,7 +251,7 @@ function render(data) {
       ${notificationSettings(data)}
       ${data.role==='wearer'&&linked&&!showFrontSetup?matchSetupMarkup(identity):''}
     ${data.role==='keyholder'?`<p class="field-help">${identity.holderLinked?'Your Steam account is linked for Co-Op.':'Connect your Steam account above to enable Co-Op rewards.'}</p>`:''}
-      <form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button>${!data.selfLock&&data.role==='wearer'?'<span class="field-help">Only your keyholder can lower penalties or increase rewards.</span>':''}</div></form>
+      ${canEditRules?`<form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button></div></form>`:''}
     </div></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
     ${disputeQueue(data)}
@@ -274,8 +275,8 @@ function render(data) {
     const normalized=normalizeShareCodeInput(event.target.value);
     if(normalized!==event.target.value)event.target.value=normalized;
   });
-  document.getElementById('settingsForm').addEventListener('submit',saveSettings);
-  document.getElementById('settingsForm').addEventListener('input', event => {
+  document.getElementById('settingsForm')?.addEventListener('submit',saveSettings);
+  document.getElementById('settingsForm')?.addEventListener('input', event => {
     if (event.target.matches('input[type="range"]')) event.target.parentElement.querySelector('output').value = event.target.value;
   });
   document.getElementById('notificationsForm')?.addEventListener('submit',event=>{

@@ -59,7 +59,12 @@ test('missing account, revoked Steam, wrong wearer, wrong lock and unlocked sess
   assert.match(await f.service.answer('last',steamId,true),/More than one/);
 });
 test('help, missing match, missing history and attention states have actionable replies',async()=>{
-  const {service,state}=fixture();assert.match(await service.answer('help',steamId,true),/!status.*\n!last/);assert.equal(state.queries.length,0);
+  const {service,state}=fixture();
+  const help=await service.answer('help',steamId,true);
+  assert.match(help,/• !status.*\n• !last/);
+  assert.ok(help.split('\n').filter(line=>line.includes('!')).every(line=>line.startsWith('• !')));
+  assert.match(help,/Rules \(keyholder \/ Self-Lock\):/);
+  assert.equal(state.queries.length,0);
   state.log=null;assert.match(await service.answer('last',steamId,true),/No analyzed match/);
   state.connection=null;assert.match(await service.answer('status',steamId,true),/save your Steam codes/);
   state.connection={connection_status:'rate_limited'};assert.match(await service.answer('status',steamId,true),/Steam rate limit/);
