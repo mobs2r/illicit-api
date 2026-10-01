@@ -34,7 +34,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       if(part==='configuration')return route.fulfill({json:{config:fixture.session.config}});
       if(part==='match-leaderboard')return route.fulfill({json:{players:[{rank:1,name:'Player <One>',kills:12,deaths:3,assists:2,you:true,steamUrl:'https://steamcommunity.com/profiles/76561198000000001',chasterShared:true,chasterUrl:'https://chaster.app/user/Wearer',timer:{state:'frozen',remainingSeconds:3600}},{rank:2,name:'Unlinked',kills:1,deaths:2,assists:0,steamUrl:'https://steamcommunity.com/profiles/76561198000000002',chasterShared:false}]}});
       if(url.pathname.startsWith('/api/'))return route.fulfill({json:fixture});
-      const file={'main.js':'extension-main.js','experience.js':'experience-ui.js','settings.js':'settings-ui.js','config.js':'extension-config.js','config':'extension-config.html',
+      const file={'main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','settings.js':'settings-ui.js','config.js':'extension-config.js','config':'extension-config.html',
         'premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js',
         'extension.css':'extension.css'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),

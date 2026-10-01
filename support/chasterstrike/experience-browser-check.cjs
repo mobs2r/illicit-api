@@ -27,7 +27,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
         if(part==='match-leaderboard')return route.fulfill({json:{players:[]}});
         throw Error(`Unexpected mutation: ${part}`);
       }
-      const file={'main.js':'extension-main.js','experience.js':'experience-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','extension.css':'extension.css'}[part]||'extension-main.html';
+      const file={'main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','extension.css':'extension.css'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
     });
     await page.goto('https://strike.test/#'+encodeURIComponent(JSON.stringify({mainToken:'fixture'})));
@@ -57,7 +57,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(requests.filter(r=>r.part==='retry-card').length,1,'Preview retry does not send a Steam card');
     await page.screenshot({path:path.join(output,'desktop.png')});
     assert.equal(await page.locator('#helpStatus').count(),0);
-    assert.equal(await page.locator('#openInsights').count(),0,'Deferred features are not exposed');
+    assert.equal(await page.locator('#openInsights').count(),1);
     const sessions=requests.filter(r=>r.part==='session').length;
     await page.clock.fastForward(60000);
     assert.equal(requests.filter(r=>r.part==='session').length,sessions,'No background refresh');

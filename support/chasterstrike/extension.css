@@ -516,6 +516,30 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .freeze-icon .timer-frozen-visual,.freeze-icon svg {width:25px;height:25px}
 .freeze-details {flex:1;min-width:0}
 .freeze-details>summary {cursor:pointer;font-size:14px;font-weight:500;line-height:28px}
+.locktober-pill {display:inline-flex;align-items:center;margin-top:9px;padding:5px 11px;border:1px solid #d8ad794d;border-radius:999px;background:#d8ad790c;color:#ead0ac;font:inherit;font-size:11px;cursor:pointer;letter-spacing:.3px}
+.locktober-pill:hover {background:#d8ad791a}
+.insights-open #app>:not(#insightsSection){display:none!important}
+.main-extension.insights-open #app {flex:1;overflow:auto}
+.insights-open #insightsSection {margin:0;border:0;padding:0;background:transparent;min-height:360px}
+.insights-toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:20px 0}
+.insights-toolbar select {width:auto;min-width:150px}
+.insights-content {display:grid;gap:24px}
+.insight-scope,.insight-relief,.insight-trend {font-size:12px;color:var(--muted)}
+.insight-scope {margin:0}
+.insight-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.insight-metric {display:grid;align-content:start;gap:14px;border:1px solid var(--line);border-radius:14px;padding:18px 14px;background:#ffffff03;min-width:0}
+.insight-metric small {color:var(--muted);font-size:12px}
+.insight-metric strong {font-size:23px;font-weight:500;overflow-wrap:anywhere}
+.insight-relief,.insight-trend {display:flex;flex-wrap:wrap;gap:8px 24px}
+.insights-content h3 {font-size:15px;margin:0 0 14px}
+.insight-form ol {list-style:none;display:flex;gap:7px;flex-wrap:wrap;padding:0;margin:0 0 12px}
+.insight-form li {display:grid;place-items:center;width:33px;height:33px;border:1px solid var(--line);border-radius:9px;font-size:13px}
+.form-win {color:var(--green);background:#7ce0b609}.form-loss {color:#ff929e;background:#ff929e09}.form-tie {color:var(--gold);background:#f8d36b09}
+.insight-maps {overflow:auto}.insight-maps table {width:100%;font-size:13px}.insight-maps th {font-weight:500;text-align:left}.insight-maps td,.insight-maps th {padding:12px 8px;white-space:nowrap}
+.insight-maps th[scope="row"] {white-space:normal;overflow-wrap:anywhere}
+.insight-notes {font-size:12px;color:var(--muted);border-top:1px solid var(--line-soft);padding-top:14px}.insight-notes summary {cursor:pointer}.insight-notes p {line-height:1.6;margin:12px 0}
+.insight-empty {text-align:center;padding:48px 16px;color:var(--muted)}.insight-empty h3 {color:var(--ink)}
+@media(max-width:700px){.insight-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.insight-metric strong{font-size:20px}.insights-toolbar select{min-width:120px;max-width:100%}.insight-maps td,.insight-maps th{padding:10px 5px;font-size:12px}.locktober-pill{margin-top:5px}}
 .freeze-banner p {font-size:12px;margin-top:4px;line-height:1.5}
 .freeze-banner small {display:block;font-size:11px;margin-top:7px;color:var(--muted)}
 .main-extension :is(summary,a,button,input,select,textarea):focus-visible {outline:2px solid var(--red);outline-offset:3px}

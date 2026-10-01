@@ -234,6 +234,7 @@ function publicMainSession(value, analyses = [], context = {}) {
       config: normalizeExtensionConfiguration(session.config)
     },
     lock: lockForUser,
+    recap: {locktoberYear: require('./recap-periods').locktoberYear(fullLock)},
     readiness: {
       steam: {
         linked: steam.linked === true,

@@ -1,0 +1,17 @@
+'use strict';
+const sharp=require('sharp');
+const {cardFooter,prepareFonts}=require('./player-card');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cut=(s,n)=>{const a=[...String(s||'')];return a.length>n?a.slice(0,n-1).join('')+'…':a.join('');};
+const map=v=>v==='de_dust2'?'Dust II':String(v||'—').replace(/^(de|cs)_/,'').replace(/\b\w/g,c=>c.toUpperCase());
+const relief=v=>v===null?'Hidden':`${v>0?'+':v<0?'−':''}${Math.round(Math.abs(v)/6)/10}m`;
+function recapSvg(s){
+  const tone=s.netSeconds===null||s.netSeconds===0?'#c8bff0':s.netSeconds<0?'#7ce0b6':'#ff929e';
+  const metric=(x,label,value,color='#f4f0ff')=>`<rect x="${x}" y="192" width="352" height="140" rx="20" fill="#201e2d" stroke="#51495f"/><text x="${x+24}" y="226" fill="#bcb4cf" font-size="15" letter-spacing="1.5">${esc(label)}</text><text x="${x+24}" y="298" font-size="${String(value).length>11?34:48}"${String(value).length>17?' textLength="304" lengthAdjust="spacingAndGlyphs"':''} fill="${color}">${esc(value)}</text>`;
+  const kda=s.performanceVisible?`${s.kills} / ${s.deaths} / ${s.assists}`:'Private';
+  const favorite=s.performanceVisible?map(s.maps[0]?.map):'Private';
+  const date=v=>v?new Date(v).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}):'No matches yet';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><defs><linearGradient id="recap" x2="1" y2="1"><stop stop-color="#373048"/><stop offset="1" stop-color="#201e2d"/></linearGradient></defs><rect width="1200" height="630" rx="28" fill="url(#recap)"/><g fill="#f4f0ff" font-family="Questrial,DejaVu Sans,sans-serif"><text x="48" y="56" font-size="21" letter-spacing="2.5" fill="#c8bff0">CHASTER-STRIKE</text><text x="1152" y="56" text-anchor="end" font-size="18">${esc(cut(s.identity||'Private recap',26))}</text><text x="48" y="135" font-size="52">${esc(s.period.label)} Recap</text><text x="1152" y="133" text-anchor="end" font-size="18" fill="#c8bff0">${s.coverage.limited?'LATEST ':''}${s.coverage.matches} MATCH${s.coverage.matches===1?'':'ES'}</text>${metric(48,'WIN / LOSS / DRAW',s.performanceVisible?`${s.wins} / ${s.losses} / ${s.draws}`:'Private')}${metric(424,'K / D / A',kda)}${metric(800,'CONFIRMED RELIEF',relief(s.netSeconds),tone)}<text x="48" y="384" font-size="15" letter-spacing="1.5" fill="#bcb4cf">MOST PLAYED</text><text x="48" y="423" font-size="30">${esc(cut(favorite,22))}</text><text x="560" y="384" font-size="15" letter-spacing="1.5" fill="#bcb4cf">RECENT FORM · LATEST 10</text><text x="560" y="423" font-size="28" letter-spacing="8">${s.performanceVisible?esc([...s.recent].reverse().map(r=>({win:'W',loss:'L',tie:'D'}[r.result]||'—')).join(' ')):'Private'}</text><text x="48" y="482" font-size="16" fill="#c8bff0">${esc(date(s.coverage.from))}${s.coverage.to?' — '+esc(date(s.coverage.to)):''} · UTC</text><text x="48" y="515" font-size="14" fill="#bcb4cf">Saved matches · ${s.coverage.limited?'Latest '+s.coverage.limit+' only · ':''}Confirmed changes only${s.unconfirmedMatches?' · '+s.unconfirmedMatches+' awaiting confirmation or review':''}</text>${cardFooter()}<rect x="1" y="1" width="1198" height="628" rx="27" fill="none" stroke="#5b526c"/></g></svg>`;
+}
+async function renderRecap(stats){await prepareFonts();return sharp(Buffer.from(recapSvg(stats))).png().toBuffer();}
+module.exports={recapSvg,renderRecap};

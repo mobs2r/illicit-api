@@ -76,6 +76,12 @@ async function rankMedia(rank) {
   return cache.get(url);
 }
 
+function cardFooter(){
+  return '<rect x="0" y="542" width="1200" height="88" fill="#201e2d"/><path d="M48 542H1152" stroke="#51495f"/>' +
+    '<g aria-label="Illicit Corporation"><text x="48" y="580" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="48" y="601" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
+    '<text x="188" y="590" text-anchor="middle" font-size="25" fill="#a89cbf">×</text><g aria-label="Chaster" color="#f7f7fb"><svg x="222" y="567" width="24.5" height="28" viewBox="0 0 448 512"><path fill="currentColor" d="'+lockPath+'"/></svg><text x="256" y="590" font-family="Nunito,DejaVu Sans,sans-serif" font-weight="500" font-size="31">Chaster</text></g>' +
+    '<text x="1152" y="590" text-anchor="end" font-size="14" letter-spacing="1.5" fill="#bcb4cf">COUNTER-STRIKE 2</text>';
+}
 function cardSvg(data, image, icon, rankIcon) {
   if (data.hideIdentity) { data={...data,wearer:'',holder:'',rank:'',rankValue:'',rankInfo:null};rankIcon=null; }
   const color = data.tone === 'added' ? '#ff929e' : data.tone === 'removed' ? '#7ce0b6' : '#edeaff';
@@ -124,18 +130,18 @@ function cardSvg(data, image, icon, rankIcon) {
     '<path d="M48 437H1152" stroke="#51495f"/>' +
     (data.hideIdentity ? '' : rating || (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'')) +
     '<text x="1152" y="473" text-anchor="end" class="label">' + (data.stats ? 'K / D / A' : '') + '</text><text x="1152" y="509" text-anchor="end" font-size="25">' + escape(data.stats.replace(/ K| D| A/g,'')) + '</text>' +
-    '<rect x="0" y="542" width="1200" height="88" fill="#201e2d"/><path d="M48 542H1152" stroke="#51495f"/>' +
-    '<g aria-label="Illicit Corporation"><text x="48" y="580" font-family="Inter,sans-serif" font-weight="900" font-size="23" letter-spacing="2.8">ILLICIT</text><text x="48" y="601" font-family="Inter,sans-serif" font-size="10" letter-spacing="3.5" fill="#c4bdd5">CORPORATION</text></g>' +
-    '<text x="188" y="590" text-anchor="middle" font-size="25" fill="#a89cbf">×</text><g aria-label="Chaster" color="#f7f7fb">' + lock(222,567,28) + '<text x="256" y="590" font-family="Nunito,DejaVu Sans,sans-serif" font-weight="500" font-size="31">Chaster</text></g>' +
-    '<text x="1152" y="590" text-anchor="end" font-size="14" letter-spacing="1.5" fill="#bcb4cf">COUNTER-STRIKE 2</text>' +
+    cardFooter() +
     '<rect x="1" y="1" width="1198" height="628" rx="27" fill="none" stroke="#5b526c"/></g></svg>';
 }
 let fontReady;
-async function renderCard(data) {
+async function prepareFonts() {
   fontReady ||= Promise.all([['Questrial-Regular.ttf','Questrial'],['Nunito.ttf','Nunito'],['Inter.ttf','Inter']].map(([file,font]) =>
     sharp({text:{text:'.',font,fontfile:path.join(__dirname,'assets',file),rgba:true}}).png().toBuffer()));
   await fontReady;
+}
+async function renderCard(data) {
+  await prepareFonts();
   const [image, icon, rankIcon] = data.private ? [null,null,null] : await Promise.all([media(data.map),media(data.map,true),rankMedia(data.rankInfo)]);
   return sharp(Buffer.from(cardSvg(data,image,icon,rankIcon))).png().toBuffer();
 }
-module.exports = { cardData, cardSvg, renderCard };
+module.exports = { cardData, cardSvg, renderCard, cardFooter, prepareFonts };

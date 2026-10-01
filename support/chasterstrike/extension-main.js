@@ -4,6 +4,7 @@ let sessionToken='', lastSnapshot=null, refreshing=false, setupDirty=false, savi
 let snapshotAt=0, timerAvailable=false;
 let settingsOpen=false, replayTimer=null;
 let communityOpen=false,communityPage=0,communityRequest=0;
+let insightsOpen=false,insightsPeriod='lock',insightsRequest=0,insightsOrigin='openInsights';
 let historyPage=0;
 let reliefOnly=false;
 const matchesPerPage=5;
@@ -164,6 +165,7 @@ function controls(config) {
 }
 function stopReplay(){clearInterval(replayTimer);replayTimer=null;app.querySelectorAll('[data-replay]').forEach(button=>button.textContent='Replay');}
 function showSettings(open,focus=false){
+  if(open&&insightsOpen)showInsights(false);
   if(open&&communityOpen)showCommunity(false);
   settingsOpen=open;stopReplay();document.body.classList.toggle('settings-open',open);
   document.getElementById('connectionSection').hidden=!open;
@@ -171,12 +173,48 @@ function showSettings(open,focus=false){
   if(focus)document.getElementById(open?'closeSettings':'openSettings').focus();
 }
 function showCommunity(open,focus=false){
+  if(open&&insightsOpen)showInsights(false);
   if(open&&settingsOpen)showSettings(false);
   communityOpen=open;stopReplay();document.body.classList.toggle('community-open',open);
   document.getElementById('communitySection').hidden=!open;
   document.getElementById('openCommunity').setAttribute('aria-expanded',String(open));
   if(open)loadCommunity();else communityRequest++;
   if(focus)document.getElementById(open?'closeCommunity':'openCommunity').focus();
+}
+function showInsights(open,focus=false){
+  if(open&&settingsOpen)showSettings(false);
+  if(open&&communityOpen)showCommunity(false);
+  insightsOpen=open;stopReplay();document.body.classList.toggle('insights-open',open);
+  document.getElementById('insightsSection').hidden=!open;
+  for(const id of ['openInsights','locktoberPill'])document.getElementById(id)?.setAttribute('aria-expanded',String(open));
+  if(open)loadInsights();else insightsRequest++;
+  if(focus)(document.getElementById(open?'closeInsights':insightsOrigin)||document.getElementById('openInsights'))?.focus();
+}
+async function loadInsights(){
+  const request=++insightsRequest,target=document.getElementById('insightsContent'),download=document.getElementById('downloadRecap');
+  target.textContent='Loading…';target.setAttribute('aria-busy','true');download.disabled=true;
+  document.getElementById('recapStatus').textContent='';
+  try{
+    const result=await api('insights',{period:insightsPeriod});
+    if(request!==insightsRequest||!insightsOpen||!target.isConnected)return;
+    target.innerHTML=StrikeInsights.markup(result.stats);download.disabled=!result.stats.coverage.matches;
+  }catch{
+    if(request!==insightsRequest||!target.isConnected)return;
+    target.innerHTML='<p>Stats unavailable.</p><button type="button" class="button secondary" id="retryInsights">Retry</button>';
+    target.querySelector('button').onclick=loadInsights;
+  }finally{if(request===insightsRequest)target.removeAttribute('aria-busy');}
+}
+async function downloadRecap(event){
+  const button=event.currentTarget,status=document.getElementById('recapStatus'),selected=insightsPeriod;
+  button.disabled=true;status.textContent='Preparing image…';
+  try{
+    const response=await fetch('/api/chasterstrike/extension/recap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mainToken:sessionToken,period:selected})});
+    if(!response.ok||!response.headers.get('content-type')?.startsWith('image/png'))throw Error();
+    const blob=await response.blob();if(blob.size>5000000)throw Error();
+    const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`chaster-strike-${selected}${selected==='locktober'?'-'+lastSnapshot.recap.locktoberYear:''}.png`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent='Downloaded.';
+  }catch{status.textContent='Download unavailable. Try again.';}
+  finally{if(button.isConnected&&selected===insightsPeriod)button.disabled=false;}
 }
 async function loadCommunity(){
   const request=++communityRequest,target=document.getElementById('communityContent');
@@ -346,6 +384,8 @@ function render(data) {
   const selectedRounds=new Map([...app.querySelectorAll('.match [data-round][aria-pressed="true"]')].map(button=>[button.closest('.match').id,Number(button.dataset.round)]));
   const netTime=Number.isFinite(data.netTimeSeconds)?data.netTimeSeconds:null;
   const username=(data.role==='keyholder'?data.lock?.keyholder:data.lock?.wearer)?.username;
+  const season=data.recap?.locktoberYear;
+  if(insightsPeriod==='locktober'&&!season)insightsPeriod='lock';
   app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${username?`Welcome, ${esc(username)}!`:'Welcome!'}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?'Setup':ready?'Online':'Pending'}</span>${data.lock?.isTestLock===true?'<span class="session-role lock-type test-lock">Test Lock</span>':''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
     <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
@@ -357,6 +397,7 @@ function render(data) {
     </div></section>
     <section class="connection-section" id="communitySection" hidden><div class="section-heading"><h2>Community</h2><button class="button secondary" id="closeCommunity" type="button">Back</button></div>${communityPeopleMarkup(data)}<div id="communityContent" class="community-feed" aria-live="polite" aria-label="Shared matches"></div><nav class="history-pagination" aria-label="Community pages" hidden><button class="button secondary" id="communityPrevious" type="button">Previous</button><button class="button secondary" id="communityNext" type="button">Next</button></nav></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
+    <section class="connection-section" id="insightsSection" hidden><div class="section-heading"><h2>Stats & Recap</h2><button class="button secondary" id="closeInsights" type="button">Back</button></div><div class="insights-toolbar"><label class="sr-only" for="insightsPeriod">Stats period</label><select id="insightsPeriod">${[['7','7 days'],['30','30 days'],['lock','This lock'],...(season?[['locktober',`Locktober ${season}`]]:[])].map(([key,label])=>`<option value="${key}" ${insightsPeriod===key?'selected':''}>${label}</option>`).join('')}</select><button class="button secondary" id="downloadRecap" type="button" disabled>Download recap</button><span id="recapStatus" class="field-help" role="status"></span></div><div id="insightsContent" class="insights-content" aria-live="polite"></div></section>
     ${StrikeExperience.freezeMarkup(data,timerStateMarkup('frozen'))}
     ${StrikeExperience.queueMarkup(data)}
     ${disputeQueue(data)}
@@ -369,6 +410,12 @@ function render(data) {
   refreshButton.innerHTML='<span aria-hidden="true">↻</span>';
   const communityButton=document.createElement('button');communityButton.type='button';communityButton.id='openCommunity';communityButton.className='button secondary';communityButton.textContent='Community';communityButton.setAttribute('aria-controls','communitySection');heroTools.before(communityButton);
   communityButton.onclick=()=>showCommunity(true,true);
+  const statsButton=document.createElement('button');statsButton.type='button';statsButton.id='openInsights';statsButton.className='button secondary';statsButton.textContent='Stats';statsButton.setAttribute('aria-controls','insightsSection');communityButton.before(statsButton);
+  statsButton.onclick=()=>{insightsOrigin='openInsights';showInsights(true,true);};
+  if(season){const pill=document.createElement('button');pill.type='button';pill.id='locktoberPill';pill.className='locktober-pill';pill.textContent='Locktober';pill.title=`Locktober ${season} breakdown`;pill.setAttribute('aria-label',pill.title);pill.setAttribute('aria-controls','insightsSection');app.querySelector('.lock-heading').append(pill);pill.onclick=()=>{insightsOrigin='locktoberPill';insightsPeriod='locktober';document.getElementById('insightsPeriod').value=insightsPeriod;showInsights(true,true);};}
+  document.getElementById('closeInsights').onclick=()=>showInsights(false,true);
+  document.getElementById('insightsPeriod').onchange=event=>{insightsPeriod=event.target.value;loadInsights();};
+  document.getElementById('downloadRecap').onclick=downloadRecap;
   document.getElementById('closeCommunity').onclick=()=>showCommunity(false,true);
   document.getElementById('communityPrevious').onclick=()=>{communityPage=Math.max(0,communityPage-1);loadCommunity();};
   document.getElementById('communityNext').onclick=()=>{communityPage++;loadCommunity();};
@@ -377,6 +424,7 @@ function render(data) {
   document.getElementById('closeSettings').onclick=()=>showSettings(false,true);
   showSettings(settingsOpen);
   showCommunity(communityOpen);
+  showInsights(insightsOpen);
   bindHistory(rows,selectedRounds);
   for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
   document.getElementById('refreshSession').onclick=()=>refresh();
