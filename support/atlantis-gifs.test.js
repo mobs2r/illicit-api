@@ -46,7 +46,7 @@ test('shipped UI exposes GIF picker and forwards its ticket through the send rou
   const css = fs.readFileSync(path.join(__dirname, 'atlantis-interface.css'), 'utf8');
   assert.doesNotMatch(css, /#chatGifToggle|#communityChatGifRow|#communityChatGifResults/);
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.match(html, /data-gif-token=/);
+  assert.match(html, /sendCommunityChatGif\(gif.url, gif.gifToken/);
   assert.match(html, /const payload = \{ body: '', gifUrl, gifToken,/);
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /gifToken: req\.body\?\.gifToken/);
