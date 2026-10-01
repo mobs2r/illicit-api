@@ -2,6 +2,7 @@
 // This is an allow-list, not a hidden adult-mode preference. New Omerta routes
 // must be reviewed before becoming reachable on the Atlantis deployment.
 const enabled = process.env.PRODUCT_PROFILE === "atlantis";
+const safeGifs = require('./atlantis-gifs');
 const providers = new Set(["steam", "google", "discord", "twitch"]);
 const games = new Set([
   "typing",
@@ -55,6 +56,7 @@ const socketTypes = new Set([
   "ping",
 ]);
 const allowedApi = [
+  /^\/api\/chat\/gifs\/search$/,
   /^\/api\/library\/(?:webfishing_lure|super_animal_royale|minecraft)\/(?:metadata|players)$/,
   /^\/api\/auth\/(?:config|session-token|link-ticket|register|local|2fa\/verify|recovery\/(?:request|reset))$/,
   /^\/api\/me(?:\/(?:refresh-b1|refresh-sar|identities|identity|identity-display|google-profile-display|credentials|account|connections|socials|2fa(?:\/(?:setup|enable))?|recovery|recovery-codes|phone\/(?:request|verify)))?$/,
@@ -104,6 +106,7 @@ function httpAllowed(path) {
       "/ready",
       "/interface-languages.js",
       "/community-pages.css",
+      "/chat-assets/giphy.png",
       "/community-qol.js",
       "/assets/library/minecraft.jpg",
       "/assets/library/webfishing.jpg",
@@ -138,18 +141,17 @@ function socketAllowed(data) {
 }
 function assertText(body, options = {}) {
   if (!enabled) return;
-  // External media is not automatically PG just because its host is trusted.
+  // A trusted host alone is insufficient: require a server-issued G-rated ticket.
   // Text still uses the shared server moderation/ban/hide system as well.
   if (
-    options.gifUrl ||
-    options.gif_url ||
+    ((options.gifUrl || options.gif_url) && !safeGifs.approved(options.gifUrl || options.gif_url, options.gifToken)) ||
     /(?:https?:\/\/|www\.|\b(?:porn|sex|fuck|shit|chaster|e621)\b)/i.test(
       String(body || ""),
     )
   ) {
     throw Object.assign(
       new Error(
-        "Keep Atlantis chat respectful. Links and external GIFs are unavailable here.",
+        "Keep Atlantis chat respectful. Choose a fresh GIF from the GIF picker; links are unavailable.",
       ),
       { status: 400, statusCode: 400 },
     );
@@ -228,8 +230,7 @@ function bodyPolicy(req, res, next) {
     ["nsfw", "trade"].includes(String(body.channel || "").toLowerCase()) ||
     body.adult === true ||
     body.includeAdult === true ||
-    body.gifUrl ||
-    body.gif_url ||
+    ((body.gifUrl || body.gif_url) && !safeGifs.approved(body.gifUrl || body.gif_url, body.gifToken)) ||
     Number(body.wager) > 0 ||
     Number(body.bet) > 0 ||
     (body.provider && !providers.has(body.provider))

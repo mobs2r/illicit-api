@@ -21,6 +21,7 @@ function backend(env = { GIPHY_API_KEY: 'test-key' }, response) {
   const requests = [];
   const context = vm.createContext({
     URL, AbortSignal, process: { env }, CHAT_GIF_SEARCH_LIMIT: 12,
+    require: name => { assert.equal(name, './support/atlantis-gifs'); return require('./atlantis-gifs'); },
     CHAT_ALLOWED_GIF_HOSTS: new Set(['media.giphy.com', 'media.tenor.com']),
     fetch: async (url, options) => {
       requests.push({ url, options });
@@ -82,6 +83,21 @@ test('provider errors and timeouts never expose key-bearing URLs', async () => {
 test('quota exhaustion gives a retry-later message', async () => {
   const { context } = backend(undefined, async () => ({ ok: false, status: 429 }));
   await assert.rejects(context.searchChatGifs('hello'), /GIPHY is busy/);
+});
+
+test('Atlantis accepts only explicitly G-rated results with signed send tickets', async () => {
+  const { context, requests } = backend({ PRODUCT_PROFILE: 'atlantis', GIPHY_API_KEY: 'test-key' }, async () => ({
+    ok: true, json: async () => ({ data: ['g', 'pg', 'pg-13', 'r', undefined].map(rating => ({
+      rating, title: 'Hello', images: { original: { url: 'https://media.giphy.com/media/hello/giphy.gif' } }
+    })) })
+  }));
+  const result = await context.searchChatGifs('hello');
+  assert.equal(requests[0].url.searchParams.get('rating'), 'g');
+  assert.equal(result.gifs.length, 1);
+  assert.equal(require('./atlantis-gifs').approved(result.gifs[0].url, result.gifs[0].gifToken), true);
+  const noGiphy = backend({ PRODUCT_PROFILE: 'atlantis', TENOR_API_KEY: 'test-key' });
+  assert.equal((await noGiphy.context.searchChatGifs('hello')).needsKey, true);
+  assert.equal(noGiphy.requests.length, 0);
 });
 
 test('Tenor fallback still supports filtered search and featured results', async () => {

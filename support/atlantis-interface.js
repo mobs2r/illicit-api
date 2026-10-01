@@ -166,7 +166,7 @@ const topics = [
   {
     id: "chat",
     title: "Community chat",
-    text: "Open the chat bar at the bottom to join. Sign in to send messages and use standard reactions. Be respectful. External GIFs, links and unreviewed provider emotes are unavailable. Moderators can hide messages and ban accounts.",
+    text: "Open the chat bar at the bottom to join. Sign in to send messages, use standard reactions and browse G-rated GIPHY GIFs. Be respectful. Pasted links and unreviewed provider emotes are unavailable. Moderators can hide messages and ban accounts.",
   },
 ];
 module.exports = { render, tintCss, stripRestrictedMarkup, icon, topics };

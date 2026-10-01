@@ -9883,6 +9883,7 @@ async function fetchChatGifProvider(url, provider) {
 
 async function searchChatGifs(query) {
   const q = String(query || '').trim().slice(0, 50);
+  const safeMode = process.env.PRODUCT_PROFILE === 'atlantis';
   const giphyKey = String(process.env.GIPHY_API_KEY || process.env.CHAT_GIPHY_API_KEY || '').trim();
   const tenorKey = String(process.env.TENOR_API_KEY || process.env.CHAT_TENOR_API_KEY || '').trim();
   if (giphyKey) {
@@ -9890,18 +9891,22 @@ async function searchChatGifs(query) {
     url.searchParams.set('api_key', giphyKey);
     if (q) url.searchParams.set('q', q);
     url.searchParams.set('limit', String(CHAT_GIF_SEARCH_LIMIT));
-    url.searchParams.set('rating', 'pg-13');
+    url.searchParams.set('rating', safeMode ? 'g' : 'pg-13');
     const data = await fetchChatGifProvider(url, 'GIPHY');
     const gifs = (Array.isArray(data.data) ? data.data : [])
-      .map(item => publicChatGifPayload(
+      .map(item => {
+        if (safeMode && item?.rating !== 'g') return null;
+        const gif = publicChatGifPayload(
         item?.images?.fixed_height_small?.url || item?.images?.fixed_width_small?.url || item?.images?.downsized?.url || item?.images?.original?.url,
         item?.title,
         'giphy'
-      ))
+        );
+        return gif && safeMode ? require('./support/atlantis-gifs').authorize(gif) : gif;
+      })
       .filter(Boolean);
     return { gifs, provider: 'giphy' };
   }
-  if (tenorKey) {
+  if (tenorKey && !safeMode) {
     const url = new URL(`https://tenor.googleapis.com/v2/${q ? 'search' : 'featured'}`);
     url.searchParams.set('key', tenorKey);
     url.searchParams.set('client_key', 'illicit_page_chat');
@@ -17774,6 +17779,7 @@ app.post('/api/chat/message', requireUser, async (req, res) => {
       channel: req.body?.channel,
       recipientSteamId: req.body?.recipientSteamId || req.body?.recipient_steam_id,
       gifUrl: req.body?.gifUrl || req.body?.gif_url,
+      gifToken: req.body?.gifToken,
       adultAccess
     });
     broadcastChatForMessage('chat_message', message);
@@ -17791,7 +17797,7 @@ app.patch('/api/chat/message/:id', requireUser, async (req, res) => {
     const messageId = Number(req.params.id);
     if (!Number.isFinite(messageId) || messageId <= 0) return res.status(400).json({ error: 'Invalid message id' });
     const adultAccess = await requestHasAdultAccess(req, req.steamId, pool, req.token);
-    const message = await updateChatMessage(req.steamId, messageId, req.body?.body, pool, { gifUrl: req.body?.gifUrl || req.body?.gif_url, adultAccess });
+    const message = await updateChatMessage(req.steamId, messageId, req.body?.body, pool, { gifUrl: req.body?.gifUrl || req.body?.gif_url, gifToken: req.body?.gifToken, adultAccess });
     broadcastChatForMessage('chat_message_update', message);
     res.json({ message });
   } catch (err) {

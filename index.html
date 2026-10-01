@@ -36645,12 +36645,12 @@
         ? `<a class="chat-gif-attribution" href="https://giphy.com/" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(API_BASE)}/chat-assets/giphy.png" alt="Powered By GIPHY"></a>`
         : '';
       chatGifResultsEl.innerHTML = (gifs.length ? gifs.map(gif => `
-        <button type="button" class="chat-gif-item" data-chat-gif="${escapeHtml(gif.url)}" title="${escapeHtml(gif.title || 'GIF')}">
+        <button type="button" class="chat-gif-item" data-chat-gif="${escapeHtml(gif.url)}" data-gif-token="${escapeHtml(gif.gifToken || '')}" title="${escapeHtml(gif.title || 'GIF')}">
           <img src="${escapeHtml(gif.url)}" alt="${escapeHtml(gif.title || 'GIF')}" loading="lazy">
         </button>
       `).join('') : '<div class="chat-empty">No GIFs found.</div>') + attribution;
       chatGifResultsEl.querySelectorAll('[data-chat-gif]').forEach(button => {
-        button.addEventListener('click', () => sendCommunityChatGif(button.getAttribute('data-chat-gif')));
+        button.addEventListener('click', () => sendCommunityChatGif(button.getAttribute('data-chat-gif'), button.getAttribute('data-gif-token')));
       });
     }
 
@@ -36679,7 +36679,7 @@
       }
     }
 
-    async function sendCommunityChatGif(gifUrl) {
+    async function sendCommunityChatGif(gifUrl, gifToken = '') {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to send GIFs.', 'warning');
       if (!gifUrl) return;
       if (communityChatChannel === 'dm' && !communityChatRecipientSteamId) return showToast('Open a DM first.', 'warning');
@@ -36688,7 +36688,7 @@
       const pending = {};
       communityChatPendingSends.set(threadKey, pending);
       updateCommunityChatComposerState();
-      const payload = { body: '', gifUrl, ...currentCommunityChatThreadPayload() };
+      const payload = { body: '', gifUrl, gifToken, ...currentCommunityChatThreadPayload() };
       try {
         const res = await fetch(`${API_BASE}/api/chat/message`, {
           method: 'POST',
