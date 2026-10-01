@@ -18,8 +18,8 @@ test('severe loss comes only from a saved severe-loss judgement, not a new scori
 });
 test('history, frozen and severe loss are three distinct compact notices; hidden is independent',()=>{
   const data={role:'wearer',lock:{isFrozen:true,timer:{state:'frozen',remainingSeconds:86400}},readiness:{matchHistoryConfigured:true},analyses:[{id:'match',severeLoss:true}]};
-  let text=ui.noticesMarkup(data);assert.equal((text.match(/class="state-notice /g)||[]).length,3);assert.doesNotMatch(text,/Timer hidden|86400/);
-  data.lock.timer.state='hidden';text=ui.noticesMarkup(data);assert.equal((text.match(/class="state-notice /g)||[]).length,4);assert.match(text,/Timer hidden/);
+  let text=ui.noticesMarkup(data);assert.equal((text.match(/class="state-notice /g)||[]).length,3);assert.doesNotMatch(text,/Timer is hidden|86400/);
+  data.lock.timer.state='hidden';text=ui.noticesMarkup(data);assert.equal((text.match(/class="state-notice /g)||[]).length,4);assert.match(text,/Timer is hidden/);
   assert.equal(ui.noticesMarkup({lock:{timer:{state:'active'}},readiness:{matchHistoryConnected:true},analyses:[]}), '');
   data.analyses.unshift({id:'new',severeLoss:false});assert.doesNotMatch(ui.noticesMarkup(data),/Severe loss recorded/);
 });
@@ -36,4 +36,11 @@ test('review notice requires a pending review, not resolved disputes or ordinary
 test('frozen time is still calculated from frozenAt and never disclosed when Chaster hides it',()=>{
   assert.deepEqual(publicMainSession(source).lock.timer,{state:'frozen',remainingSeconds:86400});
   assert.deepEqual(publicMainSession({...source,lockForUser:{...source.lockForUser,isAllowedToViewTime:false}}).lock.timer,{state:'hidden',remainingSeconds:null});
+});
+test('notice order and punctuation are consistent, with a single shared snowflake',()=>{
+  const text=ui.noticesMarkup({lock:{isFrozen:true},readiness:{matchHistoryConfigured:true},analyses:[{id:'match',severeLoss:true}]});
+  assert.ok(text.indexOf('notice-frozen')<text.indexOf('notice-loss'));
+  assert.ok(text.indexOf('notice-loss')<text.indexOf('notice-history'));
+  for(const label of ['Timer is frozen.','Severe loss recorded!','Match history needs attention.'])assert.ok(text.includes(label));
+  assert.ok(text.includes(ui.snowflakeIcon()));assert.match(ui.pumpkinIcon(),/viewBox="0 0 576 512"/);
 });

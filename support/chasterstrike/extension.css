@@ -185,7 +185,6 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .overview strong {font-size:26px;font-weight:500}
 .overview .timer-card {align-content:start}
 #lockTime {font-variant-numeric:tabular-nums;font-size:clamp(17px,2vw,26px);overflow-wrap:anywhere}
-#lockTimeNote:empty {display:none}
 .timer-hidden-visual,.timer-frozen-visual {position:relative;display:grid;place-items:center;min-height:32px;color:#9ab8ff}
 .timer-blur-block {width:92px;color:transparent;filter:blur(6px);user-select:none;letter-spacing:.14em;text-shadow:0 0 12px #9ab8ff}
 .timer-blur-block::before {content:'88:88:88';color:#9ab8ff}
@@ -532,8 +531,9 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
 .freeze-icon {display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px}
 .freeze-icon .timer-frozen-visual,.freeze-icon svg {width:25px;height:25px}
 .freeze-details {flex:1;min-width:0}
-.locktober-pill {display:inline-flex;align-items:center;margin-top:9px;padding:5px 11px;border:1px solid #d8ad794d;border-radius:999px;background:#d8ad790c;color:#ead0ac;font:inherit;font-size:11px;cursor:pointer;letter-spacing:.3px}
-.locktober-pill:hover {background:#d8ad791a}
+.badge.locktober-pill {flex:0 0 auto;width:max-content;gap:5px;padding:4px 8px;background:#ff8c001f;border-color:#ff8c003d;color:#ff981f;font-size:11px;line-height:16px;white-space:nowrap;cursor:default}
+.locktober-icon {display:block;width:17px;height:15px;flex:0 0 17px}
+.notice-frozen .notice-icon {width:20px;height:20px;color:#9ab8ff;filter:drop-shadow(0 0 5px #668cff88)}
 .insights-open #app>:not(#insightsSection){display:none!important}
 .daily-tasks {border:1px solid var(--border,#514c65);border-radius:14px;padding:16px;min-width:0}
 .daily-tasks[hidden] {display:none}
@@ -585,7 +585,7 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
 .insight-maps th[scope="row"] {white-space:normal;overflow-wrap:anywhere}
 .insight-notes {font-size:12px;color:var(--muted);border-top:1px solid var(--line-soft);padding-top:14px}.insight-notes summary {cursor:pointer}.insight-notes p {line-height:1.6;margin:12px 0}
 .insight-empty {text-align:center;padding:48px 16px;color:var(--muted)}.insight-empty h3 {color:var(--ink)}
-@media(max-width:700px){.insight-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.insight-metric strong{font-size:20px}.insights-toolbar select{min-width:120px;max-width:100%}.insight-maps td,.insight-maps th{padding:10px 5px;font-size:12px}.locktober-pill{margin-top:5px}}
+@media(max-width:700px){.insight-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.insight-metric strong{font-size:20px}.insights-toolbar select{min-width:120px;max-width:100%}.insight-maps td,.insight-maps th{padding:10px 5px;font-size:12px}}
 .freeze-banner p {font-size:12px;margin-top:4px;line-height:1.5}
 .freeze-banner small {display:block;font-size:11px;margin-top:7px;color:var(--muted)}
 .main-extension :is(summary,a,button,input,select,textarea):focus-visible {outline:2px solid var(--red);outline-offset:3px}

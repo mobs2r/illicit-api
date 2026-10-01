@@ -235,7 +235,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('.keyholder-card a').count(),2);
     assert.equal(await page.locator('.holder-name').getAttribute('href'),'https://chaster.app/user/Holder');
     assert.equal(await page.locator('.holder-steam img').count(),1);
-    assert.equal(await page.locator('#lockTimeNote').textContent(),'Frozen');
+    assert.equal(await page.locator('#lockTimeNote').count(),0);
     assert.equal(await page.locator('.timer-frozen-visual').count(),1);
     const frozen=await page.locator('#lockTime').textContent();await page.clock.fastForward(2000);
     assert.equal(await page.locator('#lockTime').textContent(),frozen);

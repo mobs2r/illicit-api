@@ -22,7 +22,7 @@ function rosterPlayer(p) {
 const actionsTotal = actions => (actions || []).reduce((n,a)=>n+(a.name==='add_time'?1:a.name==='remove_time'?-1:0)*(Number(a.seconds)||0),0);
 const timerStateMarkup = state => state==='hidden'
   ? '<span class="timer-hidden-visual" aria-hidden="true"><span class="timer-blur-block"></span><svg class="timer-eye-off" viewBox="0 0 24 24" focusable="false"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.7 3.4 10 7-.4 1.2-1.1 2.3-2 3.3M6.6 6.6C4.3 7.8 2.7 9.7 2 12c1.3 3.6 5 7 10 7 1 0 2-.2 2.9-.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Hidden</span>'
-  : '<span class="timer-frozen-visual" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 2v20M4.9 4.9l14.2 14.2M2 12h20M4.9 19.1 19.1 4.9M8 4l4 3 4-3M8 20l4-3 4 3M4 8l3 4-3 4M20 8l-3 4 3 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="sr-only">Frozen</span>';
+  : `<span class="timer-frozen-visual" aria-hidden="true">${StrikeExperience.snowflakeIcon('')}</span><span class="sr-only">Frozen</span>`;
 const rankNames = ['Unranked','Silver I','Silver II','Silver III','Silver IV','Silver Elite','Silver Elite Master','Gold Nova I','Gold Nova II','Gold Nova III','Gold Nova Master','Master Guardian I','Master Guardian II','Master Guardian Elite','Distinguished Master Guardian','Legendary Eagle','Legendary Eagle Master','Supreme Master First Class','Global Elite'];
 const mapNames = {de_dust2:'Dust II',de_mirage:'Mirage',de_inferno:'Inferno',de_nuke:'Nuke',de_ancient:'Ancient',de_anubis:'Anubis',de_overpass:'Overpass',de_train:'Train',de_vertigo:'Vertigo',de_cache:'Cache',de_cbble:'Cobblestone',cs_office:'Office',cs_italy:'Italy'};
 const officialMaps = new Set('ar_baggage ar_pool_day ar_shoots ar_shoots_night cs_agency cs_alpine cs_italy cs_office cs_shelter de_ancient de_ancient_night de_anubis de_assembly de_basalt de_boulder de_brewery de_cache de_canals de_cbble de_debris de_dogtown de_dust de_dust2 de_edin de_eldorado de_fachwerk de_golden de_grail de_inferno de_jura de_lake de_memento de_mills de_mirage de_nuke de_overpass de_palacio de_palais de_poseidon de_rooftop de_sanctum de_stronghold de_sugarcane de_thera de_train de_transit de_vertigo de_warden de_whistle'.split(' '));
@@ -121,23 +121,21 @@ function clockLabel(value){
   return `${days?`${days}d `:''}${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
 }
 function updateClock() {
-  const value=document.getElementById('lockTime'), note=document.getElementById('lockTimeNote');
-  if(!value||!note)return;
+  const value=document.getElementById('lockTime');
+  if(!value)return;
   const timer=lastSnapshot?.lock?.timer||{}, age=(performance.now()-snapshotAt)/1000;
-  let label='', hint='';
+  let label='';
   const frozenVisible=timer.state==='frozen'&&Number.isFinite(timer.remainingSeconds);
-  if(!timerAvailable||age>45&&!frozenVisible){label='—';hint='Refresh to update';}
+  if(!timerAvailable||age>45&&!frozenVisible)label='—';
   else if(timer.state==='hidden')label='Hidden';
   else if(timer.state==='unavailable'||!Number.isFinite(timer.remainingSeconds))label=timer.state==='frozen'?'Frozen':'Unavailable';
   else {
     const seconds=Math.max(0,Math.floor(timer.remainingSeconds-(timer.state==='frozen'?0:age)));
     label=clockLabel(seconds);
-    hint=timer.state==='frozen'?(age>45?'Frozen · Refresh to update':'Frozen'):seconds===0?'Check Chaster':'';
   }
   if(timerAvailable&&timer.state==='hidden'){value.innerHTML=timerStateMarkup('hidden');value.setAttribute('aria-label','Hidden');}
   else if(timerAvailable&&frozenVisible){value.innerHTML=`<span class="frozen-countdown">${timerStateMarkup('frozen')}<span>${esc(label)}</span></span>`;value.setAttribute('aria-label',`Frozen · ${label}`);}
   else{value.textContent=label;value.removeAttribute('aria-label');}
-  note.textContent=hint;
   const elapsed=lastSnapshot?.lock?.elapsed||{},total=document.getElementById('totalTime');
   if(total)total.textContent=!timerAvailable||age>45?'—':!Number.isFinite(elapsed.seconds)?'Unavailable':clockLabel(elapsed.seconds+(elapsed.state==='running'?age:0));
   const net=document.getElementById('netTime'),netTime=lastSnapshot?.netTimeSeconds;
@@ -189,7 +187,7 @@ function showInsights(open,focus=false){
   if(open&&communityOpen)showCommunity(false);
   insightsOpen=open;stopReplay();document.body.classList.toggle('insights-open',open);
   document.getElementById('insightsSection').hidden=!open;
-  for(const id of ['openInsights','locktoberPill'])document.getElementById(id)?.setAttribute('aria-expanded',String(open));
+  document.getElementById('openInsights')?.setAttribute('aria-expanded',String(open));
   if(open)loadInsights();else insightsRequest++;
   if(focus)(document.getElementById(open?'closeInsights':insightsOrigin)||document.getElementById('openInsights'))?.focus();
 }
@@ -414,7 +412,7 @@ function render(data) {
   const season=data.recap?.locktoberYear;
   if(insightsPeriod==='locktober'&&!season)insightsPeriod='lock';
   app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${username?`Welcome, ${esc(username)}!`:'Welcome!'}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?(StrikeExperience.historyConfigured(data)?'Attention':'Setup'):ready?'Online':'Pending'}</span>${data.lock?.isTestLock===true?'<span class="session-role lock-type test-lock">Test Lock</span>':''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
-    <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
+    <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${notificationSettings(data)}${StrikeExperience.optionsMarkup(data)}
@@ -440,7 +438,7 @@ function render(data) {
   communityButton.onclick=()=>showCommunity(true,true);
   const statsButton=document.createElement('button');statsButton.type='button';statsButton.id='openInsights';statsButton.className='button secondary';statsButton.textContent='Stats';statsButton.setAttribute('aria-controls','insightsSection');communityButton.before(statsButton);
   statsButton.onclick=()=>{insightsOrigin='openInsights';showInsights(true,true);};
-  if(season){const pill=document.createElement('button');pill.type='button';pill.id='locktoberPill';pill.className='locktober-pill';pill.textContent='Locktober';pill.title=`Locktober ${season} breakdown`;pill.setAttribute('aria-label',pill.title);pill.setAttribute('aria-controls','insightsSection');app.querySelector('.lock-heading').append(pill);pill.onclick=()=>{insightsOrigin='locktoberPill';insightsPeriod='locktober';document.getElementById('insightsPeriod').value=insightsPeriod;showInsights(true,true);};}
+  if(season){const pill=document.createElement('span');pill.id='locktoberPill';pill.className='badge locktober-pill';pill.innerHTML=StrikeExperience.pumpkinIcon()+'<span>Locktober</span>';pill.title=`Locktober ${season}`;app.querySelector('.hero-actions>.badge').after(pill);}
   document.getElementById('closeInsights').onclick=()=>showInsights(false,true);
   document.getElementById('insightsPeriod').onchange=event=>{insightsPeriod=event.target.value;loadInsights();};
   document.getElementById('downloadRecap').onclick=downloadRecap;

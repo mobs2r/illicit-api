@@ -9,6 +9,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     const page=await browser.newPage({viewport:{width:1050,height:900},reducedMotion:'reduce'}),errors=[],requests=[];
     await page.clock.install();page.on('pageerror',e=>errors.push(e.message));
     const fixture={auth:{signedIn:true},role:'wearer',selfLock:false,identity:{steamId:'76561198000000001',wearerLinked:true,holderLinked:true},session:{config:normalizeExtensionConfiguration({})},lock:{isFrozen:true,wearer:{username:'Example wearer'},keyholder:{username:'Example holder'},timer:{state:'frozen',remainingSeconds:183845},elapsed:{state:'running',seconds:86400}},readiness:{matchHistoryConfigured:true,matchHistoryConnected:false,connectionError:'Steam rejected the game authentication code.',resolverOnline:true,automationEnabled:true},notifications:{enabled:true,available:true,bot:{online:true}},analyses:Array.from({length:6},(_,i)=>({id:'match-'+i,severeLoss:i===0,mapName:'de_mirage',analyzedAt:'2026-10-01T12:00:00Z',actionStatus:'applied',appliedActions:[],stats:{kills:5,deaths:16,assists:2,rounds:[],breakdown:[]}}))};
+    fixture.recap={locktoberYear:2026};
     await page.route('**/*',async route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();if(url.hostname!=='strike.test')return route.abort();
       if(url.pathname.startsWith('/api/')){
@@ -24,6 +25,14 @@ const {normalizeExtensionConfiguration}=require('./extension');
     await page.goto('https://strike.test/#'+encodeURIComponent(JSON.stringify({mainToken:'fixture'})));
     await page.locator('.state-notices').waitFor();await page.addStyleTag({content:'html {background:linear-gradient(140deg,#1f1d2b,#2e2c3b)}'});
     assert.equal(await page.locator('.state-notice').count(),3);assert.equal(await page.locator('.feed #matchSetup').count(),0);assert.equal(await page.locator('#matchSetup').count(),1);
+    assert.deepEqual(await page.locator('.state-notices>.state-notice').evaluateAll(rows=>rows.map(r=>r.className.split(' ').find(c=>/^notice-/.test(c)))),['notice-frozen','notice-loss','notice-history']);
+    assert.equal(await page.locator('.notice-frozen svg path').getAttribute('d'),await page.locator('#lockTime svg path').getAttribute('d'));
+    assert.equal(await page.locator('#lockTimeNote').count(),0);
+    assert.equal(await page.locator('.hero-actions>#locktoberPill').count(),1);
+    assert.equal(await page.locator('#locktoberPill').evaluate(el=>el.tagName),'SPAN');
+    assert.equal(await page.locator('#locktoberPill').getAttribute('aria-controls'),null);
+    await page.locator('#locktoberPill').click();assert.equal(await page.locator('#insightsSection').isVisible(),false);
+    assert.equal(await page.locator('#locktoberPill svg').count(),1);
     assert.equal(await page.locator('#setupResult').textContent(),'');assert.match(await page.locator('#lockTime').textContent(),/2d 03:04:05/);
     const before=await page.locator('#lockTime').textContent();await page.clock.fastForward(65000);assert.equal(await page.locator('#lockTime').textContent(),before,'Frozen time stays paused and visible');assert.equal(requests.filter(r=>r==='session').length,1);
     await page.locator('#nextMatches').click();assert.equal(await page.locator('.feed #matchSetup').count(),0);
