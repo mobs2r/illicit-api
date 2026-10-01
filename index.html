@@ -1380,6 +1380,17 @@
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
+    .chat-gif-attribution {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: center;
+      padding: 5px;
+      background: #121212;
+      border-radius: 6px;
+    }
+
+    .chat-gif-attribution img { width: 200px; max-width: 100%; height: auto; }
+
     .chat-dm-row[hidden],
     .chat-gif-row[hidden],
     .chat-gif-results[hidden] {
@@ -23100,7 +23111,7 @@
               <div id="communityChatDmContacts" class="chat-dm-contacts" aria-label="Recent DMs, friends, and following" aria-live="polite"></div>
             </div>
             <div class="chat-gif-row" id="communityChatGifRow" hidden>
-              <input id="communityChatGifSearch" class="chat-input" maxlength="50" placeholder="Search GIFs...">
+              <input id="communityChatGifSearch" class="chat-input" maxlength="50" placeholder="Search GIFs..." aria-label="Search GIFs">
               <button type="button" id="communityChatGifSearchBtn" class="chat-send">Search</button>
             </div>
             <div class="chat-gif-results" id="communityChatGifResults" hidden></div>
@@ -37587,7 +37598,9 @@
       }
     }
 
-    function renderCommunityChatGifs(gifs = []) {
+    let communityChatGifSearchVersion = 0;
+
+    function renderCommunityChatGifs(gifs = [], provider = '') {
       if (!chatGifResultsEl) return;
       if (!communityChatGifPickerOpen) {
         chatGifResultsEl.hidden = true;
@@ -37595,15 +37608,14 @@
         return;
       }
       chatGifResultsEl.hidden = false;
-      if (!gifs.length) {
-        chatGifResultsEl.innerHTML = '<div class="chat-empty">No GIFs.</div>';
-        return;
-      }
-      chatGifResultsEl.innerHTML = gifs.map(gif => `
+      const attribution = provider === 'giphy'
+        ? `<a class="chat-gif-attribution" href="https://giphy.com/" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(API_BASE)}/chat-assets/giphy.png" alt="Powered By GIPHY"></a>`
+        : '';
+      chatGifResultsEl.innerHTML = (gifs.length ? gifs.map(gif => `
         <button type="button" class="chat-gif-item" data-chat-gif="${escapeHtml(gif.url)}" title="${escapeHtml(gif.title || 'GIF')}">
           <img src="${escapeHtml(gif.url)}" alt="${escapeHtml(gif.title || 'GIF')}" loading="lazy">
         </button>
-      `).join('');
+      `).join('') : '<div class="chat-empty">No GIFs found.</div>') + attribution;
       chatGifResultsEl.querySelectorAll('[data-chat-gif]').forEach(button => {
         button.addEventListener('click', () => sendCommunityChatGif(button.getAttribute('data-chat-gif')));
       });
@@ -37613,7 +37625,7 @@
       if (!currentUser || !getSessionToken()) return showToast('Sign in to send GIFs.', 'warning');
       closeCommunityChatOverlays('gifs');
       const q = String(chatGifSearchInput?.value || '').trim();
-      if (!q) return;
+      const requestVersion = ++communityChatGifSearchVersion;
       if (chatGifResultsEl) {
         chatGifResultsEl.hidden = false;
         chatGifResultsEl.innerHTML = '<div class="chat-empty">Searching...</div>';
@@ -37624,10 +37636,12 @@
           cache: 'no-store'
         });
         const data = await res.json().catch(() => ({}));
+        if (requestVersion !== communityChatGifSearchVersion || !communityChatGifPickerOpen) return;
         if (!res.ok) throw new Error(data.error || 'GIF search unavailable');
-        if (data.needsKey) showToast('GIF search is unavailable right now.', 'warning');
-        renderCommunityChatGifs(Array.isArray(data.gifs) ? data.gifs : []);
+        if (data.needsKey) throw new Error('GIF search is unavailable right now.');
+        renderCommunityChatGifs(Array.isArray(data.gifs) ? data.gifs : [], data.provider);
       } catch (err) {
+        if (requestVersion !== communityChatGifSearchVersion || !communityChatGifPickerOpen) return;
         if (chatGifResultsEl) chatGifResultsEl.innerHTML = `<div class="chat-empty">${escapeHtml(err.message || 'GIF search unavailable.')}</div>`;
       }
     }
@@ -38030,7 +38044,10 @@
       communityChatGifPickerOpen = willOpen;
       if (chatGifRow) chatGifRow.hidden = !communityChatGifPickerOpen;
       renderCommunityChatGifs([]);
-      if (communityChatGifPickerOpen) chatGifSearchInput?.focus();
+      if (communityChatGifPickerOpen) {
+        chatGifSearchInput?.focus();
+        searchCommunityChatGifs();
+      }
     });
     chatGifSearchBtn?.addEventListener('click', searchCommunityChatGifs);
     chatGifSearchInput?.addEventListener('keydown', event => {
