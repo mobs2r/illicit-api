@@ -10025,13 +10025,14 @@ async function requireChatModerator(req, res, next) {
   }
 }
 
-function publicChatGifPayload(url, title = '', provider = 'gif') {
+function publicChatGifPayload(url, title = '', provider = 'gif', giphyId = '') {
   const gifUrl = sanitizeChatGifUrl(url);
   if (!gifUrl) return null;
   return {
     url: gifUrl,
     title: String(title || 'GIF').slice(0, 80),
-    provider
+    provider,
+    ...(/^[a-zA-Z0-9]{1,80}$/.test(String(giphyId)) ? { giphyId } : {})
   };
 }
 
@@ -10048,22 +10049,26 @@ async function fetchChatGifProvider(url, provider) {
   throw new Error(`${provider} is unavailable. Please try again shortly.`);
 }
 
-async function searchChatGifs(query) {
+async function searchChatGifs(query, itemId = '') {
   const q = String(query || '').trim().slice(0, 50);
+  const id = String(itemId || '');
+  if (id && !/^[a-zA-Z0-9]{1,80}$/.test(id)) throw new Error('Invalid GIF.');
   const giphyKey = String(process.env.GIPHY_API_KEY || process.env.CHAT_GIPHY_API_KEY || '').trim();
   const tenorKey = String(process.env.TENOR_API_KEY || process.env.CHAT_TENOR_API_KEY || '').trim();
+  if (id && !giphyKey) return { gifs: [], needsKey: true };
   if (giphyKey) {
-    const url = new URL(`https://api.giphy.com/v1/gifs/${q ? 'search' : 'trending'}`);
+    const url = new URL(`https://api.giphy.com/v1/gifs/${id || (q ? 'search' : 'trending')}`);
     url.searchParams.set('api_key', giphyKey);
     if (q) url.searchParams.set('q', q);
     url.searchParams.set('limit', String(CHAT_GIF_SEARCH_LIMIT));
     url.searchParams.set('rating', 'pg-13');
     const data = await fetchChatGifProvider(url, 'GIPHY');
-    const gifs = (Array.isArray(data.data) ? data.data : [])
+    const gifs = (id ? (data.data ? [data.data] : []) : Array.isArray(data.data) ? data.data : [])
+      .filter(item => !id || ['g', 'pg', 'pg-13'].includes(item?.rating))
       .map(item => publicChatGifPayload(
         item?.images?.fixed_height_small?.url || item?.images?.fixed_width_small?.url || item?.images?.downsized?.url || item?.images?.original?.url,
         item?.title,
-        'giphy'
+        'giphy', item?.id
       ))
       .filter(Boolean);
     return { gifs, provider: 'giphy' };
@@ -19671,7 +19676,7 @@ app.get('/api/chat/gifs/search', requireUser, async (req, res) => {
   setNoStore(res);
   if (!rateLimit(`chat:gifs:${req.steamId}`, 3000, 8)) return res.status(429).json({ error: 'Slow down a little.' });
   try {
-    const result = await searchChatGifs(req.query.q);
+    const result = await searchChatGifs(req.query.q, req.query.id);
     res.json(result);
   } catch (err) {
     res.status(502).json({ error: err.message || 'GIF search unavailable', gifs: [] });

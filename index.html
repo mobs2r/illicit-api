@@ -1439,9 +1439,25 @@
       display: grid;
       gap: 5px;
       grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-      max-height: 104px;
+      max-height: min(240px, 35dvh);
       overflow: auto;
     }
+
+    .chat-gif-tile { position: relative; min-width: 0; }
+    .chat-gif-tile .chat-gif-item { width: 100%; height: 88px; }
+    .chat-gif-star {
+      position: absolute; top: 4px; right: 4px; width: 28px; height: 28px;
+      border: 1px solid #666; border-radius: 50%; background: #171717;
+      color: #fff; cursor: pointer; font-size: 18px; line-height: 1;
+    }
+    .chat-gif-star[aria-pressed="true"] { color: #ffcf5b; border-color: #ffcf5b; }
+    .chat-gif-views { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+    .chat-gif-views button {
+      border: 1px solid #666; border-radius: 7px; background: #171717;
+      color: #ddd; padding: 6px 9px; cursor: pointer; font: inherit;
+    }
+    .chat-gif-views button[aria-pressed="true"] { background: #383838; color: #fff; border-color: #aaa; }
+    .chat-gif-results > .chat-empty { grid-column: 1 / -1; padding: 12px 4px; }
 
     .chat-gif-item {
       appearance: none;
@@ -1548,7 +1564,9 @@
 
     .chat-line {
       min-width: 0;
+      position: relative;
     }
+    .chat-line > .chat-message-heading { padding-right: 34px; min-height: 28px; }
 
     .chat-name {
       color: #E6A599;
@@ -1616,18 +1634,6 @@
       margin-top: 4px;
     }
 
-    .chat-reactions.add-only {
-      height: 0;
-      margin-top: 0;
-      overflow: visible;
-    }
-
-    .chat-message:hover .chat-reactions.add-only,
-    .chat-message:focus-within .chat-reactions.add-only {
-      height: auto;
-      margin-top: 4px;
-    }
-
     .chat-reaction-chip {
       align-items: center;
       background: #130808;
@@ -1649,10 +1655,20 @@
     }
 
     .chat-reaction-add {
-      display: none;
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 28px;
+      height: 28px;
+      justify-content: center;
+      padding: 4px;
+      border-radius: 6px;
+      display: inline-flex;
       opacity: 0;
-      pointer-events: none;
+      pointer-events: auto;
     }
+    .chat-reaction-add svg { width: 18px; height: 18px; }
+    @media (hover: none) { .chat-reaction-add { opacity: .9; } }
 
     .chat-message:hover .chat-reaction-add,
     .chat-message:focus-within .chat-reaction-add {
@@ -36652,9 +36668,12 @@
           <img src="${escapeHtml(emote.iconUrl)}" alt="${escapeHtml(emote.code || name)}" loading="lazy"><span>${Number(reaction.count)}</span>
         </button>`;
       }).join('');
-      const add = currentUser ? `<button type="button" class="chat-reaction-chip chat-reaction-add" data-chat-reaction-open="${escapeHtml(message.id)}" title="React">+</button>` : '';
-      if (!chips && !add) return '';
-      return `<div class="chat-reactions ${chips ? '' : 'add-only'}">${chips}${add}</div>`;
+      return chips ? `<div class="chat-reactions">${chips}</div>` : '';
+    }
+
+    function renderChatReactionButton(message) {
+      if (!currentUser) return '';
+      return `<button type="button" class="chat-reaction-chip chat-reaction-add" data-chat-reaction-open="${escapeHtml(message.id)}" title="Add reaction" aria-label="Add reaction" aria-expanded="${String(communityChatReactionMessageId || '') === String(message.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.2 3 4 3 4-3 4-3"/><circle cx="8.5" cy="9" r=".7" fill="currentColor"/><circle cx="15.5" cy="9" r=".7" fill="currentColor"/></svg></button>`;
     }
 
     function renderChatReactionPalette(message) {
@@ -36834,7 +36853,7 @@
           <img class="chat-avatar" src="${escapeHtml(user.avatar || chatFallbackAvatar())}" alt="">
         </button>
         <div class="chat-line">
-          <div><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}" style="${escapeHtml(profileNameStyle(user))}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}${safetyAction}</div>
+          <div class="chat-message-heading"><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}" style="${escapeHtml(profileNameStyle(user))}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}${safetyAction}${renderChatReactionButton(message)}</div>
           <div class="chat-body">${renderChatBody(message.body, message.emotes, { allowKnownFallback: ownMessage })}</div>
           ${renderChatMedia(message)}
           ${renderChatReactions(message)}
@@ -37599,8 +37618,63 @@
     }
 
     let communityChatGifSearchVersion = 0;
+    let communityChatGifView = 'trending';
+    let communityChatGifSelectionPending = false;
 
-    function renderCommunityChatGifs(gifs = [], provider = '') {
+    function readCommunityGifLibrary() {
+      try {
+        const value = JSON.parse(localStorage.getItem('chat_gifs_v1:' + currentChatAccountId()) || '{}');
+        const clean = list => (Array.isArray(list) ? list : []).filter(gif =>
+          /^[a-zA-Z0-9]{1,80}$/.test(String(gif?.giphyId || '')) &&
+          /^https:\/\/(?:media[0-4]?|i)\.giphy\.com\//.test(String(gif?.url || ''))
+        ).slice(0, 100);
+        return { recent: clean(value.recent).slice(0, 24), favorites: clean(value.favorites) };
+      } catch { return { recent: [], favorites: [] }; }
+    }
+
+    function saveCommunityGif(gif, favorite = false) {
+      if (!currentChatAccountId() || !gif?.giphyId) return false;
+      const library = readCommunityGifLibrary();
+      const item = { giphyId: gif.giphyId, url: gif.url, title: String(gif.title || 'GIF').slice(0, 80), provider: 'giphy', saved: true };
+      const key = favorite ? 'favorites' : 'recent';
+      const exists = library[key].some(entry => entry.giphyId === item.giphyId);
+      library[key] = library[key].filter(entry => entry.giphyId !== item.giphyId);
+      if (!favorite || !exists) library[key].unshift(item);
+      library[key] = library[key].slice(0, favorite ? 100 : 24);
+      try { localStorage.setItem('chat_gifs_v1:' + currentChatAccountId(), JSON.stringify(library)); return true; }
+      catch { showToast('Your browser could not save GIFs on this device.', 'warning'); return false; }
+    }
+
+    function showCommunityGifView(view) {
+      communityChatGifSearchVersion++;
+      communityChatGifView = view;
+      if (view === 'trending') {
+        if (chatGifSearchInput) chatGifSearchInput.value = '';
+        searchCommunityChatGifs();
+      } else {
+        renderCommunityChatGifs(readCommunityGifLibrary()[view] || [], 'giphy');
+      }
+    }
+
+    async function selectCommunityChatGif(gif) {
+      if (communityChatGifSelectionPending) return;
+      const thread = currentCommunityChatThreadKey(), token = getSessionToken();
+      communityChatGifSelectionPending = true;
+      try {
+        if (gif.saved) {
+          const response = await fetch(`${API_BASE}/api/chat/gifs/search?id=${encodeURIComponent(gif.giphyId)}`, { headers: getSessionAuthHeaders(), cache: 'no-store' });
+          const data = await response.json();
+          if (!response.ok || !data.gifs?.[0]) throw new Error(data.error || 'This GIF is no longer available. Try another one.');
+          gif = data.gifs[0];
+        }
+        if (thread !== currentCommunityChatThreadKey() || token !== getSessionToken()) return;
+        const sent = await sendCommunityChatGif(gif.url, gif.gifToken || '');
+        if (sent && thread === currentCommunityChatThreadKey() && token === getSessionToken()) saveCommunityGif(gif);
+      } catch (err) { showToast(err.message || 'Could not load GIF.', 'warning'); }
+      finally { communityChatGifSelectionPending = false; }
+    }
+
+    function renderCommunityChatGifs(gifs = [], provider = '', notice = '') {
       if (!chatGifResultsEl) return;
       if (!communityChatGifPickerOpen) {
         chatGifResultsEl.hidden = true;
@@ -37608,28 +37682,35 @@
         return;
       }
       chatGifResultsEl.hidden = false;
+      const favorites = new Set(readCommunityGifLibrary().favorites.map(gif => gif.giphyId));
+      const navigation = '<div class="chat-gif-views" role="group" aria-label="GIF collection">' + [['trending', 'Discover'], ['recent', 'Recent'], ['favorites', '★ Favorites']].map(([view, label]) =>
+        `<button type="button" data-gif-view="${view}" aria-pressed="${communityChatGifView === view}">${label}</button>`
+      ).join('') + '</div>';
       const attribution = provider === 'giphy'
         ? `<a class="chat-gif-attribution" href="https://giphy.com/" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(API_BASE)}/chat-assets/giphy.png" alt="Powered By GIPHY"></a>`
         : '';
-      chatGifResultsEl.innerHTML = (gifs.length ? gifs.map(gif => `
-        <button type="button" class="chat-gif-item" data-chat-gif="${escapeHtml(gif.url)}" title="${escapeHtml(gif.title || 'GIF')}">
+      chatGifResultsEl.innerHTML = navigation + (gifs.length ? gifs.map((gif, index) => `
+        <div class="chat-gif-tile"><button type="button" class="chat-gif-item" data-chat-gif="${index}" title="Send ${escapeHtml(gif.title || 'GIF')}">
           <img src="${escapeHtml(gif.url)}" alt="${escapeHtml(gif.title || 'GIF')}" loading="lazy">
-        </button>
-      `).join('') : '<div class="chat-empty">No GIFs found.</div>') + attribution;
+        </button>${gif.giphyId ? `<button type="button" class="chat-gif-star" data-gif-star="${index}" aria-label="${favorites.has(gif.giphyId) ? 'Remove favorite' : 'Favorite GIF'}" aria-pressed="${favorites.has(gif.giphyId)}" title="${favorites.has(gif.giphyId) ? 'Remove favorite' : 'Favorite GIF'}">${favorites.has(gif.giphyId) ? '★' : '☆'}</button>` : ''}</div>
+      `).join('') : `<div class="chat-empty">${escapeHtml(notice || (communityChatGifView === 'favorites' ? 'Star a GIF to keep it here.' : communityChatGifView === 'recent' ? 'Your sent GIFs appear here.' : 'No GIFs found.'))}</div>`) + attribution;
       chatGifResultsEl.querySelectorAll('[data-chat-gif]').forEach(button => {
-        button.addEventListener('click', () => sendCommunityChatGif(button.getAttribute('data-chat-gif')));
+        button.addEventListener('click', () => selectCommunityChatGif(gifs[Number(button.getAttribute('data-chat-gif'))]));
       });
+      chatGifResultsEl.querySelectorAll('[data-gif-view]').forEach(button => button.addEventListener('click', () => showCommunityGifView(button.getAttribute('data-gif-view'))));
+      chatGifResultsEl.querySelectorAll('[data-gif-star]').forEach(button => button.addEventListener('click', () => {
+        saveCommunityGif(gifs[Number(button.getAttribute('data-gif-star'))], true);
+        renderCommunityChatGifs(communityChatGifView === 'favorites' ? readCommunityGifLibrary().favorites : gifs, provider);
+      }));
     }
 
     async function searchCommunityChatGifs() {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to send GIFs.', 'warning');
       closeCommunityChatOverlays('gifs');
       const q = String(chatGifSearchInput?.value || '').trim();
+      communityChatGifView = q ? 'search' : 'trending';
       const requestVersion = ++communityChatGifSearchVersion;
-      if (chatGifResultsEl) {
-        chatGifResultsEl.hidden = false;
-        chatGifResultsEl.innerHTML = '<div class="chat-empty">Searching...</div>';
-      }
+      renderCommunityChatGifs([], 'giphy', 'Loading…');
       try {
         const res = await fetch(`${API_BASE}/api/chat/gifs/search?q=${encodeURIComponent(q)}`, {
           headers: getSessionAuthHeaders(),
@@ -37642,11 +37723,11 @@
         renderCommunityChatGifs(Array.isArray(data.gifs) ? data.gifs : [], data.provider);
       } catch (err) {
         if (requestVersion !== communityChatGifSearchVersion || !communityChatGifPickerOpen) return;
-        if (chatGifResultsEl) chatGifResultsEl.innerHTML = `<div class="chat-empty">${escapeHtml(err.message || 'GIF search unavailable.')}</div>`;
+        renderCommunityChatGifs([], 'giphy', err.message || 'GIF search unavailable.');
       }
     }
 
-    async function sendCommunityChatGif(gifUrl) {
+    async function sendCommunityChatGif(gifUrl, gifToken = '') {
       if (!currentUser || !getSessionToken()) return showToast('Sign in to send GIFs.', 'warning');
       if (!gifUrl) return;
       if (communityChatChannel === 'dm' && !communityChatRecipientSteamId) return showToast('Open a DM first.', 'warning');
@@ -37655,7 +37736,7 @@
       const pending = {};
       communityChatPendingSends.set(threadKey, pending);
       updateCommunityChatComposerState();
-      const payload = { body: '', gifUrl, ...currentCommunityChatThreadPayload() };
+      const payload = { body: '', gifUrl, gifToken, ...currentCommunityChatThreadPayload() };
       try {
         const res = await fetch(`${API_BASE}/api/chat/message`, {
           method: 'POST',
@@ -37673,6 +37754,7 @@
           renderCommunityChatGifs([]);
           scrollCommunityChatToBottom();
         }
+        return true;
       } catch (err) {
         if (communityChatPendingSends.get(threadKey) === pending) showToast(err.name === 'TypeError' ? 'Could not confirm GIF delivery. Check chat before trying again.' : err.message || 'GIF failed. Try again when chat is available.', 'warning');
       } finally {
@@ -38046,7 +38128,7 @@
       renderCommunityChatGifs([]);
       if (communityChatGifPickerOpen) {
         chatGifSearchInput?.focus();
-        searchCommunityChatGifs();
+        showCommunityGifView(readCommunityGifLibrary().recent.length ? 'recent' : 'trending');
       }
     });
     chatGifSearchBtn?.addEventListener('click', searchCommunityChatGifs);

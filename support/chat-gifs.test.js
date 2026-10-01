@@ -79,6 +79,21 @@ test('provider errors and timeouts never expose key-bearing URLs', async () => {
   }
 });
 
+test('saved GIF lookup resolves by ID and never bypasses content ratings', async () => {
+  for (const rating of ['g', 'pg-13', 'r', undefined]) {
+    const { context, requests } = backend(undefined, async () => ({
+      ok: true, json: async () => ({ data: { id: 'Saved123', rating, images: { original: { url: 'https://media.giphy.com/media/saved/giphy.gif' } } } })
+    }));
+    const result = await context.searchChatGifs('', 'Saved123');
+    assert.equal(requests[0].url.pathname, '/v1/gifs/Saved123');
+    assert.equal(result.gifs.length, ['g', 'pg-13'].includes(rating) ? 1 : 0);
+    if (result.gifs.length) assert.equal(result.gifs[0].giphyId, 'Saved123');
+  }
+  const { context, requests } = backend();
+  await assert.rejects(context.searchChatGifs('', '../trending'), /Invalid GIF/);
+  assert.equal(requests.length, 0);
+});
+
 test('quota exhaustion gives a retry-later message', async () => {
   const { context } = backend(undefined, async () => ({ ok: false, status: 429 }));
   await assert.rejects(context.searchChatGifs('hello'), /GIPHY is busy/);
@@ -101,6 +116,8 @@ function frontend() {
     currentUser: { id: 'test' }, getSessionToken: () => 'test-session',
     API_BASE: 'https://chat.example', communityChatGifPickerOpen: true,
     communityChatGifSearchVersion: 0, chatGifSearchInput: { value: '' },
+    communityChatGifView: 'trending',
+    readCommunityGifLibrary: () => ({ recent: [], favorites: [] }),
     chatGifResultsEl: { hidden: true, innerHTML: '', querySelectorAll: () => [] },
     closeCommunityChatOverlays() {}, getSessionAuthHeaders: () => ({}),
     escapeHtml: value => String(value).replaceAll('<', '&lt;'),
@@ -123,9 +140,9 @@ test('empty UI query loads trending; only the latest search can render', async (
   assert.ok(h.requests[1].url.endsWith('?q=cat%20%26%20dog'));
   h.resolve(1, [{ title: 'new' }]); await second;
   h.resolve(0, [{ title: 'old' }]); await first;
-  assert.equal(h.renders.length, 1);
-  assert.equal(h.renders[0][0][0].title, 'new');
-  assert.equal(h.renders[0][1], 'giphy');
+  assert.equal(h.renders.length, 3);
+  assert.equal(h.renders[2][0][0].title, 'new');
+  assert.equal(h.renders[2][1], 'giphy');
 });
 
 test('a completed search cannot reopen a closed picker', async () => {
@@ -133,14 +150,14 @@ test('a completed search cannot reopen a closed picker', async () => {
   const pending = h.context.searchCommunityChatGifs();
   h.context.communityChatGifPickerOpen = false;
   h.resolve(0, []); await pending;
-  assert.equal(h.renders.length, 0);
+  assert.equal(h.renders.length, 1); // Loading state only; closed picker is not reopened.
 });
 
 test('missing provider configuration is displayed instead of misleading empty results', async () => {
   const h = frontend();
   const pending = h.context.searchCommunityChatGifs();
   h.resolve(0, [], { needsKey: true }); await pending;
-  assert.match(h.context.chatGifResultsEl.innerHTML, /unavailable right now/);
+  assert.match(h.renders.at(-1)[2], /unavailable right now/);
 });
 
 test('GIPHY attribution is present even with no results and hidden when closed', () => {
