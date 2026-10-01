@@ -9868,20 +9868,30 @@ function publicChatGifPayload(url, title = '', provider = 'gif') {
   };
 }
 
+async function fetchChatGifProvider(url, provider) {
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (response.ok) return await response.json();
+  } catch {
+    // Never include a provider URL: its query string contains the API key.
+    throw new Error(`${provider} is unavailable. Please try again shortly.`);
+  }
+  if (response.status === 429) throw new Error(`${provider} is busy. Please try again later.`);
+  throw new Error(`${provider} is unavailable. Please try again shortly.`);
+}
+
 async function searchChatGifs(query) {
   const q = String(query || '').trim().slice(0, 50);
-  if (!q) return { gifs: [] };
-  const giphyKey = process.env.GIPHY_API_KEY || process.env.CHAT_GIPHY_API_KEY || '';
-  const tenorKey = process.env.TENOR_API_KEY || process.env.CHAT_TENOR_API_KEY || '';
+  const giphyKey = String(process.env.GIPHY_API_KEY || process.env.CHAT_GIPHY_API_KEY || '').trim();
+  const tenorKey = String(process.env.TENOR_API_KEY || process.env.CHAT_TENOR_API_KEY || '').trim();
   if (giphyKey) {
-    const url = new URL('https://api.giphy.com/v1/gifs/search');
+    const url = new URL(`https://api.giphy.com/v1/gifs/${q ? 'search' : 'trending'}`);
     url.searchParams.set('api_key', giphyKey);
-    url.searchParams.set('q', q);
+    if (q) url.searchParams.set('q', q);
     url.searchParams.set('limit', String(CHAT_GIF_SEARCH_LIMIT));
     url.searchParams.set('rating', 'pg-13');
-    const response = await fetch(url, { headers: { 'User-Agent': 'OmertaChat/1.0 (+https://illicit.page)' } });
-    if (!response.ok) throw new Error(`GIPHY returned HTTP ${response.status}`);
-    const data = await response.json();
+    const data = await fetchChatGifProvider(url, 'GIPHY');
     const gifs = (Array.isArray(data.data) ? data.data : [])
       .map(item => publicChatGifPayload(
         item?.images?.fixed_height_small?.url || item?.images?.fixed_width_small?.url || item?.images?.downsized?.url || item?.images?.original?.url,
@@ -9892,15 +9902,14 @@ async function searchChatGifs(query) {
     return { gifs, provider: 'giphy' };
   }
   if (tenorKey) {
-    const url = new URL('https://tenor.googleapis.com/v2/search');
+    const url = new URL(`https://tenor.googleapis.com/v2/${q ? 'search' : 'featured'}`);
     url.searchParams.set('key', tenorKey);
     url.searchParams.set('client_key', 'illicit_page_chat');
-    url.searchParams.set('q', q);
+    if (q) url.searchParams.set('q', q);
     url.searchParams.set('limit', String(CHAT_GIF_SEARCH_LIMIT));
     url.searchParams.set('media_filter', 'tinygif,gif');
-    const response = await fetch(url, { headers: { 'User-Agent': 'OmertaChat/1.0 (+https://illicit.page)' } });
-    if (!response.ok) throw new Error(`Tenor returned HTTP ${response.status}`);
-    const data = await response.json();
+    url.searchParams.set('contentfilter', 'medium');
+    const data = await fetchChatGifProvider(url, 'Tenor');
     const gifs = (Array.isArray(data.results) ? data.results : [])
       .map(item => publicChatGifPayload(
         item?.media_formats?.tinygif?.url || item?.media_formats?.gif?.url,
@@ -17737,6 +17746,11 @@ app.post('/api/chat/dm-threads', requireUser, async (req, res) => {
     logEndpointError(req, err, 'DM thread open failed');
     res.status(500).json({ error: 'Could not save DM thread' });
   }
+});
+
+app.get('/chat-assets/giphy.png', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(path.join(__dirname, 'support', 'chat-assets', 'giphy.png'));
 });
 
 app.get('/api/chat/gifs/search', requireUser, async (req, res) => {
