@@ -1,6 +1,7 @@
 'use strict';
 const { participants } = require('./workspace');
 const { publicBotProfile } = require('./bot-profile');
+const { createDeliveryExperience, notificationOptions, noticeAllowed } = require('./delivery-experience');
 const fail = (code, message) => Object.assign(new Error(message), { statusCode: code });
 const DEFAULTS = Object.freeze({ enabled: true, discreet: true, performance: true, publicFeed: false });
 const BOT_URL = 'https://steamcommunity.com/id/xlsl/';
@@ -41,6 +42,7 @@ function messageFor(log, preferences, lock) {
 
 function createNotifications(deps) {
   const { pool } = deps;
+  const experience = createDeliveryExperience(deps);
   let running = false;
   let botCache,botCheckedAt=0,botRequest;
   async function botHealth(force = false) {
@@ -55,9 +57,9 @@ function createNotifications(deps) {
   }
   async function preference(source) {
     const who = participants(source);
-    const result = await pool.query('SELECT enabled, discreet, performance, identity_only, share_connection, public_feed FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2', [who.id, who.actor]);
+    const result = await pool.query('SELECT enabled, discreet, performance, identity_only, share_connection, public_feed, notification_options FROM chasterstrike_card_preferences WHERE session_id=$1 AND chaster_user_id=$2', [who.id, who.actor]);
     const latest = await pool.query('SELECT status, last_result, sent_at FROM chasterstrike_card_deliveries WHERE session_id=$1 AND recipient_user_id=$2 ORDER BY created_at DESC LIMIT 1', [who.id,who.actor]);
-    return { ...DEFAULTS, ...result.rows[0], shareConnection:result.rows[0]?.share_connection===true, publicFeed:result.rows[0]?.public_feed===true, identityOnly:result.rows.length?result.rows[0].identity_only===true:true, available: deps.enabled(), bot:await botHealth(), botUrl: BOT_URL, delivery: latest.rows[0] || null };
+    return { ...DEFAULTS, ...result.rows[0], options:notificationOptions(result.rows[0]||DEFAULTS), shareConnection:result.rows[0]?.share_connection===true, publicFeed:result.rows[0]?.public_feed===true, identityOnly:result.rows.length?result.rows[0].identity_only===true:true, available: deps.enabled(), bot:await botHealth(), botUrl: BOT_URL, delivery: latest.rows[0] || null };
   }
   async function initialize(source) {
     const who=participants(source);
@@ -94,8 +96,9 @@ function createNotifications(deps) {
     if (!recipient || !lock || !text || !deps.enabled()) return null;
     const result = await pool.query(`SELECT p.session_id,p.steam_id FROM chasterstrike_card_preferences p
       JOIN chasterstrike_extension_sessions s USING(session_id)
-      WHERE s.lock_id=$1 AND s.status='active' AND s.deleted_at IS NULL AND p.chaster_user_id=$2 AND p.enabled=true
-      ORDER BY s.updated_at DESC LIMIT 1`, [lock, recipient]);
+      WHERE s.lock_id=$1 AND s.status='active' AND s.deleted_at IS NULL AND p.chaster_user_id=$2
+      AND CASE WHEN $3='dispute' THEN COALESCE(p.notification_options->>'disputes',p.enabled::text)='true' ELSE p.enabled END
+      ORDER BY s.updated_at DESC LIMIT 1`, [lock, recipient, kind]);
     const row = result.rows[0];
     if (!row || !/^7656119\d{10}$/.test(row.steam_id)) return null;
     const key = String(dedupeKey || `${kind}:${lock}:${recipient}:${analysisId || text}`).slice(0, 240);
@@ -106,6 +109,7 @@ function createNotifications(deps) {
     return inserted.rows[0]?.id || null;
   }
   function register(app, authenticate) {
+    experience.register(app, authenticate);
     const endpoint = fn => async (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       try {
@@ -161,7 +165,9 @@ function createNotifications(deps) {
       ORDER BY l.analyzed_at LIMIT 200
       ON CONFLICT(session_id,recipient_user_id,analysis_id,phase) DO NOTHING`);
     await pool.query("UPDATE chasterstrike_card_deliveries SET status='unknown',last_result='interrupted' WHERE status='sending' AND attempted_at<NOW()-INTERVAL '5 minutes'");
-    await pool.query("UPDATE chasterstrike_card_deliveries SET status='expired' WHERE status='queued' AND (created_at<NOW()-INTERVAL '24 hours' OR attempts>=48)");
+    await pool.query("UPDATE chasterstrike_card_deliveries SET status='expired' WHERE status='queued' AND (COALESCE(retry_requested_at,created_at)<NOW()-INTERVAL '24 hours' OR attempts>=48)");
+    await pool.query("UPDATE chasterstrike_bot_messages SET status='unknown',last_result='interrupted' WHERE status='sending' AND attempted_at<NOW()-INTERVAL '5 minutes'");
+    await pool.query("UPDATE chasterstrike_bot_messages SET status='expired' WHERE status='queued' AND (created_at<NOW()-INTERVAL '24 hours' OR attempts>=48)");
   }
   async function deliver(job) {
     const finish = (status, reason) => pool.query(`UPDATE chasterstrike_card_deliveries SET status=$2,last_result=$3,
@@ -210,21 +216,35 @@ function createNotifications(deps) {
         if (!claimed.rows[0]) break;
         await deliver(claimed.rows[0]);
       }
+      await experience.scanAlerts();
       for (let n=0;n<10;n++) {
         const claimed = await pool.query(`UPDATE chasterstrike_bot_messages SET status='sending',attempted_at=NOW(),attempts=attempts+1
           WHERE id=(SELECT id FROM chasterstrike_bot_messages WHERE status='queued' AND next_attempt_at<=NOW()
             ORDER BY next_attempt_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`);
         const job = claimed.rows[0];
         if (!job) break;
-        const current = await pool.query(`SELECT p.enabled,p.steam_id,s.status,s.deleted_at,s.lock_id
+        const current = await pool.query(`SELECT p.enabled,p.notification_options,p.steam_id,s.status,s.deleted_at,s.lock_id
           FROM chasterstrike_card_preferences p JOIN chasterstrike_extension_sessions s USING(session_id)
           WHERE p.session_id=$1 AND p.chaster_user_id=$2 LIMIT 1`, [job.session_id, job.recipient_user_id]);
         const live = current.rows[0];
-        if (!live?.enabled || live.status !== 'active' || live.deleted_at || live.lock_id !== job.lock_id || live.steam_id !== job.steam_id) {
+        if (!live || !noticeAllowed(live,job) || live.status !== 'active' || live.deleted_at || live.lock_id !== job.lock_id || live.steam_id !== job.steam_id) {
           await pool.query("UPDATE chasterstrike_bot_messages SET status='cancelled',last_result='consent_changed' WHERE id=$1", [job.id]);
           continue;
         }
         let result;
+        // Notices use the same current-member boundary as cards, not a stale recipient link.
+        try {
+          const remote = await deps.chasterApi(`/sessions/${encodeURIComponent(job.session_id)}`);
+          const lock = (remote?.session || remote)?.lock;
+          if (lock?._id !== job.lock_id || lock.status !== 'locked' || ![lock.user?._id,lock.keyholder?._id].includes(job.recipient_user_id)
+            || await deps.steamIdentity(job.recipient_user_id,job.lock_id) !== job.steam_id) {
+            await pool.query("UPDATE chasterstrike_bot_messages SET status='cancelled',last_result='identity_changed' WHERE id=$1",[job.id]);
+            continue;
+          }
+        } catch {
+          await pool.query("UPDATE chasterstrike_bot_messages SET status='queued',next_attempt_at=NOW()+INTERVAL '2 minutes',last_result='waiting' WHERE id=$1",[job.id]);
+          continue;
+        }
         try { result = await deps.transport('/messages', { id: job.id, steamId: job.steam_id, message: job.message }); }
         catch { result = { status: 'queued', retryable: true }; }
         const retry = result?.retryable === true && ['offline','add_friend','rate_limited','busy','unavailable'].includes(result.status);
@@ -234,7 +254,7 @@ function createNotifications(deps) {
       }
     } finally { running = false; }
   }
-  return { preference, initialize, register, tick, deliver, scan, changePreference, queueMessage };
+  return { preference, initialize, register, tick, deliver, scan, changePreference, queueMessage, overview:experience.overview };
 }
 
 function resolverTransport(url, token, fetchImpl = fetch) {

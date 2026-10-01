@@ -117,7 +117,7 @@ function updateClock() {
   if(!value||!note)return;
   const timer=lastSnapshot?.lock?.timer||{}, age=(performance.now()-snapshotAt)/1000;
   let label='', hint='';
-  if(!timerAvailable||age>45)label='Updating…';
+  if(!timerAvailable||age>45){label='—';hint='Refresh to update';}
   else if(timer.state==='hidden')label='Hidden';
   else if(timer.state==='unavailable'||!Number.isFinite(timer.remainingSeconds))label=timer.state==='frozen'?'Frozen':'Unavailable';
   else {
@@ -128,7 +128,7 @@ function updateClock() {
   if(timerAvailable&&(timer.state==='hidden'||timer.state==='frozen')){value.innerHTML=timerStateMarkup(timer.state);value.setAttribute('aria-label',label);}else{value.textContent=label;value.removeAttribute('aria-label');}
   note.textContent=hint;
   const elapsed=lastSnapshot?.lock?.elapsed||{},total=document.getElementById('totalTime');
-  if(total)total.textContent=!timerAvailable||age>45?'Updating…':!Number.isFinite(elapsed.seconds)?'Unavailable':clockLabel(elapsed.seconds+(elapsed.state==='running'?age:0));
+  if(total)total.textContent=!timerAvailable||age>45?'—':!Number.isFinite(elapsed.seconds)?'Unavailable':clockLabel(elapsed.seconds+(elapsed.state==='running'?age:0));
   const net=document.getElementById('netTime'),netTime=lastSnapshot?.netTimeSeconds;
   const unconfirmed=lastSnapshot?.unconfirmedChanges||0;
   if(net){net.textContent=Number.isFinite(netTime)&&!(netTime===0&&unconfirmed)?duration(netTime):'—';net.className=netTime>0?'time-added':netTime<0?'relief':'';}
@@ -228,7 +228,7 @@ function matchRow(item) {
   const metric=(label,value)=>`<div><small>${label}</small><strong>${esc(value)}</strong></div>`;
   const rank=rankBadge(s.rank);
   return `<details class="match" id="match-${esc(item.id)}"><summary><span class="match-art">${mapIcon(item.mapName)}</span><span class="match-name"><strong>${esc(mapNames[item.mapName]||item.mapName||'CS2')}</strong><small>${esc(time)}</small>${rank?`<span class="listing-rank">${rank}</span>`:''}</span><span class="match-score">${Number(s.kills)||0} / ${Number(s.deaths)||0} / ${Number(s.assists)||0}<small>K / D / A</small></span><span class="match-time ${total<0?'relief':total>0?'time-added':''}">${duration(total)}</span><span class="chevron" aria-hidden="true">⌄</span></summary>
-    <div class="match-body"><div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
+    <div class="match-body">${StrikeExperience.matchProgress(item,lastSnapshot?.presentation?.deliveries?.[item.id])}<div class="performance">${metric('K/D',s.kdRatio||0)}${metric('Headshots',`${s.headshotPercent||0}%`)}${metric('MVPs',s.mvps||0)}${metric('Rounds',`${s.roundsWon||0} : ${s.roundsLost||0}`)}${metric('Clutches',s.clutchesWon||0)}</div>
     ${s.kicked?'<p class="event-note">Kicked</p>':''}${s.coop?'<p class="event-note relief">Keyholder Co-Op</p>':''}
     ${s.modeWarning?`<p class="event-note">${esc(s.modeWarning)}</p>`:''}
     <div class="round-strip" aria-label="Rounds">${(s.rounds||[]).map((r,i)=>`<button type="button" data-round="${i}" aria-label="Round ${Number(r.n)}" aria-pressed="false" class="${r.won===true?'won':r.won===false?'lost':''}">${Number(r.n)}</button>`).join('')}</div>
@@ -236,7 +236,7 @@ function matchRow(item) {
     <section class="match-summary"><div class="section-heading"><h3>Summary</h3></div><div class="playercard-preview" aria-live="polite"></div><div class="breakdown">${(s.breakdown||[]).filter(line=>!line.label.startsWith('ROUND ')).map(line=>`<div><span>${esc(breakdownLabel(line.label))}</span><strong class="${line.seconds<0?'relief':line.seconds>0?'time-added':''}">${duration(line.seconds)}</strong></div>`).join('')||'<p>Detailed scoring is unavailable for this older match.</p>'}</div></section>
     <section class="match-leaderboard"><h3>Leaderboard</h3><div class="match-roster field-help" aria-live="polite">Open the match to load players.</div></section>
     ${lastSnapshot?.role==='wearer'&&item.actionStatus==='pending'?`<section class="dispute-panel"><h3>Dispute</h3><p class="field-help">Flag a cheater or griefer for your keyholder. Time stays unchanged until they decide.</p><form class="dispute-form" data-analysis-id="${esc(item.id)}"><label><span>Scope</span><select name="scope"><option value="match">Whole match</option><option value="round">Round</option><option value="kill">Kill</option></select></label><label class="dispute-round"><span>Round</span><select name="roundNumber">${(s.rounds||[]).map(r=>`<option value="${Number(r.n)}">${Number(r.n)}</option>`).join('')}</select></label><label class="dispute-event" hidden><span>Event</span><select name="eventIndex">${(s.rounds||[]).flatMap(r=>(r.events||[]).map((e,i)=>`<option value="${i}">Round ${Number(r.n)} · ${esc(e.label||e.kind||'Event')}</option>`)).join('')}</select></label><label><span>Message</span><textarea name="message" maxlength="1200" required placeholder="What should your keyholder review?"></textarea></label><button class="button secondary" type="submit">Submit</button><span class="field-help dispute-status" role="status"></span></form></section>`:''}
-    ${item.actionStatus==='applied'?'':`<p class="field-help">${item.actionStatus==='review'?'Dispute sent to your keyholder. No time change has been applied.':['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p>`}</div></details>`;
+    ${item.actionStatus==='applied'?'':`<p class="field-help">${item.actionStatus==='review'?'Under review. Existing applied changes remain in place.':['failed','partial','processing'].includes(item.actionStatus)?applied?'Only confirmed time changes are shown. Other changes remain unconfirmed.':'Time change unconfirmed. The amount shown is planned, not confirmation; it has not been retried.':item.actionStatus==='skipped'?'No change applied.':'Time shown is planned until application succeeds.'}</p>`}</div></details>`;
 }
 function disputeQueue(data) {
   if (data.role !== 'keyholder') return '';
@@ -298,9 +298,15 @@ function historyMarkup(rows,ready,linked,setupMarkup=''){
   const pages=Math.max(1,Math.ceil(rows.length/matchesPerPage));
   historyPage=Math.max(0,Math.min(historyPage,pages-1));
   const start=historyPage*matchesPerPage;
-  return `<div class="section-heading"><h2>Matches</h2><span class="feed-live" title="Refreshes every 15 seconds"><span class="status-dot"></span>Live</span></div>${rows.length?`${setupMarkup}${rows.slice(start,start+matchesPerPage).map(matchRow).join('')}`:`<div class="feed-empty"><span class="chaster-lock-mark" aria-hidden="true"><svg viewBox="0 0 448 512" focusable="false"><path fill="currentColor" d="M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z"/></svg></span><strong>Your next match shows here!</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p>${setupMarkup}</div>`}${rows.length&&pages>1?`<nav class="history-pagination" aria-label="Match history pages"><button type="button" class="button secondary" id="previousMatches" ${historyPage===0?'disabled':''}>Previous</button><button type="button" class="button secondary" id="nextMatches" ${historyPage===pages-1?'disabled':''}>Next</button></nav>`:''}`;
+  return `<div class="section-heading"><h2>Matches</h2></div>${rows.length?`${setupMarkup}${rows.slice(start,start+matchesPerPage).map(matchRow).join('')}`:`<div class="feed-empty"><span class="chaster-lock-mark" aria-hidden="true"><svg viewBox="0 0 448 512" focusable="false"><path fill="currentColor" d="M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z"/></svg></span><strong>Your next match shows here!</strong><p>${ready?'Completed matches appear here after analysis.':linked?'Connect match history and finish a match.':'Connect Steam to start tracking your matches.'}</p>${setupMarkup}</div>`}${rows.length&&pages>1?`<nav class="history-pagination" aria-label="Match history pages"><button type="button" class="button secondary" id="previousMatches" ${historyPage===0?'disabled':''}>Previous</button><button type="button" class="button secondary" id="nextMatches" ${historyPage===pages-1?'disabled':''}>Next</button></nav>`:''}`;
 }
 function bindHistory(rows,selectedRounds=new Map()){
+  for(const button of app.querySelectorAll('[data-retry-card]'))button.onclick=async()=>{
+    const status=button.closest('.delivery-panel').querySelector('.delivery-feedback');
+    button.disabled=true;status.textContent='Queueing card…';
+    try{await api('retry-card',{deliveryId:button.dataset.retryCard});status.textContent='Card queued. Lock result unchanged.';button.textContent='Queued';const chip=button.closest('.delivery-recipient').querySelector('.experience-chip');chip.textContent='Queued';chip.classList.remove('is-attention');}
+    catch(error){status.textContent=error.message;button.disabled=false;}
+  };
   document.getElementById('previousMatches')?.setAttribute('aria-label','Previous matches');
   document.getElementById('nextMatches')?.setAttribute('aria-label','Next matches');
   for(const match of app.querySelectorAll('.match')){
@@ -337,15 +343,18 @@ function render(data) {
     <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
-      ${notificationSettings(data)}
+      ${notificationSettings(data)}${StrikeExperience.optionsMarkup(data)}
       ${data.role==='wearer'&&linked&&!showFrontSetup?matchSetupMarkup(identity):''}
     ${data.role==='keyholder'&&!identity.holderLinked?'<p class="field-help">Link Steam for Co-Op.</p>':''}
       ${canEditRules?`<form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button></div></form>`:StrikeSettings.preview(config)}
     </div></section>
     <section class="connection-section" id="communitySection" hidden><div class="section-heading"><h2>Community</h2><button class="button secondary" id="closeCommunity" type="button">Back</button></div>${communityPeopleMarkup(data)}<div id="communityContent" class="community-feed" aria-live="polite" aria-label="Shared matches"></div><nav class="history-pagination" aria-label="Community pages" hidden><button class="button secondary" id="communityPrevious" type="button">Previous</button><button class="button secondary" id="communityNext" type="button">Next</button></nav></section>
     <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
+    ${StrikeExperience.freezeMarkup(data,timerStateMarkup('frozen'))}
+    ${StrikeExperience.queueMarkup(data)}
     ${disputeQueue(data)}
     <section class="feed">${historyMarkup(rows,ready,linked,showFrontSetup?matchSetupMarkup(identity,true):'')}</section>
+    ${StrikeExperience.helpMarkup(data)}
     <p class="refresh-state" id="refreshState" role="status"></p>`;
   updateClock();
   const gear=document.createElement('button');gear.type='button';gear.id='openSettings';gear.className='icon-button';gear.textContent='⚙';gear.setAttribute('aria-label','Settings');gear.setAttribute('aria-controls','connectionSection');gear.title='Settings';
@@ -382,6 +391,10 @@ function render(data) {
     const discreet=fields.has('discreet'),privacyChanged=privacy.dataset.changed==='true';
     saveForm(event,'notifications',{enabled:fields.has('enabled'),discreet,performance:data.notifications.performance!==false,shareConnection:fields.has('shareConnection'),publicFeed:fields.has('publicFeed'),identityOnly:privacyChanged?discreet:(data.notifications.identityOnly===true||discreet)});
   });
+  document.getElementById('notificationOptionsForm')?.addEventListener('submit',event=>{
+    const fields=new FormData(event.currentTarget);
+    saveForm(event,'notification-options',{options:Object.fromEntries(['disputes','processing','deliveryErrors'].map(key=>[key,fields.has(key)]))});
+  });
   for(const form of app.querySelectorAll('.dispute-form'))form.addEventListener('submit',async event=>{event.preventDefault();const status=form.querySelector('.dispute-status'),fields=new FormData(form),scope=fields.get('scope');status.textContent='Sending…';form.querySelector('button').disabled=true;try{await api('dispute',{analysisId:form.dataset.analysisId,scope,roundNumber:fields.get('roundNumber'),eventIndex:fields.get('eventIndex'),message:fields.get('message')});status.textContent='Sent for review.';await refresh();}catch(error){status.textContent=error.message;form.querySelector('button').disabled=false;}});
   for(const select of app.querySelectorAll('.dispute-form select[name="scope"]'))select.addEventListener('change',event=>{const form=event.target.closest('form');form.querySelector('.dispute-round').hidden=event.target.value==='match';form.querySelector('.dispute-event').hidden=event.target.value!=='kill';});
   for(const button of app.querySelectorAll('[data-dispute-decision]'))button.addEventListener('click',async event=>{const b=event.currentTarget;b.disabled=true;try{await api('dispute-decision',{disputeId:b.dataset.disputeId,decision:b.dataset.disputeDecision});await refresh();}catch(error){b.disabled=false;alert(error.message);}});
@@ -412,7 +425,7 @@ async function refresh() {
   const refreshButton=document.getElementById('refreshSession');
   if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}
   try {const data=await api('session');lastSnapshot=data;snapshotAt=performance.now();timerAvailable=true;if(!setupDirty&&!replayTimer)render(data);else updateClock();}
-  catch(e) {timerAvailable=false;updateClock();if(lastSnapshot){document.getElementById('refreshState').textContent=e.status===401||e.status===403?'Reopen Chaster-Strike from your lock.':'Connection interrupted. Retrying…';}
+  catch(e) {timerAvailable=false;updateClock();if(lastSnapshot){document.getElementById('refreshState').textContent=e.status===401||e.status===403?'Reopen Chaster-Strike from your lock.':'Connection interrupted. Use ↻ to try again.';}
     else {app.innerHTML=`<div class="loading"><h2>Unavailable</h2><p class="error">${esc(e.message)}</p><button class="button" id="retry">Retry</button></div>`;document.getElementById('retry').onclick=refresh;}}
   finally{refreshing=false;if(refreshButton?.isConnected){refreshButton.disabled=false;refreshButton.removeAttribute('aria-busy');}}
 }

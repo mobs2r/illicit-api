@@ -200,6 +200,11 @@ function publicMainSession(value, analyses = [], context = {}) {
       publicFeed: context.notifications.publicFeed === true,
       bot: publicBotProfile(context.notifications.bot),
       performance: context.notifications.performance !== false,
+      options: {
+        disputes: context.notifications.options?.disputes === true,
+        processing: context.notifications.options?.processing === true,
+        deliveryErrors: context.notifications.options?.deliveryErrors === true
+      },
       available: context.notifications.available === true,
       delivery: context.notifications.delivery ? {
         status: String(context.notifications.delivery.status || '').slice(0, 30),
@@ -207,6 +212,20 @@ function publicMainSession(value, analyses = [], context = {}) {
         sentAt: context.notifications.delivery.sent_at || null
       } : null
     } : null,
+    presentation: {
+      deliveries: Object.fromEntries((Array.isArray(analyses)?analyses:[]).slice(0,30).map(item=>[String(item.id),
+        (Array.isArray(context.presentation?.deliveries?.[item.id])?context.presentation.deliveries[item.id]:[]).slice(0,2)
+          .filter(row=>['wearer','keyholder'].includes(row?.role)).map(row=>({
+            role:row.role,
+            status:['queued','sending','sent','unknown','cancelled','expired','rejected','disabled','not_connected','not_queued'].includes(row.status)?row.status:'unknown',
+            phase:['review','result'].includes(row.phase)?row.phase:null,
+            reason:['offline','add_friend','rate_limited','busy','unavailable','waiting'].includes(row.reason)?row.reason:null,
+            own:row.own===true,
+            retryId:row.own===true&&['queued','expired'].includes(row.status)&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.retryId||'')?row.retryId:null
+          }))])),
+      queue:(Array.isArray(context.presentation?.queue)?context.presentation.queue:[]).slice(0,8)
+        .filter(row=>['queued','analyzing','failed','expired'].includes(row?.status)).map(row=>({status:row.status,waiting:row.waiting===true}))
+    },
     disputes: (Array.isArray(context.disputes) ? context.disputes : []).slice(0, 30),
     session: {
       id: cleanIdentifier(session.sessionId || session._id) || null,

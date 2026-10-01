@@ -15595,6 +15595,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       unconfirmedChanges: recent.rows.length ? Number(recent.rows[0].unconfirmed_changes) : 0,
       holder: {...identity.holder, profile:holderProfile},
       notifications: await strikeNotifications.preference(source),
+      presentation: await strikeNotifications.overview(source,recent.rows.map(row=>row.id)),
       disputes: await strikeDisputes.load(source),
       auth: {
         required: true,
@@ -28320,6 +28321,7 @@ const chasterStrikeExtensionFiles = Object.freeze({
   '/chaster-strike/extension/config': ['extension-config.html', 'text/html; charset=utf-8'],
   '/chaster-strike/extension/assets/extension.css': ['extension.css', 'text/css; charset=utf-8'],
   '/chaster-strike/extension/assets/main.js': ['extension-main.js', 'application/javascript; charset=utf-8'],
+  '/chaster-strike/extension/assets/experience.js': ['experience-ui.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/premier-badge.js': ['premier-badge.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/premier-art.js': ['premier-art.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/settings.js': ['settings-ui.js', 'application/javascript; charset=utf-8'],

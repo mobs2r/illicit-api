@@ -491,3 +491,45 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 #refreshSession>span {display:inline-block}
 #refreshSession[aria-busy="true"]>span {animation:strike-spin 700ms linear infinite}
 @media(max-width:420px){.holder-value{font-size:16px;gap:5px}.listing-rank{gap:4px}.listing-rank .skill-emblem{display:none}.listing-mode{font-size:9px}}
+/* Notification and progress surfaces deliberately inherit the embedding canvas. */
+.experience-chip {display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;font-size:12px;line-height:1.2;color:var(--muted);background:#ffffff04;white-space:nowrap}
+.experience-chip.is-done,.processing-steps .is-done {color:var(--green)}
+.experience-chip.is-attention {color:var(--gold);border-color:#f5c97740;background:#f5c97708}
+.match-progress {display:grid;gap:12px;margin-bottom:18px}
+.processing-steps {display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;margin:0;padding:0 0 12px;border-bottom:1px solid var(--line-soft);font-size:12px}
+.processing-steps li {display:flex;gap:7px;align-items:center}
+.processing-steps li>span {display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:19px;height:19px;font-size:10px}
+.processing-steps .is-current {color:var(--gold)}
+.delivery-panel h4 {margin:0 0 10px;font-size:13px;font-weight:500}
+.delivery-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.delivery-recipient {display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:12px;background:#ffffff03;border:1px solid var(--line-soft);border-radius:12px;font-size:13px;min-width:0}
+.delivery-recipient small {color:var(--muted);font-size:11px}
+.delivery-recipient>small {grid-column:1/-1;line-height:1.4}
+.delivery-recipient>small:empty,.delivery-feedback:empty {display:none}
+.delivery-recipient .button {justify-self:start;grid-column:1/-1;font-size:12px;padding:7px 10px}
+.delivery-panel>.field-help {font-size:11px}
+.processing-panel {border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:9px}
+.processing-panel h3,.notification-options h3 {font-size:14px;margin:0}
+.processing-row {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+.freeze-banner {display:flex;gap:13px;align-items:flex-start;border:1px solid #80c5ec40;border-radius:14px;padding:15px;background:linear-gradient(115deg,#447ca91a,transparent);color:#a5d9fb}
+.freeze-icon {display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px}
+.freeze-icon .timer-frozen-visual,.freeze-icon svg {width:25px;height:25px}
+.freeze-banner strong {font-size:14px;font-weight:500}
+.freeze-banner p {font-size:12px;margin-top:4px;line-height:1.5}
+.freeze-banner small {display:block;font-size:11px;margin-top:7px;color:var(--muted)}
+.help-status {border-top:1px solid var(--line-soft);padding-top:10px;margin-top:2px}
+.help-status>summary {cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;color:var(--muted);font-size:13px;list-style:none}
+.help-status>summary::after {content:'+';font-size:18px}
+.help-status[open]>summary::after {content:'−'}
+.help-status>summary small {margin-left:auto;font-size:11px}
+.help-content {display:grid;gap:14px;padding:12px 0;font-size:13px}
+.service-status {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.service-status>div {display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line-soft);border-radius:10px;padding:10px;font-size:12px}
+.command-list {list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.command-list li {display:flex;flex-wrap:wrap;gap:8px 16px}
+.command-list code {min-width:190px;color:var(--ink);font-size:12px}
+.command-list span {color:var(--muted)}
+.main-extension :is(summary,a,button,input,select,textarea):focus-visible {outline:2px solid var(--red);outline-offset:3px}
+.main-extension .settings-content>.notification-options {padding-top:16px;border-top:1px solid var(--line-soft)}
+@media(max-width:620px){.delivery-grid,.service-status{grid-template-columns:1fr}.processing-row{align-items:flex-start;flex-direction:column;gap:5px}.help-status>summary{flex-wrap:wrap}.notification-options .section-heading{align-items:flex-start;flex-direction:column;gap:5px}}
+@media(prefers-reduced-motion:reduce){.main-extension *, .main-extension *::before,.main-extension *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.main-extension :is(.button,.icon-button,.holder-steam):hover{transform:none}}

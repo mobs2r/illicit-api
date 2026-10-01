@@ -69,6 +69,7 @@ ALTER TABLE public.chasterstrike_card_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS identity_only boolean NOT NULL DEFAULT false;
 ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS share_connection boolean NOT NULL DEFAULT false;
 ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS public_feed boolean NOT NULL DEFAULT false;
+ALTER TABLE public.chasterstrike_card_preferences ADD COLUMN IF NOT EXISTS notification_options jsonb NOT NULL DEFAULT '{}'::jsonb;
 REVOKE ALL ON public.chasterstrike_card_preferences FROM PUBLIC, anon, authenticated;
 CREATE TABLE IF NOT EXISTS public.chasterstrike_card_deliveries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -87,6 +88,7 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_card_deliveries (
   UNIQUE(session_id,recipient_user_id,analysis_id,phase)
 );
 ALTER TABLE public.chasterstrike_card_deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chasterstrike_card_deliveries ADD COLUMN IF NOT EXISTS retry_requested_at timestamptz;
 REVOKE ALL ON public.chasterstrike_card_deliveries FROM PUBLIC, anon, authenticated;
 CREATE INDEX IF NOT EXISTS chasterstrike_card_queue ON public.chasterstrike_card_deliveries(next_attempt_at) WHERE status='queued';
 CREATE INDEX IF NOT EXISTS chasterstrike_card_recipient ON public.chasterstrike_card_deliveries(session_id,recipient_user_id,created_at DESC);
@@ -112,6 +114,7 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_bot_messages (
   dedupe_key text NOT NULL UNIQUE
 );
 ALTER TABLE public.chasterstrike_bot_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chasterstrike_bot_messages ADD COLUMN IF NOT EXISTS preference_key text;
 REVOKE ALL ON public.chasterstrike_bot_messages FROM PUBLIC, anon, authenticated;
 CREATE INDEX IF NOT EXISTS chasterstrike_bot_messages_queue ON public.chasterstrike_bot_messages(next_attempt_at) WHERE status='queued';
 CREATE INDEX IF NOT EXISTS chasterstrike_bot_messages_recipient ON public.chasterstrike_bot_messages(recipient_user_id, created_at DESC);
