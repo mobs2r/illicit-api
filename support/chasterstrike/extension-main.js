@@ -125,15 +125,18 @@ function updateClock() {
   if(!value||!note)return;
   const timer=lastSnapshot?.lock?.timer||{}, age=(performance.now()-snapshotAt)/1000;
   let label='', hint='';
-  if(!timerAvailable||age>45){label='—';hint='Refresh to update';}
+  const frozenVisible=timer.state==='frozen'&&Number.isFinite(timer.remainingSeconds);
+  if(!timerAvailable||age>45&&!frozenVisible){label='—';hint='Refresh to update';}
   else if(timer.state==='hidden')label='Hidden';
   else if(timer.state==='unavailable'||!Number.isFinite(timer.remainingSeconds))label=timer.state==='frozen'?'Frozen':'Unavailable';
   else {
     const seconds=Math.max(0,Math.floor(timer.remainingSeconds-(timer.state==='frozen'?0:age)));
     label=clockLabel(seconds);
-    hint=timer.state==='frozen'?'Frozen':seconds===0?'Check Chaster':'';
+    hint=timer.state==='frozen'?(age>45?'Frozen · Refresh to update':'Frozen'):seconds===0?'Check Chaster':'';
   }
-  if(timerAvailable&&(timer.state==='hidden'||timer.state==='frozen')){value.innerHTML=timerStateMarkup(timer.state);value.setAttribute('aria-label',label);}else{value.textContent=label;value.removeAttribute('aria-label');}
+  if(timerAvailable&&timer.state==='hidden'){value.innerHTML=timerStateMarkup('hidden');value.setAttribute('aria-label','Hidden');}
+  else if(timerAvailable&&frozenVisible){value.innerHTML=`<span class="frozen-countdown">${timerStateMarkup('frozen')}<span>${esc(label)}</span></span>`;value.setAttribute('aria-label',`Frozen · ${label}`);}
+  else{value.textContent=label;value.removeAttribute('aria-label');}
   note.textContent=hint;
   const elapsed=lastSnapshot?.lock?.elapsed||{},total=document.getElementById('totalTime');
   if(total)total.textContent=!timerAvailable||age>45?'—':!Number.isFinite(elapsed.seconds)?'Unavailable':clockLabel(elapsed.seconds+(elapsed.state==='running'?age:0));
@@ -286,6 +289,7 @@ function matchRow(item) {
 function disputeQueue(data) {
   if (data.role !== 'keyholder') return '';
   const rows=(data.disputes||[]).filter(row=>row.status==='pending');
+  if(!rows.length)return '';
   return `<section class="dispute-queue"><div class="section-heading"><h2>Disputes</h2><span class="badge ${rows.length?'attention':'ready'}">${rows.length?`${rows.length} pending`:'Clear'}</span></div>${rows.length?rows.map(row=>`<article class="dispute-card"><strong>${esc(row.analysis?.mapName||'CS2')} · ${esc(row.scope==='match'?'Whole match':`${row.scope} ${row.roundNumber||''}`)}</strong><p>${esc(row.message)}</p><small>${Number(row.analysis?.kills)||0} K / ${Number(row.analysis?.deaths)||0} D / ${Number(row.analysis?.assists)||0} A</small><div class="actions"><button class="button" data-dispute-decision="allow" data-dispute-id="${esc(row.id)}">Allow</button><button class="button secondary" data-dispute-decision="reject" data-dispute-id="${esc(row.id)}">Reject</button></div></article>`).join(''):'<p class="field-help">Wearer disputes will appear here when your review is needed.</p>'}</section>`;
 }
 function profileAvatar(url,name) {
@@ -366,12 +370,21 @@ function bindHistory(rows,selectedRounds=new Map()){
   for(const [id,delta] of [['previousMatches',-1],['nextMatches',1]])document.getElementById(id)?.addEventListener('click',()=>{
     stopReplay();historyPage+=delta;
     const data=lastSnapshot,readiness=data.readiness||{},linked=data.auth?.signedIn===true;
-    const showFrontSetup=data.role==='wearer'&&linked&&readiness.matchHistoryConnected!==true;
+    const showFrontSetup=StrikeExperience.needsFrontSetup(data);
     app.querySelector('.feed').innerHTML=historyMarkup(data.analyses||[],readiness.matchHistoryConnected&&readiness.resolverOnline&&readiness.automationEnabled,linked,showFrontSetup?matchSetupMarkup(data.identity,true):'');
     bindHistory(data.analyses||[]);
     const target=document.getElementById(id);
     (target&&!target.disabled?target:app.querySelector('.history-pagination button:not(:disabled)'))?.focus({preventScroll:true});
   });
+}
+function openHistoryMatch(id){
+  const data=lastSnapshot,rows=data?.analyses||[],index=rows.findIndex(row=>row.id===id);if(index<0)return;
+  stopReplay();historyPage=Math.floor(index/matchesPerPage);
+  const readiness=data.readiness||{},linked=data.auth?.signedIn===true;
+  app.querySelector('.feed').innerHTML=historyMarkup(rows,readiness.matchHistoryConnected&&readiness.resolverOnline&&readiness.automationEnabled,linked,StrikeExperience.needsFrontSetup(data)?matchSetupMarkup(data.identity,true):'');
+  bindHistory(rows);
+  const match=document.getElementById('match-'+id);if(!match)return;
+  match.open=true;match.querySelector('summary')?.focus({preventScroll:true});match.scrollIntoView({block:'start',behavior:'instant'});
 }
 async function loadDailyTasks(){
   const target=document.getElementById('dailyTasks');if(!target)return;
@@ -380,16 +393,7 @@ async function loadDailyTasks(){
     const data=await api('daily-tasks');if(!target.isConnected)return;
     target.hidden=!data.enabled;
     target.innerHTML=StrikeDailyTasks.markup(data,(lastSnapshot?.analyses||[]).map(row=>row.id));
-    target.querySelectorAll('[data-task-match]').forEach(button=>button.onclick=()=>{
-      const rows=lastSnapshot?.analyses||[],index=rows.findIndex(row=>row.id===button.dataset.taskMatch);if(index<0)return;
-      stopReplay();historyPage=Math.floor(index/matchesPerPage);
-      const data=lastSnapshot,readiness=data.readiness||{},linked=data.auth?.signedIn===true;
-      const setup=data.role==='wearer'&&linked&&readiness.matchHistoryConnected!==true?matchSetupMarkup(data.identity,true):'';
-      app.querySelector('.feed').innerHTML=historyMarkup(rows,readiness.matchHistoryConnected&&readiness.resolverOnline&&readiness.automationEnabled,linked,setup);
-      bindHistory(rows);
-      const match=document.getElementById('match-'+button.dataset.taskMatch);if(!match)return;
-      match.open=true;match.querySelector('summary')?.focus({preventScroll:true});match.scrollIntoView({block:'start',behavior:'instant'});
-    });
+    target.querySelectorAll('[data-task-match]').forEach(button=>button.onclick=()=>openHistoryMatch(button.dataset.taskMatch));
   }catch(error){
     if(!target.isConnected)return;
     target.innerHTML=`<span class="field-help" role="status">${esc(error.message)}</span> <button class="button secondary" type="button" id="retryDailyTasks">Retry</button>`;
@@ -401,7 +405,7 @@ function render(data) {
   const readiness=data.readiness||{}, config=data.session?.config||{}, rows=data.analyses||[], identity=data.identity||{};
   const linked=data.auth?.signedIn===true, connected=readiness.matchHistoryConnected===true;
   const canEditRules=data.role==='keyholder'||(data.role==='wearer'&&data.selfLock===true);
-  const showFrontSetup=data.role==='wearer'&&linked&&!connected;
+  const showFrontSetup=StrikeExperience.needsFrontSetup(data);
   const ready=connected&&readiness.resolverOnline&&readiness.automationEnabled;
   const open=new Set([...app.querySelectorAll('details[open][id]')].map(e=>e.id));
   const selectedRounds=new Map([...app.querySelectorAll('.match [data-round][aria-pressed="true"]')].map(button=>[button.closest('.match').id,Number(button.dataset.round)]));
@@ -409,21 +413,21 @@ function render(data) {
   const username=(data.role==='keyholder'?data.lock?.keyholder:data.lock?.wearer)?.username;
   const season=data.recap?.locktoberYear;
   if(insightsPeriod==='locktober'&&!season)insightsPeriod='lock';
-  app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${username?`Welcome, ${esc(username)}!`:'Welcome!'}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?'Setup':ready?'Online':'Pending'}</span>${data.lock?.isTestLock===true?'<span class="session-role lock-type test-lock">Test Lock</span>':''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
+  app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${username?`Welcome, ${esc(username)}!`:'Welcome!'}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?(StrikeExperience.historyConfigured(data)?'Attention':'Setup'):ready?'Online':'Pending'}</span>${data.lock?.isTestLock===true?'<span class="session-role lock-type test-lock">Test Lock</span>':''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
     <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong><small id="lockTimeNote"></small></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${notificationSettings(data)}${StrikeExperience.optionsMarkup(data)}
+      ${StrikeExperience.historyConfigured(data)&&!connected?`<p class="field-help error" id="historyConnectionError">${esc(data.role==='wearer'?(readiness.connectionError||'Match history needs attention. Check your saved connection below.'):'The wearer’s match-history connection needs attention.')}</p>`:''}
       ${data.role==='wearer'&&linked&&!showFrontSetup?matchSetupMarkup(identity):''}
     ${data.role==='keyholder'&&!identity.holderLinked?'<p class="field-help">Link Steam for Co-Op.</p>':''}
       ${canEditRules?`<form id="settingsForm" class="contract-form">${controls(config)}<div class="actions"><button class="button" type="submit" ${linked?'':'disabled'}>Save</button></div></form>`:StrikeSettings.preview(config)}
     </div></section>
     <section class="connection-section" id="communitySection" hidden><div class="section-heading"><h2>Community</h2><button class="button secondary" id="closeCommunity" type="button">Back</button></div>${communityPeopleMarkup(data)}<div id="communityContent" class="community-feed" aria-live="polite" aria-label="Shared matches"></div><nav class="history-pagination" aria-label="Community pages" hidden><button class="button secondary" id="communityPrevious" type="button">Previous</button><button class="button secondary" id="communityNext" type="button">Next</button></nav></section>
-    <p class="setup-result" id="setupResult" role="status">${esc(readiness.connectionError||'')}</p>
+    <p class="setup-result" id="setupResult" role="status"></p>
     <section class="connection-section" id="insightsSection" hidden><div class="section-heading"><h2>Stats & Recap</h2><button class="button secondary" id="closeInsights" type="button">Back</button></div><div class="insights-toolbar"><label class="sr-only" for="insightsPeriod">Stats period</label><select id="insightsPeriod">${[['7','7 days'],['30','30 days'],['lock','This lock'],...(season?[['locktober',`Locktober ${season}`]]:[])].map(([key,label])=>`<option value="${key}" ${insightsPeriod===key?'selected':''}>${label}</option>`).join('')}</select><button class="button secondary" id="downloadRecap" type="button" disabled>Download recap</button><span id="recapStatus" class="field-help" role="status"></span></div><div id="insightsContent" class="insights-content" aria-live="polite"></div></section>
-    ${StrikeExperience.freezeMarkup(data,timerStateMarkup('frozen'))}
+    ${StrikeExperience.noticesMarkup(data,disputeQueue(data))}
     ${StrikeExperience.queueMarkup(data)}
-    ${disputeQueue(data)}
     ${config.dailyTasks?.length?'<section class="daily-tasks" id="dailyTasks" aria-label="Daily Tasks"></section>':''}
     <section class="feed">${historyMarkup(rows,ready,linked,showFrontSetup?matchSetupMarkup(identity,true):'')}</section>
     <p class="refresh-state" id="refreshState" role="status"></p>`;
@@ -444,6 +448,8 @@ function render(data) {
   document.getElementById('communityPrevious').onclick=()=>{communityPage=Math.max(0,communityPage-1);loadCommunity();};
   document.getElementById('communityNext').onclick=()=>{communityPage++;loadCommunity();};
   gear.onclick=()=>showSettings(!settingsOpen,true);
+  app.querySelector('[data-notice-settings]')?.addEventListener('click',()=>{showSettings(true,true);const target=document.querySelector('#matchSetup input[name="gameAuthCode"]')||document.getElementById('historyConnectionError');target?.scrollIntoView({block:'center',behavior:'instant'});target?.focus({preventScroll:true});});
+  app.querySelectorAll('[data-notice-match]').forEach(button=>button.onclick=()=>openHistoryMatch(button.dataset.noticeMatch));
   exportButton.onclick=exportSessionData;
   document.getElementById('closeSettings').onclick=()=>showSettings(false,true);
   showSettings(settingsOpen);

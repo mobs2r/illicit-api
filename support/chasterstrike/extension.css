@@ -511,11 +511,27 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .processing-panel {border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:9px}
 .processing-panel h3,.notification-options h3 {font-size:14px;margin:0}
 .processing-row {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
-.freeze-banner {display:flex;gap:13px;align-items:flex-start;border:1px solid #80c5ec40;border-radius:14px;padding:15px;background:linear-gradient(115deg,#447ca91a,transparent);color:#a5d9fb}
+.state-notices {display:grid;gap:8px}
+.state-notice {--notice:#a5d9fb;display:block;width:100%;min-width:0;padding:0;border:1px solid color-mix(in srgb,var(--notice) 28%,transparent);border-radius:12px;background:linear-gradient(115deg,color-mix(in srgb,var(--notice) 7%,transparent),transparent);color:var(--notice);font:inherit;text-align:left}
+.state-notice>summary,.state-notice>details>summary,button.state-notice {display:flex;align-items:center;gap:11px;padding:13px 16px;min-height:48px;cursor:pointer;list-style:none;font-size:13px;font-weight:500;line-height:20px}
+.state-notice summary::-webkit-details-marker {display:none}
+.state-notice summary::after {content:'›';margin-left:auto;opacity:.7}
+.state-notice[open]>summary::after,.state-notice>details[open]>summary::after {transform:rotate(90deg)}
+.notice-icon {width:21px;height:21px;flex:0 0 21px}
+.notice-history {--notice:#f1bc79}.notice-loss {--notice:#ff91a2}.notice-hidden {--notice:#c3b7f0}.notice-review {--notice:#ead180}
+.notice-body {padding:0 16px 14px 48px;font-size:12px;line-height:1.5}
+.notice-body p {margin:0}.notice-body small {display:block;margin-top:6px}
+.notice-match-links {display:flex;gap:12px;flex-wrap:wrap}
+.notice-body .dispute-queue {margin:0;padding:0;border:0;background:none;color:var(--text)}
+.state-notice:focus-visible,.state-notice summary:focus-visible {outline:2px solid var(--notice);outline-offset:3px}
+button.state-notice:hover,.state-notice summary:hover {background:color-mix(in srgb,var(--notice) 7%,transparent)}
+.frozen-countdown {display:flex;align-items:center;justify-content:center;gap:7px;font-variant-numeric:tabular-nums;color:#a5d9fb}
+.frozen-countdown .timer-frozen-visual {min-height:0;flex:0 0 20px}.frozen-countdown .timer-frozen-visual svg {width:20px;height:20px}
+.profile-stats .frozen-countdown {justify-content:flex-start;gap:4px}
+.profile-stats .frozen-countdown .timer-frozen-visual {flex-basis:16px}
 .freeze-icon {display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px}
 .freeze-icon .timer-frozen-visual,.freeze-icon svg {width:25px;height:25px}
 .freeze-details {flex:1;min-width:0}
-.freeze-details>summary {cursor:pointer;font-size:14px;font-weight:500;line-height:28px}
 .locktober-pill {display:inline-flex;align-items:center;margin-top:9px;padding:5px 11px;border:1px solid #d8ad794d;border-radius:999px;background:#d8ad790c;color:#ead0ac;font:inherit;font-size:11px;cursor:pointer;letter-spacing:.3px}
 .locktober-pill:hover {background:#d8ad791a}
 .insights-open #app>:not(#insightsSection){display:none!important}

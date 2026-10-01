@@ -242,6 +242,7 @@ function publicMainSession(value, analyses = [], context = {}) {
         idSuffix: /^\d{1,17}$/.test(String(steam.idSuffix || '')) ? String(steam.idSuffix).slice(-4) : null
       },
       matchHistoryConnected: readiness.matchHistoryConnected === true,
+      matchHistoryConfigured: readiness.matchHistoryConfigured === true || readiness.matchHistoryConnected === true,
       steamId: source.role === 'wearer' && /^7656119\d{10}$/.test(String(readiness.steamId || '')) ? readiness.steamId : null,
       connectionError: source.role === 'wearer' ? String(readiness.connectionError || '').slice(0, 240) : '',
       resolverConfigured: readiness.resolverConfigured === true,
@@ -257,6 +258,7 @@ function publicMainSession(value, analyses = [], context = {}) {
       mapName: String(item.map_name || item.mapName || '').slice(0, 120) || null,
       preset: String(item.preset || '').slice(0, 40),
       actionStatus: String(item.action_status || item.actionStatus || '').slice(0, 40),
+      severeLoss: (Array.isArray(item.stats?.judgement?.actions) ? item.stats.judgement.actions : []).concat(Array.isArray(item.applied_actions) ? item.applied_actions : []).some(action => action?.name === 'freeze' && /^Severe loss:/i.test(String(action.reason || ''))),
       analyzedAt: item.analyzed_at || item.analyzedAt || null,
       playedAt: Number.isFinite(item.stats?.matchTime) && item.stats.matchTime > 0 && item.stats.matchTime < 4102444800 ? new Date(item.stats.matchTime * 1000).toISOString() : null,
       appliedAt: item.applied_at || item.appliedAt || null,

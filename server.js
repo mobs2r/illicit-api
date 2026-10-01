@@ -15573,6 +15573,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
           idSuffix: steamId.slice(-4)
         },
         matchHistoryConnected: ['ready', 'rate_limited'].includes(dashboard.steam?.connection?.status),
+        matchHistoryConfigured: Boolean(dashboard.steam?.connection),
         steamId: source.role === 'wearer' ? await chasterStrikeSteamId(accountId) : null,
         connectionError: dashboard.steam?.connection?.lastError || null,
         resolverConfigured: dashboard.resolverConfigured === true,
