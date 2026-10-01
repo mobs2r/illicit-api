@@ -26,7 +26,7 @@ const StrikeExperience = (() => {
     if(data.lock?.isFrozen!==true)return '';
     const recorded=(data.analyses||[]).find(item=>['applied','partial'].includes(item.actionStatus)&&item.appliedActions?.some(action=>action.name==='freeze'));
     const action=data.selfLock?'Manage the freeze in Chaster.':data.role==='keyholder'?'Unfreeze in Chaster when you decide.':'Your keyholder must unfreeze it in Chaster.';
-    return `<aside class="freeze-banner" aria-label="Frozen lock"><span class="freeze-icon" aria-hidden="true">${icon}</span><div><strong>Timer frozen</strong><p>${action} Playing another match does not automatically unfreeze it.</p>${recorded?`<small>Latest recorded freeze: ${esc(recorded.mapName||'CS2 match')}. This may not be the current cause.</small>`:''}</div></aside>`;
+    return `<aside class="freeze-banner" aria-label="Frozen lock"><span class="freeze-icon" aria-hidden="true">${icon}</span><details class="freeze-details"><summary>Timer frozen</summary><p>${action} Playing another match does not automatically unfreeze it.</p>${recorded?`<small>Latest recorded freeze: ${esc(recorded.mapName||'CS2 match')}. This may not be the current cause.</small>`:''}</details></aside>`;
   }
   function optionsMarkup(data) {
     if(!data.notifications)return '';
@@ -34,11 +34,6 @@ const StrikeExperience = (() => {
     const choices=[['disputes','Dispute updates','Review requests and decisions.'],['processing','Processing failures','When a demo cannot finish.'],['deliveryErrors','Delivery alerts','When a card needs attention.']];
     return `<form id="notificationOptionsForm" class="contract-form notification-options"><div class="section-heading"><h3>My notifications</h3><span class="field-help">Steam · Only for you</span></div><div class="notification-toggles">${choices.map(([key,label,help])=>`<label class="toggle"><input type="checkbox" name="${key}" ${options[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`).join('')}</div><div class="actions"><button type="submit" class="button" ${!data.auth?.signedIn?'disabled':''}>Save notifications</button><span class="field-help">Match cards use the Cards switch above.</span></div></form>`;
   }
-  function helpMarkup(data) {
-    const ready=data.readiness||{},bot=data.notifications?.bot||{};
-    const status=(name,state,yes,no)=>`<div><span>${name}</span>${chip(state===true?yes:state===false?no:'Unknown',state===true?'is-done':'')}</div>`;
-    return `<details class="help-status" id="helpStatus"><summary><span>Help & status</span><small>v0.1.0 · Early Beta</small></summary><div class="help-content"><div class="service-status">${status('Steam bot',bot.online,'Online','Offline')}${status('Demo service',ready.resolverOnline,'Online','Unavailable')}${status('Match history',ready.matchHistoryConnected,'Connected','Setup needed')}</div><p>Premier · Competitive · Wingman</p><ul class="command-list"><li><code>!last [wearer]</code><span>Latest playercard</span></li><li><code>!matches</code><span>Recent matches</span></li><li><code>!queue</code><span>Processing status</span></li><li><code>!help</code><span>All commands</span></li><li><code>!feedback your message</code><span>Send feedback</span></li></ul><p class="field-help">For multiple wearers, use a name: <code>!last username</code>. Unconfirmed delivery? <code>!last</code> requests a separate copy, without scoring again.</p><p class="field-help">Frozen timers need action in Chaster; another match does not automatically thaw them. Refresh checks status without reloading this page.</p></div></details>`;
-  }
-  return {matchProgress,queueMarkup,freezeMarkup,optionsMarkup,helpMarkup};
+  return {matchProgress,queueMarkup,freezeMarkup,optionsMarkup};
 })();
 if(typeof module!=='undefined')module.exports=StrikeExperience;

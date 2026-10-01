@@ -105,6 +105,47 @@ test('only proven pre-send failures retry; uncertain network outcomes are termin
   }
   const h=harness();h.deps.transport=async()=>{throw new Error('timeout after Steam accepted');};await h.service.deliver(h.job);assert.equal(h.writes[0][1],'unknown');
 });
+
+test('automatic worker isolates recipient failures and retries only unsent cards without lock writes',async()=>{
+  for(const failure of ['render','uncertain']){
+    const jobs=['wearer','holder'].map((recipient,index)=>({id:`job-${index}`,session_id:'session',analysis_id:'analysis',phase:'result',recipient_user_id:recipient,status:'queued',due:true}));
+    const steam={wearer:'76561198000000001',holder:'76561198000000002'},queries=[],sends=[],issues=[];
+    let firstFailure=true;
+    const row=recipient=>({...log,enabled:true,session_status:'active',session_id:'session',lock_id:'lock',chaster_lock_id:'lock',wearer_id:'wearer',chaster_user_id:recipient,steam_id:steam[recipient],player_steam_id:steam.wearer,analyzed_at:'2026-10-01',enabled_at:'2026-09-27',stats:{...log.stats,automation:{extensionSessionId:'session'}}});
+    const service=createNotifications({enabled:()=>true,ensureSchema:async()=>{},pool:{query:async(sql,args)=>{
+      queries.push(sql);
+      if(sql.startsWith("UPDATE chasterstrike_card_deliveries SET status='sending'")){
+        const job=jobs.find(item=>item.status==='queued'&&item.due);
+        if(!job)return {rows:[]};job.status='sending';job.due=false;return {rows:[{...job}]};
+      }
+      if(sql.startsWith('SELECT p.*'))return {rows:[row(args[2])]};
+      if(sql.startsWith('SELECT p.enabled'))return {rows:[row(args[1])]};
+      if(sql.startsWith('UPDATE chasterstrike_card_deliveries SET status=$2'))jobs.find(item=>item.id===args[0]).status=args[1];
+      return {rows:[]};
+    }},chasterApi:async route=>{
+      assert.equal(route,'/sessions/session');
+      return {lock:{_id:'lock',status:'locked',user:{_id:'wearer'},keyholder:{_id:'holder'},...visible}};
+    },steamIdentity:async actor=>steam[actor],cards:{issue:async input=>{
+      issues.push(input.recipient);
+      if(input.recipient==='wearer'&&failure==='render'&&firstFailure){firstFailure=false;throw Error('Renderer temporarily unavailable');}
+      return {imageUrl:'https://fixture.test/card.png'};
+    }},transport:async(route,body)=>{
+      assert.equal(route,'/messages');sends.push(body);
+      if(body.steamId===steam.wearer&&failure==='uncertain'&&firstFailure){firstFailure=false;throw Error('Steam acknowledgement lost');}
+      return {status:'sent'};
+    }});
+    await service.tick();
+    assert.equal(jobs[0].status,failure==='render'?'queued':'unknown');
+    assert.equal(jobs[1].status,'sent','Holder delivery continues after wearer failure');
+    for(const job of jobs)job.due=true;
+    await service.tick();
+    assert.equal(jobs[0].status,failure==='render'?'sent':'unknown');
+    assert.equal(sends.filter(item=>item.steamId===steam.holder).length,1,'Successful holder card is not resent');
+    assert.equal(sends.filter(item=>item.steamId===steam.wearer).length,1,'An ambiguous send is not blindly retried');
+    assert.deepEqual(issues,failure==='render'?['wearer','holder','wearer']:['wearer','holder']);
+    assert.ok(queries.filter(sql=>/^\s*(UPDATE|INSERT|DELETE)/.test(sql)).every(sql=>/^\s*(?:UPDATE|INSERT INTO|DELETE FROM) chasterstrike_(?:card_deliveries|card_links|bot_messages)\b/.test(sql)),'Worker writes notification tables only');
+  }
+});
 test('holder cannot read or write wearer notifications and request recipient IDs are ignored',async()=>{
   const routes=new Map(),queries=[];
   const deps={pool:{query:async(sql,args)=>{queries.push([sql,args]);return {rows:[]};}},enabled:()=>true,ensureSchema:async()=>{},rateLimit:()=>true,steamIdentity:async()=> '76561198000000001',saveSession:async()=>{}};

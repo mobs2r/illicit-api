@@ -97,10 +97,11 @@ test('progress distinguishes partial and uncertain results from successful deliv
   assert.match(html,/Partly confirmed/);assert.match(html,/Unconfirmed/);assert.match(html,/May have arrived/);assert.match(html,/accepted by Steam, not read/);assert.doesNotMatch(html,/data-retry-card/);
   assert.match(ui.matchProgress({actionStatus:'applied'},[{role:'wearer',own:true,status:'expired',retryId:uuid}]),/Retry my card/);
 });
-test('personal options and compact help contain no new lock controls',()=>{
+test('personal options contain no new lock controls or bottom help block',()=>{
   const html=ui.optionsMarkup({auth:{signedIn:true},notifications:{options:{processing:true}}});
   assert.match(html,/name="processing" checked/);assert.match(html,/Only for you/);assert.doesNotMatch(html,/name="freeze"|name="config"/);
-  const help=ui.helpMarkup({});assert.match(help,/v0.1.0/);assert.match(help,/Premier · Competitive · Wingman/);assert.doesNotMatch(help,/Rush|Casual|Deathmatch/);
+  assert.equal(ui.helpMarkup,undefined);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'extension-main.js'),'utf8'),/helpMarkup|helpStatus/);
   assert.match(ui.queueMarkup({presentation:{queue:[{status:'analyzing'},{status:'queued',waiting:true}]}}),/Downloading \/ Parsing/);
 });
 test('new presentation code has no network or lock-action capability and refresh remains manual',()=>{

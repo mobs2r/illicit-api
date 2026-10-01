@@ -21,8 +21,9 @@ const {normalizeExtensionConfiguration}=require('./extension');
         {id:'unknown',mapName:'de_dust2',actionStatus:'applied',stats:{}}],
       readiness:{matchHistoryConnected:true,resolverOnline:true,automationEnabled:true},
       notifications:{enabled:true,discreet:false,performance:true,available:true,bot:{online:true,autoAccept:true,level:13,friendCount:27,friendCapacity:315,avatarUrl:'https://strike.test/bot-avatar.png'}}};
-    await page.route('https://strike.test/**',route=>{
+    await page.route('**/*',route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();
+      if(url.hostname!=='strike.test')return route.abort();
       if(part==='bot-avatar.png')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#786da6"/></svg>'});
       if(part==='check')return route.fulfill({json:{status:'ready',bot:{...fixture.notifications.bot,friendCount:28}}});
       if(part==='community'){
@@ -33,7 +34,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       if(part==='configuration')return route.fulfill({json:{config:fixture.session.config}});
       if(part==='match-leaderboard')return route.fulfill({json:{players:[{rank:1,name:'Player <One>',kills:12,deaths:3,assists:2,you:true,steamUrl:'https://steamcommunity.com/profiles/76561198000000001',chasterShared:true,chasterUrl:'https://chaster.app/user/Wearer',timer:{state:'frozen',remainingSeconds:3600}},{rank:2,name:'Unlinked',kills:1,deaths:2,assists:0,steamUrl:'https://steamcommunity.com/profiles/76561198000000002',chasterShared:false}]}});
       if(url.pathname.startsWith('/api/'))return route.fulfill({json:fixture});
-      const file={'main.js':'extension-main.js','settings.js':'settings-ui.js','config.js':'extension-config.js','config':'extension-config.html',
+      const file={'main.js':'extension-main.js','experience.js':'experience-ui.js','settings.js':'settings-ui.js','config.js':'extension-config.js','config':'extension-config.html',
         'premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js',
         'extension.css':'extension.css'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),

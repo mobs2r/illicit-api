@@ -73,7 +73,7 @@ async function showPlayercard(match,item){
     entry={};cardPreviews.set(key,entry);
     entry.promise=(async()=>{
       const response=await fetch('/api/chasterstrike/extension/playercard',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mainToken:sessionToken,analysisId:item.id})});
-      if(!response.ok||!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Playercard unavailable. Close and reopen the match to retry.');
+      if(!response.ok||!response.headers.get('content-type')?.startsWith('image/png'))throw Error('Playercard unavailable.');
       const blob=await response.blob();if(blob.size>4000000)throw Error('Playercard unavailable.');
       if(cardPreviews.get(key)!==entry)throw Error('Preview expired.');
       entry.url=URL.createObjectURL(blob);return entry.url;
@@ -81,7 +81,14 @@ async function showPlayercard(match,item){
   }
   target.textContent='Loading playercard…';
   try{const url=await entry.promise;if(!target.isConnected)return;const img=document.createElement('img');img.src=url;img.alt='Match playercard with rank and confirmed time change';img.width=1200;img.height=630;target.replaceChildren(img);}
-  catch(error){cardPreviews.delete(key);target.textContent=error.message;}
+  catch{
+    if(cardPreviews.get(key)===entry)cardPreviews.delete(key);
+    if(!target.isConnected)return;
+    const note=document.createElement('span');note.textContent='Playercard unavailable.';
+    const retry=document.createElement('button');retry.type='button';retry.className='button secondary';retry.textContent='Retry preview';
+    retry.onclick=()=>{retry.disabled=true;showPlayercard(match,item);};
+    target.replaceChildren(note,document.createTextNode(' '),retry);
+  }
 }
 async function showMatchLeaderboard(match,item){
   const target=match.querySelector('.match-roster');if(!target||target.dataset.loading==='true')return;
@@ -354,7 +361,6 @@ function render(data) {
     ${StrikeExperience.queueMarkup(data)}
     ${disputeQueue(data)}
     <section class="feed">${historyMarkup(rows,ready,linked,showFrontSetup?matchSetupMarkup(identity,true):'')}</section>
-    ${StrikeExperience.helpMarkup(data)}
     <p class="refresh-state" id="refreshState" role="status"></p>`;
   updateClock();
   const gear=document.createElement('button');gear.type='button';gear.id='openSettings';gear.className='icon-button';gear.textContent='⚙';gear.setAttribute('aria-label','Settings');gear.setAttribute('aria-controls','connectionSection');gear.title='Settings';

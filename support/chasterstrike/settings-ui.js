@@ -37,8 +37,7 @@ window.StrikeSettings = (() => {
     const tasks=!modern?[]:Array.isArray(config.dailyTasks)?config.dailyTasks:config.dailyTask?.kind!=='none'&&config.dailyTask?.kind?[config.dailyTask]:[];
     for(const task of tasks){const definition=dailyTaskDefinitions.find(row=>row[0]===task.kind);if(definition)rows.push([`${definition[1]} ×${task.target} · Missed`,dailyTaskPenalty[task.kind]*task.target]);}
     const amount=seconds=>`${seconds<0?'−':'+'}${Number((Math.abs(seconds)/(Math.abs(seconds)>=60?60:1)).toFixed(2))}${Math.abs(seconds)>=60?'m':'s'}`;
-    const caps=config.dailyReliefCapSeconds==null?(modern?'Unlimited Relief':'Match Relief Limit −30m'):`Daily Relief Limit ${amount(-config.dailyReliefCapSeconds)}`;
-    return `<section class="scoring-preview" aria-label="Contract preview"><div><strong>Contract Preview</strong><small>${config.manualApproval?'Manual Review':'Automatic'}</small></div><p>${escape((config.enabledModes||Object.keys(modes)).map(mode=>modes[mode]||mode).join(' · ')||'No Modes Selected')}</p><div class="scoring-preview-grid">${rows.map(([label,seconds])=>`<span>${escape(label)}<b class="${seconds<0?'relief':'time-added'}">${amount(seconds)}</b></span>`).join('')}${config.clutchFreeze?'<span>Severe Loss <b>Freeze</b></span>':''}</div><p>${caps} · Match Penalty Limit ${amount(base.cap)}${modern||config.scoring==='rank_v1'?' · Penalties Scale With Rank':''}</p></section>`;
+    return `<section class="scoring-preview" aria-label="Contract preview"><div><strong>Contract Preview</strong><small>${config.manualApproval?'Manual Review':'Automatic'}</small></div><div class="scoring-preview-grid">${rows.map(([label,seconds])=>`<span>${escape(label)}<b class="${seconds<0?'relief':'time-added'}">${amount(seconds)}</b></span>`).join('')}${config.clutchFreeze?'<span>Severe Loss <b>Freeze</b></span>':''}</div></section>`;
   }
   function updatePreview(form) {
     const current=form.querySelector('.scoring-preview');
