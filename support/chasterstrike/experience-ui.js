@@ -34,6 +34,7 @@ const StrikeExperience = (() => {
     const choices=[['disputes','Dispute updates','Review requests and decisions.'],['processing','Processing failures','When a demo cannot finish.'],['deliveryErrors','Delivery alerts','When a card needs attention.']];
     return `<form id="notificationOptionsForm" class="contract-form notification-options"><div class="section-heading"><h3>My notifications</h3><span class="field-help">Steam · Only for you</span></div><div class="notification-toggles">${choices.map(([key,label,help])=>`<label class="toggle"><input type="checkbox" name="${key}" ${options[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`).join('')}</div><div class="actions"><button type="submit" class="button" ${!data.auth?.signedIn?'disabled':''}>Save notifications</button><span class="field-help">Match cards use the Cards switch above.</span></div></form>`;
   }
-  return {matchProgress,queueMarkup,freezeMarkup,optionsMarkup};
+  // Older cached main bundles still call this; keep the removed block empty.
+  return {matchProgress,queueMarkup,freezeMarkup,optionsMarkup,helpMarkup:()=>''};
 })();
 if(typeof module!=='undefined')module.exports=StrikeExperience;

@@ -100,7 +100,7 @@ test('progress distinguishes partial and uncertain results from successful deliv
 test('personal options contain no new lock controls or bottom help block',()=>{
   const html=ui.optionsMarkup({auth:{signedIn:true},notifications:{options:{processing:true}}});
   assert.match(html,/name="processing" checked/);assert.match(html,/Only for you/);assert.doesNotMatch(html,/name="freeze"|name="config"/);
-  assert.equal(ui.helpMarkup,undefined);
+  assert.equal(ui.helpMarkup({}), '');
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'extension-main.js'),'utf8'),/helpMarkup|helpStatus/);
   assert.match(ui.queueMarkup({presentation:{queue:[{status:'analyzing'},{status:'queued',waiting:true}]}}),/Downloading \/ Parsing/);
 });
