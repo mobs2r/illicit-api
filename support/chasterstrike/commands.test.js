@@ -79,6 +79,8 @@ test('help, missing match, missing history and attention states have actionable 
   const {service,state}=fixture();
   const help=await service.answer('help',steamId,true);
   assert.match(help,/• !status.*\n• !last/);
+  assert.match(help,/!feedback <text> — send to the devs/);
+  assert.doesNotMatch(help,/cs2mvp|76561199615027621/i);
   assert.ok(help.split('\n').filter(line=>line.includes('!')).every(line=>line.startsWith('• !')));
   assert.match(help,/Rules \(keyholder \/ Self-Lock\):/);
   assert.equal(state.queries.length,0);

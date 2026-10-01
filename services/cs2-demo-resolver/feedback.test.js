@@ -20,7 +20,7 @@ test('feedback preserves case, forwards only to the verified alt, and never ente
   await Promise.all([f.inbox.maintain(),f.inbox.maintain()]);
   assert.deepEqual(f.sends,[
     [FEEDBACK_STEAM_ID,`Feedback from https://steamcommunity.com/profiles/${sender}\n\nGreat Menu!\nPlease add maps.`,{containsBbCode:false}],
-    [sender,'Feedback sent to cs2mvp. Thank you!',{containsBbCode:false}]
+    [sender,'Feedback sent to the devs. Thank you!',{containsBbCode:false}]
   ]);
   await f.inbox.maintain();assert.equal(f.sends.length,2);
   assert.notEqual(FEEDBACK_STEAM_ID,BOT_STEAM_ID);
@@ -37,6 +37,7 @@ test('empty and oversized feedback show usage, plain text cannot run commands or
   for(const message of ['!feedback','!feedback '+ 'x'.repeat(801)]){
     const f=fixture();f.inbox.receive(f.event(message));await f.inbox.maintain();
     assert.equal(f.sends.length,1);assert.equal(f.sends[0][0],sender);assert.match(f.sends[0][1],/Use !feedback/);
+    assert.match(f.sends[0][1],/Sent to the devs/);assert.doesNotMatch(f.sends[0][1],/cs2mvp|76561199615027621/i);
   }
   const f=fixture();f.inbox.receive(f.event('!feedback !kick on [b]text[/b] 76561198000000999'));await f.inbox.maintain();
   assert.equal(f.sends[0][0],FEEDBACK_STEAM_ID);assert.equal(f.sends[0][2].containsBbCode,false);

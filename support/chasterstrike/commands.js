@@ -16,7 +16,7 @@ const HELP = [
   '• !links — Chaster, Omerta and bot',
   '• !ping — connection check',
   '• !help — commands',
-  '• !feedback <text> — send to cs2mvp with your Steam profile',
+  '• !feedback <text> — send to the devs with your Steam profile',
   '• !card — alias for !last',
   '• !history — alias for !matches',
   '• !commands — alias for !help',

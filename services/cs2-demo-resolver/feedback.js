@@ -19,7 +19,7 @@ class SteamFeedback {
   async replyFor(job){
     if(job.feedbackReply)return job.feedbackReply;
     const text=cleanText(job.feedbackText);
-    if(!text||text.length>MAX_FEEDBACK)return `Use !feedback <message> (1–${MAX_FEEDBACK} characters). Sent to cs2mvp with your Steam profile.`;
+    if(!text||text.length>MAX_FEEDBACK)return `Use !feedback <message> (1–${MAX_FEEDBACK} characters). Sent to the devs with your Steam profile.`;
     const steam=this.resolver.steam;
     if(!/^7656119\d{10}$/.test(job.steamId||'')||steam?.myFriends?.[job.steamId]!==3)return 'Feedback unavailable. Add the bot first.';
     if(!this.ready())return 'Feedback is temporarily unavailable. Please try again later.';
@@ -35,7 +35,7 @@ class SteamFeedback {
     try{
       await steam.chat.sendFriendMessage(FEEDBACK_STEAM_ID,
         `Feedback from https://steamcommunity.com/profiles/${job.steamId}\n\n${text}`,{containsBbCode:false});
-      job.feedbackReply='Feedback sent to cs2mvp. Thank you!';
+      job.feedbackReply='Feedback sent to the devs. Thank you!';
     }catch{}
     return job.feedbackReply;
   }
