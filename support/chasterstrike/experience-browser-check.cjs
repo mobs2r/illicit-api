@@ -27,7 +27,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
         if(part==='match-leaderboard')return route.fulfill({json:{players:[]}});
         throw Error(`Unexpected mutation: ${part}`);
       }
-      const file={'main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','extension.css':'extension.css'}[part]||'extension-main.html';
+      const file={'main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','daily-tasks.js':'daily-tasks-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','extension.css':'extension.css'}[part]||'extension-main.html';
       return route.fulfill({path:path.join(__dirname,file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
     });
     await page.goto('https://strike.test/#'+encodeURIComponent(JSON.stringify({mainToken:'fixture'})));

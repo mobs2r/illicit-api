@@ -373,6 +373,29 @@ function bindHistory(rows,selectedRounds=new Map()){
     (target&&!target.disabled?target:app.querySelector('.history-pagination button:not(:disabled)'))?.focus({preventScroll:true});
   });
 }
+async function loadDailyTasks(){
+  const target=document.getElementById('dailyTasks');if(!target)return;
+  target.setAttribute('aria-busy','true');target.innerHTML='<span class="field-help">Loading Daily Tasks…</span>';
+  try{
+    const data=await api('daily-tasks');if(!target.isConnected)return;
+    target.hidden=!data.enabled;
+    target.innerHTML=StrikeDailyTasks.markup(data,(lastSnapshot?.analyses||[]).map(row=>row.id));
+    target.querySelectorAll('[data-task-match]').forEach(button=>button.onclick=()=>{
+      const rows=lastSnapshot?.analyses||[],index=rows.findIndex(row=>row.id===button.dataset.taskMatch);if(index<0)return;
+      stopReplay();historyPage=Math.floor(index/matchesPerPage);
+      const data=lastSnapshot,readiness=data.readiness||{},linked=data.auth?.signedIn===true;
+      const setup=data.role==='wearer'&&linked&&readiness.matchHistoryConnected!==true?matchSetupMarkup(data.identity,true):'';
+      app.querySelector('.feed').innerHTML=historyMarkup(rows,readiness.matchHistoryConnected&&readiness.resolverOnline&&readiness.automationEnabled,linked,setup);
+      bindHistory(rows);
+      const match=document.getElementById('match-'+button.dataset.taskMatch);if(!match)return;
+      match.open=true;match.querySelector('summary')?.focus({preventScroll:true});match.scrollIntoView({block:'start',behavior:'instant'});
+    });
+  }catch(error){
+    if(!target.isConnected)return;
+    target.innerHTML=`<span class="field-help" role="status">${esc(error.message)}</span> <button class="button secondary" type="button" id="retryDailyTasks">Retry</button>`;
+    target.querySelector('button').onclick=loadDailyTasks;
+  }finally{if(target.isConnected)target.removeAttribute('aria-busy');}
+}
 function render(data) {
   stopReplay();
   const readiness=data.readiness||{}, config=data.session?.config||{}, rows=data.analyses||[], identity=data.identity||{};
@@ -401,6 +424,7 @@ function render(data) {
     ${StrikeExperience.freezeMarkup(data,timerStateMarkup('frozen'))}
     ${StrikeExperience.queueMarkup(data)}
     ${disputeQueue(data)}
+    ${config.dailyTasks?.length?'<section class="daily-tasks" id="dailyTasks" aria-label="Daily Tasks"></section>':''}
     <section class="feed">${historyMarkup(rows,ready,linked,showFrontSetup?matchSetupMarkup(identity,true):'')}</section>
     <p class="refresh-state" id="refreshState" role="status"></p>`;
   updateClock();
@@ -426,6 +450,7 @@ function render(data) {
   showCommunity(communityOpen);
   showInsights(insightsOpen);
   bindHistory(rows,selectedRounds);
+  loadDailyTasks();
   for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
   document.getElementById('refreshSession').onclick=()=>refresh();
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;

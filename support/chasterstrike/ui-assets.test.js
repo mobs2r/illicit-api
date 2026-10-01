@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const files={'extension.css':'extension.css','main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','config.js':'extension-config.js'};
+const files={'extension.css':'extension.css','main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','daily-tasks.js':'daily-tasks-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','config.js':'extension-config.js'};
 
 test('extension and config use content-versioned assets to avoid stale mixed UI bundles',()=>{
   for(const htmlFile of ['extension-main.html','extension-config.html']){

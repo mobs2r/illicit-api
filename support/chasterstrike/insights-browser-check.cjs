@@ -28,7 +28,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
         if(part==='recap')return route.fulfill({contentType:'image/png',body:await renderRecap(summary(body.period))});
         throw Error(`Unexpected API call: ${part}`);
       }
-      const files={'main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','extension.css':'extension.css'};
+      const files={'main.js':'extension-main.js','experience.js':'experience-ui.js','insights.js':'insights-ui.js','daily-tasks.js':'daily-tasks-ui.js','settings.js':'settings-ui.js','premier-art.js':'premier-art.js','premier-badge.js':'premier-badge.js','extension.css':'extension.css'};
       const file=files[part]||'extension-main.html';return route.fulfill({path:path.join(__dirname,file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
     });
     await page.goto('https://strike.test/#'+encodeURIComponent(JSON.stringify({mainToken:'fixture'})));

@@ -15499,6 +15499,7 @@ const strikeCards = require('./support/chasterstrike/card-links').createCardLink
 strikeCards.register(app);
 require('./support/chasterstrike/card-preview').registerCardPreview(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity});
 require('./support/chasterstrike/insights').registerInsights(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity});
+require('./support/chasterstrike/daily-tasks').registerDailyTasks(app,requireChasterExtensionMainSession,{pool,rateLimit,owner:chasterStrikeOwnerForUser});
 require('./support/chasterstrike/match-leaderboard').registerMatchLeaderboard(app,requireChasterExtensionMainSession,{pool,rateLimit,steamIdentity:strikeWorkspace.steamIdentity,hydrate:strikeWorkspace.hydrate,chasterApi:chasterExtensionApiJson});
 const strikePublicFeed = require('./support/chasterstrike/public-feed');
 const strikeParticipantDeps = { pool, chasterApi: chasterExtensionApiJson, steamIdentity: strikeWorkspace.steamIdentity };
@@ -28324,6 +28325,7 @@ const chasterStrikeExtensionFiles = Object.freeze({
   '/chaster-strike/extension/assets/main.js': ['extension-main.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/experience.js': ['experience-ui.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/insights.js': ['insights-ui.js', 'application/javascript; charset=utf-8'],
+  '/chaster-strike/extension/assets/daily-tasks.js': ['daily-tasks-ui.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/premier-badge.js': ['premier-badge.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/premier-art.js': ['premier-art.js', 'application/javascript; charset=utf-8'],
   '/chaster-strike/extension/assets/settings.js': ['settings-ui.js', 'application/javascript; charset=utf-8'],

@@ -8,6 +8,8 @@ test('Locktober 2026 protected scoring, parsing, automation and dispute code sta
   const server=fs.readFileSync(path.join(__dirname,'../../server.js'),'utf8').replace(/\r\n/g,'\n');
   const start=server.indexOf('async function applyChasterStrikeResult('),end=server.indexOf('async function maybeAutoApplyChasterStrikeAnalysis(',start);
   assert.ok(start>0&&end>start);assert.equal(hash(server.slice(start,end)),'5a4939364127ada8ba8bfb5178ce20587d6247b4549d578a7ac75f180e1c30a5');
+  const tasksStart=server.indexOf('function chasterStrikeTaskComplete('),tasksEnd=server.indexOf('\nasync function chasterStrikeDashboardPayload(',tasksStart);
+  assert.ok(tasksStart>0&&tasksEnd>tasksStart);assert.equal(hash(server.slice(tasksStart,tasksEnd)),'5ab2f1ec5bf88a96f01982e56965cbbe62bf0e8cb49f5a13bf046df09fc47a36');
 });
 test('offline Locktober scoring fixtures retain exact rewards, penalties and freeze outputs',()=>{
   const base={mapName:'de_mirage',kills:20,deaths:15,assists:5,headshots:10,kdRatio:1.33,roundsWon:13,roundsLost:10,result:'win',gameMode:'competitive'},config={scoring:'rank_v2',clutchFreeze:true};
