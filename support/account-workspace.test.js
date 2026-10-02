@@ -177,7 +177,9 @@ test('item visibility is bounded, private to each account and cannot poison shar
   assert.equal(withItemVisibility(snapshot, { hiddenExternalItems: [key] }).items[0].hidden, true);
   assert.equal(withItemVisibility(snapshot, {}).items[0].hidden, false);
   assert.equal(snapshot.items[0].hidden, undefined);
-  assert.match(source, /if \(profileSettings.cryptoAvatar && !hiddenAssets.has\(profileSettings.cryptoAvatar\)\)/);
+  assert.match(source, /profileAvatarResolver.resolve\(profileSettings, walletIdentityRows\)/);
+  const avatarSource = fs.readFileSync(path.join(__dirname, 'profile-avatar.js'), 'utf8');
+  assert.match(avatarSource, /hiddenAssetKeys\(settings.hiddenExternalItems\).includes\(selected\)/);
   assert.match(source, /withItemVisibility\(\{ items: cryptoProfile.nfts \}, profileSettings\).items.filter\(item => isSelfRequest \|\| !item.hidden\)/);
   const vm = require('node:vm');
   const sanitize = vm.runInNewContext(source.slice(source.indexOf('function sanitizeUserSettings('), source.indexOf('async function resolveProfileAvatarFromSettings(')) + '\nsanitizeUserSettings', { hiddenAssetKeys });

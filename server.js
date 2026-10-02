@@ -43,8 +43,7 @@ const {
 const { createCryptoTransferProvider } = require('./support/commerce/crypto-transfer-provider');
 const {
   createCryptoProfileClient,
-  normalizeEvmAddress,
-  selectedNftAvatar
+  normalizeEvmAddress
 } = require('./support/crypto-profile');
 const { WALLET_APPS, walletApp, steamInventoryParams, steamInventoryPage } = require('./support/external-inventory');
 const { mergeCryptoProfiles } = require('./support/crypto-profile');
@@ -6849,6 +6848,11 @@ function invalidatePublicEconomyCache() {
     if (key.startsWith('leaderboard:') || key === 'global-stats') publicCache.delete(key);
   }
 }
+
+const profileAvatarResolver = require('./support/profile-avatar').createProfileAvatarResolver({
+  loadOwnedNft: (address, key) => cryptoProfileClient.loadOwnedNft(address, key),
+  getCachedValue, setCachedValue
+});
 
 function normalizeEmoteName(name) {
   return String(name || '')
@@ -18313,6 +18317,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
       `, [limit, offset, B1_COLLECTOR_STEAM_IDS]);
     }
     const identitiesByAccount = await loadPublicIdentitiesByAccountIds(result.rows.map(row => row.steam_id), includeAdultConnections);
+    const avatarsByAccount = await profileAvatarResolver.forAccounts(pool, result.rows);
     const formattedRows = result.rows.map(row => {
       const show8Ball = row.show_8ball !== false && String(row.show_8ball) !== 'false';
       const show9Ball = row.show_9ball !== false && String(row.show_9ball) !== 'false';
@@ -18346,7 +18351,7 @@ app.get('/api/public/leaderboard', async (req, res) => {
         profile_guns: sanitizeGunsLolUrl(row.profile_guns),
         profile_name_color: sanitizeProfileNameColor(row.profile_name_color),
         profile_name_font: sanitizeProfileNameFont(row.profile_name_font),
-        avatar: row.banned_at ? null : (row.avatar || null),
+        avatar: row.banned_at ? null : (avatarsByAccount.get(row.steam_id) || row.avatar || null),
         account_banned: !!row.banned_at,
         ban_reason: row.ban_reason || null,
         banned_at: row.banned_at || null,
@@ -18928,21 +18933,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       }
       cryptoProfile = mergeCryptoProfiles(loads.filter(item => isSelfRequest || item.row.display_on_profile === true).map(item => item.profile));
     }
-    let cryptoAvatar = null;
-    const hiddenAssets = new Set(hiddenAssetKeys(profileSettings.hiddenExternalItems));
-    if (profileSettings.cryptoAvatar && !hiddenAssets.has(profileSettings.cryptoAvatar)) {
-      for (const row of walletIdentityRows) {
-        const key = `owned-nft:${row.provider_user_id}:${profileSettings.cryptoAvatar}`;
-        let result = getCachedValue(key);
-        if (!result) {
-          const nft = await cryptoProfileClient.loadOwnedNft(row.provider_user_id, profileSettings.cryptoAvatar).catch(() => null);
-          result = setCachedValue(key, { nft }, 30 * 1000);
-        }
-        const visibleArtwork = withItemVisibility({ items: result.nft ? [result.nft] : [] }, profileSettings).items.filter(item => !item.hidden);
-        cryptoAvatar = selectedNftAvatar(visibleArtwork, profileSettings.cryptoAvatar);
-        if (cryptoAvatar) break;
-      }
-    }
+    const cryptoAvatar = player.banned_at ? null : await profileAvatarResolver.resolve(profileSettings, walletIdentityRows);
     if (!privacy.publicInventory && !isSelfRequest) {
       inventoryRows = [];
       loadoutRows = [];
@@ -19179,7 +19170,8 @@ app.get('/api/public/global-stats', async (req, res) => {
           ORDER BY draw_date ASC NULLS LAST, id ASC
           LIMIT 1
         ), 0) AS total_lottery,
-        COALESCE((SELECT COUNT(*) FROM players), 0) AS total_users
+        COALESCE((SELECT COUNT(*) FROM players WHERE uid > 0 AND deleted_at IS NULL
+          AND steam_id NOT LIKE 'test:%' AND steam_id NOT LIKE 'health:%'), 0) AS total_users
     `, [ECONOMY_INVENTORY_ITEM_IDS]);
     res.json(setCachedValue('global-stats', {
       total_coins: parseFloat(result.rows[0].total_coins) || 0,

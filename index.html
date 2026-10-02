@@ -22099,17 +22099,16 @@
             <div class="profile-content">
               <div id="standardLeaderboardPanel" class="standard-leaderboard-panel">
                 <header class="community-section-head"><div><small>THE COMMUNITY</small><h1>Profiles</h1><p>Players, collections, and personal bests.</p></div><input type="search" id="playerSearch" class="player-list-search" placeholder="Find a player" aria-label="Search profiles"></header>
-                <details id="globalStatsInside" class="global-economy-card">
-                  <summary class="global-economy-title">Community totals</summary>
+                <section id="globalStatsInside" class="global-economy-card" aria-label="Community totals">
                   <div class="global-economy-stats">
-                    <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon">&#129689;</span><span id="globalCoinCountInside">0</span></div>
-                    <div class="global-economy-stat" style="color: #D9A94A;"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span><span id="globalB1CountInside">0</span></div>
-                    <div class="global-economy-stat" style="color: #88DDFF;"><span class="leaderboard-icon" title="Minted">&#128230;</span><span id="globalMintedInside">0</span></div>
-                    <div class="global-economy-stat" style="color: #FFB366;"><span class="leaderboard-icon" title="Tips">&#128176;</span><span id="globalDonationInside">0.000</span></div>
-                    <div class="global-economy-stat" style="color: #C084FC;"><span class="leaderboard-icon" title="Lottery">&#127915;</span><span id="globalLotteryInside">0.000</span></div>
-                    <div class="global-economy-stat" style="color: #E6A599;"><span class="leaderboard-icon" title="UID">✦</span><span id="globalUidInside">0</span></div>
+                    <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon" aria-hidden="true">&#129689;</span><span id="globalCoinCountInside">—</span><small>Coins</small></div>
+                    <div class="global-economy-stat" style="color: #D9A94A;"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt=""></span><span id="globalB1CountInside">—</span><small>B1</small></div>
+                    <div class="global-economy-stat" style="color: #88DDFF;"><span class="leaderboard-icon" aria-hidden="true">&#128230;</span><span id="globalMintedInside">—</span><small>Minted</small></div>
+                    <div class="global-economy-stat" style="color: #FFB366;"><span class="leaderboard-icon" aria-hidden="true">&#128176;</span><span id="globalDonationInside">—</span><small>Tips</small></div>
+                    <div class="global-economy-stat" style="color: #C084FC;"><span class="leaderboard-icon" aria-hidden="true">&#127915;</span><span id="globalLotteryInside">—</span><small>Lottery</small></div>
+                    <div class="global-economy-stat" style="color: #E6A599;"><span class="leaderboard-icon" aria-hidden="true">✦</span><span id="globalUidInside">—</span><small>Members</small></div>
                   </div>
-                </details>
+                </section>
                 <div class="directory-summary"><span id="directoryResults" role="status">Loading players…</span><span>Public profiles · Shared connections</span></div>
                 <div id="allPlayersList" style="max-height: 400px; overflow-y: auto;">
                   <div style="text-align:center; padding:20px; color:#E08578;">Loading players...</div>
@@ -33746,7 +33745,7 @@
       const href = '?id=' + encodeURIComponent(profileId || '');
       const connections = publicIdentityLinks(player.identities, player.steam_id, { website: player.profile_website, guns: player.profile_guns });
       const presence = player.public_activity === false ? '' : playerPresenceLineHtml(player.presence);
-      return `<div class="${options.rowClass || 'player-item'} directory-entry${isSelf ? ' is-self' : ''}" ${options.dataAttr || 'data-player-index'}="${idx}" data-rank="${rank}" style="--player-accent:${normalizeProfileNameColor(player.profile_name_color) || 'var(--community-accent)'}">
+      return `<div class="${options.rowClass || 'player-item'} directory-entry${isSelf ? ' is-self' : ''}" ${options.dataAttr || 'data-player-index'}="${idx}" data-rank="${rank}" style="--entry-delay:${Math.min(idx, 8) * 35}ms;--player-accent:${normalizeProfileNameColor(player.profile_name_color) || 'var(--community-accent)'}">
         <span class="directory-rank" aria-label="Rank ${rank}">${rank < 4 ? '<span class="directory-rank-star" aria-hidden="true">✦</span>' : ''}${rank}</span>
         <a href="${href}" class="directory-avatar-link" data-open-directory-profile aria-label="Open ${escapeHtml(player.username || 'player')} profile"><img class="leaderboard-player-avatar" src="${escapeHtml(player.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'"></a>
         <div class="directory-player"><div class="directory-name-row"><a href="${href}" class="directory-name" data-open-directory-profile>${styledProfileNameHtml(player.username || 'Anonymous', player)}</a>${isSelf ? '<span class="directory-you">You</span>' : ''}<span class="directory-uid" aria-label="UID ${Number(player.uid) || 'unknown'}">${leaderboardMetricIcon('uid')} ${Number(player.uid) || '—'}</span></div>
@@ -34895,8 +34894,8 @@
       container.innerHTML = '<div style="text-align:center; padding:20px; color:#E08578;">Loading players...</div>';
 
       try {
-        const statsRes = await fetch(`${API_BASE}/api/public/global-stats`);
-        if (statsRes.ok) {
+        const statsRes = await fetch(`${API_BASE}/api/public/global-stats`).catch(() => null);
+        if (statsRes?.ok) {
           const stats = await statsRes.json();
           const coinEl = document.getElementById('globalCoinCountInside');
           const b1El = document.getElementById('globalB1CountInside');
@@ -34944,7 +34943,7 @@
         console.warn('Failed to load players:', e);
         container.innerHTML = `
           <div style="text-align:center; padding:20px; color:#DB6F5F;">
-            Error loading player list: ${e.message}
+            Error loading player list: ${escapeHtml(e.message)}
             <div><button class="retry-button" onclick="loadAllPlayers()">🔄 Retry</button></div>
           </div>
         `;
