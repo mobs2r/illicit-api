@@ -30,7 +30,11 @@ html body #profilesView {overflow-y:auto;min-height:0;padding:clamp(12px,2vw,28p
 #standardLeaderboardPanel,#publicProfilePanel {max-width:1500px;margin:0 auto}
 #profilesView .global-economy-card {padding:12px 16px;margin:0 0 20px;border:1px solid var(--community-line);border-radius:9px;background:var(--community-card);box-shadow:none;text-align:left}
 #profilesView .global-economy-title {font:13px Arial,sans-serif;cursor:pointer;color:var(--community-muted)}
-#profilesView .global-economy-stats {justify-content:flex-start;padding:12px 0 0;gap:24px;flex-wrap:wrap}
+#profilesView .global-economy-stats {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0;gap:12px}
+#profilesView .global-economy-stat {display:grid;grid-template-columns:24px minmax(0,1fr);gap:5px 10px;align-items:center;font-size:16px;min-width:0;font-variant-numeric:tabular-nums}
+#profilesView .global-economy-stat>.leaderboard-icon {grid-row:1/3;justify-self:center}
+#profilesView .global-economy-stat>span[id] {overflow-wrap:anywhere}
+#profilesView .global-economy-stat small {grid-column:2;font:11px Arial,sans-serif;color:var(--community-muted)}
 #profilesView .leaderboard-headings {display:flex;justify-content:flex-start;flex-wrap:wrap;gap:7px;padding:0 0 16px;border:0}
 #profilesView .leaderboard-heading-btn {flex:0 0 auto;width:auto;min-height:36px;padding:8px 14px;border:1px solid var(--community-line);border-radius:7px;background:transparent;color:var(--community-muted);font:12px Arial,sans-serif}
 #profilesView .leaderboard-heading-btn.active {color:var(--community-text);background:var(--community-card);border-color:var(--community-accent)}
@@ -309,6 +313,27 @@ html body #gameDetailContent>header {min-width:0;flex-shrink:0}
   #gameDetailContent .library-media-choice {flex-basis:104px;width:104px;height:64px}
 }
 :is(#profilesView,#libraryPanel,#gameDetailContent) :is(button,a,input,select,[role=button]):focus-visible {outline:2px solid var(--community-accent);outline-offset:3px}
+/* A shared finish, with each world's own accent. Motion happens only on entry or interaction. */
+:is(#allPlayersList,#leaderboardContent) .directory-entry {position:relative;isolation:isolate;border-radius:16px;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--player-accent) 12%,transparent),transparent 65%),var(--community-card);box-shadow:0 6px 20px #0000000a;animation:directory-arrive .48s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--entry-delay,0ms);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+:is(#allPlayersList,#leaderboardContent) .directory-entry::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:linear-gradient(115deg,transparent 25%,color-mix(in srgb,var(--player-accent) 12%,transparent) 48%,transparent 70%);background-size:250% 100%;opacity:0}
+:is(#allPlayersList,#leaderboardContent) .directory-entry:is(:hover,:focus-within) {transform:translateY(-2px);box-shadow:0 10px 28px #00000016,inset 0 0 0 1px color-mix(in srgb,var(--player-accent) 15%,transparent)}
+:is(#allPlayersList,#leaderboardContent) .directory-entry:is(:hover,:focus-within)::before {animation:directory-sheen .8s ease-out both}
+.directory-entry .leaderboard-player-avatar {transition:transform .25s ease,box-shadow .25s ease;box-shadow:0 0 0 1px var(--community-line)}
+.directory-entry .directory-avatar-link:hover .leaderboard-player-avatar {transform:scale(1.05);box-shadow:0 0 0 2px var(--player-accent)}
+.directory-entry .directory-rank {font-size:15px;font-weight:700}
+.directory-entry[data-rank="1"] .directory-rank-star {filter:drop-shadow(0 0 7px #d8b57680)}
+.directory-entry .directory-metric strong {font-weight:700;letter-spacing:-.035em}
+.directory-action {transition:color .18s,border-color .18s,background-color .18s,transform .18s}
+.directory-action:active {transform:scale(.94)}
+@keyframes directory-arrive {from {opacity:0;transform:translateY(12px)}to {opacity:1;transform:translateY(0)}}
+@keyframes directory-sheen {from {opacity:0;background-position:100% 0}30% {opacity:1}to {opacity:0;background-position:0 0}}
+@media(max-width:1000px) {#profilesView .global-economy-stats {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
+@media(max-width:430px) {#profilesView .global-economy-stats {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce) {
+  :is(#allPlayersList,#leaderboardContent) .directory-entry,
+  :is(#allPlayersList,#leaderboardContent) .directory-entry::before,
+  .directory-entry .leaderboard-player-avatar,.directory-action {animation:none!important;transition:none!important;transform:none!important}
+}
 @media(max-width:850px) {.profile-records,.profile-overview-grid {grid-template-columns:repeat(2,minmax(0,1fr))}.library-detail-grid {grid-template-columns:1fr}.library-overview {display:grid;grid-template-columns:1fr 1fr}.library-overview #detailDescription {grid-column:1/-1}}
 @media(max-width:550px) {
   .community-section-head {align-items:stretch;flex-direction:column;gap:16px}.community-section-head input {width:100%}

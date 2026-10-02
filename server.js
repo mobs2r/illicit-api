@@ -17268,7 +17268,8 @@ app.get('/api/public/global-stats', async (req, res) => {
           ORDER BY draw_date ASC NULLS LAST, id ASC
           LIMIT 1
         ), 0) AS total_lottery,
-        COALESCE((SELECT COUNT(*) FROM players), 0) AS total_users
+        COALESCE((SELECT COUNT(*) FROM players WHERE uid > 0 AND deleted_at IS NULL
+          AND steam_id NOT LIKE 'test:%' AND steam_id NOT LIKE 'health:%'), 0) AS total_users
     `, [ECONOMY_INVENTORY_ITEM_IDS]);
     res.json(setCachedValue('global-stats', {
       total_coins: parseFloat(result.rows[0].total_coins) || 0,
