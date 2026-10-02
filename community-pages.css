@@ -342,6 +342,62 @@ html body #gameDetailContent>header {min-width:0;flex-shrink:0}
   :is(#allPlayersList,#leaderboardContent) .directory-entry::before,
   .directory-entry .leaderboard-player-avatar,.directory-action {animation:none!important;transition:none!important;transform:none!important}
 }
+/* A shared, quiet backpack surface; item names remain the primary label. */
+#inventoryView .backpack-pages {gap:8px;border-bottom:1px solid #8883;padding-bottom:14px;margin-bottom:16px}
+.inventory-icon.omerta-btn,.inventory-icon {display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;padding:8px;box-sizing:border-box;line-height:1;vertical-align:middle}
+.inventory-icon svg,.inventory-icon img {width:20px;height:20px;display:block;flex-shrink:0}
+#inventoryView .backpack-pages .inventory-icon {width:46px;height:42px;border-radius:9px}
+#inventoryView .backpack-pages [aria-pressed="true"] {background:color-mix(in srgb,var(--accent,#d67b64) 18%,transparent);outline:1px solid var(--accent,#d67b64);outline-offset:1px}
+#inventoryView .external-inventory-toolbar {align-items:end;padding:12px;border:1px solid #8883;border-radius:12px;background:#0002;gap:10px}
+#inventoryView .external-inventory-toolbar label {font-size:11px;max-width:100%;gap:5px;flex:0 1 auto}
+#inventoryView .external-inventory-toolbar select {width:auto;max-width:270px;min-height:36px;border-radius:8px}
+#inventoryView .external-inventory-toolbar input {max-width:100%;min-height:36px;border-radius:8px}
+#inventoryView #externalSearch {width:180px;flex:1 1 150px;background:transparent;color:inherit;border:1px solid #8884}
+#inventoryView .inventory-extra-filters {position:relative}
+#inventoryView .inventory-extra-filters summary {list-style:none;cursor:pointer}
+#inventoryView .inventory-extra-filters summary::-webkit-details-marker {display:none}
+#inventoryView .inventory-extra-filters>div {display:grid;gap:8px;margin-top:8px}
+#inventoryView .inventory-extra-filters[open] {flex:1 1 240px}
+#inventoryView #externalFilterCount {margin:auto 4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#inventoryView #externalInventoryStatus {font-size:12px;color:var(--text-muted,#aaa);margin:8px 0;min-height:0}
+#inventoryView #externalInventoryGrid,#inventoryView #inventoryGrid:not(.inventory-grid-compact) {display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:12px;align-items:stretch}
+#inventoryView .external-asset {display:flex;flex-direction:column;gap:9px;border:1px solid #8883;border-radius:12px;padding:10px;background:linear-gradient(155deg,#ffffff06,#0002);transition:border-color .16s,background .16s;opacity:1;overflow:hidden}
+#inventoryView .external-asset:hover {border-color:var(--accent,#d67b64);background-color:#ffffff04}
+#inventoryView .external-artwork {display:grid;place-items:center;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#8881}
+#inventoryView .external-artwork>img {width:100%;height:100%;max-height:210px;object-fit:contain;background:none}
+#inventoryView .external-artwork>span {opacity:.35;width:48px;height:48px}
+#inventoryView .external-artwork.artwork-unavailable::after {content:'◇';font-size:36px;opacity:.35}
+#inventoryView .external-asset h4 {font-size:13px;line-height:1.4;margin:0;min-height:2.8em;overflow-wrap:anywhere}
+#inventoryView .external-asset small {font-size:10px;line-height:1.4;margin:0;min-height:1.4em;opacity:.65}
+#inventoryView .external-asset .asset-actions {display:flex;flex-wrap:wrap;gap:5px;margin-top:auto;padding-top:5px}
+#inventoryView .external-asset .asset-actions .inventory-icon {margin:0;width:30px;height:30px;min-width:30px;padding:6px;border-radius:7px}
+#inventoryView .external-asset .asset-actions :is(svg,img) {width:17px;height:17px;border-radius:0;background:none;object-fit:contain}
+#inventoryView .external-asset[data-item-hidden="true"] {border-style:dashed}
+#inventoryView .external-asset[data-item-hidden="true"] .external-artwork {filter:blur(12px);opacity:.55;pointer-events:none;user-select:none}
+#inventoryView .external-asset[data-item-hidden="true"] h4 {letter-spacing:3px;opacity:.5}
+#inventoryView .inventory-library {display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px;padding:14px;max-height:270px;overflow:auto;border:1px solid #8883;border-radius:12px;background:linear-gradient(135deg,#ffffff06,#0003);margin:14px 0;scrollbar-width:thin}
+#inventoryView .inventory-game {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#8881;border:1px solid #8883;border-radius:9px;color:inherit;padding:10px 6px;cursor:pointer;transition:background .16s,border-color .16s}
+#inventoryView .inventory-game :is(img,svg) {width:34px;height:34px;border-radius:6px;object-fit:contain}
+#inventoryView .inventory-game span {font-size:10px;opacity:.7;font-variant-numeric:tabular-nums}
+#inventoryView .inventory-game:hover,#inventoryView .inventory-game[aria-pressed="true"] {background:color-mix(in srgb,var(--accent,#d67b64) 15%,transparent);border-color:var(--accent,#d67b64)}
+.inventory-preview-dialog {color:#f5eeeb;background:#211e1d;border:1px solid #a46e5d;border-radius:16px;padding:24px;width:min(360px,calc(100vw - 60px));box-sizing:border-box;text-align:center;box-shadow:0 20px 80px #0009}
+.inventory-preview-dialog::backdrop {background:#0009;backdrop-filter:blur(5px)}
+.crypto-nft-hidden {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;overflow:hidden}
+.crypto-nft-hidden .hidden-nft-art {width:54px;height:54px;object-fit:contain;filter:blur(10px);opacity:.55;pointer-events:none}
+.inventory-preview-dialog>img {width:100%;height:220px;object-fit:contain;border-radius:10px;background:#8881}
+.inventory-preview-dialog h3 {font-size:17px;overflow-wrap:anywhere}
+.inventory-preview-dialog p {font-size:14px;line-height:1.6}
+.inventory-preview-dialog form {display:flex;justify-content:center;gap:12px;margin-top:18px}
+body.omerta-light-mode .inventory-preview-dialog {background:#fffaf6;color:#30251f}
+#downloadsView .download-card {min-height:0;border-radius:12px;background:linear-gradient(145deg,#ffffff05,#0002)}
+#downloadsView .download-actions {padding-top:12px;gap:8px}
+@media(max-width:550px) {
+  #inventoryView #externalInventoryGrid,#inventoryView #inventoryGrid:not(.inventory-grid-compact) {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #inventoryView .external-inventory-toolbar label {flex:1 1 120px;min-width:0}
+  #inventoryView .external-inventory-toolbar select {width:100%;max-width:100%;min-width:0}
+  #inventoryView .inventory-library {grid-template-columns:repeat(auto-fill,minmax(56px,1fr));max-height:240px;padding:10px;gap:6px}
+}
+@media(prefers-reduced-motion:reduce) {#inventoryView .external-asset,#inventoryView .inventory-game {transition:none}}
 @media(max-width:850px) {.profile-records,.profile-overview-grid {grid-template-columns:repeat(2,minmax(0,1fr))}.library-detail-grid {grid-template-columns:1fr}.library-overview {display:grid;grid-template-columns:1fr 1fr}.library-overview #detailDescription {grid-column:1/-1}}
 @media(max-width:550px) {
   .community-section-head {align-items:stretch;flex-direction:column;gap:16px}.community-section-head input {width:100%}

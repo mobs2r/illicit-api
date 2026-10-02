@@ -22225,13 +22225,13 @@
           <div class="tool-section">
             <div class="tool-body inventory-tool-body">
               <nav class="backpack-pages" aria-label="Backpack pages">
-                <button type="button" class="omerta-btn" data-backpack-page="native" aria-pressed="true">Illicit items</button>
-                <button type="button" class="omerta-btn" data-backpack-page="steam" aria-pressed="false">Steam items</button>
-                <button type="button" class="omerta-btn" data-backpack-page="nfts" aria-pressed="false">NFTs</button>
+                <button type="button" class="omerta-btn" data-backpack-page="native" aria-pressed="true" aria-label="Arcade inventory" title="Arcade inventory">◈</button>
+                <button type="button" class="omerta-btn" data-backpack-page="steam" aria-pressed="false" aria-label="Steam inventory" title="Steam inventory">◉</button>
+                <button type="button" class="omerta-btn" data-backpack-page="nfts" aria-pressed="false" aria-label="NFT inventory" title="NFT inventory">▧</button>
               </nav>
               <section class="external-backpack" id="externalBackpack" hidden>
                 <h3 id="externalBackpackTitle">Connected inventory</h3>
-                <p class="item-meta">Assets stay in their original wallet or Steam account. They cannot be traded, salvaged, or spent through the Illicit item system.</p>
+                <div id="steamInventoryLibrary" class="inventory-library" aria-label="Steam game inventories" hidden></div>
                 <div class="external-inventory-toolbar" id="externalInventoryToolbar"></div>
                 <div id="externalInventoryStatus" role="status" aria-live="polite"></div>
                 <div id="externalInventoryGrid" class="external-asset-grid"></div>
@@ -22242,7 +22242,6 @@
               </section>
               <section class="inventory-section" aria-labelledby="inventoryLoadoutTitle">
                 <div class="settings-section-title" id="inventoryLoadoutTitle">Active Arcade Loadout</div>
-                <div class="item-meta">These five slots drive the built-in Arcade. Connected games keep their native saves and use their own bridge rules.</div>
                 <div class="item-grid" id="loadoutGrid"></div>
               </section>
               <section class="inventory-section inventory-items-section" aria-labelledby="inventoryItemsTitle">
@@ -30087,17 +30086,90 @@
       }
     }
 
-    const externalBackpackState = { page: 'native', cursor: null, sequence: 0, busy: false, saving: false, networks: [] };
+    const externalBackpackState = { page: 'native', cursor: null, sequence: 0, busy: false, saving: false, networks: [], items: new Map(), apps: [], catalogSequence: 0 };
+
+    function inventoryIcon(name) {
+      const paths = {
+        eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+        hide: '<path d="m3 3 18 18M10 5.2A12 12 0 0 1 22 12a18 18 0 0 1-4 4M6 6a19 19 0 0 0-4 6s3.5 7 10 7a12 12 0 0 0 5-1M10 10a3 3 0 0 0 4 4"/>',
+        refresh: '<path d="M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 13 2M5 16a8 8 0 0 0 13 2"/>',
+        user: '<circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
+        wallet: '<path d="M20 8V5H5a2 2 0 0 1 0-4h13v4M3 3v16a2 2 0 0 0 2 2h15V8H5M20 12h-6v5h6"/>',
+        external: '<path d="M14 3h7v7M21 3 10 14M10 3H3v18h18v-7"/>',
+        trade: '<path d="M3 7h18l-4-4M21 17H3l4 4"/>',
+        market: '<path d="M3 3h3l3 12h10l3-9H7"/><circle cx="10" cy="20" r="1"/><circle cx="19" cy="20" r="1"/>',
+        inspect: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+        filter: '<path d="M3 5h18M6 12h12M9 19h6"/>',
+        download: '<path d="M12 2v14m-5-5 5 5 5-5M3 16v6h18v-6"/>',
+        book: '<path d="M12 5v17M12 5S8 2 2 3v16c6-1 10 3 10 3s4-4 10-3V3c-6-1-10 2-10 2Z"/>',
+        steam: '<circle cx="16" cy="7" r="4"/><circle cx="16" cy="7" r="2"/><circle cx="7" cy="17" r="4"/><path d="m10 18 9-8M7 13l5-7M1 13l6 3v3l-6-3"/>',
+        arcade: '<path d="M7 7h10a4 4 0 0 1 4 3l1 7a3 3 0 0 1-5 2l-3-3h-4l-3 3a3 3 0 0 1-5-2l1-7a4 4 0 0 1 4-3Z M5 11h6M8 8v6M16 11h.01M19 14h.01"/>',
+        nft: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 0v20M3 7l9 5 9-5"/>'
+      };
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.external}</svg>`;
+    }
+
+    function externalItemCard(item, page, watch) {
+      const hidden = item.hidden === true;
+      const action = (label, icon, attributes) => `<button type="button" class="omerta-btn inventory-icon" title="${label}" aria-label="${label}" ${attributes}>${inventoryIcon(icon)}</button>`;
+      const link = (url, label, icon) => url ? `<a class="omerta-btn inventory-icon" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${label}" aria-label="${label}">${icon}</a>` : '';
+      const openSea = /^https:\/\/opensea\.io\//.test(item.marketplaceUrl || '');
+      return `<article class="external-asset" data-item-hidden="${hidden}" data-asset-key="${escapeHtml(item.key)}">
+        <div class="external-artwork">${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span aria-hidden="true">${inventoryIcon(page === 'steam' ? 'steam' : 'nft')}</span>`}</div>
+        <h4${!hidden && /^#[a-f\d]{6}$/i.test(item.nameColor || '') ? ` style="color:${item.nameColor}"` : ''}>${hidden ? '—' : escapeHtml(item.name)}</h4>
+        <small>${hidden ? '' : escapeHtml(item.networkLabel || item.type || '')}</small>
+        <div class="asset-actions">${hidden ? '' : link(item.marketplaceUrl || item.inventoryUrl, page === 'steam' ? 'View on Steam' : openSea ? 'OpenSea' : 'Explorer', openSea ? '<img src="https://opensea.io/favicon.ico" alt="" referrerpolicy="no-referrer">' : inventoryIcon('external'))}
+        ${!hidden ? link(item.marketUrl, 'Steam Market', inventoryIcon('market')) : ''}
+        ${!hidden && item.inspectUrl ? `<a class="omerta-btn inventory-icon" href="${escapeHtml(item.inspectUrl)}" title="Inspect in CS2" aria-label="Inspect in CS2">${inventoryIcon('inspect')}</a>` : ''}
+        ${!hidden && page === 'steam' && item.tradable ? `<span class="inventory-icon" title="Tradable" aria-label="Tradable">${inventoryIcon('trade')}</span>` : ''}
+        ${page === 'nfts' && !watch && item.imageUrl ? action('Use as profile picture', 'user', `data-nft-avatar="${escapeHtml(item.key)}" ${hidden ? 'hidden' : ''}`) : ''}
+        ${action(hidden ? 'Preview hidden item' : 'Hide item', hidden ? 'eye' : 'hide', `data-hide-external="${escapeHtml(item.key)}"`)}
+        </div></article>`;
+    }
+
+    function previewHiddenInventoryItem(item, isNft = true) {
+      return new Promise(resolve => {
+        document.getElementById('hiddenInventoryPreview')?.close();
+        const dialog = document.createElement('dialog');
+        dialog.id = 'hiddenInventoryPreview'; dialog.className = 'inventory-preview-dialog';
+        dialog.setAttribute('aria-labelledby', 'hiddenPreviewQuestion');
+        dialog.innerHTML = `${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="" referrerpolicy="no-referrer">` : ''}<h3>${escapeHtml(item.name)}</h3><p id="hiddenPreviewQuestion">Are you sure you want to un-hide this ${isNft ? 'NFT' : 'item'}?</p><form method="dialog"><button class="omerta-btn" value="cancel" autofocus>Cancel</button><button class="omerta-btn" value="confirm">Unhide</button></form>`;
+        dialog.addEventListener('close', () => { const confirmed = dialog.returnValue === 'confirm'; dialog.remove(); resolve(confirmed); }, { once: true });
+        document.body.append(dialog); dialog.showModal();
+      });
+    }
 
     function filterExternalItems() {
       const mode = document.getElementById('externalVisibility')?.value || 'visible';
-      document.querySelectorAll('#externalInventoryGrid .external-asset').forEach(card => {
-        card.hidden = mode === 'hidden' ? card.dataset.itemHidden !== 'true' : card.dataset.itemHidden === 'true';
+      const search = (document.getElementById('externalSearch')?.value || '').toLowerCase().trim();
+      const stateFilter = document.getElementById('externalStateFilter')?.value || '';
+      const tag = document.getElementById('externalTagFilter')?.value || '';
+      const sort = document.getElementById('externalSort')?.value || '';
+      const grid = document.getElementById('externalInventoryGrid');
+      const cards = [...grid.querySelectorAll('.external-asset')];
+      const itemFor = card => externalBackpackState.items.get(card.dataset.assetKey) || {};
+      cards.forEach(card => {
+        const item = itemFor(card), hidden = card.dataset.itemHidden === 'true';
+        card.hidden = (mode === 'hidden' ? !hidden : hidden)
+          || (!hidden && search && !`${item.name} ${item.type || ''} ${(item.tags || []).map(tag => tag.name).join(' ')}`.toLowerCase().includes(search))
+          || (stateFilter && !item[stateFilter]) || (tag && !(item.tags || []).some(value => JSON.stringify([value.category, value.value]) === tag));
       });
+      cards.sort((a, b) => {
+        const first = itemFor(a), second = itemFor(b);
+        if (mode === 'hidden') return first.order - second.order;
+        if (sort === 'name' || sort === 'name-desc') return String(first.name).localeCompare(String(second.name)) * (sort === 'name' ? 1 : -1);
+        if (sort === 'type') return String(first.type || first.networkLabel).localeCompare(String(second.type || second.networkLabel));
+        if (sort === 'quantity') return Number(second.quantity || 1) - Number(first.quantity || 1);
+        return first.order - second.order;
+      }).forEach(card => grid.append(card));
+      const count = document.getElementById('externalFilterCount');
+      if (count) count.textContent = `${cards.filter(card => !card.hidden).length} / ${cards.length}`;
     }
 
     function clearExternalAccountViews() {
       ownCryptoProfileSnapshot = null;
+      document.getElementById('hiddenInventoryPreview')?.close();
+      externalBackpackState.items.clear();
       selectBackpackPage('native');
       ['externalInventoryGrid', 'externalInventoryToolbar', 'externalInventoryStatus', 'settingsNftWallet', 'settingsNftStatus'].forEach(id => document.getElementById(id)?.replaceChildren());
       const avatar = document.getElementById('avatarSource');
@@ -30112,6 +30184,10 @@
       externalBackpackState.page = page;
       externalBackpackState.sequence++;
       externalBackpackState.busy = false;
+      externalBackpackState.catalogSequence++;
+      externalBackpackState.items.clear();
+      document.getElementById('hiddenInventoryPreview')?.close();
+      document.getElementById('steamInventoryLibrary').hidden = page !== 'steam';
       [...body.children].forEach(child => { child.hidden = child.classList.contains('backpack-pages') ? false : child.id === 'externalBackpack' ? page === 'native' : page !== 'native'; });
       body.querySelectorAll('[data-backpack-page]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.backpackPage === page)));
       if (page === 'native') return;
@@ -30121,7 +30197,7 @@
         ? '<label>Game <select id="steamBackpackGame" class="setting-select"><option value="730:2">Counter-Strike 2</option><option value="440:2">Team Fortress 2</option><option value="570:2">Dota 2</option><option value="753:6">Steam Community</option><option value="custom">Other game</option></select></label><label>App ID <input id="steamBackpackApp" class="setting-input" inputmode="numeric" value="730"></label><label>Context ID <input id="steamBackpackContext" class="setting-input" inputmode="numeric" value="2"></label><label>Account <select id="externalBackpackOwner" class="setting-select"></select></label><button type="button" class="omerta-btn" id="reloadExternalBackpack">Load inventory</button>'
         : '<label>Wallet <select id="externalBackpackOwner" class="setting-select"></select></label><button type="button" class="omerta-btn" id="reloadExternalBackpack">Refresh</button><button type="button" class="omerta-btn" id="backpackAddWallet">Add wallet</button>';
       if (page === 'nfts') {
-        toolbar.insertAdjacentHTML('afterbegin', '<label>Network<select id="nftBackpackNetwork" class="setting-select"><option value="">All supported EVM networks</option><option value="wax">WAX · Watch only</option><option value="solana">Solana · Watch only</option></select></label>');
+        toolbar.insertAdjacentHTML('afterbegin', '<label>Network<select id="nftBackpackNetwork" class="setting-select"><option value="">All networks</option><option value="wax">WAX · Watch only</option><option value="solana">Solana · Watch only</option></select></label>');
         const networkSelect = document.getElementById('nftBackpackNetwork');
         externalBackpackState.networks.forEach(network => networkSelect.add(new Option(network.name, network.id)));
         networkSelect.onchange = () => {
@@ -30134,24 +30210,69 @@
           loadExternalBackpack();
         };
       }
-      toolbar.insertAdjacentHTML('beforeend', '<label>Items<select id="externalVisibility" class="setting-select"><option value="visible">Visible</option><option value="hidden">Hidden</option></select></label>');
+      toolbar.insertAdjacentHTML('beforeend', '<label>Items<select id="externalVisibility" class="setting-select"><option value="visible">Visible</option><option value="hidden">Hidden</option></select></label><input id="externalSearch" class="setting-input" type="search" aria-label="Search items" placeholder="Search items"><select id="externalSort" class="setting-select" aria-label="Sort items"><option value="">Original order</option><option value="name">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="type">Type</option><option value="quantity">Quantity</option></select><span id="externalFilterCount" class="item-meta"></span>');
+      if (page === 'steam') toolbar.insertAdjacentHTML('beforeend', `<details class="inventory-extra-filters"><summary class="omerta-btn inventory-icon" title="Filters" aria-label="Filters">${inventoryIcon('filter')}</summary><div><select id="externalStateFilter" class="setting-select" aria-label="Item availability"><option value="">All items</option><option value="tradable">Tradable</option><option value="marketable">Marketable</option></select><select id="externalTagFilter" class="setting-select" aria-label="Steam item tags"><option value="">All tags</option></select></div></details>`);
+      ['externalSearch', 'externalSort', 'externalStateFilter', 'externalTagFilter'].forEach(id => document.getElementById(id)?.addEventListener('input', filterExternalItems));
+      for (const [id, label, icon] of [['reloadExternalBackpack', 'Refresh inventory', 'refresh'], ['backpackAddWallet', 'Add wallet', 'wallet']]) {
+        const button = document.getElementById(id); if (!button) continue;
+        button.classList.add('inventory-icon'); button.title = label; button.setAttribute('aria-label', label); button.innerHTML = inventoryIcon(icon);
+      }
       document.getElementById('externalVisibility').onchange = filterExternalItems;
       document.getElementById('reloadExternalBackpack').onclick = () => loadExternalBackpack();
       document.getElementById('backpackAddWallet')?.addEventListener('click', () => openAccountSettings('connections'));
-      document.getElementById('externalBackpackOwner').onchange = () => loadExternalBackpack();
+      document.getElementById('externalBackpackOwner').onchange = () => page === 'steam' ? loadSteamInventoryLibrary() : loadExternalBackpack();
       document.getElementById('steamBackpackGame')?.addEventListener('change', event => {
-        if (event.target.value === 'custom') return;
+        const custom = event.target.value === 'custom';
+        document.getElementById('steamBackpackApp').parentElement.hidden = !custom;
+        document.getElementById('steamBackpackContext').parentElement.hidden = !custom;
+        if (custom) return;
         const [app, context] = event.target.value.split(':');
         document.getElementById('steamBackpackApp').value = app;
         document.getElementById('steamBackpackContext').value = context;
         loadExternalBackpack();
       });
-      loadExternalBackpack();
+      if (page === 'steam') {
+        document.getElementById('steamBackpackApp').parentElement.hidden = true;
+        document.getElementById('steamBackpackContext').parentElement.hidden = true;
+        loadSteamInventoryLibrary();
+      } else loadExternalBackpack();
+    }
+
+    async function loadSteamInventoryLibrary() {
+      const state = externalBackpackState, token = getSessionToken(), request = ++state.catalogSequence;
+      const library = document.getElementById('steamInventoryLibrary');
+      const owner = document.getElementById('externalBackpackOwner');
+      state.sequence++; state.busy = false; state.items.clear();
+      document.getElementById('externalInventoryGrid').replaceChildren();
+      library.textContent = 'Loading games…';
+      try {
+        const response = await fetch(`${API_BASE}/api/me/backpack/steam/apps?${new URLSearchParams({ account: owner.value })}`, { headers: getSessionAuthHeaders(), credentials: 'include' });
+        const data = await response.json();
+        if (state.page !== 'steam' || request !== state.catalogSequence || token !== getSessionToken()) return;
+        if (!response.ok) throw new Error(data.error || 'Steam game list unavailable.');
+        state.apps = data.apps;
+        owner.replaceChildren(...data.accounts.map(account => new Option(account, account))); owner.value = data.steamId;
+        const select = document.getElementById('steamBackpackGame');
+        select.replaceChildren();
+        data.apps.forEach(app => app.contexts.forEach(context => select.add(new Option(`${app.name}${app.contexts.length > 1 ? ` · ${context.name}` : ''}`, `${app.appId}:${context.id}`))));
+        select.add(new Option('Other game', 'custom'));
+        library.innerHTML = data.apps.map(app => `<button type="button" class="inventory-game" data-steam-app="${escapeHtml(app.appId)}" title="${escapeHtml(app.name)} · ${app.count}" aria-label="${escapeHtml(app.name)} · ${app.count} items" aria-pressed="false">${app.icon ? `<img src="${escapeHtml(app.icon)}" alt="" loading="lazy">` : inventoryIcon('steam')}<span>${app.count.toLocaleString()}</span></button>`).join('') || '<span>No public inventories.</span>';
+        library.querySelectorAll('[data-steam-app]').forEach(button => button.onclick = () => {
+          const app = state.apps.find(app => app.appId === button.dataset.steamApp);
+          select.value = `${app.appId}:${app.contexts[0].id}`; select.dispatchEvent(new Event('change'));
+        });
+        if (data.apps.length) select.dispatchEvent(new Event('change'));
+        else { select.value = 'custom'; select.dispatchEvent(new Event('change')); document.getElementById('externalInventoryStatus').textContent = ''; }
+      } catch (error) {
+        if (state.page !== 'steam' || request !== state.catalogSequence || token !== getSessionToken()) return;
+        library.textContent = 'Steam game list unavailable. Select a game below.';
+        loadExternalBackpack();
+      }
     }
 
     async function loadExternalBackpack(more = false) {
       const state = externalBackpackState;
-      if (state.busy || state.page === 'native') return;
+      if ((state.busy && more) || state.page === 'native') return;
       const page = state.page;
       const network = document.getElementById('nftBackpackNetwork')?.value || '';
       const watch = page === 'nfts' && ['wax', 'solana'].includes(network);
@@ -30161,7 +30282,8 @@
       const grid = document.getElementById('externalInventoryGrid');
       const status = document.getElementById('externalInventoryStatus');
       const next = document.getElementById('externalInventoryMore');
-      if (!more) { grid.replaceChildren(); state.cursor = null; }
+      document.getElementById('hiddenInventoryPreview')?.close();
+      if (!more) { grid.replaceChildren(); state.items.clear(); state.cursor = null; const tags = document.getElementById('externalTagFilter'); if (tags) tags.replaceChildren(new Option('All tags', '')); }
       next.hidden = true;
       if (!token) { status.textContent = 'Sign in and link an account in Connections to see your items.'; return; }
       state.busy = true;
@@ -30172,7 +30294,10 @@
       if (owner.value) params.set(page === 'nfts' && !watch ? 'address' : 'account', owner.value);
       if (network && !watch) params.set('network', network);
       if (more && state.cursor) params.set('cursor', state.cursor);
-      if (page === 'steam') { params.set('appId', document.getElementById('steamBackpackApp').value); params.set('contextId', document.getElementById('steamBackpackContext').value); }
+      if (page === 'steam') {
+        params.set('appId', document.getElementById('steamBackpackApp').value); params.set('contextId', document.getElementById('steamBackpackContext').value);
+        document.querySelectorAll('[data-steam-app]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.steamApp === params.get('appId'))));
+      }
       try {
         const response = await fetch(`${API_BASE}/api/me/backpack/${source}?${params}`, { headers: getSessionAuthHeaders(), credentials: 'include' });
         const data = await response.json();
@@ -30181,22 +30306,37 @@
         const selectedOwner = data.address || data.steamId || '';
         if (!watch) {
           owner.replaceChildren();
-          (page === 'nfts' ? data.wallets : data.accounts.map(address => ({ address, name: 'Steam' }))).forEach(account => owner.add(new Option(`${account.name} · ${account.address}`, account.address)));
+          (page === 'nfts' ? data.wallets : data.accounts.map(address => ({ address, name: 'Steam' }))).forEach(account => owner.add(new Option(`${account.name} · ${account.address.slice(0, 6)}…${account.address.slice(-4)}`, account.address)));
           owner.value = selectedOwner;
+          owner.title = selectedOwner;
         }
         if (data.networks) {
           state.networks = data.networks;
           const networkSelect = document.getElementById('nftBackpackNetwork');
           data.networks.forEach(item => { if (![...networkSelect.options].some(option => option.value === item.id)) networkSelect.add(new Option(item.name, item.id)); });
         }
-        const html = data.items.map(item => `<article class="external-asset" data-item-hidden="${item.hidden === true}" data-asset-image="${escapeHtml(item.imageUrl || '')}">${item.imageUrl && !item.hidden ? `<img src="${escapeHtml(item.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<h4>${escapeHtml(item.name)}</h4>${item.defaultHidden ? '<small>Hidden by default: unverified or potentially unwanted.</small>' : ''}<small>${escapeHtml(item.networkLabel || item.type || '')}</small>${page === 'nfts' ? cryptoAssetLinksHtml({ websiteUrl: item.websiteUrl, xUrl: item.xUrl }) : ''}${item.cosmetic === 'nexus-companion' ? '<p>Nexus Companion · NFT cosmetic</p>' : ''}<small>${page !== 'steam' ? 'NFT only · Not tradable on-site' : item.tradable ? 'Tradable through Steam' : 'Not tradable on Steam'}</small><a href="${escapeHtml(item.marketplaceUrl || item.inventoryUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.marketplaceLabel || (page === 'nfts' ? 'View on OpenSea' : 'View on Steam'))} ↗</a>${page === 'nfts' && !watch && item.imageUrl ? `<button type="button" class="omerta-btn" data-nft-avatar="${escapeHtml(item.key)}" ${item.hidden ? 'hidden' : ''}>Use as profile picture</button>` : ''}${item.marketUrl ? `<br><a href="${escapeHtml(item.marketUrl)}" target="_blank" rel="noopener noreferrer">Steam Market ↗</a>` : ''}<button type="button" class="omerta-btn" data-hide-external="${escapeHtml(item.key)}">${item.hidden ? 'Unhide item' : 'Hide item'}</button></article>`).join('');
+        const freshItems = data.items.filter(item => !state.items.has(item.key));
+        freshItems.forEach(item => state.items.set(item.key, { ...item, order: state.items.size }));
+        const tags = document.getElementById('externalTagFilter');
+        if (tags) freshItems.forEach(item => (item.tags || []).forEach(tag => {
+          const value = JSON.stringify([tag.category, tag.value]);
+          if (![...tags.options].some(option => option.value === value)) tags.add(new Option(`${tag.categoryName} · ${tag.name}`, value));
+        }));
+        const html = freshItems.map(item => externalItemCard(item, page, watch)).join('');
         grid.insertAdjacentHTML('beforeend', html);
+        grid.querySelectorAll('img').forEach(img => img.onerror = () => { img.hidden = true; img.parentElement.classList.add('artwork-unavailable'); });
         filterExternalItems();
-        grid.querySelectorAll('[data-hide-external]').forEach(button => button.onclick = async () => {
+        grid.onclick = async event => {
+          const button = event.target.closest('[data-hide-external]');
+          if (!button || !grid.contains(button)) return;
           if (state.saving) return;
-          button.disabled = true;
           const card = button.closest('.external-asset');
           const hide = card.dataset.itemHidden !== 'true';
+          const item = state.items.get(button.dataset.hideExternal);
+          if (!item) return;
+          if (!hide && !await previewHiddenInventoryItem(item, page === 'nfts')) return;
+          if (state.saving || !card.isConnected || sequence !== state.sequence || token !== getSessionToken()) return;
+          button.disabled = true;
           const before = [...(userSettings.hiddenExternalItems || [])];
           const shownBefore = [...(userSettings.shownExternalItems || [])];
           const avatarBefore = userSettings.cryptoAvatar;
@@ -30210,10 +30350,13 @@
           state.saving = false;
           if (token !== getSessionToken()) return;
           if (saved === false) { userSettings.hiddenExternalItems = before; userSettings.shownExternalItems = shownBefore; userSettings.cryptoAvatar = avatarBefore; saveSettingsToLocal(); showToast('Could not save item visibility.', 'warning'); }
-          else { card.dataset.itemHidden = String(hide); button.textContent = hide ? 'Unhide item' : 'Hide item'; const equip = card.querySelector('[data-nft-avatar]'); if (equip) equip.hidden = hide; const artwork = card.querySelector('img'); if (hide) artwork?.remove(); else if (!artwork && card.dataset.assetImage) { const img = document.createElement('img'); img.src = card.dataset.assetImage; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; card.prepend(img); } filterExternalItems(); }
+          else if (sequence === state.sequence) { item.hidden = hide; card.outerHTML = externalItemCard(item, page, watch); filterExternalItems(); }
           button.disabled = false;
-        });
-        grid.querySelectorAll('[data-nft-avatar]').forEach(button => button.onclick = async () => {
+        };
+        grid.addEventListener('click', async function equipNft(event) {
+          const button = event.target.closest('[data-nft-avatar]');
+          if (!button || !grid.contains(button) || sequence !== state.sequence || token !== getSessionToken()) return;
+          if (button.closest('.external-asset').dataset.itemHidden === 'true') return;
           if (state.saving || (userSettings.hiddenExternalItems || []).includes(button.dataset.nftAvatar)) return;
           state.saving = true;
           button.disabled = true;
@@ -30223,16 +30366,24 @@
           state.saving = false;
           if (token !== getSessionToken()) return;
           if (saved === false) { userSettings.cryptoAvatar = before; saveSettingsToLocal(); }
-          showToast(saved === false ? 'Could not save the profile picture.' : 'NFT profile picture selected. Ownership is checked when your profile loads.', saved === false ? 'warning' : 'success');
+          showToast(saved === false ? 'Could not save the profile picture.' : 'Profile picture updated.', saved === false ? 'warning' : 'success');
           button.disabled = false;
-        });
+        }, { signal: resetInventoryActionListener() });
         state.cursor = data.nextCursor;
         next.hidden = !state.cursor;
-        status.textContent = data.configured === false ? 'NFT indexing is not configured on this server yet.' : data.partial ? 'Some networks could not be checked. This is a partial inventory.' : !grid.children.length ? 'No items found. Spam is filtered automatically; hidden items are in the Hidden view.' : `${grid.children.length} items loaded${state.cursor ? ' · More available below' : ''}.${watch ? ' Public viewer only; ownership is not linked.' : ''}`;
+        status.textContent = data.configured === false ? 'NFT indexing unavailable.' : data.partial ? 'Some networks are unavailable.' : !grid.children.length ? 'No items found.' : `${state.cursor ? 'More items available. Filters apply to loaded items.' : ''}${watch ? ' Watch only; ownership is not linked.' : ''}`;
       } catch (error) { if (sequence === state.sequence) status.textContent = error.message; }
       finally { if (sequence === state.sequence) state.busy = false; }
     }
 
+    let inventoryActionListener;
+    function resetInventoryActionListener() {
+      inventoryActionListener?.abort(); inventoryActionListener = new AbortController(); return inventoryActionListener.signal;
+    }
+    document.querySelectorAll('[data-backpack-page]').forEach(button => {
+      button.innerHTML = inventoryIcon({ native: 'arcade', steam: 'steam', nfts: 'nft' }[button.dataset.backpackPage]);
+      button.classList.add('inventory-icon');
+    });
     document.querySelectorAll('[data-backpack-page]').forEach(button => button.addEventListener('click', () => selectBackpackPage(button.dataset.backpackPage)));
     document.getElementById('externalInventoryMore').onclick = () => loadExternalBackpack(true);
 
@@ -33955,6 +34106,10 @@
     async function changeProfileAssetVisibility(button) {
       if (!getSessionToken() || externalBackpackState.saving) return;
       const key = button.dataset.cryptoVisibility, hide = button.dataset.hide === 'true';
+      const previewSession = getSessionToken();
+      const nft = ownCryptoProfileSnapshot?.nfts?.find(item => item.key === key);
+      if (!hide && nft && !await previewHiddenInventoryItem(nft)) return;
+      if (previewSession !== getSessionToken() || !button.isConnected || externalBackpackState.saving) return;
       const before = { hiddenExternalItems: [...(userSettings.hiddenExternalItems || [])], shownExternalItems: [...(userSettings.shownExternalItems || [])], cryptoAvatar: userSettings.cryptoAvatar };
       const destination = hide ? before.hiddenExternalItems : before.shownExternalItems;
       if (destination.length >= 500 && !destination.includes(key)) { showToast('Visibility preference limit reached.', 'warning'); return; }
@@ -33987,7 +34142,7 @@
       }
       const hidden = asset => asset.hidden === true || (asset.hidden === undefined && asset.defaultHidden === true);
       const usd = value => typeof value === 'number' && Number.isFinite(value) ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: value > 0 && value < .01 ? 8 : 2 }).format(value) : 'N/A';
-      const action = asset => isSelf && asset.key ? '<button type="button" class="omerta-btn" data-crypto-visibility="' + escapeHtml(asset.key) + '" data-hide="' + !hidden(asset) + '">' + (hidden(asset) ? 'Unhide item' : 'Hide item') + '</button>' : '';
+      const action = asset => isSelf && asset.key ? '<button type="button" class="omerta-btn inventory-icon" title="' + (hidden(asset) ? 'Preview hidden item' : 'Hide item') + '" aria-label="' + (hidden(asset) ? 'Preview hidden item' : 'Hide item') + '" data-crypto-visibility="' + escapeHtml(asset.key) + '" data-hide="' + !hidden(asset) + '">' + inventoryIcon(hidden(asset) ? 'eye' : 'hide') + '</button>' : '';
       const caution = asset => asset.defaultHidden ? '<small class="item-meta">' + escapeHtml((asset.spamReasons || []).includes('unpriced') ? 'No reliable price available. Hidden by default.' : (asset.spamReasons || []).some(reason => reason !== 'unverified') ? 'Potential spam. Do not follow claim links or share wallet secrets.' : 'Unverified collection. Review before showing.') + '</small>' : '';
       const image = (asset, className = '') => {
         const fallback = className ? escapeHtml((asset.symbol || 'NFT').slice(0, 3)) : hidden(asset) ? 'Hidden artwork' : 'No artwork';
@@ -34000,7 +34155,9 @@
         return '<details class="crypto-balance-row"><summary class="crypto-portfolio-line"><span class="crypto-asset-name">' + image(token, 'crypto-token-icon') + '<span><strong>' + escapeHtml(token.symbol || 'TOKEN') + '</strong><small>' + escapeHtml(token.networkLabel || token.network || '') + '</small></span></span><span>' + usd(token.priceUsd) + '</span><span class="' + (hasChange ? change < 0 ? 'crypto-down' : 'crypto-up' : '') + '" title="24-hour price change">' + (hasChange ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : 'N/A') + '</span><span><strong>' + usd(token.usdValue) + '</strong><small title="' + escapeHtml(String(token.balance || '0')) + '">' + escapeHtml(Number(token.balance || 0).toLocaleString(undefined, { maximumSignificantDigits: 6 })) + ' ' + escapeHtml(token.symbol || '') + '</small></span></summary>' + details(token) + '</details>';
       };
       const tokenList = rows => '<div class="crypto-balance-grid"><div class="crypto-portfolio-line crypto-portfolio-labels"><span>Asset</span><span>Price</span><span>24h</span><span>Value / Held</span></div>' + rows.map(tokenRow).join('') + '</div>';
-      const nftList = rows => '<div class="crypto-nft-grid">' + rows.map(nft => '<details class="crypto-nft"><summary>' + image(nft) + '<div class="crypto-nft-copy"><strong>' + escapeHtml(nft.name || 'NFT') + '</strong><span>' + escapeHtml(nft.collection || nft.networkLabel || '') + '</span></div></summary>' + details(nft) + '</details>').join('') + '</div>';
+      const nftList = rows => '<div class="crypto-nft-grid">' + rows.map(nft => hidden(nft)
+        ? '<article class="crypto-nft crypto-nft-hidden">' + (nft.imageUrl ? '<img class="hidden-nft-art" src="' + escapeHtml(nft.imageUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '') + '<strong>—</strong>' + action(nft) + '</article>'
+        : '<details class="crypto-nft"><summary>' + image(nft) + '<div class="crypto-nft-copy"><strong>' + escapeHtml(nft.name || 'NFT') + '</strong><span>' + escapeHtml(nft.collection || nft.networkLabel || '') + '</span></div></summary>' + details(nft) + '</details>').join('') + '</div>';
       const visibleTokens = balances.filter(asset => !hidden(asset)), visibleNfts = nfts.filter(asset => !hidden(asset));
       const hiddenTokens = isSelf ? balances.filter(hidden) : [], hiddenNfts = isSelf ? nfts.filter(hidden) : [];
       const total = visibleTokens.reduce((sum, token) => sum + (Number.isFinite(token.usdValue) ? token.usdValue : 0), 0);
@@ -44434,7 +44591,7 @@
         const response = await fetch(`${API_BASE}/api/integrations/downloads`, { credentials: 'omit' });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !Array.isArray(data.packages)) throw new Error(data.error || 'Download directory is unavailable');
-        root.innerHTML = data.packages.map(download => {
+        root.innerHTML = data.packages.filter(download => download.status === 'ready').map(download => {
           const statusLabels = { ready: 'Ready', test: 'Test build', insecure: 'Insecure', restricted: 'Restricted', developer: 'Developer kit' };
           const statusLabel = statusLabels[download.status] || 'Unreviewed';
           const formatLabel = download.format === 'html' ? 'Download HTML' : 'Download ZIP';
@@ -44463,12 +44620,11 @@
             </div>
             <div class="download-card-summary">${escapeHtml(download.summary)}</div>
             ${riskNote}
-            <div class="download-target"><strong>Install to:</strong> ${escapeHtml(download.installTarget)}</div>
-            <details class="download-steps"><summary>Installation steps</summary>${steps}</details>
+            <details class="download-steps"><summary>Install</summary><div class="download-target">${escapeHtml(download.installTarget)}</div>${steps}</details>
             ${usageExample}
             <div class="download-actions">
-              <a class="omerta-btn primary" href="${escapeHtml(downloadUrl)}" download>${escapeHtml(formatLabel)}</a>
-              <a class="omerta-btn" href="${escapeHtml(guideUrl)}" target="_blank" rel="noopener noreferrer">Guide</a>
+              <a class="omerta-btn primary inventory-icon" href="${escapeHtml(downloadUrl)}" download title="${escapeHtml(formatLabel)}" aria-label="${escapeHtml(formatLabel)}">${inventoryIcon('download')}</a>
+              <a class="omerta-btn inventory-icon" href="${escapeHtml(guideUrl)}" target="_blank" rel="noopener noreferrer" title="Installation guide" aria-label="Installation guide">${inventoryIcon('book')}</a>
             </div>
           </article>`;
         }).join('') || '<div class="download-empty">No public packages are available in this deployment.</div>';

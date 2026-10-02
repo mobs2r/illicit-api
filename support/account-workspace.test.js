@@ -35,7 +35,8 @@ test('backpack handlers use the real auth middleware identity and reject another
       if (sql.includes('user_settings')) return { rows: [{ settings: { hiddenExternalItems: [] } }] };
       return { rows: [{ provider_user_id: sql.includes("'wallet'") ? address : '76561198000000000', metadata: {} }] };
     } },
-    fetchUserInventory: async () => ({ assets: [], descriptions: [] })
+    fetchUserInventory: async () => ({ assets: [], descriptions: [] }),
+    fetchSteamInventoryApps: async id => { assert.equal(id, '76561198000000000'); return [{ appId: '730' }]; }
   };
   vm.runInNewContext(source.slice(source.indexOf("app.get('/api/me/backpack/nfts'"), source.indexOf("app.get('/api/inventory',")), context);
   const response = () => ({ statusCode: 200, status(code) { this.statusCode = code; return this; }, json(data) { this.data = data; return this; } });
@@ -51,6 +52,12 @@ test('backpack handlers use the real auth middleware identity and reject another
   await routes.get('/api/me/backpack/steam')({ steamId: accountId, query: {} }, steam);
   assert.equal(steam.statusCode, 200);
   assert.equal(steam.data.steamId, '76561198000000000');
+  const apps = response();
+  await routes.get('/api/me/backpack/steam/apps')({ steamId: accountId, query: {} }, apps);
+  assert.equal(apps.statusCode, 200); assert.equal(apps.data.apps[0].appId, '730');
+  const foreign = response();
+  await routes.get('/api/me/backpack/steam/apps')({ steamId: accountId, query: { account: '76561198000000001' } }, foreign);
+  assert.equal(foreign.statusCode, 403);
 });
 
 test('exact NFT avatar ownership is read from the chain, including ERC1155 quantities', async () => {

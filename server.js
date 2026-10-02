@@ -45,7 +45,7 @@ const {
   createCryptoProfileClient,
   normalizeEvmAddress
 } = require('./support/crypto-profile');
-const { WALLET_APPS, walletApp, steamInventoryParams, steamInventoryPage } = require('./support/external-inventory');
+const { WALLET_APPS, walletApp, steamInventoryParams, steamInventoryPage, fetchSteamInventoryApps } = require('./support/external-inventory');
 const { mergeCryptoProfiles } = require('./support/crypto-profile');
 const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
 const { solanaAddress, loadSolanaInventory } = require('./support/solana-inventory');
@@ -21628,6 +21628,25 @@ app.get('/api/me/backpack/solana', requireUser, async (req, res) => {
     const preferences = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1', [req.steamId]);
     res.json(withItemVisibility(page, preferences.rows[0]?.settings));
   } catch { res.status(502).json({ error: 'Solana NFTs are unavailable. Check that Solana DAS is enabled for the server key.' }); }
+});
+
+app.get('/api/me/backpack/steam/apps', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Account storage is unavailable.' });
+  try {
+    const identities = await pool.query("SELECT provider_user_id FROM auth_identities WHERE account_id = $1 AND provider = 'steam' ORDER BY linked_at", [req.steamId]);
+    const accounts = [...new Set(identities.rows.map(row => row.provider_user_id).concat(isValidSteamId(req.steamId) ? [req.steamId] : []))].filter(isValidSteamId);
+    const steamId = String(req.query.account || accounts[0] || '');
+    if (!accounts.includes(steamId)) return res.status(403).json({ error: 'Link this Steam account in Connections first.' });
+    const key = `steam-inventory-apps:${steamId}`;
+    let apps = getCachedValue(key);
+    if (!apps) {
+      if (!rateLimit(`steam-inventory-apps:${req.steamId}`, 60 * 1000, 3)) return res.status(429).json({ error: 'Steam is cooling down. Try again shortly.' });
+      apps = await fetchSteamInventoryApps(steamId);
+      setCachedValue(key, apps, 10 * 60 * 1000);
+    }
+    res.json({ apps, accounts, steamId });
+  } catch { res.status(502).json({ error: 'Steam game list unavailable. You can still select an inventory manually.' }); }
 });
 
 app.get('/api/me/backpack/steam', requireUser, async (req, res) => {
