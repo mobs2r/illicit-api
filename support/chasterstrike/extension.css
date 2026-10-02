@@ -396,7 +396,6 @@ legend {padding:0;margin-bottom:12px;font-size:17px}
 .community-empty p {font-size:12px;margin-top:8px}
 .main-extension.community-open #app {flex:1}
 @media(max-width:420px){.community-match{padding:11px;gap:10px}.community-stats{gap:10px 16px}.community-match-heading{gap:8px}.community-match-heading .map-icon{width:32px;height:32px;flex-basis:32px}}
-#openCommunity {font-size:12px;padding:7px 10px}
 [hidden] {display:none!important}
 .breakdown {display:grid;gap:0;max-height:300px;overflow:auto}
 .breakdown>div {display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:12px;line-height:1.5}

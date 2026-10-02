@@ -33,6 +33,15 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.locator('#locktoberPill').getAttribute('aria-controls'),null);
     await page.locator('#locktoberPill').click();assert.equal(await page.locator('#insightsSection').isVisible(),false);
     assert.equal(await page.locator('#locktoberPill svg').count(),1);
+    assert.deepEqual(await page.locator('.hero-tools>button').evaluateAll(buttons=>buttons.map(b=>b.id)),['openInsights','openCommunity','exportData','openSettings','refreshSession']);
+    for(const [id,label] of [['openInsights','Stats'],['openCommunity','Community']]){
+      const button=page.getByRole('button',{name:label,exact:true});
+      assert.equal(await button.getAttribute('id'),id);assert.equal(await button.getAttribute('title'),label);
+      assert.equal(await button.textContent(),'');assert.equal(await button.locator('svg[aria-hidden="true"]').count(),1);
+      assert.deepEqual(await button.evaluate(b=>({w:b.offsetWidth,h:b.offsetHeight})),await page.locator('#openSettings').evaluate(b=>({w:b.offsetWidth,h:b.offsetHeight})));
+      assert.equal(await button.evaluate(b=>getComputedStyle(b).padding),'0px');
+      assert.equal(await button.locator('svg').evaluate(s=>s.getBoundingClientRect().width),18);
+    }
     assert.equal(await page.locator('#setupResult').textContent(),'');assert.match(await page.locator('#lockTime').textContent(),/2d 03:04:05/);
     const before=await page.locator('#lockTime').textContent();await page.clock.fastForward(65000);assert.equal(await page.locator('#lockTime').textContent(),before,'Frozen time stays paused and visible');assert.equal(requests.filter(r=>r==='session').length,1);
     await page.locator('#nextMatches').click();assert.equal(await page.locator('.feed #matchSetup').count(),0);
