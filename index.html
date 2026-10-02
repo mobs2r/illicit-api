@@ -30249,6 +30249,8 @@
     }
 
     async function refreshServerAuction(options = {}) {
+      // Atlantis does not expose the Omerta marketplace.
+      if (IS_ATLANTIS) return { listings: [], orders: [], hasMore: false };
       if (!options.append && options.force !== true && serverAuctionCache && Date.now() - auctionLastSyncedAt < 15000) return serverAuctionCache;
       if (auctionRefreshPromise) return auctionRefreshPromise;
       auctionRefreshPromise = (async () => {
