@@ -137,6 +137,14 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .code-field { display: grid; gap: 7px; min-width: 0; }
 .field-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; align-items: baseline; font-size: 14px; }
 .field-heading a { font-size: 12px; }
+.field-actions { align-items: center; display: inline-flex; gap: 8px; }
+.clipboard-button { align-items: center; appearance: none; background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); cursor: pointer; display: inline-flex; font: inherit; font-size: 13px; height: 24px; justify-content: center; line-height: 1; padding: 0; width: 24px; }
+.clipboard-button:hover { border-color: var(--red); color: var(--ink); }
+.clipboard-button:disabled { cursor: wait; opacity: .55; }
+.input-with-action { align-items: stretch; display: flex; min-width: 0; }
+.input-with-action input { border-radius: 10px 0 0 10px; min-width: 0; }
+.input-with-action .clipboard-button { border-left: 0; border-radius: 0 10px 10px 0; height: auto; width: 38px; }
+.clipboard-status { min-height: 1.4em; }
 .main-extension .setup-fields input { padding: 10px; font-size: 14px; }
 .main-extension .actions { align-items: center; }
 .main-extension .button { padding: 9px 18px; }

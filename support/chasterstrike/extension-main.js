@@ -335,7 +335,8 @@ function notificationSettings(data) {
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
 }
 function matchSetupMarkup(identity, compact = false){
-  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Match history</strong></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading">Authentication<a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a></span><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code"></label><label class="code-field"><span class="field-heading">Sharecode<a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a></span><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="220" placeholder="Steam link or CSGO- code"></label></div><div class="actions"><button class="button" type="submit">Save</button></div></form>`;
+  const paste=(field,label)=>`<button type="button" class="clipboard-button" data-clipboard-paste="${field}" aria-label="Paste ${label}" title="Paste ${label}"><span aria-hidden="true">▣</span></button>`;
+  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Match history</strong></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading"><span>Authentication</span><span class="field-actions"><a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a>${paste('gameAuthCode','authentication code')}</span></span><span class="input-with-action"><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code">${paste('gameAuthCode','authentication code')}</span></label><label class="code-field"><span class="field-heading"><span>Sharecode</span><span class="field-actions"><a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a>${paste('latestShareCode','share code')}</span></span><span class="input-with-action"><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="220" placeholder="Steam link or CSGO- code">${paste('latestShareCode','share code')}</span></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help clipboard-status" role="status" aria-live="polite"></span></div></form>`;
 }
 function normalizeShareCodeInput(value) {
   let decoded=String(value||'');try{decoded=decodeURIComponent(decoded);}catch(_){}
@@ -462,6 +463,19 @@ function render(data) {
   document.getElementById('matchSetup')?.elements.latestShareCode?.addEventListener('input',event=>{
     const normalized=normalizeShareCodeInput(event.target.value);
     if(normalized!==event.target.value)event.target.value=normalized;
+  });
+  for(const button of app.querySelectorAll('[data-clipboard-paste]'))button.addEventListener('click',async event=>{
+    const b=event.currentTarget,form=b.closest('form'),field=form?.elements[b.dataset.clipboardPaste],status=form?.querySelector('.clipboard-status');
+    if(!field)return;
+    b.disabled=true;
+    try{
+      if(!navigator.clipboard?.readText)throw new Error();
+      const value=await navigator.clipboard.readText();
+      if(!value.trim())throw new Error();
+      field.value=value.trim();field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();
+      if(status){status.classList.remove('error');status.textContent='Pasted.';setTimeout(()=>{if(status.isConnected&&status.textContent==='Pasted.')status.textContent='';},1800);}
+    }catch{field.focus();if(status){status.classList.add('error');status.textContent='Clipboard blocked. Paste with Ctrl+V.';}}
+    finally{b.disabled=false;}
   });
   document.getElementById('settingsForm')?.addEventListener('submit',saveSettings);
   document.getElementById('settingsForm')?.addEventListener('input', event => {
