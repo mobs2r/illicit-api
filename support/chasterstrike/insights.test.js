@@ -59,6 +59,14 @@ test('recap and page escape labels, handle long names and render a real fixed-si
   assert.match(recapSvg(s),/Illicit Corporation/);assert.match(recapSvg(s),/Chaster/);
   const png=await renderRecap(s),metadata=await require('sharp')(png).metadata();assert.equal(metadata.width,1200);assert.equal(metadata.height,630);assert.equal(metadata.format,'png');
 });
+test('insights keep the stats surface concise and use verified map artwork with a safe fallback',()=>{
+  const rendered=ui.markup(summary([{...row,map_name:'de_mirage'},{...row,map_name:'de_unknown'}],{...prefs,discreet:false,identity_only:false}));
+  assert.doesNotMatch(rendered,/About these stats|Current lock only|K\/D is kills divided/);
+  assert.match(rendered,/class="insight-map-icon"/);
+  assert.match(rendered,/cs2-map-icons\/55d196b3ac675f84012a343b40bb6cfddba2f943\/images\/de_mirage\.png/);
+  assert.match(rendered,/class="insight-map-icon is-fallback"/);
+  assert.match(rendered,/class="map-icon-fallback">\?<\/span>/);
+});
 function harness(render){
   const queries=[],routes={},state={prefs,rows:[row],steam:'76561198000000001',allowed:true},source={userId:'wearer',role:'wearer',session:{sessionId:'session',lock},lockForUser:viewer};
   const auth=()=>{};

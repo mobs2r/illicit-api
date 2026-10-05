@@ -589,6 +589,7 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
 .insight-form li {display:grid;place-items:center;width:33px;height:33px;border:1px solid var(--line);border-radius:9px;font-size:13px}
 .form-win {color:var(--green);background:#7ce0b609}.form-loss {color:#ff929e;background:#ff929e09}.form-tie {color:var(--gold);background:#f8d36b09}
 .insight-maps {overflow:auto}.insight-maps table {width:100%;font-size:13px}.insight-maps th {font-weight:500;text-align:left}.insight-maps td,.insight-maps th {padding:12px 8px;white-space:nowrap}
+.insight-map-name {align-items:center;display:inline-flex;gap:9px;min-width:148px}.insight-map-icon {align-items:center;background:#252333;border:1px solid var(--line-soft);border-radius:7px;display:inline-flex;height:32px;justify-content:center;overflow:hidden;width:32px}.insight-map-icon img {height:100%;object-fit:cover;width:100%}.insight-map-icon .map-icon-fallback {display:none}.insight-map-icon.is-fallback .map-icon-fallback {display:block}.insight-map-icon.is-fallback {color:var(--muted);font-size:12px}
 .insight-maps th[scope="row"] {white-space:normal;overflow-wrap:anywhere}
 .insight-notes {font-size:12px;color:var(--muted);border-top:1px solid var(--line-soft);padding-top:14px}.insight-notes summary {cursor:pointer}.insight-notes p {line-height:1.6;margin:12px 0}
 .insight-empty {text-align:center;padding:48px 16px;color:var(--muted)}.insight-empty h3 {color:var(--ink)}

@@ -30,6 +30,7 @@ const mapIconBase = 'https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/55d
 officialMaps.add('rush_001');mapNames.rush_001='Rush';
 app.addEventListener('error',event=>{
   if(event.target.matches?.('.map-icon img')){event.target.hidden=true;event.target.parentElement.classList.add('map-icon-missing');}
+  if(event.target.matches?.('.insight-map-icon img')){event.target.hidden=true;event.target.parentElement.classList.add('is-fallback');}
   if(event.target.matches?.('.official-rank,.feed-icon'))event.target.hidden=true;
   if(event.target.matches?.('.profile-avatar img'))event.target.hidden=true;
 },true);
