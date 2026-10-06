@@ -11,6 +11,14 @@ The UI lives in the Counter-Strike 2 game detail inside `index.html` and uses th
 
 Lock actions follow Chaster's resolved `permissions.grants` contract. Only adding time keeps the legacy wearer/keyholder fallback. Removing time and freezing require explicit grants. This planner never emits unfreeze.
 
+## Frost instead of permafrost
+
+The severe-loss rule (lost match-point 1v3+ clutch, or below 0.60 K/D past the mode's death cliff) used to emit an open-ended Chaster freeze that only a keyholder could lift. By default it is now a timed frost: the contract's `frostSeconds` (merciful 2h, balanced 4h, strict 8h) is added as time, on top of the performance cap, which on a timer lock is the same as freezing for that long. `freezeMode: "indefinite"` brings back the real freeze as an explicit opt-in. Moving from indefinite back to timed counts as loosening.
+
+## Contract durations
+
+Every rule value is adjustable and accepts seconds or units: `90`, `"90s"`, `"5m"`, `"1.5h"`, `"1h30m"`, `"2d"`. Values are stored as seconds. Taxes (`deathTax`, `firstDeathTax`, `lossTax`, `lowKdTax`, `penaltyCap`, `frostSeconds`) only tighten by growing; credits and rewards (`killCredit`, `headshotCredit`, `multiKillCredit`, `clutchCredit`, `winReward`, `greatKdReward`, `mvpReward`, `assistFraction`, `dailyReliefCapSeconds`) only tighten by shrinking. Bounds live in `DURATION_FIELDS`; defaults come from the preset, so saved contracts without the newer keys keep their old behavior.
+
 The authenticated API routes live in `server.js`:
 
 - `GET /api/chasterstrike/dashboard`
@@ -40,7 +48,9 @@ The demo header carries no game mode. The worker reads the replicated `game_type
 
 ## RUSH
 
-RUSH is CS2's 3v3 tug-of-war mode: at most 15 short rounds, four straight wins ends the match, so the existing round-count result still names the winner. `MODE_PROFILES.rush` halves the flat per-match lines (loss, low K/D, win, great K/D) and the cap, and lowers the severe-loss freeze cliff from 16 deaths to 8. Per-kill, per-death and per-round lines are unchanged.
+Valve only records downloadable demos for Premier, Competitive and Wingman (and possibly RUSH). Casual, deathmatch and Arms Race have only self-recorded POV demos, so they are not profiled. Wingman (first to 9) uses three-quarter match lines and a 10-death cliff.
+
+RUSH is CS2's 3v3 tug-of-war mode: at most 15 short rounds, four straight wins ends the match, so the existing round-count result still names the winner. `MODE_PROFILES.rush` halves the flat per-match lines (loss, low K/D, win, great K/D) and the cap, and lowers the severe-loss cliff from 16 deaths to 8. Per-kill, per-death and per-round lines are unchanged.
 
 Valve has not published RUSH's convar values. Until a real RUSH demo fills in `RUSH_SIGNATURES`, an official 3v3 demo is labeled `rush` but unverified, so it stays low-confidence: no relief under `officialOnly`, and Apply needs the low-confidence acknowledgement. Each analysis stores `modeSignals` so the signature can be read straight off the first saved RUSH judgement. Low-confidence Apply requires explicit acknowledgement; do not use uploaded demos as trusted competitive attestation.
 

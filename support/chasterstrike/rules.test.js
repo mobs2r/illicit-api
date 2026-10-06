@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('assert/strict');
-const { buildPunishmentPlan, normalizeContract, contractIsTighter, classifyGameMode } = require('./rules');
+const { buildPunishmentPlan, normalizeContract, contractIsTighter, classifyGameMode, parseDuration, formatDuration } = require('./rules');
 const { buildRoundTape, modeSignals } = require('./parse-demo-worker.cjs');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -29,8 +29,26 @@ const reward = buildPunishmentPlan({ ...base, deaths: 2, kills: 20, kdRatio: 10,
 assert.ok(reward.netSeconds < 0);
 assert.equal(reward.actions[0].name, 'remove_time');
 
-const severe = buildPunishmentPlan({ ...base, deaths: 20, kills: 8, kdRatio: 0.4, result: 'loss', roundsWon: 5, roundsLost: 13 }, 'strict');
-assert.ok(severe.actions.some(action => action.name === 'freeze'));
+// A frost is a timed freeze (added time) or, when the contract opts in, a freeze.
+const frosted = plan => plan.actions.some(a => a.name === 'freeze') || plan.breakdown.some(l => l.label.startsWith('MATCH · Frost'));
+
+test('severe losses get a timed frost by default and an indefinite freeze only by opt-in', () => {
+  const stats = { ...base, deaths: 20, kills: 8, kdRatio: 0.4, result: 'loss', roundsWon: 5, roundsLost: 13 };
+  const timed = buildPunishmentPlan(stats, 'strict');
+  assert.equal(timed.actions.some(a => a.name === 'freeze'), false, 'No open-ended permafrost by default');
+  const frost = timed.breakdown.find(l => l.label.startsWith('MATCH · Frost'));
+  assert.equal(frost.seconds, 28800);
+  assert.match(frost.label, /Frost 8h/);
+  assert.equal(timed.actions[0].name, 'add_time');
+  assert.equal(timed.actions[0].seconds, timed.netSeconds);
+  assert.equal(timed.breakdown.reduce((sum, l) => sum + l.seconds, 0), timed.netSeconds);
+  assert.ok(timed.netSeconds > 21600, 'Frost sits on top of the performance cap');
+  const custom = buildPunishmentPlan(stats, 'strict', { frostSeconds: '1d' });
+  assert.equal(custom.breakdown.find(l => l.label.startsWith('MATCH · Frost')).seconds, 86400);
+  const indefinite = buildPunishmentPlan(stats, 'strict', { freezeMode: 'indefinite' });
+  assert.ok(indefinite.actions.some(a => a.name === 'freeze'));
+  assert.equal(indefinite.breakdown.some(l => l.label.startsWith('MATCH · Frost')), false);
+});
 
 test('round tape credits clutch wins and multi-kills, taxes first deaths', () => {
   const plan = buildPunishmentPlan({ ...base, rounds: [
@@ -45,7 +63,7 @@ test('round tape credits clutch wins and multi-kills, taxes first deaths', () =>
 
 test('lost 1v3 clutch requires match point, match loss, and freeze opt-in', () => {
   const stats = { ...base, result: 'loss', rounds: [{ n: 24, won: false, clutchAlive: 3, clutchWon: false, matchPoint: true }] };
-  const freezes = (s, preset, contract) => buildPunishmentPlan(s, preset, contract).actions.some(a => a.name === 'freeze');
+  const freezes = (s, preset, contract) => frosted(buildPunishmentPlan(s, preset, contract));
   assert.equal(freezes(stats, 'balanced'), true);
   assert.equal(freezes(stats, 'merciful'), false);
   assert.equal(freezes(stats, 'strict', { clutchFreeze: false }), false);
@@ -93,10 +111,11 @@ test('RUSH scores a short 3v3 match on its own scale', () => {
   assert.equal(plan.breakdown.find(l => l.label === 'MATCH · Win reward').seconds, -300);
   const loss = buildPunishmentPlan({ ...rush, result: 'loss', kills: 2, deaths: 10, assists: 0, headshots: 0, mvps: 0 }, 'strict');
   assert.equal(loss.breakdown.find(l => l.label === 'MATCH · Loss').seconds, 600);
-  assert.ok(loss.netSeconds <= 10800);
-  assert.ok(loss.actions.some(a => a.name === 'freeze' && /8\+ deaths/.test(a.reason)), 'Severe-loss cliff scales to 15-round RUSH');
-  assert.equal(buildPunishmentPlan({ ...rush, result: 'loss', kills: 2, deaths: 10 }, 'strict', { clutchFreeze: false }).actions.some(a => a.name === 'freeze'), false);
-  assert.equal(buildPunishmentPlan({ ...base, result: 'loss', kills: 2, deaths: 10 }, 'strict').actions.some(a => a.name === 'freeze'), false, 'Competitive keeps its 16-death cliff');
+  assert.ok(loss.netSeconds - 28800 <= 10800, 'RUSH halves the performance cap');
+  assert.ok(loss.breakdown.some(l => /^MATCH · Frost .*8\+ deaths/.test(l.label)), 'Severe-loss cliff scales to 15-round RUSH');
+  assert.equal(frosted(buildPunishmentPlan({ ...rush, result: 'loss', kills: 2, deaths: 10 }, 'strict', { clutchFreeze: false })), false);
+  assert.equal(frosted(buildPunishmentPlan({ ...base, result: 'loss', kills: 2, deaths: 10 }, 'strict')), false, 'Competitive keeps its 16-death cliff');
+  assert.equal(frosted(buildPunishmentPlan({ ...base, gameMode: 'wingman', result: 'loss', kills: 2, deaths: 10 }, 'strict')), true, 'Wingman cliff fits first-to-9');
   const unverified = buildPunishmentPlan({ ...rush, modeVerified: false });
   assert.equal(unverified.confidence, 'low');
   assert.match(unverified.modeWarning, /unconfirmed/);
@@ -108,9 +127,38 @@ test('RUSH scores a short 3v3 match on its own scale', () => {
 test('protected contract comparisons include every adjustable reward', () => {
   const previous = normalizeContract();
   assert.equal(contractIsTighter({ ...previous, deathTax: 240, killCredit: 100 }, previous), true);
-  for (const change of [{ preset: 'merciful' }, { killCredit: 151 }, { deathTax: 179 }, { assistFraction: 0.4 }, { clutchFreeze: false }, { officialOnly: false }]) {
-    assert.equal(contractIsTighter({ ...previous, ...change }, previous), false);
+  assert.equal(contractIsTighter({ ...previous, lossTax: '1h', winReward: '5m', frostSeconds: '6h', freezeMode: 'indefinite' }, previous), true);
+  for (const change of [{ preset: 'merciful' }, { killCredit: 151 }, { deathTax: 179 }, { assistFraction: 0.4 }, { clutchFreeze: false }, { officialOnly: false },
+    { lossTax: '9m' }, { lowKdTax: 0 }, { firstDeathTax: 59 }, { penaltyCap: '2h' }, { frostSeconds: '3h' },
+    { headshotCredit: 16 }, { multiKillCredit: 46 }, { clutchCredit: 151 }, { winReward: '11m' }, { greatKdReward: '21m' }, { mvpReward: 121 }]) {
+    assert.equal(contractIsTighter({ ...previous, ...change }, previous), false, JSON.stringify(change));
   }
+  const indefinite = normalizeContract({ freezeMode: 'indefinite' });
+  assert.equal(contractIsTighter({ ...indefinite, freezeMode: 'timed' }, indefinite), false, 'Cannot fall back from indefinite to timed');
+});
+
+test('keyholders can write every rule in seconds, minutes, hours or days', () => {
+  assert.equal(parseDuration(90), 90);
+  assert.equal(parseDuration('90'), 90);
+  assert.equal(parseDuration('90s'), 90);
+  assert.equal(parseDuration('5m'), 300);
+  assert.equal(parseDuration('1.5h'), 5400);
+  assert.equal(parseDuration('1h30m'), 5400);
+  assert.equal(parseDuration(' 2d 4h '), 187200);
+  for (const bad of ['', 'h', '5w', '-5m', '5m-', '1e3', null, true]) assert.ok(Number.isNaN(parseDuration(bad)), String(bad));
+  assert.equal(formatDuration(0), '0s');
+  assert.equal(formatDuration(5400), '1h 30m');
+  assert.equal(formatDuration(-90061), '1d 1h 1m 1s');
+  const contract = normalizeContract({ deathTax: '10m', lossTax: '2h', penaltyCap: '3d', frostSeconds: '12h', dailyReliefCapSeconds: '15m' });
+  assert.deepEqual([contract.deathTax, contract.lossTax, contract.penaltyCap, contract.frostSeconds, contract.dailyReliefCapSeconds], [600, 7200, 259200, 43200, 900]);
+  assert.deepEqual(normalizeContract(contract), contract, 'Saved contracts round-trip');
+  const balanced = normalizeContract();
+  assert.deepEqual([balanced.deathTax, balanced.killCredit, balanced.lossTax, balanced.winReward, balanced.penaltyCap, balanced.freezeMode], [180, 150, 600, 600, 10800, 'timed']);
+  for (const bad of [{ deathTax: '2d' }, { frostSeconds: '1m' }, { penaltyCap: '31d' }, { dailyReliefCapSeconds: '1h' }, { lossTax: 'soon' }, { freezeMode: 'forever' }]) {
+    assert.throws(() => normalizeContract(bad), /Invalid contract/, JSON.stringify(bad));
+  }
+  const plan = buildPunishmentPlan({ ...base, result: 'loss', kills: 10, deaths: 10, assists: 0, headshots: 0, mvps: 0, rounds: [] }, 'balanced', { deathTax: '10m', killCredit: '5m', lossTax: '1h' });
+  assert.equal(plan.netSeconds, 10 * 600 - 10 * 300 + 3600);
 });
 
 test('synthetic worker rows count combat, objectives and decisive clutch without native bindings', () => {
