@@ -29,6 +29,8 @@ const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
+const { registerChatAdminRoutes } = require('./support/chat-admin');
+const { registerPlaceModerationRoutes } = require('./support/place-moderation');
 const { GAMES: LIBRARY_GAMES, createLibrary } = require('./support/game-library');
 const gameLibrary = createLibrary();
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
@@ -17529,6 +17531,20 @@ registerChatSafetyRoutes(app, {
       }
     });
   }
+});
+
+// Staff moderation panel. On Atlantis it never exposes #trade/#nsfw, adult
+// access is always off, and it adds Place cleanup for the all-ages canvas.
+registerChatAdminRoutes(app, {
+  pool, requireUser, moderation: chatModeration, rateLimit, isValidPlayerId,
+  adultAccess: req => atlantis.enabled ? false : requestHasAdultAccess(req, req.steamId),
+  hidden: removed => removed.forEach(broadcastChatDelete),
+  staticDir: path.join(__dirname, 'support', 'chat-admin'),
+  product: atlantis.enabled ? require('./support/atlantis-interface').chatAdminProduct : null
+});
+if (atlantis.enabled) registerPlaceModerationRoutes(app, {
+  pool, requireUser, moderation: chatModeration, rateLimit, isValidPlayerId,
+  cleared: () => invalidatePublicEconomyCache()
 });
 
 app.get('/api/chat/emotes', requireUser, async (req, res) => {

@@ -169,4 +169,19 @@ const topics = [
     text: "Open the chat bar at the bottom to join. Sign in to send messages, use standard reactions and browse G-rated GIPHY GIFs. Be respectful. Pasted links and unreviewed provider emotes are unavailable. Moderators can hide messages and ban accounts.",
   },
 ];
-module.exports = { render, tintCss, stripRestrictedMarkup, icon, topics };
+// Staff moderation panel (/admin/chat): Atlantis branding, ocean palette, no
+// #trade/#nsfw anywhere in the markup, plus the Place cleanup tab.
+const chatAdminProduct = {
+  name: "Atlantis",
+  place: true,
+  excludedChannels: ["trade", "nsfw"],
+  render(file, read) {
+    if (file === "style.css") return tintCss(read());
+    if (file !== "index.html") return null;
+    return read()
+      .replace(/<option value="(?:trade|nsfw)"[^>]*>[^<]*<\/option>/g, "")
+      .replace(/<span class="mark">[^<]*<\/span> Omerta/, '<span class="mark">🔱</span> Atlantis')
+      .replace(/>Open Omerta</g, ">Open Atlantis<");
+  },
+};
+module.exports = { render, tintCss, stripRestrictedMarkup, icon, topics, chatAdminProduct };

@@ -291,3 +291,12 @@ test("shared interface preserves core shell and game code with its own theme and
   ))
     if (match[1].trim()) assert.doesNotThrow(() => new vm.Script(match[1]));
 });
+
+test("staff moderation panel is reachable while other admin routes stay closed", () => {
+  for (const route of ["/admin/chat", "/admin/chat/app.js", "/admin/chat/style.css", "/api/admin/chat/me",
+    "/api/admin/chat/messages/12/restore", "/api/admin/chat/users/local:ab/purge", "/api/admin/chat/terms/delete",
+    "/api/admin/place/pixel", "/api/admin/place/region/clear", "/api/admin/place/users/local:ab/clear", "/api/admin/place/audit"])
+    assert.equal(policy.httpAllowed(route), true, route);
+  for (const route of ["/admin", "/admin/chat/secret.js", "/api/admin/players", "/api/admin/chat/export", "/api/admin/place/canvas/adult"])
+    assert.equal(policy.httpAllowed(route), false, route);
+});

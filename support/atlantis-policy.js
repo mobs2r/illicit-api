@@ -66,6 +66,9 @@ const allowedApi = [
   /^\/api\/game\/(?:zap|send|typing\/(?:start|submit|stats|races(?:\/(?:quickplay|[^/]+)(?:\/(?:join|start|progress|leave))?)?)|pool-result)$/,
   /^\/api\/(?:arcade\/shop|arcade\/buy|shop\/items|shop\/buy|inventory(?:\/(?:overview|equip|repair|effects|[^/]+\/preferences))?)$/,
   /^\/api\/(?:follows\/add|friends(?:\/(?:add|accept|remove))?)$/,
+  // Staff moderation panel data. Every route re-checks site moderator role server-side.
+  /^\/api\/admin\/chat\/(?:me|overview|messages(?:\/\d+\/(?:hide|restore))?|users(?:\/[^/]+(?:\/purge)?)?|restrictions(?:\/remove)?|audit|terms(?:\/delete)?)$/,
+  /^\/api\/admin\/place\/(?:pixel|region(?:\/clear)?|users\/[^/]+\/clear|audit)$/,
   /^\/api\/(?:rewards(?:\/claim)?|chess\/rooms(?:\/[a-f0-9]+)?|place(?:\/world(?:\/config|\/pixel|\/batch)?|\/palette|\/pixel)?)$/,
 ];
 const restrictedRoute = /^(?:\/auth\/chaster(?:\/|$)|\/api\/(?:guide|(?:chaster|chasterstrike)(?:\/|$)|(?:adult|nsfw|e621|lovense|pishock)(?:[-/]|$)))/i;
@@ -118,6 +121,7 @@ function httpAllowed(path) {
     return true;
   if (/^\/atlantis-reactions\/(wave|heart|star|like|laugh)\.svg$/.test(path))
     return true;
+  if (/^\/admin\/chat(?:\/(?:app\.js|style\.css))?$/.test(path)) return true;
   if (
     /^\/arcade-lab\/(chess|feed|place)$/.test(path) ||
     /^\/arcade-assets\/[\w.-]+$/.test(path)

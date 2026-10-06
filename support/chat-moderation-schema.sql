@@ -23,12 +23,22 @@ CREATE TABLE IF NOT EXISTS public.chat_moderation_audit (
   actor_account_id text REFERENCES public.players(steam_id) ON DELETE SET NULL,
   target_account_id text REFERENCES public.players(steam_id) ON DELETE SET NULL,
   channel text NOT NULL,
-  action text NOT NULL CHECK (action IN ('hide', 'ban', 'timeout', 'unban')),
+  action text NOT NULL CHECK (action IN ('hide', 'restore', 'ban', 'timeout', 'unban')),
   reason text NOT NULL DEFAULT '',
   message_id bigint,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS chat_moderation_audit_channel_time_idx ON public.chat_moderation_audit(channel, created_at DESC);
+-- Existing databases predate the staff panel's 'restore' action; widen the check once.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chat_moderation_audit_action_check'
+      AND conrelid = 'public.chat_moderation_audit'::regclass AND pg_get_constraintdef(oid) LIKE '%restore%') THEN
+    ALTER TABLE public.chat_moderation_audit DROP CONSTRAINT IF EXISTS chat_moderation_audit_action_check;
+    ALTER TABLE public.chat_moderation_audit ADD CONSTRAINT chat_moderation_audit_action_check
+      CHECK (action IN ('hide', 'restore', 'ban', 'timeout', 'unban'));
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS chat_moderation_audit_target_idx ON public.chat_moderation_audit(target_account_id, id DESC);
 ALTER TABLE public.chat_stream_rooms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_room_bans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_moderation_audit ENABLE ROW LEVEL SECURITY;

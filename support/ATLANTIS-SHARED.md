@@ -37,9 +37,18 @@ Assign trusted moderator account IDs using comma-separated `ATLANTIS_CHAT_MODERA
 
 The HTTP allowlist rejects adult, casino, random-item, wager, unsafe-media and generic coin-credit routes before their handlers. WebSocket messages are checked separately. Reviewed cosmetics are enforced server-side. Forbidden navigation and settings are unavailable through deep links too. Unused legacy tables/code remain for compatibility, not as enabled features.
 
-Chat retains messages, reactions, history, DMs and moderation, but blocks posted links, GIFs and unreviewed emote media. The short blocked-term list is only a backstop, not semantic moderation. Avatars, profiles and Place pixels are user-generated: staff response procedures remain essential. Place does not yet have a dedicated moderator canvas. Do not describe this as an unsupervised children's service or certified child-safe network.
+Chat retains messages, reactions, history, DMs and moderation, but blocks posted links and unreviewed emote media. GIFs come only from the G-rated GIPHY picker with a server-issued ticket. The short blocked-term list is only a backstop, not semantic moderation. Avatars, profiles and Place pixels are user-generated: staff response procedures remain essential. Place has no separate moderator canvas; staff clean the shared canvas from the panel below. Do not describe this as an unsupervised children's service or certified child-safe network.
 
 The standalone `apps/atlantis` server is retired. Do not upload its raw HTML or revert Railway to it after cutover. Neocities/Tumblr embeds are unchanged.
+
+## Staff moderation panel
+
+Site moderators and admins open `/admin/chat` in the same browser they use for Atlantis. It is not frameable and every API call re-checks the moderator role server-side. It never lists or accepts `#trade` or `#nsfw`, and adult access is always off.
+
+- **Chat:** live feed with delete/restore, mutes and bans (site-wide for admins), bulk cleanup of a player's recent messages, the report queue, an audit log and (admins only) the blocked-word filter. Moderators cannot act on other staff.
+- **Place:** look up who painted a pixel, clear an area up to 128×128, or remove a player's visible art from the last 24 hours to 30 days. Clears do not charge or refund anyone, keep receipts as history and are written to `place_moderation_audit`.
+
+Before first use, apply `supabase/migrations/20261006210000_atlantis_staff_moderation.sql` to Atlantis only, with an administrator connection. Until then the panel loads but restore and Place actions report as unavailable. Assign moderators with `ATLANTIS_CHAT_MODERATORS` or `chat_moderators`.
 
 ## Verification
 

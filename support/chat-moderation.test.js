@@ -320,6 +320,6 @@ test('new room data and legacy role/ban authority are private to the server with
   assert.match(schema,new RegExp(`REVOKE ALL ON[^;]*public\\.${table}[^;]*FROM PUBLIC, anon, authenticated`));
  }
  assert.match(schema,/PRIMARY KEY \(account_id, channel\)/);assert.match(schema,/UNIQUE \(provider, provider_user_id\)/);
- assert.match(schema,/action IN \('hide', 'ban', 'timeout', 'unban'\)/);assert.doesNotMatch(schema,/SECURITY DEFINER|CREATE POLICY/i);
+ assert.match(schema,/action IN \('hide', 'restore', 'ban', 'timeout', 'unban'\)/);assert.doesNotMatch(schema,/SECURITY DEFINER|CREATE POLICY/i);
  assert.match(source,/readFileSync\(path\.join\(__dirname, 'support\/chat-moderation-schema\.sql'\)/);
 });
