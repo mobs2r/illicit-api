@@ -55,6 +55,7 @@ const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
+const { registerChatAdminRoutes } = require('./support/chat-admin');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
 const { loadDiscordApplicationEmotes } = require('./support/discord-emotes');
 const { GAMES: LIBRARY_GAMES, createLibrary } = require('./support/game-library');
@@ -19431,6 +19432,13 @@ registerChatSafetyRoutes(app, {
       }
     });
   }
+});
+
+registerChatAdminRoutes(app, {
+  pool, requireUser, moderation: chatModeration, rateLimit, isValidPlayerId,
+  adultAccess: req => requestHasAdultAccess(req, req.steamId),
+  hidden: removed => removed.forEach(broadcastChatDelete),
+  staticDir: path.join(__dirname, 'support', 'chat-admin')
 });
 
 app.get('/api/chat/emotes', requireUser, async (req, res) => {

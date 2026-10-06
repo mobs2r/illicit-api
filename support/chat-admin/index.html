@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Chat Moderation</title>
+  <link rel="stylesheet" href="/admin/chat/style.css">
+  <script src="/admin/chat/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark">◆</span> Omerta <span class="muted">chat moderation</span></div>
+    <div class="who" id="who"></div>
+  </header>
+
+  <main id="gate" class="gate" hidden>
+    <h1 id="gateTitle">Staff only</h1>
+    <p id="gateText"></p>
+    <a class="btn" href="/">Open Omerta</a>
+  </main>
+
+  <main id="app" hidden>
+    <section class="stats" id="stats" aria-label="Last 24 hours"></section>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="messages" aria-selected="true">Messages</button>
+      <button role="tab" data-tab="reports">Reports <span class="pill" id="reportCount"></span></button>
+      <button role="tab" data-tab="restrictions">Mutes &amp; bans</button>
+      <button role="tab" data-tab="users">Users</button>
+      <button role="tab" data-tab="audit">Audit log</button>
+      <button role="tab" data-tab="terms" data-admin-only hidden>Word filter</button>
+    </nav>
+
+    <section class="panel" data-panel="messages">
+      <form class="filters" id="messageFilters">
+        <select name="channel" aria-label="Channel"><option value="">All channels</option><option value="general">#general</option><option value="trade">#trade</option><option value="nsfw" data-adult-only>#nsfw</option></select>
+        <select name="status" aria-label="Status"><option value="all">Visible + hidden</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select>
+        <input name="q" type="search" placeholder="Search text" maxlength="120">
+        <span class="chip" id="userFilter" hidden></span>
+        <label class="toggle"><input type="checkbox" id="live" checked> Live</label>
+      </form>
+      <ol class="feed" id="feed"></ol>
+      <button class="btn ghost more" id="moreMessages" hidden>Load older</button>
+    </section>
+
+    <section class="panel" data-panel="reports" hidden>
+      <div class="filters"><select id="reportStatus" aria-label="Report status"><option value="open">Open</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select></div>
+      <ol class="cards" id="reports"></ol>
+      <button class="btn ghost more" id="moreReports" hidden>Load older</button>
+    </section>
+
+    <section class="panel" data-panel="restrictions" hidden>
+      <ol class="cards" id="restrictions"></ol>
+    </section>
+
+    <section class="panel" data-panel="users" hidden>
+      <form class="filters" id="userSearch"><input name="q" type="search" placeholder="Username or account id" minlength="2" maxlength="64" required><button class="btn">Search</button></form>
+      <ol class="cards" id="users"></ol>
+    </section>
+
+    <section class="panel" data-panel="audit" hidden>
+      <ol class="feed" id="audit"></ol>
+      <button class="btn ghost more" id="moreAudit" hidden>Load older</button>
+    </section>
+
+    <section class="panel" data-panel="terms" hidden>
+      <form class="filters" id="termForm">
+        <input name="term" placeholder="Blocked word or phrase" minlength="2" maxlength="80" required>
+        <select name="category" aria-label="Category"><option>abuse</option><option>hate</option><option>spam</option><option>sexual</option><option>violence</option><option>other</option></select>
+        <button class="btn">Add</button>
+      </form>
+      <ol class="cards" id="terms"></ol>
+    </section>
+  </main>
+
+  <aside class="drawer" id="drawer" hidden aria-label="User details"></aside>
+
+  <dialog id="restrictDialog">
+    <form method="dialog" id="restrictForm">
+      <h2>Mute or ban <span id="restrictName"></span></h2>
+      <label>Scope<select name="scope" id="restrictScope"></select></label>
+      <label>Length<select name="length"><option value="10">10 minutes</option><option value="60">1 hour</option><option value="1440" selected>24 hours</option><option value="10080">7 days</option><option value="ban">Permanent</option></select></label>
+      <label>Reason<input name="reason" maxlength="160" placeholder="Shown in the audit log"></label>
+      <menu><button value="cancel" class="btn ghost" formnovalidate>Cancel</button><button value="ok" class="btn danger">Apply</button></menu>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
