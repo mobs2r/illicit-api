@@ -600,3 +600,183 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
 .main-extension .settings-content>.notification-options {padding-top:16px;border-top:1px solid var(--line-soft)}
 @media(max-width:620px){.delivery-grid{grid-template-columns:1fr}.processing-row{align-items:flex-start;flex-direction:column;gap:5px}.notification-options .section-heading{align-items:flex-start;flex-direction:column;gap:5px}}
 @media(prefers-reduced-motion:reduce){.main-extension *, .main-extension *::before,.main-extension *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.main-extension :is(.button,.icon-button,.holder-steam):hover{transform:none}}
+
+/* Final presentation pass: layered surfaces and quiet affordances keep the
+   extension readable inside Chaster's gradient without changing any content
+   or interaction rules. */
+:root {
+  --panel-raised: rgba(42, 39, 59, .86);
+  --panel-soft: rgba(255, 255, 255, .035);
+  --accent-glow: rgba(165, 169, 239, .18);
+  --shadow-soft: 0 14px 34px rgba(13, 11, 23, .22);
+  --ease-out: cubic-bezier(.22, .61, .36, 1);
+}
+
+.main-extension .shell,
+.config-extension .shell {
+  background: radial-gradient(circle at 8% 0%, rgba(130, 126, 201, .09), transparent 34%),
+              radial-gradient(circle at 96% 100%, rgba(245, 201, 119, .045), transparent 30%);
+}
+
+.main-extension .panel,
+.config-extension .panel {
+  background: linear-gradient(145deg, rgba(39, 36, 56, .96), rgba(29, 27, 42, .96));
+  border-color: rgba(190, 184, 230, .18);
+  box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+
+.main-extension .hero-row {
+  padding: 2px 2px 13px;
+  border-bottom: 1px solid rgba(190, 184, 230, .13);
+}
+
+.main-extension .hero-actions { gap: 8px; }
+.main-extension .hero-actions .badge,
+.main-extension .hero-actions .session-role {
+  min-height: 30px;
+  background: rgba(255, 255, 255, .035);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+
+.main-extension .icon-button {
+  background: rgba(255, 255, 255, .035);
+  border-color: rgba(190, 184, 230, .21);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045);
+}
+.main-extension .icon-button:hover:not(:disabled) {
+  background: rgba(165, 169, 239, .12);
+  border-color: rgba(165, 169, 239, .55);
+  box-shadow: 0 0 0 3px rgba(165, 169, 239, .06), 0 5px 16px rgba(8, 7, 17, .25);
+}
+
+.main-extension .overview { gap: 10px; }
+.main-extension .overview > div {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(47, 44, 67, .82), rgba(34, 31, 49, .82));
+  border-color: rgba(190, 184, 230, .15);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+  transition: transform 180ms var(--ease-out), border-color 180ms ease, box-shadow 180ms ease;
+}
+.main-extension .overview > div::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(165, 169, 239, .7), transparent 72%);
+  opacity: .55;
+}
+.main-extension .overview .timer-card::before { background: linear-gradient(90deg, #9ab8ff, transparent 72%); }
+.main-extension .overview .keyholder-card::before { background: linear-gradient(90deg, #f5c977, transparent 72%); }
+.main-extension .overview > div:nth-child(4)::before { background: linear-gradient(90deg, #7fe0b3, transparent 72%); }
+@media(hover:hover){
+  .main-extension .overview > div:hover {
+    transform: translateY(-2px);
+    border-color: rgba(190, 184, 230, .29);
+    box-shadow: 0 8px 22px rgba(8, 7, 17, .2), inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+}
+
+.main-extension .connection-section {
+  background: rgba(23, 21, 34, .28);
+  border-color: rgba(190, 184, 230, .18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025);
+  overflow: hidden;
+}
+.main-extension .connection-section > summary,
+.main-extension .section-heading {
+  padding-inline: 2px;
+}
+.main-extension .connection-section > summary { transition: background-color 160ms ease; }
+.main-extension .connection-section > summary:hover { background: rgba(255, 255, 255, .025); }
+.main-extension .settings-content { gap: 16px; }
+.main-extension .settings-content > .contract-form,
+.main-extension .settings-content > .profile-setting,
+.main-extension .settings-content > .notification-options {
+  background: rgba(255, 255, 255, .018);
+  border: 1px solid rgba(190, 184, 230, .12);
+  border-radius: 12px;
+  padding: 14px;
+}
+.main-extension .settings-content > .contract-form { border-top-width: 1px; }
+
+.main-extension .feed { border-top: 1px solid rgba(190, 184, 230, .08); }
+.main-extension .feed > .match { border-top-color: rgba(190, 184, 230, .13); }
+.main-extension .match > summary {
+  border-radius: 9px;
+  margin-inline: -5px;
+  padding-inline: 7px;
+}
+.main-extension .match > summary:hover { background: rgba(165, 169, 239, .06); }
+.main-extension .match[open] > summary {
+  background: rgba(165, 169, 239, .055);
+  box-shadow: inset 2px 0 0 rgba(165, 169, 239, .7);
+}
+.main-extension .match-body {
+  background: linear-gradient(145deg, rgba(43, 40, 61, .92), rgba(31, 29, 45, .92));
+  border: 1px solid rgba(190, 184, 230, .12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+}
+.main-extension .round-strip button,
+.main-extension .killfeed li,
+.main-extension .dispute-panel,
+.main-extension .dispute-queue,
+.main-extension .ranks-panel,
+.main-extension .feed-empty {
+  border-color: rgba(190, 184, 230, .15);
+}
+.main-extension .round-strip button:hover { background: rgba(165, 169, 239, .14); }
+.main-extension .killfeed { scrollbar-color: #625b76 transparent; }
+.main-extension .killfeed li { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025); }
+
+.main-extension .state-notices { gap: 7px; }
+.main-extension .state-notice {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035), 0 5px 16px rgba(10, 8, 19, .12);
+  transition: transform 180ms var(--ease-out), box-shadow 180ms ease, background-color 180ms ease;
+}
+.main-extension .state-notice:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 8px 20px rgba(10, 8, 19, .18); }
+.main-extension .state-notice > summary,
+.main-extension button.state-notice { min-height: 46px; }
+
+.main-extension .insights-open #insightsSection,
+.main-extension .community-open #communitySection { border-radius: 12px; }
+.main-extension .insights-toolbar { margin-block: 16px 18px; }
+.main-extension .insights-toolbar select,
+.main-extension .insights-toolbar .button { min-height: 36px; }
+.main-extension .insight-metrics { gap: 9px; }
+.main-extension .insight-metric {
+  background: linear-gradient(145deg, rgba(49, 45, 69, .72), rgba(35, 32, 50, .72));
+  border-color: rgba(190, 184, 230, .15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+.main-extension .insight-metric strong { letter-spacing: -.02em; }
+.main-extension .insight-form li { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+.main-extension .community-feed { padding-block: 10px 14px; }
+.main-extension .community-match {
+  background: linear-gradient(145deg, rgba(47, 43, 67, .78), rgba(32, 30, 47, .78));
+  border-color: rgba(190, 184, 230, .15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+
+.main-extension .site-footer {
+  border-top-color: rgba(190, 184, 230, .12);
+  opacity: .88;
+}
+.main-extension .site-footer nav a { color: #dedbed; }
+.main-extension .site-footer nav a:hover { color: #fff; }
+
+@media(max-width:760px){
+  .main-extension .hero-row { align-items: flex-start; }
+  .main-extension .hero-actions { margin-left: auto; }
+  .main-extension .settings-content > .contract-form,
+  .main-extension .settings-content > .profile-setting,
+  .main-extension .settings-content > .notification-options { padding: 12px; }
+}
+@media(max-width:420px){
+  .main-extension .hero-row { padding-bottom: 10px; }
+  .main-extension .hero-actions { width: 100%; justify-content: flex-end; }
+  .main-extension .hero-actions .badge { margin-right: auto; }
+  .main-extension .overview > div { border-radius: 10px; }
+  .main-extension .match > summary { margin-inline: -3px; padding-inline: 5px; }
+}
