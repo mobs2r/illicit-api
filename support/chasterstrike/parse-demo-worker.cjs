@@ -2,6 +2,8 @@
 
 // Native bindings are loaded only by main(), never by synthetic-row tests.
 
+const { classifyGameMode } = require('./rules');
+
 function asRows(value) {
   return Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : [];
 }
@@ -99,6 +101,30 @@ function buildRoundTape(events, ticks, steamId, rosterIds = []) {
   return rounds;
 }
 
+// The demo header has no game mode. CS2 replicates game_type/game_mode as
+// server convars, and the gamerules entity says whether Valve hosted it.
+function modeSignals(events, players, valveRows = []) {
+  const convars = new Map();
+  for (const event of asRows(events)) {
+    if (eventName(event) !== 'server_cvar') continue;
+    const name = stringValue(event, 'name').toLowerCase();
+    if (name) convars.set(name, stringValue(event, 'value'));
+  }
+  const teams = new Map();
+  for (const player of asRows(players)) {
+    const team = numberValue(player, 'team_number', 'team_num');
+    if (team === 2 || team === 3) teams.set(team, (teams.get(team) || 0) + 1);
+  }
+  const valve = asRows(valveRows).find(row => row.is_valve_dedicated_server !== undefined && row.is_valve_dedicated_server !== null);
+  return {
+    gameType: convars.get('game_type') ?? '',
+    gameModeId: convars.get('game_mode') ?? '',
+    skirmishId: convars.get('sv_skirmish_id') ?? '0',
+    teamSize: teams.size === 2 && teams.get(2) === teams.get(3) ? teams.get(2) : 0,
+    valveServer: valve ? boolValue(valve, 'is_valve_dedicated_server') : undefined
+  };
+}
+
 function main() {
   const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('@laihoe/demoparser2');
   const demoPath = process.argv[2];
@@ -106,7 +132,7 @@ function main() {
   if (!demoPath || !playerQuery) throw new Error('The parser did not receive a demo and player.');
   const header = parseHeader(demoPath) || {};
   const players = asRows(parsePlayerInfo(demoPath));
-  const events = asRows(parseEvents(demoPath, ['player_death', 'round_mvp', 'round_start', 'round_end', 'bomb_planted', 'bomb_defused', 'cs_win_panel_match']));
+  const events = asRows(parseEvents(demoPath, ['player_death', 'round_mvp', 'round_start', 'round_end', 'bomb_planted', 'bomb_defused', 'cs_win_panel_match', 'server_cvar']));
   const player = findPlayer(players, playerQuery);
   const steamId = stringValue(player, 'steamid', 'steam_id');
   const playerName = stringValue(player, 'name') || 'Unknown player';
@@ -128,6 +154,11 @@ function main() {
     try { ticks = asRows(parseTicks(demoPath, ['team_num', 'is_alive'], roundTicks, undefined, false, false)); }
     catch (_) { ticks = asRows(parseTicks(demoPath, ['team_num'], roundTicks, [steamId], false, false)); }
   }
+  let valveRows = [];
+  try { valveRows = asRows(parseTicks(demoPath, ['is_valve_dedicated_server'], roundTicks.slice(0, 1).length ? roundTicks.slice(0, 1) : undefined, [steamId], false, false)).slice(0, 1); }
+  catch (_) { valveRows = []; }
+  const signals = modeSignals(events, players, valveRows);
+  const mode = classifyGameMode(signals);
   const rosterIds = players.map(row => stringValue(row, 'steamid', 'steam_id')).filter(id => id && id !== '0');
   const tape = buildRoundTape(events, ticks, steamId, rosterIds);
   const rounds = { won: tape.filter(round => round.won === true).length, lost: tape.filter(round => round.won === false).length };
@@ -135,7 +166,8 @@ function main() {
   const result = rounds.won > rounds.lost ? 'win' : rounds.lost > rounds.won ? 'loss' : rounds.won ? 'tie' : 'unknown';
   process.stdout.write(JSON.stringify({
     mapName: stringValue(header, 'map_name', 'mapName') || 'Unknown map',
-    gameMode: stringValue(header, 'game_mode', 'gameMode') || 'unknown',
+    gameMode: mode.gameMode, modeVerified: mode.modeVerified, valveServer: signals.valveServer ?? null,
+    modeSignals: { gameType: signals.gameType, gameModeId: signals.gameModeId, skirmishId: signals.skirmishId, teamSize: signals.teamSize },
     rounds: tape, clutchesWon: tape.filter(round => round.clutchWon).length,
     clutchesLost: tape.filter(round => round.clutchAlive > 0 && round.won === false).length,
     playerName, playerSteamId: steamId,
@@ -145,7 +177,7 @@ function main() {
   }));
 }
 
-module.exports = { buildRoundTape };
+module.exports = { buildRoundTape, modeSignals };
 if (require.main === module) {
   try {
     main();

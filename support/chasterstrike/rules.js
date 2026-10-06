@@ -6,6 +6,41 @@ const PRESETS = Object.freeze({
   strict: Object.freeze({ death: 300, kill: 150, assistFraction: 0.25, headshot: 10, firstDeath: 90, multiKill: 30, clutch: 120, clutchFreeze: true, loss: 1200, lowKd: 900, win: -300, greatKd: -600, mvp: -60, cap: 21600 })
 });
 
+// CS2 still replicates the legacy game_type/game_mode convar pair.
+// Premier reports the same pair as competitive.
+const MODE_PAIRS = Object.freeze({
+  '0:0': 'casual', '0:1': 'competitive', '0:2': 'wingman',
+  '1:0': 'armsrace', '1:1': 'demolition', '1:2': 'deathmatch',
+  '3:0': 'custom', '4:0': 'cooperative', '6:0': 'dangerzone'
+});
+
+// Valve has not published RUSH's convar values. Add the pair (and skirmish
+// id, when one is set) from a real RUSH demo here to mark RUSH as verified.
+const RUSH_SIGNATURES = Object.freeze([]);
+
+// RUSH is 3v3 tug-of-war: at most 15 short rounds, four straight wins ends it.
+// Flat per-match lines are halved so a ten-minute match is not worth a full
+// competitive match, and the severe-loss cliff scales to the shorter game.
+const MODE_PROFILES = Object.freeze({
+  rush: Object.freeze({ matchScale: 0.5, severeDeaths: 8 })
+});
+const DEFAULT_PROFILE = Object.freeze({ matchScale: 1, severeDeaths: 16 });
+const RANKED_MODES = /^(competitive|premier|wingman|rush)$/;
+
+function classifyGameMode(signals = {}) {
+  const pair = signals.gameType === undefined || signals.gameType === '' || signals.gameModeId === undefined || signals.gameModeId === ''
+    ? '' : `${Number(signals.gameType)}:${Number(signals.gameModeId)}`;
+  const skirmish = String(signals.skirmishId ?? '0');
+  if (pair && RUSH_SIGNATURES.some(sig => sig.pair === pair && (sig.skirmishId === undefined || String(sig.skirmishId) === skirmish))) {
+    return { gameMode: 'rush', modeVerified: true };
+  }
+  // Official 3v3 can only be RUSH today, but without a published signature
+  // it stays unverified (low confidence) rather than guessing.
+  if (signals.teamSize === 3 && signals.valveServer === true) return { gameMode: 'rush', modeVerified: false };
+  if (pair && MODE_PAIRS[pair]) return { gameMode: MODE_PAIRS[pair], modeVerified: true };
+  return { gameMode: pair || 'unknown', modeVerified: false };
+}
+
 function isPunishmentPreset(value) {
   return Object.prototype.hasOwnProperty.call(PRESETS, value);
 }
@@ -48,16 +83,19 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   const breakdown = [];
   const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
   const line = (label, seconds) => breakdown.push({ label, seconds: Math.round(seconds) });
+  const mode = String(stats.gameMode || 'unknown').toLowerCase();
+  const profile = MODE_PROFILES[mode] || DEFAULT_PROFILE;
+  const flat = seconds => seconds * profile.matchScale;
   const kills = count(stats.kills), deaths = count(stats.deaths);
   const kd = deaths ? kills / deaths : kills;
   line(`MATCH · ${deaths} deaths`, deaths * contract.deathTax);
   line(`MATCH · ${kills} kills`, -kills * contract.killCredit);
   line(`MATCH · ${count(stats.assists)} assists`, -count(stats.assists) * contract.killCredit * contract.assistFraction);
   line(`MATCH · ${Math.min(kills, count(stats.headshots))} headshots`, -Math.min(kills, count(stats.headshots)) * rules.headshot);
-  if (stats.result === 'loss') line('MATCH · Loss', rules.loss);
-  if (kd < 0.75) line('MATCH · K/D below 0.75', rules.lowKd);
-  if (stats.result === 'win') line('MATCH · Win reward', rules.win);
-  if (kd >= 1.5) line('MATCH · 1.50+ K/D reward', rules.greatKd);
+  if (stats.result === 'loss') line('MATCH · Loss', flat(rules.loss));
+  if (kd < 0.75) line('MATCH · K/D below 0.75', flat(rules.lowKd));
+  if (stats.result === 'win') line('MATCH · Win reward', flat(rules.win));
+  if (kd >= 1.5) line('MATCH · 1.50+ K/D reward', flat(rules.greatKd));
   if (count(stats.mvps)) line(`MATCH · ${count(stats.mvps)} MVPs`, count(stats.mvps) * rules.mvp);
   const rounds = Array.isArray(stats.rounds) ? stats.rounds : [];
   for (const round of rounds) {
@@ -67,11 +105,15 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
     const clutch = round.clutchWon === true ? rules.clutch : 0;
     line(`ROUND ${count(round.n)} · ${round.won === true ? 'Won' : round.won === false ? 'Lost' : 'Unknown'} · ${count(round.kills)}K / ${count(round.deaths)}D / ${count(round.assists)}A${tax ? ' · First death' : ''}${multi ? ' · Multi-kill' : ''}${clutch ? ' · Clutch won' : ''}`, tax - multi - clutch);
   }
-  const mode = String(stats.gameMode || 'unknown').toLowerCase();
-  const confidence = /^(competitive|premier|wingman)$/.test(mode) ? 'high' : 'low';
-  const modeWarning = confidence === 'low' ? `Mode ${mode}: low confidence. ${contract.officialOnly ? 'Relief is disabled by the contract.' : 'The contract allows non-competitive relief.'}` : '';
+  // Older analyses carry only a mode label; newer ones also say whether the
+  // label came from convars and whether the demo was from a Valve server.
+  const confidence = RANKED_MODES.test(mode) && stats.modeVerified !== false && stats.valveServer !== false ? 'high' : 'low';
+  const why = mode === 'rush' && stats.modeVerified === false
+    ? 'Mode rush (unconfirmed: official 3v3, but Valve has not published RUSH mode values)'
+    : stats.valveServer === false ? `Mode ${mode} on a non-Valve server` : `Mode ${mode}`;
+  const modeWarning = confidence === 'low' ? `${why}: low confidence. ${contract.officialOnly ? 'Relief is disabled by the contract.' : 'The contract allows non-competitive relief.'}` : '';
   const rawSeconds = breakdown.reduce((total, item) => total + item.seconds, 0);
-  let netSeconds = Math.max(-1800, Math.min(rules.cap, rawSeconds));
+  let netSeconds = Math.max(-1800, Math.min(Math.round(flat(rules.cap)), rawSeconds));
   netSeconds = Math.max(-Math.floor(contract.dailyReliefCapSeconds), netSeconds);
   if (confidence === 'low' && contract.officialOnly) netSeconds = Math.max(0, netSeconds);
   if (netSeconds !== rawSeconds) line('MATCH · Cap / mode adjustment', netSeconds - rawSeconds);
@@ -79,8 +121,8 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   if (netSeconds > 0) actions.push({ name: 'add_time', seconds: netSeconds, reason: 'CS2 performance penalty' });
   if (netSeconds < 0) actions.push({ name: 'remove_time', seconds: Math.abs(netSeconds), reason: 'CS2 performance reward' });
   const thrown = rounds.some(round => round?.matchPoint === true && round.won === false && count(round.clutchAlive) >= 3 && round.clutchWon === false);
-  if (contract.clutchFreeze && stats.result === 'loss' && (thrown || (kd < 0.6 && deaths >= 16))) {
-    actions.push({ name: 'freeze', reason: thrown ? 'Lost match-point 1v3+ clutch' : 'Severe loss: below 0.60 K/D with 16+ deaths' });
+  if (contract.clutchFreeze && stats.result === 'loss' && (thrown || (kd < 0.6 && deaths >= profile.severeDeaths))) {
+    actions.push({ name: 'freeze', reason: thrown ? 'Lost match-point 1v3+ clutch' : `Severe loss: below 0.60 K/D with ${profile.severeDeaths}+ deaths` });
   }
 
   return {
@@ -99,4 +141,4 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   };
 }
 
-module.exports = { PRESETS, buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter };
+module.exports = { PRESETS, MODE_PROFILES, RUSH_SIGNATURES, classifyGameMode, buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter };

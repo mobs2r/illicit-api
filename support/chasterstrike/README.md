@@ -4,7 +4,7 @@ Chaster-Strike is part of the existing Illicit Express app. It is not a second s
 
 - `rules.js` contains the three expandable consequence presets and returns a transparent breakdown plus a small list of planned actions.
 - `parse-demo-worker.cjs` loads `@laihoe/demoparser2` in a child process. A damaged native-parser input can terminate the worker without taking down the Railway web server.
-- `rules.test.js` provides dependency-free checks and runs as part of `npm run check`.
+- `rules.test.js` and `share-codes.test.js` provide dependency-free checks and run as part of `npm run check`.
 - `share-codes.js` validates and masks Steam values, fingerprints secrets with a keyed HMAC for deduplication, and parses Steam retry delays.
 
 The UI lives in the Counter-Strike 2 game detail inside `index.html` and uses the existing Omerta login and browser session. Steam and Chaster are linked through the existing Connected Accounts ticket flow instead of creating a Chaster-Strike-specific login path. Chaster linking requires a fresh 18+ proof before any Chaster-Strike API route is available.
@@ -36,7 +36,13 @@ Apply the additive Strike block in `support/start-up.sql` before deploying this 
 
 Kills, fractional assists, and modest headshot credits offset deaths. Round lines add first-death taxes, multi-kill credits, and clutch-win credits. Freeze requires preset/contract opt-in plus either the severe-loss cliff or a lost 1v3+ decisive round. A recorded match-end event identifies a decisive round; missing roster snapshots never infer a clutch. The native parser remains in its worker. Tick output must use row arrays (`orderBySteamid: false`), not grouped objects.
 
-Unknown, casual, deathmatch, and unrecognized numeric modes are low-confidence. By default they cannot earn relief. Header mode labels are not proof of demo authenticity. Low-confidence Apply requires explicit acknowledgement; do not use uploaded demos as trusted competitive attestation.
+The demo header carries no game mode. The worker reads the replicated `game_type`/`game_mode` (and `sv_skirmish_id`) convars from `server_cvar` events, the per-team roster size, and the gamerules `is_valve_dedicated_server` flag, then `classifyGameMode` in `rules.js` names the mode. Competitive (Premier reports the same pair), Wingman and verified RUSH are high-confidence. Unknown, casual, deathmatch, unrecognized pairs, and anything from a non-Valve server are low-confidence. By default they cannot earn relief. None of these signals proves demo authenticity.
+
+## RUSH
+
+RUSH is CS2's 3v3 tug-of-war mode: at most 15 short rounds, four straight wins ends the match, so the existing round-count result still names the winner. `MODE_PROFILES.rush` halves the flat per-match lines (loss, low K/D, win, great K/D) and the cap, and lowers the severe-loss freeze cliff from 16 deaths to 8. Per-kill, per-death and per-round lines are unchanged.
+
+Valve has not published RUSH's convar values. Until a real RUSH demo fills in `RUSH_SIGNATURES`, an official 3v3 demo is labeled `rush` but unverified, so it stays low-confidence: no relief under `officialOnly`, and Apply needs the low-confidence acknowledgement. Each analysis stores `modeSignals` so the signature can be read straight off the first saved RUSH judgement. Low-confidence Apply requires explicit acknowledgement; do not use uploaded demos as trusted competitive attestation.
 
 The dashboard inbox shows saved pending judgements and their original MATCH/ROUND tape. Opening a judgement only previews it. Sync only discovers tokens; Analyze remains explicit. Legacy rows retain their original stored actions instead of being re-scored behind the user's back.
 

@@ -1,8 +1,8 @@
 'use strict';
 
 const assert = require('assert/strict');
-const { buildPunishmentPlan, normalizeContract, contractIsTighter } = require('./rules');
-const { buildRoundTape } = require('./parse-demo-worker.cjs');
+const { buildPunishmentPlan, normalizeContract, contractIsTighter, classifyGameMode } = require('./rules');
+const { buildRoundTape, modeSignals } = require('./parse-demo-worker.cjs');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -65,6 +65,44 @@ test('unknown and casual modes never silently grant relief', () => {
   assert.throws(() => buildPunishmentPlan(base, 'bogus'), /Unknown/);
   assert.throws(() => normalizeContract({ killCredit: Infinity }), /Invalid/);
   assert.throws(() => normalizeContract({ clutchFreeze: 'true' }), /Invalid/);
+});
+
+test('demo convars, roster and Valve flag decide the mode instead of the header', () => {
+  const cvar = (name, value) => ({ event_name: 'server_cvar', name, value });
+  const five = ['a', 'b', 'c', 'd', 'e'].flatMap(id => [{ steamid: `t${id}`, team_number: 2 }, { steamid: `c${id}`, team_number: 3 }]);
+  const three = five.filter(p => /[abc]$/.test(p.steamid));
+  const signals = modeSignals([cvar('game_type', '0'), cvar('game_mode', '1')], five, [{ is_valve_dedicated_server: true }]);
+  assert.deepEqual(signals, { gameType: '0', gameModeId: '1', skirmishId: '0', teamSize: 5, valveServer: true });
+  assert.deepEqual(classifyGameMode(signals), { gameMode: 'competitive', modeVerified: true });
+  assert.deepEqual(classifyGameMode({ gameType: '0', gameModeId: '2' }), { gameMode: 'wingman', modeVerified: true });
+  assert.deepEqual(classifyGameMode({ gameType: '1', gameModeId: '2' }), { gameMode: 'deathmatch', modeVerified: true });
+  assert.deepEqual(classifyGameMode({ gameType: '9', gameModeId: '9' }), { gameMode: '9:9', modeVerified: false });
+  assert.deepEqual(classifyGameMode({}), { gameMode: 'unknown', modeVerified: false });
+  // An official 3v3 is RUSH, but unverified until Valve's mode values are known.
+  const rush = modeSignals([cvar('game_type', '0'), cvar('game_mode', '0')], three, [{ is_valve_dedicated_server: 1 }]);
+  assert.deepEqual(classifyGameMode(rush), { gameMode: 'rush', modeVerified: false });
+  assert.equal(classifyGameMode({ ...rush, valveServer: false }).gameMode, 'casual');
+  assert.equal(modeSignals([], three.slice(1), []).teamSize, 0, 'Uneven rosters never claim a team size');
+  assert.equal(modeSignals([], three, []).valveServer, undefined);
+});
+
+test('RUSH scores a short 3v3 match on its own scale', () => {
+  const rush = { ...base, gameMode: 'rush', modeVerified: true, valveServer: true, kills: 9, deaths: 7, assists: 2, headshots: 4, mvps: 1, result: 'win', roundsWon: 7, roundsLost: 3 };
+  const plan = buildPunishmentPlan(rush);
+  assert.equal(plan.confidence, 'high');
+  assert.equal(plan.breakdown.find(l => l.label === 'MATCH · Win reward').seconds, -300);
+  const loss = buildPunishmentPlan({ ...rush, result: 'loss', kills: 2, deaths: 10, assists: 0, headshots: 0, mvps: 0 }, 'strict');
+  assert.equal(loss.breakdown.find(l => l.label === 'MATCH · Loss').seconds, 600);
+  assert.ok(loss.netSeconds <= 10800);
+  assert.ok(loss.actions.some(a => a.name === 'freeze' && /8\+ deaths/.test(a.reason)), 'Severe-loss cliff scales to 15-round RUSH');
+  assert.equal(buildPunishmentPlan({ ...rush, result: 'loss', kills: 2, deaths: 10 }, 'strict', { clutchFreeze: false }).actions.some(a => a.name === 'freeze'), false);
+  assert.equal(buildPunishmentPlan({ ...base, result: 'loss', kills: 2, deaths: 10 }, 'strict').actions.some(a => a.name === 'freeze'), false, 'Competitive keeps its 16-death cliff');
+  const unverified = buildPunishmentPlan({ ...rush, modeVerified: false });
+  assert.equal(unverified.confidence, 'low');
+  assert.match(unverified.modeWarning, /unconfirmed/);
+  assert.equal(unverified.netSeconds, 0);
+  assert.ok(buildPunishmentPlan({ ...rush, modeVerified: false }, 'balanced', { officialOnly: false }).netSeconds < 0);
+  assert.equal(buildPunishmentPlan({ ...base, valveServer: false }).confidence, 'low');
 });
 
 test('protected contract comparisons include every adjustable reward', () => {
