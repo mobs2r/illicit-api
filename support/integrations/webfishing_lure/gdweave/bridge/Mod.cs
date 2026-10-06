@@ -17,7 +17,7 @@ public sealed class Mod : IMod, IDisposable
 {
     private const string DefaultApiBase = "https://illicit.up.railway.app";
     private const string DefaultForkName = "illicit.page";
-    private const string ModVersion = "1.1.0";
+    private const string ModVersion = "1.2.0";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private readonly IModInterface? modInterface;
     private readonly CancellationTokenSource cancellation = new();
@@ -35,6 +35,9 @@ public sealed class Mod : IMod, IDisposable
     private DateTime nextAuthAttempt = DateTime.MinValue;
     private DateTime nextBalancePoll = DateTime.MinValue;
     private DateTime nextHeartbeat = DateTime.MinValue;
+    private DateTime nextProgressUpload = DateTime.MinValue;
+    private bool progressHydrated;
+    private string lastUploadedProgress = string.Empty;
     private string lastError = string.Empty;
     private bool profileActive;
     private bool lockedLaunchActive;
@@ -49,6 +52,7 @@ public sealed class Mod : IMod, IDisposable
         // Cloud mode is opt-in for each game launch. A stale marker must never
         // make the bridge overlay a user's native save before they click Cloud.
         WriteText(GetProfileModePath(), "0");
+        ClearProgressFiles(includeImport: true);
         ReloadConfiguration(force: true);
         RegisterScriptMods(modInterface);
         modInterface.Logger.Information("ResupplyLocker WEBFISHING {Version} loaded.", ModVersion);
@@ -97,6 +101,7 @@ public sealed class Mod : IMod, IDisposable
                 if (!profileActive)
                 {
                     if (wasActive && !string.IsNullOrWhiteSpace(sessionId)) await EndSession(token);
+                    if (wasActive) ResetProgressSync();
                     WriteBridgeState("native_save", authenticated: !string.IsNullOrWhiteSpace(accessToken));
                 }
                 else
@@ -109,10 +114,16 @@ public sealed class Mod : IMod, IDisposable
                     if (!string.IsNullOrWhiteSpace(accessToken) && string.IsNullOrWhiteSpace(sessionId))
                     {
                         await StartSession(token);
+                        if (!string.IsNullOrWhiteSpace(sessionId)) await SyncCloudSaveOnStart(token);
                     }
                     if (!string.IsNullOrWhiteSpace(sessionId))
                     {
                         await ProcessEventQueue(token);
+                        if (progressHydrated && DateTime.UtcNow >= nextProgressUpload)
+                        {
+                            nextProgressUpload = DateTime.UtcNow.AddSeconds(10);
+                            await UploadProgress(token);
+                        }
                         if (DateTime.UtcNow >= nextBalancePoll)
                         {
                             nextBalancePoll = DateTime.UtcNow.AddSeconds(5);
@@ -240,9 +251,105 @@ public sealed class Mod : IMod, IDisposable
     private async Task EndSession(CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(accessToken)) { ResetSession(); return; }
+        try { await UploadProgress(token); }
+        catch (Exception ex) { modInterface?.Logger.Warning(ex, "Final WEBFISHING cloud save upload failed."); }
         try { await SendJson(HttpMethod.Post, "/api/integrations/webfishing/session/end", new { session_id = sessionId }, token); }
         catch { /* the server expires stale sessions */ }
         ResetSession();
+    }
+
+    // The cloud profile replaces a native save: the first session of a game run
+    // hydrates level, journal, quests and upgrades from the API (seeding them once
+    // from the native slot that was loaded when Cloud was clicked), and later
+    // sessions only upload what the game has changed since.
+    private async Task SyncCloudSaveOnStart(CancellationToken token)
+    {
+        if (progressHydrated)
+        {
+            await UploadProgress(token);
+            return;
+        }
+        var response = await SendJson(HttpMethod.Get, "/api/integrations/webfishing/cloud-save", null, token);
+        if (response.Status == HttpStatusCode.Unauthorized) { InvalidateCredential(); return; }
+        if (!response.Success) throw new InvalidOperationException($"Cloud save load failed: {response.Error}");
+        var cloud = JsonNode.Parse(response.Body) as JsonObject;
+        var revision = cloud?["revision"]?.GetValue<long>() ?? 0;
+        var progress = cloud?["progress"] as JsonObject ?? new JsonObject();
+
+        var import = ReadJsonObject(GetProgressImportPath());
+        if (import?["progress"] is JsonObject nativeProgress)
+        {
+            if (revision == 0)
+            {
+                var imported = await SendJson(HttpMethod.Put, "/api/integrations/webfishing/cloud-save", new
+                {
+                    session_id = sessionId,
+                    source = "native_import",
+                    progress = nativeProgress
+                }, token);
+                if (imported.Status == HttpStatusCode.Unauthorized) { InvalidateCredential(); return; }
+                // Keep the import file and retry on the next cycle unless the server
+                // accepted it or already has progress (409 returns the cloud copy).
+                if (!imported.Success && imported.Status != HttpStatusCode.Conflict)
+                    throw new InvalidOperationException($"Native save import failed: {imported.Error}");
+                var importedRoot = JsonNode.Parse(imported.Body) as JsonObject;
+                revision = importedRoot?["revision"]?.GetValue<long>() ?? revision;
+                progress = importedRoot?["progress"] as JsonObject ?? progress;
+                modInterface?.Logger.Information("WEBFISHING native slot import: {Status}.", imported.Success ? "imported" : imported.Error);
+            }
+            TryDelete(GetProgressImportPath());
+        }
+
+        lastUploadedProgress = string.Empty;
+        TryDelete(GetProgressOutPath());
+        WriteText(GetProgressInPath(), new JsonObject
+        {
+            ["revision"] = revision,
+            ["progress"] = progress.DeepClone()
+        }.ToJsonString());
+        progressHydrated = true;
+        nextProgressUpload = DateTime.UtcNow.AddSeconds(10);
+        modInterface?.Logger.Information("WEBFISHING cloud save revision {Revision} hydrated.", revision);
+    }
+
+    private async Task UploadProgress(CancellationToken token)
+    {
+        if (!progressHydrated || string.IsNullOrWhiteSpace(sessionId)) return;
+        string text;
+        try { text = File.Exists(GetProgressOutPath()) ? File.ReadAllText(GetProgressOutPath()).Trim() : string.Empty; }
+        catch { return; }
+        if (text.Length == 0 || string.Equals(text, lastUploadedProgress, StringComparison.Ordinal)) return;
+        if (JsonNode.Parse(text) is not JsonObject progress) return;
+        var response = await SendJson(HttpMethod.Put, "/api/integrations/webfishing/cloud-save", new
+        {
+            session_id = sessionId,
+            source = "cloud",
+            progress
+        }, token);
+        if (response.Status == HttpStatusCode.Unauthorized) { InvalidateCredential(); return; }
+        if (response.Status == HttpStatusCode.Conflict) { ResetSession(); return; }
+        if (!response.Success) throw new InvalidOperationException($"Cloud save upload failed: {response.Error}");
+        lastUploadedProgress = text;
+    }
+
+    private void ResetProgressSync()
+    {
+        progressHydrated = false;
+        lastUploadedProgress = string.Empty;
+        nextProgressUpload = DateTime.MinValue;
+        ClearProgressFiles(includeImport: false);
+    }
+
+    private static void ClearProgressFiles(bool includeImport)
+    {
+        TryDelete(GetProgressInPath());
+        TryDelete(GetProgressOutPath());
+        if (includeImport) TryDelete(GetProgressImportPath());
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { /* best effort */ }
     }
 
     private async Task RefreshProfile(CancellationToken token)
@@ -547,6 +654,9 @@ public sealed class Mod : IMod, IDisposable
     private static string GetEventQueuePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_events.jsonl");
     private static string GetProfileModePath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_profile_active.txt");
     private static string GetDeviceIdPath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_device_id.txt");
+    private static string GetProgressInPath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_progress.json");
+    private static string GetProgressOutPath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_progress_out.json");
+    private static string GetProgressImportPath() => Path.Combine(GetUserDataPath(), "illicit_webfishing_progress_import.json");
 
     private static string GetCredentialPath(string origin)
     {
@@ -791,6 +901,11 @@ var _illicit_avatar_cache = ""
 var _illicit_inventory_cache = ""
 var _illicit_profile_mode_cache = -1
 var _illicit_hydrating = false
+var _illicit_progress_timer = 0.0
+var _illicit_progress_cache = ""
+var _illicit_progress_out_cache = ""
+var _illicit_progress_ready = false
+const _ILLICIT_PROGRESS_KEYS = ["badge_level", "badge_xp", "journal_logs", "current_quests", "completed_quests", "quest_progress", "cosmetics_equipped", "saved_tags", "bait_inv", "bait_unlocked", "bait_selected", "max_bait", "lure_unlocked", "lure_selected", "rod_power_level", "rod_speed_level", "rod_chance_level", "rod_luck_level", "buddy_level", "buddy_speed", "guitar_shapes", "fish_caught", "cash_total", "voice_pitch", "voice_speed"]
 
 func _ready():
 	set_process(true)
@@ -802,6 +917,10 @@ func _process(delta):
 		_illicit_profile_timer = 0.0
 		_illicit_read_profile_mode()
 		_illicit_apply_profile()
+	_illicit_progress_timer += delta
+	if _illicit_progress_timer >= 5.0:
+		_illicit_progress_timer = 0.0
+		_illicit_export_progress()
 
 func _illicit_read_text(path):
 	var file = File.new()
@@ -818,6 +937,9 @@ func _illicit_read_profile_mode():
 	if active == 0:
 		_illicit_avatar_cache = ""
 		_illicit_inventory_cache = ""
+		_illicit_progress_cache = ""
+		_illicit_progress_out_cache = ""
+		_illicit_progress_ready = false
 
 func _illicit_profile_enabled():
 	return _illicit_profile_mode_cache == 1
@@ -858,7 +980,66 @@ func _illicit_apply_profile():
 	var text = _illicit_read_text("user://illicit_webfishing_money.txt")
 	if text != "": money = max(0, int(ceil(float(text))))
 	_illicit_apply_inventory()
+	_illicit_apply_progress()
 	_illicit_apply_avatar()
+
+func _illicit_progress_snapshot():
+	var data = {}
+	for key in _ILLICIT_PROGRESS_KEYS:
+		if key in self: data[key] = get(key)
+	return data
+
+func _illicit_coerce(current, value):
+	var kind = typeof(current)
+	if kind == TYPE_INT and (typeof(value) == TYPE_REAL or typeof(value) == TYPE_INT): return int(value)
+	if kind == TYPE_REAL and (typeof(value) == TYPE_REAL or typeof(value) == TYPE_INT): return float(value)
+	if kind == TYPE_STRING: return str(value)
+	if kind == TYPE_BOOL: return bool(value)
+	if kind == TYPE_DICTIONARY and typeof(value) == TYPE_DICTIONARY: return value
+	if kind == TYPE_ARRAY and typeof(value) == TYPE_ARRAY: return value
+	return null
+
+func _illicit_apply_progress():
+	var text = _illicit_read_text("user://illicit_webfishing_progress.json")
+	if text == "" or text == _illicit_progress_cache: return
+	var parsed = JSON.parse(text)
+	if parsed.error != OK or typeof(parsed.result) != TYPE_DICTIONARY: return
+	var progress = parsed.result.get("progress", {})
+	if typeof(progress) != TYPE_DICTIONARY: progress = {}
+	for key in _ILLICIT_PROGRESS_KEYS:
+		if key == "cosmetics_equipped" or !progress.has(key) or !(key in self): continue
+		var value = _illicit_coerce(get(key), progress[key])
+		if value != null: set(key, value)
+	# Equip only cosmetics the server inventory says this profile owns.
+	var equipped = progress.get("cosmetics_equipped", {})
+	if typeof(equipped) == TYPE_DICTIONARY and typeof(cosmetics_equipped) == TYPE_DICTIONARY:
+		for slot in equipped.keys():
+			var value = equipped[slot]
+			if typeof(value) == TYPE_STRING:
+				if value == "" or cosmetics_unlocked.has(value): cosmetics_equipped[slot] = value
+			elif typeof(value) == TYPE_ARRAY:
+				var owned = []
+				for entry in value:
+					if typeof(entry) == TYPE_STRING and cosmetics_unlocked.has(entry): owned.append(entry)
+				cosmetics_equipped[slot] = owned
+	_illicit_progress_cache = text
+	_illicit_progress_ready = true
+	# Web-edited avatar slots win over the saved snapshot, so re-apply them.
+	_illicit_avatar_cache = ""
+	emit_signal("_inventory_refresh")
+	emit_signal("_hotbar_refresh")
+	for player in get_tree().get_nodes_in_group("controlled_player"):
+		if player.has_method("_change_cosmetics"): player.call_deferred("_change_cosmetics")
+
+func _illicit_export_progress():
+	if !_illicit_profile_enabled() or !_illicit_progress_ready: return
+	var text = to_json(_illicit_progress_snapshot())
+	if text == _illicit_progress_out_cache: return
+	var file = File.new()
+	if file.open("user://illicit_webfishing_progress_out.json", File.WRITE) != OK: return
+	file.store_string(text)
+	file.close()
+	_illicit_progress_out_cache = text
 
 func _illicit_apply_inventory():
 	var text = _illicit_read_text("user://illicit_webfishing_profile.json")
@@ -1032,7 +1213,7 @@ func _illicit_config_origin():
 
 func _illicit_open_cloud_dialog():
 	if has_node("ResupplyLockerCloudDialog"):
-		$ResupplyLockerCloudDialog.popup_centered(Vector2(500, 176))
+		$ResupplyLockerCloudDialog.popup_centered(Vector2(500, 210))
 		return
 	var dialog = WindowDialog.new()
 	dialog.name = "ResupplyLockerCloudDialog"
@@ -1051,15 +1232,21 @@ func _illicit_open_cloud_dialog():
 	host.name = "Host"
 	host.text = _illicit_config_origin()
 	host.placeholder_text = "https://illicit.up.railway.app"
+	var import_box = CheckBox.new()
+	import_box.name = "ImportNative"
+	import_box.text = "Bring this save's level, journal and upgrades (first connect only)"
+	import_box.pressed = UserSave.current_loaded_slot >= 0
+	import_box.disabled = UserSave.current_loaded_slot < 0
 	var connect_button = Button.new()
 	connect_button.text = "Connect Cloud Profile"
-	connect_button.connect("pressed", self, "_illicit_connect_cloud", [dialog, host])
+	connect_button.connect("pressed", self, "_illicit_connect_cloud", [dialog, host, import_box])
 	content.add_child(label)
 	content.add_child(host)
+	content.add_child(import_box)
 	content.add_child(connect_button)
 	dialog.add_child(content)
 	add_child(dialog)
-	dialog.popup_centered(Vector2(500, 176))
+	dialog.popup_centered(Vector2(500, 210))
 
 func _illicit_set_profile_mode(active):
 	var file = File.new()
@@ -1067,7 +1254,13 @@ func _illicit_set_profile_mode(active):
 		file.store_string("1" if active else "0")
 		file.close()
 
-func _illicit_connect_cloud(dialog, host):
+func _illicit_write_native_import():
+	var file = File.new()
+	if file.open("user://illicit_webfishing_progress_import.json", File.WRITE) != OK: return
+	file.store_string(to_json({"slot": UserSave.current_loaded_slot, "progress": PlayerData._illicit_progress_snapshot()}))
+	file.close()
+
+func _illicit_connect_cloud(dialog, host, import_box):
 	var origin = str(host.text).strip_edges()
 	while origin.ends_with("/"): origin = origin.substr(0, origin.length() - 1)
 	if !origin.begins_with("https://") and !origin.begins_with("http://localhost"):
@@ -1078,6 +1271,7 @@ func _illicit_connect_cloud(dialog, host):
 	file.store_string(to_json({"api_url":origin, "fork_name":"illicit.page"}))
 	file.close()
 	UserSave._quick_save()
+	if import_box.pressed and UserSave.current_loaded_slot >= 0: _illicit_write_native_import()
 	UserSave.current_loaded_slot = -1
 	_illicit_set_profile_mode(true)
 	PlayerData._reset_save()

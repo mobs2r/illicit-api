@@ -22228,7 +22228,13 @@
                 <button type="button" class="omerta-btn" data-backpack-page="native" aria-pressed="true" aria-label="Arcade inventory" title="Arcade inventory">◈</button>
                 <button type="button" class="omerta-btn" data-backpack-page="steam" aria-pressed="false" aria-label="Steam inventory" title="Steam inventory">◉</button>
                 <button type="button" class="omerta-btn" data-backpack-page="nfts" aria-pressed="false" aria-label="NFT inventory" title="NFT inventory">▧</button>
+                <button type="button" class="omerta-btn" data-backpack-page="webfishing" aria-pressed="false" aria-label="WEBFISHING inventory" title="WEBFISHING">🐟</button>
               </nav>
+              <section class="webfishing-backpack" id="webfishingBackpack" aria-labelledby="webfishingBackpackTitle" hidden>
+                <h3 id="webfishingBackpackTitle">WEBFISHING</h3>
+                <div id="webfishingBackpackStatus" class="webfishing-backpack-status" role="status" aria-live="polite"></div>
+                <div class="webfishing-profile-panel" id="webfishingBackpackEditor"></div>
+              </section>
               <section class="external-backpack" id="externalBackpack" hidden>
                 <h3 id="externalBackpackTitle">Connected inventory</h3>
                 <div id="steamInventoryLibrary" class="inventory-library" aria-label="Steam game inventories" hidden></div>
@@ -23337,6 +23343,16 @@
     .settings-roadmap article strong { display: flex; align-items: center; gap: 8px; }
     .wallet-account-address { overflow-wrap: anywhere; font: 11px monospace; }
     .backpack-pages { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .webfishing-backpack { display: grid; gap: 12px; min-width: 0; }
+    .webfishing-backpack h3 { margin: 0; }
+    .webfishing-backpack-status { display: grid; gap: 10px; }
+    .webfishing-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+    .webfishing-stat { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border, rgba(255,255,255,.12)); border-radius: 8px; min-width: 0; }
+    .webfishing-stat span { font-size: 12px; opacity: .75; }
+    .webfishing-stat strong { font-size: 16px; overflow-wrap: anywhere; }
+    .webfishing-install { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px dashed var(--border, rgba(255,255,255,.2)); border-radius: 8px; }
+    .webfishing-install > div:first-child { flex: 1 1 260px; min-width: 0; }
+    .webfishing-install-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     #inventoryView [hidden] { display: none !important; }
     .backpack-pages [aria-pressed="true"] { outline: 2px solid var(--accent,#db826b); }
     .external-inventory-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
@@ -30104,7 +30120,8 @@
         book: '<path d="M12 5v17M12 5S8 2 2 3v16c6-1 10 3 10 3s4-4 10-3V3c-6-1-10 2-10 2Z"/>',
         steam: '<circle cx="16" cy="7" r="4"/><circle cx="16" cy="7" r="2"/><circle cx="7" cy="17" r="4"/><path d="m10 18 9-8M7 13l5-7M1 13l6 3v3l-6-3"/>',
         arcade: '<path d="M7 7h10a4 4 0 0 1 4 3l1 7a3 3 0 0 1-5 2l-3-3h-4l-3 3a3 3 0 0 1-5-2l1-7a4 4 0 0 1 4-3Z M5 11h6M8 8v6M16 11h.01M19 14h.01"/>',
-        nft: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 0v20M3 7l9 5 9-5"/>'
+        nft: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 0v20M3 7l9 5 9-5"/>',
+        fish: '<path d="M2 12c3-4 8-6 13-4l5-3v14l-5-3c-5 2-10 0-13-4Z"/><circle cx="7" cy="11.5" r=".8"/>'
       };
       return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.external}</svg>`;
     }
@@ -30188,8 +30205,17 @@
       externalBackpackState.items.clear();
       document.getElementById('hiddenInventoryPreview')?.close();
       document.getElementById('steamInventoryLibrary').hidden = page !== 'steam';
-      [...body.children].forEach(child => { child.hidden = child.classList.contains('backpack-pages') ? false : child.id === 'externalBackpack' ? page === 'native' : page !== 'native'; });
+      const webfishingPage = page === 'webfishing';
+      const webfishingVisible = child => child.id === 'webfishingBackpack' || child.classList.contains('inventory-items-section') || child.classList.contains('community-trades-section');
+      [...body.children].forEach(child => {
+        if (child.classList.contains('backpack-pages')) child.hidden = false;
+        else if (webfishingPage) child.hidden = !webfishingVisible(child);
+        else if (child.id === 'webfishingBackpack') child.hidden = true;
+        else child.hidden = child.id === 'externalBackpack' ? page === 'native' : page !== 'native';
+      });
       body.querySelectorAll('[data-backpack-page]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.backpackPage === page)));
+      setWebfishingBackpackFilter(webfishingPage);
+      if (webfishingPage) { loadWebfishingProfileEditor(false, 'webfishingBackpackEditor'); return; }
       if (page === 'native') return;
       document.getElementById('externalBackpackTitle').textContent = page === 'nfts' ? 'NFTs' : 'Steam backpack';
       const toolbar = document.getElementById('externalInventoryToolbar');
@@ -30381,7 +30407,7 @@
       inventoryActionListener?.abort(); inventoryActionListener = new AbortController(); return inventoryActionListener.signal;
     }
     document.querySelectorAll('[data-backpack-page]').forEach(button => {
-      button.innerHTML = inventoryIcon({ native: 'arcade', steam: 'steam', nfts: 'nft' }[button.dataset.backpackPage]);
+      button.innerHTML = inventoryIcon({ native: 'arcade', steam: 'steam', nfts: 'nft', webfishing: 'fish' }[button.dataset.backpackPage]);
       button.classList.add('inventory-icon');
     });
     document.querySelectorAll('[data-backpack-page]').forEach(button => button.addEventListener('click', () => selectBackpackPage(button.dataset.backpackPage)));
@@ -45070,7 +45096,7 @@
         steamId: '3146520',
         integration: true,
         lockedLaunch: true,
-        downloadPackage: 'resupplylocker-webfishing-gdweave',
+        downloadPackage: 'resupplylocker-webfishing-thunderstore',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3146520/header.jpg',
         steam: 'https://store.steampowered.com/app/3146520/WEBFISHING/',
         steamdb: 'https://steamdb.info/app/3146520/',
@@ -45385,8 +45411,8 @@
       ].join(' ');
     }
 
-    function renderWebfishingProfilePanel(gameId, profileData = webfishingProfileCache) {
-      const panel = document.getElementById('webfishingProfilePanel');
+    function renderWebfishingProfilePanel(gameId, profileData = webfishingProfileCache, panelId = 'webfishingProfilePanel') {
+      const panel = document.getElementById(panelId);
       if (!panel) return;
       if (gameId !== 'webfishing_lure') {
         panel.classList.remove('active');
@@ -45428,9 +45454,9 @@
           <div class="webfishing-slot">
             <div class="webfishing-slot-label">
               ${webfishingAppearanceIconHtml(slot, selectedChoice)}
-              <label for="webfishingSlot_${escapeHtml(slot)}">${escapeHtml(label)}</label>
+              <label for="${panelId}_${escapeHtml(slot)}">${escapeHtml(label)}</label>
             </div>
-            <select id="webfishingSlot_${escapeHtml(slot)}" class="setting-select webfishing-avatar-slot" data-webfishing-slot="${escapeHtml(slot)}" onchange="updateWebfishingSlotPreview(this)">
+            <select id="${panelId}_${escapeHtml(slot)}" class="setting-select webfishing-avatar-slot" data-webfishing-slot="${escapeHtml(slot)}" onchange="updateWebfishingSlotPreview(this)">
               ${config.choices.map(choice => {
                 const selected = choice.value === selectedValue ? ' selected' : '';
                 return `<option value="${escapeHtml(choice.value)}" ${webfishingCharacterOptionAttributes(choice)}${selected}>${escapeHtml(choice.label)}</option>`;
@@ -45451,8 +45477,8 @@
           </div>
           <div class="webfishing-editor-actions">
             <span class="webfishing-owned-pill" title="WEBFISHING items owned"><span aria-hidden="true">&#128230;</span><span>${choices.length}</span></span>
-            <button type="button" class="webfishing-icon-btn" onclick="loadWebfishingProfileEditor(true)" title="Refresh" aria-label="Refresh WEBFISHING items">&#8635;</button>
-            <button type="button" class="webfishing-icon-btn" onclick="saveWebfishingAvatarEditor()" title="Save" aria-label="Save WEBFISHING loadout">&#128190;</button>
+            <button type="button" class="webfishing-icon-btn" onclick="loadWebfishingProfileEditor(true, '${panelId}')" title="Refresh" aria-label="Refresh WEBFISHING items">&#8635;</button>
+            <button type="button" class="webfishing-icon-btn" onclick="saveWebfishingAvatarEditor(this)" title="Save" aria-label="Save WEBFISHING loadout">&#128190;</button>
           </div>
         </div>
         <div class="webfishing-editor-grid">${slotHtml}</div>
@@ -45476,13 +45502,17 @@
       else icon.style.removeProperty('--webfishing-choice-color');
     };
 
-    async function loadWebfishingProfileEditor(force = false) {
+    async function loadWebfishingProfileEditor(force = false, panelId = 'webfishingProfilePanel') {
+      const render = data => {
+        renderWebfishingProfilePanel('webfishing_lure', data, panelId);
+        if (panelId === 'webfishingBackpackEditor') renderWebfishingBackpackStatus(data);
+      };
       if (!currentUser || !getSessionToken()) {
-        renderWebfishingProfilePanel('webfishing_lure', null);
+        render(null);
         return null;
       }
       if (webfishingProfileCache && !force) {
-        renderWebfishingProfilePanel('webfishing_lure', webfishingProfileCache);
+        render(webfishingProfileCache);
         return webfishingProfileCache;
       }
       try {
@@ -45492,11 +45522,11 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not load WEBFISHING profile');
         webfishingProfileCache = data;
-        renderWebfishingProfilePanel('webfishing_lure', data);
+        render(data);
         return data;
       } catch (err) {
         webfishingProfileCache = null;
-        const panel = document.getElementById('webfishingProfilePanel');
+        const panel = document.getElementById(panelId);
         if (panel) panel.innerHTML = `<div class="item-meta">${escapeHtml(err.message || 'WEBFISHING profile unavailable.')}</div>`;
         return null;
       }
@@ -45504,10 +45534,11 @@
 
     window.loadWebfishingProfileEditor = loadWebfishingProfileEditor;
 
-    window.saveWebfishingAvatarEditor = async function() {
+    window.saveWebfishingAvatarEditor = async function(button) {
       if (!currentUser || !getSessionToken()) return showToast('Sign in before editing WEBFISHING.', 'warning');
+      const panel = button?.closest('.webfishing-profile-panel') || document.getElementById('webfishingProfilePanel');
       const loadout = {};
-      document.querySelectorAll('.webfishing-avatar-slot').forEach(select => {
+      panel.querySelectorAll('.webfishing-avatar-slot').forEach(select => {
         const slot = select.getAttribute('data-webfishing-slot');
         if (!slot) return;
         loadout[slot] = select.value || null;
@@ -45523,13 +45554,75 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not save WEBFISHING avatar');
-        webfishingProfileCache = data;
-        renderWebfishingProfilePanel('webfishing_lure', data);
+        webfishingProfileCache = { ...webfishingProfileCache, ...data };
+        renderWebfishingProfilePanel('webfishing_lure', webfishingProfileCache, panel.id);
         showToast('WEBFISHING profile saved.', 'success');
       } catch (err) {
         showToast(err.message || 'WEBFISHING profile save failed.', 'warning');
       }
     };
+
+    function setWebfishingBackpackFilter(active) {
+      const domain = document.getElementById('inventoryDomainFilter');
+      if (!domain) return;
+      if (active) {
+        if (domain.value !== 'WEBFISHING') domain.dataset.previousValue = domain.value;
+        domain.value = 'WEBFISHING';
+      } else if (domain.value === 'WEBFISHING' && domain.dataset.previousValue !== undefined) {
+        domain.value = domain.dataset.previousValue;
+        delete domain.dataset.previousValue;
+      } else return;
+      // Re-render without the change event so the page switch is not saved as the
+      // user's preferred Backpack filter.
+      renderInventory();
+    }
+
+    function renderWebfishingBackpackStatus(profileData) {
+      const status = document.getElementById('webfishingBackpackStatus');
+      if (!status) return;
+      const thunderstoreUrl = `${API_BASE}/downloads/resupplylocker-webfishing-thunderstore.zip`;
+      const manualUrl = `${API_BASE}/downloads/resupplylocker-webfishing-gdweave.zip`;
+      const installHtml = `
+        <div class="webfishing-install">
+          <div>
+            <div class="item-name-small">ResupplyLocker mod</div>
+            <div class="item-meta">Needs GDWeave and Lure. Import the mod-manager package into r2modman or Gale, launch through it, then press the cloud button beside the save selector.</div>
+          </div>
+          <div class="webfishing-install-actions">
+            <a class="omerta-btn primary" href="${escapeHtml(thunderstoreUrl)}" download>Mod manager package</a>
+            <a class="omerta-btn" href="${escapeHtml(manualUrl)}" download>Manual GDWeave zip</a>
+          </div>
+        </div>`;
+      if (!currentUser || !getSessionToken()) {
+        status.innerHTML = `<div class="item-meta">Sign in with the Steam account you play WEBFISHING on.</div>${installHtml}`;
+        return;
+      }
+      if (!profileData) {
+        status.innerHTML = `<div class="item-meta">Loading WEBFISHING profile...</div>${installHtml}`;
+        return;
+      }
+      const save = profileData.cloud_save || { exists: false };
+      const session = profileData.last_session || null;
+      const when = value => value ? new Date(value).toLocaleString() : 'never';
+      const inGame = session && session.status === 'active' && !session.ended_at;
+      const stat = (label, value) => `<div class="webfishing-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong></div>`;
+      const rods = save.rod_levels || {};
+      const saveHtml = save.exists
+        ? `<div class="webfishing-stat-grid">
+            ${stat('Level', save.level)}
+            ${stat('XP', Math.floor(save.xp || 0).toLocaleString())}
+            ${stat('Species logged', save.species_logged)}
+            ${stat('Quests done', save.quests_completed)}
+            ${stat('Rod P/S/C/L', `${rods.power || 0}/${rods.speed || 0}/${rods.chance || 0}/${rods.luck || 0}`)}
+            ${stat('Fish caught', Math.floor(save.fish_caught || 0).toLocaleString())}
+          </div>
+          <div class="item-meta">Cloud save revision ${escapeHtml(String(save.revision))}, updated ${escapeHtml(when(save.updated_at))}${save.source === 'native_import' ? `, seeded from a native save on ${escapeHtml(when(save.imported_at))}` : ''}.</div>`
+        : '<div class="item-meta">No cloud save yet. Connect from the cloud button in WEBFISHING; tick the import box to bring your current save\'s level and journal along.</div>';
+      const sessionHtml = session
+        ? `<div class="webfishing-contract-strip"><span>${inGame ? '● In game now' : '○ Offline'}</span><span>Last played ${escapeHtml(when(session.last_seen_at))}</span>${session.mod_version ? `<span>Mod ${escapeHtml(session.mod_version)}</span>` : ''}</div>`
+        : '<div class="webfishing-contract-strip"><span>○ Never connected</span></div>';
+      status.innerHTML = `${sessionHtml}${saveHtml}${installHtml}`;
+    }
 
     function lockedLaunchGameCopy(gameId) {
       if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';

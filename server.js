@@ -48,6 +48,12 @@ const {
 const { WALLET_APPS, walletApp, steamInventoryParams, steamInventoryPage, fetchSteamInventoryApps } = require('./support/external-inventory');
 const { mergeCryptoProfiles } = require('./support/crypto-profile');
 const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
+const {
+  EXCLUDED_FIELDS: WEBFISHING_CLOUD_SAVE_EXCLUDED_FIELDS,
+  normalizeSaveSource: normalizeWebfishingSaveSource,
+  sanitizeWebfishingProgress,
+  webfishingCloudSaveSummary
+} = require('./support/webfishing-cloud-save');
 const { solanaAddress, loadSolanaInventory } = require('./support/solana-inventory');
 const { hiddenAssetKeys, withItemVisibility } = require('./support/asset-safety');
 const { DEFAULT_NETWORKS: NFT_NETWORKS, NETWORK_LABELS: NFT_NETWORK_LABELS } = require('./support/crypto-profile');
@@ -2107,6 +2113,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919134348_commerce_kernel.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919140750_commerce_entitlement_revocations.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260921114500_chasterstrike_extension_sessions.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261006160000_webfishing_cloud_saves.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
 }
 
@@ -15241,7 +15248,32 @@ app.post('/api/me/refresh-sar', requireUser, async (req, res) => {
 app.get('/api/me/webfishing/profile', requireUser, async (req, res) => {
   setNoStore(res);
   try {
-    res.json(await webfishingProfilePayload(req.steamId));
+    await ensureAuthSchemaReady();
+    const [payload, cloudSave, sessions] = await Promise.all([
+      webfishingProfilePayload(req.steamId),
+      loadWebfishingCloudSave(req.steamId),
+      pool.query(
+        `SELECT status, game_build, mod_version, started_at, last_seen_at, ended_at
+         FROM webfishing_game_sessions
+         WHERE account_id = $1
+         ORDER BY started_at DESC
+         LIMIT 1`,
+        [req.steamId]
+      )
+    ]);
+    const last = sessions.rows[0] || null;
+    res.json({
+      ...payload,
+      cloud_save: webfishingCloudSaveSummary(cloudSave),
+      last_session: last && {
+        status: last.status,
+        game_build: last.game_build,
+        mod_version: last.mod_version,
+        started_at: last.started_at,
+        last_seen_at: last.last_seen_at,
+        ended_at: last.ended_at
+      }
+    });
   } catch (err) {
     console.error('/api/me/webfishing/profile failed:', err.message);
     res.status(500).json({ error: 'Could not load WEBFISHING profile' });
@@ -27390,16 +27422,138 @@ app.post('/api/integrations/webfishing/profile/init', requireWebfishingToken, as
 
 app.get('/api/integrations/webfishing/save', requireWebfishingToken, async (req, res) => {
   res.status(410).json({
-    error: 'WEBFISHING save mirroring has been removed. Native saves are preserved but ignored while the Illicit WEBFISHING profile is active.',
+    error: 'WEBFISHING save mirroring has been removed. Native saves are preserved; cloud progression lives at /api/integrations/webfishing/cloud-save.',
     ...WEBFISHING_PROFILE_FLAGS
   });
 });
 
 app.post('/api/integrations/webfishing/save', requireWebfishingToken, async (req, res) => {
   res.status(410).json({
-    error: 'WEBFISHING save mirroring has been removed. Native saves are preserved but ignored while the Illicit WEBFISHING profile is active.',
+    error: 'WEBFISHING save mirroring has been removed. Native saves are preserved; cloud progression lives at /api/integrations/webfishing/cloud-save.',
     ...WEBFISHING_PROFILE_FLAGS
   });
+});
+
+async function loadWebfishingCloudSave(accountId, db = pool) {
+  const result = await db.query(
+    `SELECT account_id, revision, progress, source, imported_at, last_session_id, game_build,
+            mod_version, size_bytes, created_at, updated_at
+     FROM webfishing_cloud_saves
+     WHERE account_id = $1`,
+    [accountId]
+  );
+  return result.rows[0] || null;
+}
+
+app.get('/api/integrations/webfishing/cloud-save', requireWebfishingToken, async (req, res) => {
+  try {
+    const row = await loadWebfishingCloudSave(req.integration.accountId);
+    res.json({
+      success: true,
+      revision: Number(row?.revision) || 0,
+      progress: row?.progress || {},
+      source: row?.source || null,
+      updated_at: row?.updated_at || null,
+      summary: webfishingCloudSaveSummary(row),
+      excluded_fields: WEBFISHING_CLOUD_SAVE_EXCLUDED_FIELDS
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'WEBFISHING cloud save load failed');
+    res.status(500).json({ error: 'Could not load WEBFISHING cloud save' });
+  }
+});
+
+app.put('/api/integrations/webfishing/cloud-save', requireWebfishingToken, async (req, res) => {
+  const accountId = req.integration.accountId;
+  const sessionId = cleanWebfishingSessionId(req.body?.session_id || req.body?.sessionId);
+  if (!sessionId) return res.status(400).json({ error: 'Invalid WEBFISHING session' });
+  if (!rateLimit(`webfishing-cloud-save:${accountId}`, 60 * 1000, 30)) {
+    return res.status(429).json({ error: 'WEBFISHING cloud saves are arriving too quickly' });
+  }
+  const source = normalizeWebfishingSaveSource(req.body?.source);
+  let sanitized;
+  try {
+    sanitized = sanitizeWebfishingProgress(req.body?.progress);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ error: err.message });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Only the live session that owns the cloud profile may write it, so a stale
+    // client on another machine cannot roll progression back.
+    const session = await client.query(
+      `SELECT id, game_build, mod_version
+       FROM webfishing_game_sessions
+       WHERE id = $1 AND account_id = $2 AND token_id = $3 AND status = 'active'`,
+      [sessionId, accountId, req.integration.tokenId]
+    );
+    if (!session.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'WEBFISHING session is no longer active' });
+    }
+    const existing = await client.query(
+      'SELECT revision FROM webfishing_cloud_saves WHERE account_id = $1 FOR UPDATE',
+      [accountId]
+    );
+    const currentRevision = Number(existing.rows[0]?.revision) || 0;
+    if (source === 'native_import' && currentRevision > 0) {
+      // Importing a native slot is a one-time seed. After that the cloud copy is canonical.
+      await client.query('ROLLBACK');
+      const row = await loadWebfishingCloudSave(accountId);
+      return res.status(409).json({
+        error: 'This cloud profile already has progress; the native save was not imported.',
+        revision: currentRevision,
+        progress: row?.progress || {},
+        summary: webfishingCloudSaveSummary(row)
+      });
+    }
+    const sizeBytes = Buffer.byteLength(JSON.stringify(sanitized.progress));
+    const saved = await client.query(
+      `INSERT INTO webfishing_cloud_saves (
+         account_id, revision, progress, source, imported_at, last_session_id, game_build, mod_version, size_bytes, updated_at
+       )
+       VALUES ($1, 1, $2::jsonb, $3, CASE WHEN $3 = 'native_import' THEN NOW() ELSE NULL END, $4, $5, $6, $7, NOW())
+       ON CONFLICT (account_id) DO UPDATE
+       SET revision = webfishing_cloud_saves.revision + 1,
+           progress = EXCLUDED.progress,
+           source = CASE WHEN webfishing_cloud_saves.source = 'native_import' THEN 'native_import' ELSE EXCLUDED.source END,
+           imported_at = COALESCE(webfishing_cloud_saves.imported_at, EXCLUDED.imported_at),
+           last_session_id = EXCLUDED.last_session_id,
+           game_build = EXCLUDED.game_build,
+           mod_version = EXCLUDED.mod_version,
+           size_bytes = EXCLUDED.size_bytes,
+           updated_at = NOW()
+       RETURNING account_id, revision, progress, source, imported_at, last_session_id, game_build,
+                 mod_version, size_bytes, created_at, updated_at`,
+      [
+        accountId,
+        JSON.stringify(sanitized.progress),
+        source,
+        sessionId,
+        session.rows[0].game_build || null,
+        session.rows[0].mod_version || null,
+        sizeBytes
+      ]
+    );
+    await client.query('COMMIT');
+    clearPublicProfileCache(accountId);
+    const row = saved.rows[0];
+    res.json({
+      success: true,
+      revision: Number(row.revision) || 0,
+      source: row.source,
+      progress: row.progress || {},
+      dropped_fields: sanitized.dropped,
+      summary: webfishingCloudSaveSummary(row)
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'WEBFISHING cloud save failed');
+    res.status(500).json({ error: 'Could not save WEBFISHING progress' });
+  } finally {
+    client.release();
+  }
 });
 
 app.get('/api/integrations/webfishing/inventory', requireWebfishingToken, async (req, res) => {
@@ -28238,7 +28392,11 @@ app.get('/downloads/:packageId.zip', (req, res) => {
   const download = publicIntegrationDownloads.find(entry => entry.id === packageId && entry.format === 'zip');
   if (!download) return res.status(404).json({ error: 'Download not found' });
   try {
-    const entries = [{ name: 'ResupplyLocker/INSTALL.md', data: Buffer.from(integrationInstallReadme(download), 'utf8') }];
+    // Thunderstore archives must keep the exact layout mod managers expect, so
+    // they carry their own README instead of the generated INSTALL.md.
+    const entries = download.thunderstore
+      ? []
+      : [{ name: 'ResupplyLocker/INSTALL.md', data: Buffer.from(integrationInstallReadme(download), 'utf8') }];
     for (const [sourcePath, archivePath] of download.files) {
       const absolutePath = path.resolve(__dirname, sourcePath);
       if (!absolutePath.startsWith(`${__dirname}${path.sep}`) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
