@@ -1,6 +1,7 @@
 import { Chess } from "./chess-engine.js";
 import { root, notice, context, api } from "./app.js";
 import { pieceSVG } from "./pieces.js";
+const FX = window.ArcadeFX;
 export function castleTarget(game, from, to) {
   const king = game.get(from),
     rook = game.get(to);
@@ -34,7 +35,10 @@ export function mount() {
     resigned = false,
     room = null,
     drag = null,
-    polling = false;
+    polling = false,
+    shownPly = 0,
+    motion = null,
+    dropped = false;
   root.innerHTML =
     '<header><div><h1>Chess</h1><small>Drag a piece to move · Free play</small></div><div class="controls"><label class="sr-only" for="opponent">Opponent</label><select id="opponent"><option value="computer">Computer</option><option value="local">Two players · this device</option><option value="online">Multiplayer · 10 minutes</option></select><button id="flip">Flip</button><button id="newGame">New game</button></div></header><div class="chess-layout"><div class="chess-stage"><div id="opponentProfile" class="chess-person"></div><div id="board" class="chess-board" role="group" aria-label="Chess board"></div><div id="playerProfile" class="chess-person"></div></div><aside class="panel"><div id="onlineTools" hidden><button id="createRoom">Create room</button><label for="roomCode">Room code</label><input id="roomCode" maxlength="18" autocomplete="off" spellcheck="false"><button id="joinRoom">Join room</button><button id="copyRoom" hidden>Copy invitation</button></div><div id="chessStatus" role="status" aria-live="polite"></div><div id="promotion" hidden aria-label="Choose promotion"></div><p class="muted">Castle by dragging your king two squares, or onto its rook.</p><h2>Moves</h2><ol id="moves"></ol><button id="resign">Resign</button></aside></div>';
   const board = document.getElementById("board"),
@@ -186,7 +190,8 @@ export function mount() {
         );
         button.innerHTML =
           (piece ? pieceSVG(piece.type, piece.color) : "") +
-          (file === 0 || rank === 1 ? "<small>" + square + "</small>" : "");
+          (col === 0 ? '<small class="coord-rank">' + rank + "</small>" : "") +
+          (row === 7 ? '<small class="coord-file">' + square[0] + "</small>" : "");
         button.onclick = (event) => {
           if (event.detail === 0) pick(square);
         }; // Keyboard remains available; pointers drag.
@@ -235,8 +240,11 @@ export function mount() {
               ?.closest(".square")?.dataset.square;
           clearDrag();
           selected = from;
-          if (to && to !== from) pick(to);
-          else {
+          if (to && to !== from) {
+            dropped = true;
+            pick(to);
+            dropped = false;
+          } else {
             selected = null;
             render();
           }
@@ -262,6 +270,13 @@ export function mount() {
         };
         board.append(button);
       }
+    const ply = game.history().length;
+    if (last && ply === shownPly + 1) {
+      motion = { move: last, since: performance.now(), dropped };
+      celebrate(last);
+    }
+    shownPly = ply;
+    if (motion) animate(motion);
     if (focus)
       [...board.children]
         .find((el) => el.dataset.square === focus)
@@ -291,6 +306,65 @@ export function mount() {
     document.getElementById("copyRoom").hidden = !room;
     profiles();
     syncMatchGuard();
+  }
+  // Re-applied on every render while in flight: a bot or status render can
+  // rebuild the board mid-slide, so the animation resumes at its elapsed time.
+  function animate(current) {
+    const duration = current.dropped ? 180 : 280,
+      elapsed = performance.now() - current.since;
+    if (elapsed >= duration || FX?.reduced()) {
+      motion = null;
+      return;
+    }
+    const at = (square) => board.querySelector('[data-square="' + square + '"]');
+    const slide = (from, to) => {
+      const start = at(from),
+        end = at(to),
+        piece = end?.querySelector("svg");
+      if (!start || !end || !piece) return;
+      const a = start.getBoundingClientRect(),
+        b = end.getBoundingClientRect();
+      end.classList.add("arriving");
+      const frames = current.dropped
+        ? [{ transform: "scale(1.16)" }, { transform: "scale(.96)", offset: 0.6 }, { transform: "scale(1)" }]
+        : [
+            { transform: "translate(" + (a.left - b.left) + "px," + (a.top - b.top) + "px) scale(1.08)" },
+            { transform: "translate(0,0) scale(1)" },
+          ];
+      const run = piece.animate(frames, { duration, easing: "cubic-bezier(.2,.8,.2,1)" });
+      run.currentTime = elapsed;
+      run.finished.then(() => end.classList.remove("arriving"), () => {});
+    };
+    const { move } = current;
+    slide(move.from, move.to);
+    if (!current.dropped && /[kq]/.test(move.flags)) {
+      const rank = move.from[1],
+        kingside = move.flags.includes("k");
+      slide((kingside ? "h" : "a") + rank, (kingside ? "f" : "d") + rank);
+    }
+  }
+  function celebrate(move) {
+    if (!FX) return;
+    const target = board.querySelector('[data-square="' + move.to + '"]');
+    if (move.captured) {
+      FX.burst(target, { kind: "spark", count: 22, speed: 340 });
+      FX.ring(target, { radius: 42 });
+      FX.haptic(14);
+    }
+    if (game.isCheckmate()) {
+      const loser = game.turn(),
+        mine =
+          opponent.value === "local" ||
+          (opponent.value === "computer" && loser === "b") ||
+          (opponent.value === "online" && room?.side && room.side !== loser);
+      if (mine) {
+        FX.celebrate();
+        FX.float("Checkmate", board, { size: 30, rise: 70, duration: 1600 });
+      } else FX.shake(board, 8);
+    } else if (game.isCheck()) {
+      FX.shake(board, 4);
+      FX.ring(board.querySelector(".in-check"), { radius: 56, width: 5, color: "#ff6b5e" });
+    } else if (game.isDraw()) FX.ring(board, { radius: 260, width: 6, life: 0.9 });
   }
   function position(e) {
     if (drag) {

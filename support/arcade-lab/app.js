@@ -1,3 +1,4 @@
+import "./fx.js";
 export const context = {
   token: "",
   account: "",
