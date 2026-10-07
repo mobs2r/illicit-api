@@ -21693,6 +21693,18 @@ app.post('/api/chess/rooms/:id',requireUser,async(req,res)=>{
   setNoStore(res);if(!rateLimit(`chess-action:${req.steamId}`,60000,60))return res.status(429).json({error:'Please wait.'});
   try{res.json(await chessRooms.action(req.params.id,req.steamId,req.body||{}));}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Move not confirmed. Refresh the room before retrying.'});}
 });
+const rhythm = require('./support/rhythm-service');
+rhythm.registerRhythmRoutes(app, {
+  service: rhythm.createRhythmService({
+    pool, secret: SESSION_COOKIE_SECRET, product: atlantis.enabled ? 'atlantis' : 'omerta',
+    normalizeCoinAmount, applyB1BonusAmount, getB1BonusForSteamId, coinMax: COIN_MAX_BALANCE,
+    assertText: text => atlantis.assertText(text),
+    afterReward: steamId => { invalidatePublicEconomyCache(); clearPublicProfileCache(steamId); }
+  }),
+  requireUser, rateLimit, setNoStore,
+  isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
+  log: err => console.error('Riff Rush request failed:', err.message)
+});
 function placeMainCanvas(req,res,next){
   const canvas=String((req.method==='GET'?req.query.canvas:req.body?.canvas)||'main');
   if(canvas!=='main')return res.status(403).json({error:'Atlantis Place has one all-ages canvas.'});
@@ -26196,7 +26208,7 @@ app.get('/support/embed-layers', (req, res) => {
 });
 
 app.get('/arcade-lab/:game', (req,res) => {
-  if(!['feed','chess','place'].includes(req.params.game))return res.sendStatus(404);
+  if(!['feed','chess','place','rhythm'].includes(req.params.game))return res.sendStatus(404);
   setNoStore(res);
   if (atlantis.enabled) return res.type('html').send(fs.readFileSync(path.join(__dirname,'support','arcade-lab','index.html'),'utf8').replace('Omerta Arcade','Atlantis Arcade'));
   res.sendFile(path.join(__dirname,'support','arcade-lab','index.html'));
@@ -26204,7 +26216,7 @@ app.get('/arcade-lab/:game', (req,res) => {
 app.get('/arcade-assets/:file', (req,res) => {
   if (atlantis.enabled && req.params.file === 'style.css') return res.type('css').send(require('./support/atlantis-interface').tintCss(fs.readFileSync(path.join(__dirname,'support','arcade-lab','style.css'),'utf8')));
   if(['leaflet.js','leaflet.css'].includes(req.params.file))return res.sendFile(path.join(path.dirname(require.resolve('leaflet')),req.params.file));
-  const allowed=['app.js','fx.js','style.css','feed.js','chess.js','place.js','place-i18n.js','pieces.js'];
+  const allowed=['app.js','fx.js','style.css','feed.js','chess.js','place.js','place-i18n.js','pieces.js','rhythm.js','rhythm-core.js','rhythm-audio.js','rhythm-input.js','rhythm-editor.js'];
   if(req.params.file==='chess-engine.js')return res.type('application/javascript').sendFile(path.resolve(path.dirname(require.resolve('chess.js')),'../esm/chess.js'));
   if(!allowed.includes(req.params.file))return res.sendStatus(404);
   res.setHeader('Cache-Control','public, max-age=60');

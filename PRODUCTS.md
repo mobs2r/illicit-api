@@ -6,7 +6,7 @@
 | Interface and server | Root `index.html` / `server.js` | Same root components, `PRODUCT_PROFILE=atlantis` |
 | Branding | Zap, red / green | Trident, blue / gold |
 | Economy | Omerta | Separate Atlantis database, accounts and coins |
-| Arcade | Full Omerta selection | Typing, Pool, Chess, Feed, Place; no wagers |
+| Arcade | Full Omerta selection | Typing, Pool, Chess, Feed, Place, Riff Rush; no wagers |
 | Community | Omerta chat | Same chat dock, separate messages, PG restrictions |
 | Providers | Omerta configuration | Steam, Google, Discord, Twitch when configured |
 
