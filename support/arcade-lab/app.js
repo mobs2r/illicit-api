@@ -94,6 +94,7 @@ document.body.dataset.game = mode;
       feed: () => import("./feed.js"),
       chess: () => import("./chess.js"),
       place: () => import("./place.js"),
+      rhythm: () => import("./rhythm.js"),
     };
     if (!games[mode]) throw new Error("Unknown game.");
     await (await games[mode]()).mount();

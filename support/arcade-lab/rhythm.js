@@ -1,0 +1,1399 @@
+// Riff Rush: a five-fret rhythm game for guitar controllers, keyboard and
+// touch, with community beat maps. Songs are the player's own audio files.
+import { root, context, notice, api, balance } from "./app.js";
+import "./rhythm-core.js";
+import { audioContext, heardClock, library, importAudioFile, loadAudio, renderDemo, sfx, Player } from "./rhythm-audio.js";
+import { InputManager, PRESETS, FRET_NAMES, KEY_DEFAULTS, detectPreset } from "./rhythm-input.js";
+
+const C = globalThis.RhythmCore;
+export const FRET_COLORS = ["#2fd36b", "#ff4b5c", "#ffd23f", "#3a9bff", "#ff9933"];
+const OPEN_COLOR = "#c77dff";
+const DIFF_LABELS = { expert: "Expert", hard: "Hard", medium: "Medium", easy: "Easy" };
+const SETTINGS_KEY = "riffrush.settings";
+const DEFAULTS = { speed: 6, delay: 0, music: 0.9, effects: 0.45, noFail: true, style: "auto", motion: "auto", difficulty: "medium" };
+const reduceMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmtTime = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
+const fmtNum = (n) => Math.round(n).toLocaleString();
+const local = {
+  get(key, fallback) {
+    try {
+      return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  },
+};
+export const settings = { ...DEFAULTS, ...local.get(SETTINGS_KEY, {}) };
+export const saveSettings = () => local.set(SETTINGS_KEY, settings);
+const reducedMotion = () => settings.motion === "reduce" || (settings.motion === "auto" && reduceMotionQuery.matches);
+function shade(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v) => Math.max(0, Math.min(255, Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount)));
+  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+}
+
+export let input;
+let songs = [];
+let selected = null;
+let view = "play";
+let editorModule = null;
+let lastToken = null;
+
+export function mount() {
+  input = new InputManager();
+  root.innerHTML = `
+  <div class="rr" id="rr">
+    <nav class="rr-nav" role="tablist" aria-label="Riff Rush">
+      <strong class="rr-logo"><span aria-hidden="true">♫</span> Riff Rush</strong>
+      <button role="tab" data-view="play" aria-selected="true">Play</button>
+      <button role="tab" data-view="create" aria-selected="false">Beat Map Maker</button>
+      <button role="tab" data-view="controller" aria-selected="false">Controller</button>
+      <button role="tab" data-view="settings" aria-selected="false">Settings</button>
+      <span class="rr-device" id="rrDevice" title="Last input used">⌨ Keyboard</span>
+      <button class="rr-icon" id="rrFull" title="Full screen" aria-label="Full screen">⛶</button>
+    </nav>
+    <section class="rr-view" data-panel="play">
+      <aside class="rr-songs">
+        <div class="rr-songs-head">
+          <input id="rrSearch" type="search" placeholder="Search songs and charters" aria-label="Search songs">
+          <label class="rr-file-button">Import Clone Hero song<input id="rrImport" type="file" multiple accept=".chart,.ogg,.opus,.mp3,.wav,.m4a,.flac,.ini"></label>
+        </div>
+        <div id="rrList" class="rr-list" role="listbox" aria-label="Songs"></div>
+      </aside>
+      <article id="rrDetail" class="rr-detail"></article>
+    </section>
+    <section class="rr-view" data-panel="create" hidden><div id="rrEditor" class="rr-editor-host"><p class="rr-muted">Opening the Beat Map Maker…</p></div></section>
+    <section class="rr-view" data-panel="controller" hidden><div id="rrController"></div></section>
+    <section class="rr-view" data-panel="settings" hidden><div id="rrSettings"></div></section>
+    <div class="rr-stage" id="rrStage" hidden>
+      <canvas id="rrCanvas" aria-label="Riff Rush highway"></canvas>
+      <div class="rr-touch" id="rrTouch" aria-hidden="true">${FRET_COLORS.map((c, i) => `<span data-lane="${i}" style="--fret:${c}"></span>`).join("")}</div>
+      <div class="rr-overlay" id="rrPause" hidden>
+        <div class="rr-card"><h2>Paused</h2><p class="rr-muted" id="rrPauseInfo"></p>
+          <div class="rr-actions"><button class="primary" id="rrResume">Resume</button><button id="rrRestart">Restart</button><button id="rrQuit">Quit song</button></div></div>
+      </div>
+      <div class="rr-overlay" id="rrResults" hidden></div>
+      <div class="rr-loading" id="rrLoading" hidden><div class="rr-spinner"></div><p id="rrLoadingText">Tuning the amps…</p></div>
+    </div>
+  </div>`;
+  document.body.classList.add("rr-body");
+  root.querySelectorAll(".rr-nav [data-view]").forEach((tab) => tab.addEventListener("click", () => showView(tab.dataset.view)));
+  document.getElementById("rrFull").addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => notice("Full screen is unavailable here."));
+  });
+  document.getElementById("rrSearch").addEventListener("input", renderList);
+  document.getElementById("rrImport").addEventListener("change", (event) => importCloneHero([...event.target.files]).finally(() => (event.target.value = "")));
+  input.on({ any: (kind) => kind === "gamepad" && view === "controller" && renderController() });
+  setInterval(() => {
+    const label = { keyboard: "⌨ Keyboard", guitar: "🎸 Guitar", touch: "☝ Touch" }[input.device];
+    const el = document.getElementById("rrDevice");
+    if (el && el.textContent !== label) el.textContent = label;
+  }, 400);
+  window.addEventListener("arcadecontext", () => {
+    document.body.classList.toggle("atlantis", context.product === "atlantis");
+    // Leaving the Riff Rush tab pauses the song rather than blocking the site.
+    if (game && !context.active && !game.paused && !game.finished) pause();
+    if (!game && context.token !== lastToken) {
+      lastToken = context.token;
+      renderDetail();
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && game && !game.paused && !game.finished) pause();
+  });
+  setupTouch();
+  loadSongs();
+}
+
+export function showView(name, record) {
+  if (game) return;
+  view = name;
+  root.querySelectorAll(".rr-nav [data-view]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === name)));
+  root.querySelectorAll(".rr-view").forEach((panel) => (panel.hidden = panel.dataset.panel !== name));
+  input.cancelCapture();
+  if (name === "controller") renderController();
+  if (name === "settings") renderSettings();
+  if (name === "create") openEditor(record);
+  if (name === "play") loadSongs();
+}
+
+async function openEditor(record) {
+  try {
+    editorModule ||= await import("./rhythm-editor.js");
+    editorModule.mountEditor(document.getElementById("rrEditor"), {
+      record,
+      playtest: (chart, audio, diff) => playChart({ key: "playtest", kind: "local", chart, audioSha: audio, practice: true }, diff),
+      saved: () => loadSongs(),
+    });
+  } catch (error) {
+    document.getElementById("rrEditor").textContent = "The Beat Map Maker could not open.";
+    notice(error.message);
+  }
+}
+export function editChart(record) {
+  showView("create", record);
+}
+
+// Song library: the built-in demo, charts saved on this device, and
+// published community charts.
+async function loadSongs() {
+  const demo = { key: "demo", kind: "demo", chartId: "demo", chart: C.demoChart(context.product), ranked: true };
+  const mine = (await library.listCharts())
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .map((record) => ({ key: "local:" + record.localId, kind: "local", record, chart: record.chart, audioSha: record.audioSha, guitarSha: record.guitarSha, chartId: record.remoteId && record.published ? record.remoteId : null, ranked: !!(record.remoteId && record.published) }));
+  songs = [demo, ...mine];
+  renderList();
+  if (!selected || !songs.some((s) => s.key === selected.key)) select(songs[0]);
+  else select(songs.find((s) => s.key === selected.key));
+  try {
+    const data = await api("/api/rhythm/charts");
+    const known = new Set(mine.map((s) => s.chartId).filter(Boolean));
+    const community = (data.charts || []).filter((c) => !known.has(c.id)).map((meta) => ({ key: "remote:" + meta.id, kind: "remote", chartId: meta.id, meta, ranked: true }));
+    songs = [demo, ...mine, ...community];
+    renderList();
+  } catch (error) {
+    if (error.status !== 404) notice("Community charts are unavailable right now. Your songs still work.");
+  }
+}
+function songInfo(song) {
+  if (song.chart) {
+    const summary = C.chartSummary(song.chart);
+    return { title: song.chart.title, artist: song.chart.artist, charter: song.chart.charter, duration: summary.duration, bpm: summary.bpmMax, difficulties: summary.difficulties };
+  }
+  const m = song.meta;
+  return { title: m.title, artist: m.artist, charter: m.charter, duration: m.duration, bpm: m.bpm, difficulties: m.difficulties || {} };
+}
+function renderList() {
+  const list = document.getElementById("rrList");
+  if (!list) return;
+  const q = document.getElementById("rrSearch").value.trim().toLowerCase();
+  const groups = [
+    ["Built in", songs.filter((s) => s.kind === "demo")],
+    ["Your charts", songs.filter((s) => s.kind === "local")],
+    ["Community", songs.filter((s) => s.kind === "remote")],
+  ];
+  list.innerHTML = groups
+    .map(([label, items]) => {
+      const shown = items.filter((s) => {
+        const info = songInfo(s);
+        return !q || `${info.title} ${info.artist} ${info.charter}`.toLowerCase().includes(q);
+      });
+      if (!shown.length && label !== "Your charts") return "";
+      return `<h3>${label}</h3>${
+        shown.length
+          ? shown
+              .map((s) => {
+                const info = songInfo(s);
+                const best = local.get("riffrush.best", {})[s.key];
+                const stars = best ? Math.max(...Object.values(best).map((b) => b.stars || 0)) : 0;
+                return `<button class="rr-song${selected?.key === s.key ? " active" : ""}" role="option" aria-selected="${selected?.key === s.key}" data-key="${esc(s.key)}"><span class="rr-song-art" style="--hue:${hash(info.title) % 360}">${esc((info.title || "?").slice(0, 1))}</span><span class="rr-song-copy"><strong>${esc(info.title)}</strong><small>${esc(info.artist)} · ${fmtTime(info.duration)}</small></span><span class="rr-song-stars" aria-label="${stars} stars">${stars ? "★".repeat(stars) : ""}</span></button>`;
+              })
+              .join("")
+          : `<p class="rr-muted rr-empty">Make one in the Beat Map Maker or import a Clone Hero song.</p>`
+      }`;
+    })
+    .join("");
+  list.querySelectorAll(".rr-song").forEach((button) =>
+    button.addEventListener("click", () => {
+      sfx("menu", settings.effects);
+      select(songs.find((s) => s.key === button.dataset.key));
+    }),
+  );
+}
+function hash(text) {
+  let h = 7;
+  for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+async function select(song) {
+  selected = song;
+  root.querySelectorAll(".rr-song").forEach((b) => {
+    b.classList.toggle("active", b.dataset.key === song?.key);
+    b.setAttribute("aria-selected", String(b.dataset.key === song?.key));
+  });
+  renderDetail();
+  if (song?.kind === "remote" && !song.chart) {
+    try {
+      const data = await api("/api/rhythm/charts/" + song.chartId);
+      song.chart = C.normalizeChart(data.chart);
+      song.audioSha = song.chart.audio.sha256;
+      if (selected === song) renderDetail();
+    } catch (error) {
+      notice(error.message);
+    }
+  }
+}
+async function renderDetail() {
+  const el = document.getElementById("rrDetail");
+  if (!el || !selected) return;
+  const song = selected;
+  const info = songInfo(song);
+  const diffs = C.DIFFICULTIES.filter((d) => info.difficulties[d]);
+  if (!diffs.includes(settings.difficulty)) settings.difficulty = diffs.includes("medium") ? "medium" : diffs[0];
+  const best = local.get("riffrush.best", {})[song.key] || {};
+  const needsAudio = song.kind !== "demo" && !(song.audioSha && (await library.getAudio(song.audioSha)));
+  if (selected !== song) return;
+  const audioName = song.chart?.audio?.name || song.meta?.audioName || "the song";
+  el.innerHTML = `
+    <div class="rr-hero" style="--hue:${hash(info.title) % 360}">
+      <div class="rr-hero-art" aria-hidden="true"><span>${esc((info.title || "?").slice(0, 1))}</span><i></i><i></i><i></i></div>
+      <div><p class="rr-kicker">${song.kind === "demo" ? "Built-in demo" : song.kind === "local" ? (song.ranked ? "Your published chart" : "Your chart · practice") : "Community chart"}</p>
+      <h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p>
+      <p class="rr-muted">${fmtTime(info.duration)} · ${Math.round(info.bpm)} BPM${info.charter ? ` · charted by ${esc(info.charter)}` : ""}</p></div>
+    </div>
+    <div class="rr-diffs" role="radiogroup" aria-label="Difficulty">${diffs
+      .map((d) => `<button role="radio" aria-checked="${d === settings.difficulty}" data-diff="${d}"><strong>${DIFF_LABELS[d]}</strong><small>${info.difficulties[d].notes} notes</small>${best[d] ? `<em>${"★".repeat(best[d].stars)}${best[d].fc ? " FC" : ""}</em>` : ""}</button>`)
+      .join("")}</div>
+    ${best[settings.difficulty] ? `<p class="rr-best">Your best: <strong>${fmtNum(best[settings.difficulty].score)}</strong> · ${Math.round(best[settings.difficulty].accuracy * 100)}%</p>` : ""}
+    ${needsAudio ? `<div class="rr-audio-needed"><p><strong>Bring your own copy of ${esc(audioName)}.</strong> Songs are never uploaded, so pick the audio file on this device once and Riff Rush remembers it.</p><label class="rr-file-button primary">Choose audio file<input type="file" id="rrAudioPick" accept="audio/*,.ogg,.opus"></label></div>` : ""}
+    <div class="rr-actions">
+      <button class="primary rr-play" id="rrPlay" ${needsAudio ? "disabled" : ""}>▶ Play ${DIFF_LABELS[settings.difficulty] || ""}</button>
+      ${song.chart ? `<button id="rrEdit">${song.kind === "local" ? "Edit chart" : "Remix in Beat Map Maker"}</button>` : ""}
+      ${song.kind === "local" ? `<button id="rrDelete" class="rr-danger">Delete</button>` : ""}
+    </div>
+    <p class="rr-muted rr-reward-note">${song.ranked ? (context.token ? "Ranked: earn coins and post scores on this chart." : "Sign in to earn coins and post scores.") : "Practice chart: publish it from the Beat Map Maker to rank it."}</p>
+    ${song.chartId ? `<section class="rr-board"><h3>Top scores · ${DIFF_LABELS[settings.difficulty]}</h3><ol id="rrBoard"><li class="rr-muted">Loading…</li></ol></section>` : ""}`;
+  el.querySelectorAll("[data-diff]").forEach((b) =>
+    b.addEventListener("click", () => {
+      settings.difficulty = b.dataset.diff;
+      saveSettings();
+      sfx("menu", settings.effects);
+      renderDetail();
+    }),
+  );
+  el.querySelector("#rrPlay")?.addEventListener("click", () => playChart(song, settings.difficulty));
+  el.querySelector("#rrEdit")?.addEventListener("click", () => editChart(song.kind === "local" ? song.record : { chart: song.chart, audioSha: song.audioSha }));
+  el.querySelector("#rrDelete")?.addEventListener("click", async () => {
+    if (!confirm(`Delete “${info.title}” from this device?${song.record.remoteId ? " The published copy stays online until you unpublish it in the Beat Map Maker." : ""}`)) return;
+    await library.deleteChart(song.record.localId);
+    selected = null;
+    loadSongs();
+  });
+  el.querySelector("#rrAudioPick")?.addEventListener("change", async (event) => {
+    try {
+      const audio = await importAudioFile(event.target.files[0]);
+      const expected = song.chart?.audio;
+      if (expected?.sha256 && expected.sha256 !== audio.sha256) {
+        const drift = Math.abs((expected.duration || 0) - audio.duration);
+        notice(drift > 1.5 ? `That file is ${drift.toFixed(1)}s different from the charted audio, so notes may drift.` : "That is a different copy of the song; timing should still line up.");
+      }
+      song.audioSha = audio.sha256;
+      if (song.record) {
+        song.record.audioSha = audio.sha256;
+        await library.putChart(song.record);
+      } else local.set("riffrush.audioFor." + song.chartId, audio.sha256);
+      renderDetail();
+    } catch (error) {
+      notice(error.message || "That audio file could not be read.");
+    }
+  });
+  if (song.kind === "remote" && !song.audioSha) {
+    const remembered = local.get("riffrush.audioFor." + song.chartId, "");
+    if (remembered && (await library.getAudio(remembered))) {
+      song.audioSha = remembered;
+      return renderDetail();
+    }
+  }
+  if (song.chartId) loadBoard(song.chartId, settings.difficulty);
+}
+async function loadBoard(chartId, diff) {
+  const board = document.getElementById("rrBoard");
+  try {
+    const data = await api(`/api/rhythm/charts/${chartId}/scores?difficulty=${diff}`);
+    if (!board.isConnected) return;
+    board.innerHTML = (data.scores || []).length
+      ? data.scores.map((s, i) => `<li><span class="rr-rank">${i + 1}</span>${s.avatar ? `<img src="${esc(s.avatar)}" alt="" width="22" height="22">` : `<i class="rr-avatar"></i>`}<span class="rr-name">${esc(s.username || "Player")}</span><span class="rr-stars">${"★".repeat(s.stars)}${s.fullCombo ? " FC" : ""}</span><strong>${fmtNum(s.score)}</strong></li>`).join("")
+      : `<li class="rr-muted">No scores yet. Be the first.</li>`;
+  } catch {
+    if (board.isConnected) board.innerHTML = `<li class="rr-muted">Scores are unavailable right now.</li>`;
+  }
+}
+
+// Clone Hero song folders: notes.chart plus song/guitar audio stems.
+async function importCloneHero(files) {
+  if (!files.length) return;
+  const chartFile = files.find((f) => /\.chart$/i.test(f.name));
+  if (!chartFile) return notice("Choose the notes.chart file together with the song audio. MIDI charts are not supported yet.");
+  try {
+    const chart = C.parseDotChart(await chartFile.text());
+    const ini = files.find((f) => /\.ini$/i.test(f.name));
+    if (ini) {
+      const values = Object.fromEntries((await ini.text()).split(/\r?\n/).map((l) => l.split("=").map((p) => p.trim())).filter((p) => p.length === 2));
+      if (values.name) chart.title = values.name.slice(0, 80);
+      if (values.artist) chart.artist = values.artist.slice(0, 80);
+      if (values.charter || values.frets) chart.charter = (values.charter || values.frets).slice(0, 40);
+      if (Number(values.delay)) chart.offset += Number(values.delay) / 1000;
+    }
+    const audioFiles = files.filter((f) => !/\.(chart|ini)$/i.test(f.name));
+    const pick = (re) => audioFiles.find((f) => re.test(f.name));
+    const songFile = pick(/^song\./i) || pick(/^(?!guitar|rhythm|bass|drums|vocals|keys|crowd|preview)/i) || audioFiles[0];
+    const guitarFile = pick(/^guitar\./i);
+    const record = { localId: crypto.randomUUID(), chart, updatedAt: Date.now() };
+    if (songFile) {
+      const audio = await importAudioFile(songFile);
+      record.audioSha = audio.sha256;
+      chart.audio = { sha256: audio.sha256, name: chart.title + " – " + chart.artist, duration: audio.duration };
+    }
+    if (guitarFile) record.guitarSha = (await importAudioFile(guitarFile)).sha256;
+    if (!chart.tracks.expert && !chart.tracks.hard && !chart.tracks.medium && !chart.tracks.easy) throw new Error("No five-fret guitar parts were found in that chart.");
+    record.chart = C.normalizeChart(chart);
+    await library.putChart(record);
+    notice(`Imported “${chart.title}”${songFile ? "" : ". Add its audio from the song page"}.`);
+    selected = { key: "local:" + record.localId };
+    loadSongs();
+  } catch (error) {
+    notice(error.message || "That chart could not be imported.");
+  }
+}
+
+// ---------------------------------------------------------------- gameplay
+let game = null;
+
+export async function playChart(song, diff) {
+  if (game) return;
+  const stage = document.getElementById("rrStage");
+  const loading = document.getElementById("rrLoading");
+  stage.hidden = false;
+  loading.hidden = false;
+  document.getElementById("rrResults").hidden = true;
+  document.getElementById("rrPause").hidden = true;
+  document.body.classList.add("rr-playing");
+  audioContext();
+  try {
+    const chart = song.chart;
+    let buffer = null;
+    let guitar = null;
+    if (chart.audio.builtin === "demo") {
+      document.getElementById("rrLoadingText").textContent = "Tuning the amps…";
+      const demo = await renderDemo(C.demoSong());
+      buffer = demo.main;
+      guitar = demo.guitar;
+    } else {
+      document.getElementById("rrLoadingText").textContent = "Loading your audio…";
+      buffer = song.audioSha ? await loadAudio(song.audioSha) : null;
+      if (song.guitarSha) guitar = await loadAudio(song.guitarSha);
+      if (!buffer) throw new Error("Choose this song's audio file first.");
+    }
+    let ticket = null;
+    if (song.ranked && song.chartId && context.token && !song.practice) {
+      try {
+        ticket = await api("/api/rhythm/runs/start", { chartId: song.chartId, difficulty: diff });
+      } catch (error) {
+        notice(error.status === 401 ? "Sign in to earn coins. This run is practice." : error.message + " This run is practice.");
+      }
+    }
+    startGame({ song, chart, diff, buffer, guitar, ticket });
+  } catch (error) {
+    notice(error.message || "The song could not start.");
+    closeStage();
+  } finally {
+    loading.hidden = true;
+  }
+}
+
+function inputStyle() {
+  if (settings.style === "strum") return false;
+  if (settings.style === "tap") return true;
+  return input.device !== "guitar";
+}
+
+function startGame({ song, chart, diff, buffer, guitar, ticket }) {
+  const session = new C.Session(chart, diff, { tapStyle: inputStyle(), noFail: settings.noFail });
+  const player = new Player(buffer, guitar);
+  player.setVolume(settings.music);
+  const first = session.notes[0]?.time ?? 0;
+  const last = session.notes.reduce((end, n) => Math.max(end, n.end, n.time), 0);
+  const leadIn = Math.max(0, 2.6 - first);
+  const canvas = document.getElementById("rrCanvas");
+  game = {
+    song, chart, diff, session, player, ticket, canvas, ctx: canvas.getContext("2d"),
+    tm: C.tempoMap(chart), last, paused: false, finished: false, startedAt: performance.now(),
+    fx: { particles: [], rings: [], flashes: new Float32Array(6), press: new Float32Array(6), banners: [], shake: 0, spGlow: 0, beatPulse: 0, lastBeat: -1, score: 0, rockShown: 0.5, missFlash: 0 },
+    stars: Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() })),
+  };
+  game.now = () => game.player.heard() - settings.delay / 1000;
+  input.enabled = true;
+  input.reset();
+  input.on({
+    frets: (mask, age = 0) => {
+      if (!game || game.paused || game.finished) return;
+      const pressed = mask & ~game.session.frets;
+      for (let i = 0; i < 5; i++) if (pressed & (1 << i)) game.fx.press[i] = 1;
+      game.session.setFrets(mask, game.now() - age);
+    },
+    strum: (source, age = 0) => {
+      if (!game || game.paused || game.finished) return;
+      game.session.strum(game.now() - age);
+    },
+    star: (age = 0) => {
+      if (!game || game.paused || game.finished) return;
+      if (game.session.activateStarPower(game.now() - age)) sfx("spon", settings.effects);
+    },
+    pause: () => {
+      if (!game || game.finished) return;
+      game.paused ? resume() : pause();
+    },
+  });
+  document.getElementById("rrTouch").hidden = !matchMedia("(pointer: coarse)").matches;
+  resize();
+  player.play(-leadIn, 0.05);
+  game.raf = requestAnimationFrame(frame);
+  parent.postMessage({ type: "omerta-arcade-session", active: true }, location.origin);
+}
+
+function pause() {
+  if (!game || game.paused) return;
+  game.paused = true;
+  game.player.pause();
+  const s = game.session;
+  document.getElementById("rrPauseInfo").textContent = `${fmtNum(s.score)} points · ${s.hits}/${s.notes.length} notes`;
+  document.getElementById("rrPause").hidden = false;
+  document.getElementById("rrResume").focus();
+}
+function resume() {
+  if (!game || !game.paused) return;
+  document.getElementById("rrPause").hidden = true;
+  game.paused = false;
+  // Rewind a little and count back in so the next notes are fair.
+  const at = Math.max(-2, game.player.time() - 1.2);
+  game.player.play(at, 0.05);
+}
+function closeStage() {
+  if (game) {
+    cancelAnimationFrame(game.raf);
+    game.player.stop();
+  }
+  game = null;
+  input.enabled = false;
+  document.getElementById("rrStage").hidden = true;
+  document.body.classList.remove("rr-playing");
+  parent.postMessage({ type: "omerta-arcade-session", active: false }, location.origin);
+}
+function wireStageButtons() {
+  document.getElementById("rrResume").onclick = resume;
+  document.getElementById("rrRestart").onclick = () => {
+    const { song, diff } = game;
+    closeStage();
+    playChart(song, diff);
+  };
+  document.getElementById("rrQuit").onclick = () => {
+    closeStage();
+    renderDetail();
+  };
+}
+
+function setupTouch() {
+  const touch = document.getElementById("rrTouch");
+  const lanes = [...touch.children];
+  const update = (event) => {
+    event.preventDefault();
+    let mask = 0;
+    for (const t of event.touches) {
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      const lane = el?.dataset?.lane;
+      if (lane != null) mask |= 1 << (input.lefty ? 4 - Number(lane) : Number(lane));
+    }
+    lanes.forEach((el, i) => el.classList.toggle("on", !!(mask & (1 << (input.lefty ? 4 - i : i)))));
+    input.enabled && input.setTouch(mask, event.timeStamp);
+  };
+  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) touch.addEventListener(type, update, { passive: false });
+  wireStageButtons();
+  window.addEventListener("resize", resize);
+}
+function resize() {
+  if (!game) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = innerWidth;
+  const h = innerHeight;
+  game.canvas.width = Math.round(w * dpr);
+  game.canvas.height = Math.round(h * dpr);
+  game.canvas.style.width = w + "px";
+  game.canvas.style.height = h + "px";
+  game.dpr = dpr;
+  game.w = w;
+  game.h = h;
+}
+
+function frame() {
+  if (!game) return;
+  game.raf = requestAnimationFrame(frame);
+  const g = game;
+  const t = g.paused ? g.lastT ?? -3 : g.now();
+  const dt = Math.min(0.05, Math.max(0, (performance.now() - (g.lastFrame || performance.now())) / 1000));
+  g.lastFrame = performance.now();
+  if (!g.paused && !g.finished) {
+    g.session.update(t, input.whammy);
+    consumeEvents(g, t);
+    if (t > g.last + 1.6 || g.session.failed) finish();
+  }
+  g.lastT = t;
+  draw(g, t, dt);
+}
+
+function consumeEvents(g, t) {
+  const fx = g.fx;
+  const motion = !reducedMotion();
+  for (const e of g.session.events.splice(0)) {
+    if (e.type === "hit") {
+      const lanes = e.open ? [5] : [0, 1, 2, 3, 4].filter((i) => e.mask & (1 << i));
+      g.player.guitarLevel(1);
+      for (const lane of lanes) {
+        fx.flashes[lane] = 1;
+        if (motion) spawnBurst(g, lane, e.perfect ? 22 : 14, e.note.sp >= 0 || g.session.spActive);
+        fx.rings.push({ lane, life: 1, perfect: e.perfect });
+      }
+    } else if (e.type === "miss" || e.type === "over") {
+      g.player.guitarLevel(0.12);
+      fx.missFlash = 1;
+      sfx("miss", settings.effects * 0.8);
+    } else if (e.type === "release") {
+      // Letting go of a sustain early just ends it; no penalty beyond points.
+    } else if (e.type === "milestone") {
+      fx.banners.push({ text: `${e.streak} NOTE STREAK!`, life: 1.6, big: e.streak >= 100 });
+    } else if (e.type === "break") {
+      if (e.streak >= 25) fx.banners.push({ text: `Streak ended at ${e.streak}`, life: 1.1, small: true });
+    } else if (e.type === "mult") {
+      fx.multPulse = 1;
+    } else if (e.type === "spphrase") {
+      sfx("star", settings.effects * 0.7);
+      fx.banners.push({ text: "Phrase complete", life: 0.9, small: true, sp: true });
+    } else if (e.type === "spready") {
+      sfx("spready", settings.effects);
+      fx.banners.push({ text: input.device === "guitar" ? "Overdrive ready · tilt or press Select" : "Overdrive ready · press Space", life: 1.8, sp: true });
+    } else if (e.type === "spon") {
+      fx.spGlow = 1;
+      if (motion) fx.shake = 0.6;
+      fx.banners.push({ text: "OVERDRIVE!", life: 1.4, big: true, sp: true });
+    } else if (e.type === "spoff") {
+      fx.banners.push({ text: "Overdrive spent", life: 0.8, small: true });
+    } else if (e.type === "fail") {
+      fx.banners.push({ text: "Song failed", life: 3, big: true });
+    }
+  }
+}
+function spawnBurst(g, lane, count, sp) {
+  const color = lane === 5 ? OPEN_COLOR : sp ? "#9be8ff" : FRET_COLORS[lane];
+  for (let i = 0; i < count; i++) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+    const speed = 160 + Math.random() * 380;
+    g.fx.particles.push({ lane, x: 0, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 0.45 + Math.random() * 0.45, max: 0.9, color, size: 1.5 + Math.random() * 2.8 });
+  }
+  if (g.fx.particles.length > 900) g.fx.particles.splice(0, g.fx.particles.length - 900);
+}
+
+// ---------------------------------------------------------------- renderer
+function geometry(g) {
+  const w = g.w;
+  const h = g.h;
+  const strikeY = h * 0.83;
+  const horizon = h * 0.06;
+  const bottom = Math.min(w * 0.66, h * 0.82, 760);
+  const K = 2.7;
+  const look = 2.6 / (0.45 + settings.speed * 0.11);
+  return { w, h, strikeY, horizon, bottom, K, look, cx: w / 2 };
+}
+// u = 0 at the strike line, 1 at the far end of the highway.
+function project(G, u, laneX) {
+  const s = 1 / (1 + Math.max(-0.33, u) * G.K);
+  const y = G.horizon + (G.strikeY - G.horizon) * s;
+  return { x: G.cx + laneX * G.bottom * 0.5 * s, y, s };
+}
+const laneX = (lane) => (input.lefty ? 4 - lane : lane) * 0.4 - 0.8;
+
+function draw(g, t, dt) {
+  const { ctx, session: s, fx } = g;
+  const G = geometry(g);
+  ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+  const motion = !reducedMotion();
+  fx.shake = Math.max(0, fx.shake - dt * 1.8);
+  const shakeX = motion ? (Math.random() - 0.5) * fx.shake * 14 : 0;
+  const shakeY = motion ? (Math.random() - 0.5) * fx.shake * 10 : 0;
+  const atlantis = context.product === "atlantis";
+  const sp = s.spActive;
+  fx.spGlow += ((sp ? 1 : 0) - fx.spGlow) * Math.min(1, dt * 4);
+
+  // Beat pulse drives the lights and the highway shimmer.
+  const tick = C.secToTick(g.tm, t);
+  const beat = Math.floor(tick / g.tm.res);
+  if (beat !== fx.lastBeat && t > 0) {
+    fx.lastBeat = beat;
+    fx.beatPulse = 1;
+  }
+  fx.beatPulse = Math.max(0, fx.beatPulse - dt * 3.2);
+
+  // Stage background.
+  const base = atlantis ? ["#04101f", "#0a2a4a", "#0f4c6e"] : ["#0d0708", "#2a0c12", "#4a1420"];
+  const bg = ctx.createLinearGradient(0, 0, 0, G.h);
+  bg.addColorStop(0, base[0]);
+  bg.addColorStop(0.55, base[1]);
+  bg.addColorStop(1, base[0]);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, G.w, G.h);
+  const lightColors = sp ? ["#4fd8ff", "#9b7bff"] : atlantis ? ["#3aa0ff", "#f5c25b"] : ["#ff4b5c", "#ffb347"];
+  for (let i = 0; i < 2; i++) {
+    const x = G.w * (i ? 0.82 : 0.18) + Math.sin(t * 0.7 + i * 2) * G.w * 0.06;
+    const r = G.h * (0.55 + fx.beatPulse * 0.08);
+    const glow = ctx.createRadialGradient(x, G.h * 0.08, 0, x, G.h * 0.08, r);
+    glow.addColorStop(0, lightColors[i] + (motion ? "55" : "33"));
+    glow.addColorStop(1, "transparent");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, G.w, G.h);
+  }
+  if (motion) {
+    ctx.fillStyle = "#ffffff";
+    for (const star of g.stars) {
+      star.y += dt * (0.02 + star.z * 0.06) * (sp ? 3 : 1);
+      if (star.y > 1) star.y -= 1;
+      ctx.globalAlpha = 0.15 + star.z * 0.35;
+      ctx.fillRect(star.x * G.w, star.y * G.h, 1 + star.z * 1.5, 1 + star.z * 1.5);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+  drawHighway(g, G, t, tick, dt);
+  drawNotes(g, G, t);
+  drawFrets(g, G, dt);
+  drawParticles(g, G, dt);
+  ctx.restore();
+  drawHud(g, G, t, dt);
+}
+
+function drawHighway(g, G, t, tick, dt) {
+  const { ctx, session: s, fx } = g;
+  const sp = fx.spGlow;
+  const near = project(G, -0.33, 0);
+  const far = project(G, 1, 0);
+  const edge = (u, side) => project(G, u, side * 1.04);
+  // Body.
+  ctx.beginPath();
+  const a = edge(1, -1), b = edge(1, 1), c = edge(-0.33, 1), d = edge(-0.33, -1);
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+  const body = ctx.createLinearGradient(0, far.y, 0, near.y);
+  body.addColorStop(0, `rgba(10,12,22,0)`);
+  body.addColorStop(0.18, sp > 0.05 ? `rgba(20,60,110,${0.75 + sp * 0.2})` : "rgba(18,18,28,0.88)");
+  body.addColorStop(1, sp > 0.05 ? "rgba(30,110,170,0.95)" : "rgba(28,26,40,0.96)");
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // Lane separators.
+  for (let i = 0; i <= 5; i++) {
+    const x = i * 0.4 - 1;
+    const p1 = project(G, 1, x), p2 = project(G, -0.33, x);
+    ctx.strokeStyle = i === 0 || i === 5 ? "transparent" : "rgba(255,255,255,0.07)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+  }
+  // Beat and measure lines scroll toward the player.
+  const res = g.tm.res;
+  const endTick = C.secToTick(g.tm, t + G.look);
+  const num = g.chart.ts?.[0]?.num || 4;
+  for (let bt = Math.ceil(C.secToTick(g.tm, t - 0.3) / (res / 2)) * (res / 2); bt < endTick; bt += res / 2) {
+    const u = (C.tickToSec(g.tm, bt) - t) / G.look;
+    const left = project(G, u, -1), right = project(G, u, 1);
+    const measure = bt % (res * num) === 0;
+    const half = bt % res !== 0;
+    ctx.strokeStyle = measure ? `rgba(255,255,255,${0.32 * (1 - u * 0.6)})` : half ? "rgba(255,255,255,0.04)" : `rgba(255,255,255,${0.12 * (1 - u * 0.6)})`;
+    ctx.lineWidth = (measure ? 3 : 1.4) * left.s;
+    ctx.beginPath();
+    ctx.moveTo(left.x, left.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.stroke();
+  }
+  // Danger glow when the rock meter is low.
+  if (s.rock < 0.25 && !s.noFail) {
+    ctx.fillStyle = `rgba(255,40,60,${(0.25 - s.rock) * (0.6 + 0.4 * Math.sin(t * 9))})`;
+    ctx.fillRect(0, 0, G.w, G.h);
+  }
+  ctx.restore();
+  // Rails glow with the multiplier color.
+  const mult = Math.min(4, 1 + Math.floor(s.streak / 10));
+  const railColor = s.spActive ? "#7fe3ff" : ["#d8d8e0", "#ffb14a", "#4ce38a", "#c07dff"][mult - 1];
+  for (const side of [-1, 1]) {
+    const p1 = edge(1, side), p2 = edge(-0.33, side);
+    const grad = ctx.createLinearGradient(0, p1.y, 0, p2.y);
+    grad.addColorStop(0, "transparent");
+    grad.addColorStop(0.3, railColor);
+    grad.addColorStop(1, railColor);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 3 + fx.beatPulse * 2 + (s.spActive ? 2 : 0);
+    ctx.shadowColor = railColor;
+    ctx.shadowBlur = 12 + fx.beatPulse * 14;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  // Strike line.
+  const sl = project(G, 0, -1.04), sr = project(G, 0, 1.04);
+  ctx.strokeStyle = s.spActive ? "rgba(127,227,255,0.9)" : "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(sl.x, sl.y);
+  ctx.lineTo(sr.x, sr.y);
+  ctx.stroke();
+}
+
+function gem(ctx, x, y, r, color, kind, spNote, alpha = 1) {
+  ctx.globalAlpha = alpha;
+  const rx = r;
+  const ry = r * 0.62;
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + ry * 0.55, rx * 1.02, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const main = spNote ? "#e9fbff" : color;
+  const ring = ctx.createLinearGradient(x, y - ry, x, y + ry);
+  ring.addColorStop(0, shade(main, 0.35));
+  ring.addColorStop(1, shade(main, -0.35));
+  ctx.fillStyle = ring;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (spNote) {
+    ctx.shadowColor = "#7fe3ff";
+    ctx.shadowBlur = r * 0.9;
+  }
+  ctx.fillStyle = kind === "tap" ? "#141018" : kind === "hopo" ? "#ffffff" : shade(main, -0.55);
+  ctx.beginPath();
+  ctx.ellipse(x, y - ry * 0.12, rx * (kind === "hopo" ? 0.5 : 0.62), ry * (kind === "hopo" ? 0.42 : 0.55), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  if (kind !== "hopo") {
+    ctx.fillStyle = kind === "tap" ? color : "rgba(255,255,255,0.85)";
+    ctx.beginPath();
+    ctx.ellipse(x, y - ry * 0.2, rx * 0.26, ry * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawNotes(g, G, t) {
+  const { ctx, session: s } = g;
+  const notes = s.notes;
+  const from = Math.max(0, s.next - 40);
+  const order = [];
+  for (let i = from; i < notes.length; i++) {
+    const n = notes[i];
+    if (n.time - t > G.look) break;
+    if (n.end < t - 0.5 && n.time < t - 0.5) continue;
+    order.push(n);
+  }
+  // Sustain tails first so gems sit on top.
+  for (const n of order) {
+    if (n.end <= n.time) continue;
+    const held = s.holds.some((h) => h.note === n);
+    const startU = Math.max(-0.05, ((held ? t : n.time) - t) / G.look);
+    const endU = Math.min(1, (n.end - t) / G.look);
+    if (endU <= startU) continue;
+    const lanes = n.open ? [-1] : [0, 1, 2, 3, 4].filter((l) => n.mask & (1 << l));
+    for (const lane of lanes) {
+      const color = n.open ? OPEN_COLOR : n.sp >= 0 && !s.spBroken.has(n.sp) ? "#bff3ff" : FRET_COLORS[lane];
+      const dead = (n.hit && !held) || n.missed;
+      const steps = 26;
+      const wob = held ? input.whammy * 0.06 + 0.012 : 0;
+      ctx.beginPath();
+      const left = [];
+      const right = [];
+      for (let k = 0; k <= steps; k++) {
+        const u = startU + ((endU - startU) * k) / steps;
+        const x0 = n.open ? 0 : laneX(lane);
+        const wave = held ? Math.sin(u * 40 - t * 22) * wob : 0;
+        const p = project(G, u, x0 + wave);
+        const width = (n.open ? 0.75 : 0.075) * G.bottom * 0.5 * p.s;
+        left.push([p.x - width, p.y]);
+        right.push([p.x + width, p.y]);
+      }
+      left.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      right.reverse().forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.closePath();
+      ctx.fillStyle = dead ? "rgba(120,120,130,0.35)" : color;
+      ctx.globalAlpha = dead ? 0.5 : held ? 0.95 : 0.75;
+      if (held) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 16;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+  }
+  // Gems back to front.
+  for (let i = order.length - 1; i >= 0; i--) {
+    const n = order[i];
+    if (n.hit) continue;
+    const u = (n.time - t) / G.look;
+    if (u < -0.33) continue;
+    const fade = u > 0.85 ? (1 - u) / 0.15 : n.missed ? 0.45 : 1;
+    const spNote = n.sp >= 0 && !s.spBroken.has(n.sp);
+    const kind = n.tap ? "tap" : n.hopo ? "hopo" : "strum";
+    if (n.open) {
+      const p = project(G, u, 0);
+      const width = G.bottom * 0.47 * p.s;
+      const height = 9 * p.s;
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = n.missed ? "#666" : spNote ? "#e9fbff" : OPEN_COLOR;
+      ctx.shadowColor = OPEN_COLOR;
+      ctx.shadowBlur = n.missed ? 0 : 10;
+      ctx.beginPath();
+      ctx.roundRect(p.x - width, p.y - height / 2, width * 2, height, height / 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    for (let lane = 0; lane < 5; lane++) {
+      if (!(n.mask & (1 << lane))) continue;
+      const p = project(G, u, laneX(lane));
+      const r = G.bottom * 0.5 * 0.155 * p.s;
+      gem(ctx, p.x, p.y, r, n.missed ? "#6b6b74" : FRET_COLORS[lane], kind, spNote && !n.missed, fade);
+    }
+  }
+}
+
+function drawFrets(g, G, dt) {
+  const { ctx, fx, session: s } = g;
+  const mask = input.mask;
+  for (let lane = 0; lane < 5; lane++) {
+    const p = project(G, 0, laneX(lane));
+    const r = G.bottom * 0.5 * 0.17;
+    const down = !!(mask & (1 << lane));
+    fx.press[lane] = Math.max(0, fx.press[lane] - dt * 6);
+    fx.flashes[lane] = Math.max(0, fx.flashes[lane] - dt * 4);
+    const color = FRET_COLORS[lane];
+    const y = p.y + (down ? 3 : 0);
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + r * 0.42, r * 1.05, r * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = r * 0.2;
+    ctx.strokeStyle = down ? shade(color, 0.2) : shade(color, -0.25);
+    ctx.fillStyle = down ? color : "#121218";
+    ctx.beginPath();
+    ctx.ellipse(p.x, y, r, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = down ? "rgba(255,255,255,0.75)" : shade(color, -0.5);
+    ctx.beginPath();
+    ctx.ellipse(p.x, y - r * 0.08, r * 0.42, r * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const flash = fx.flashes[lane];
+    if (flash > 0) {
+      const sp = s.spActive;
+      const glow = ctx.createRadialGradient(p.x, p.y - r * 0.4, 0, p.x, p.y - r * 0.4, r * (2.6 + (1 - flash) * 1.2));
+      glow.addColorStop(0, `rgba(255,255,255,${0.85 * flash})`);
+      glow.addColorStop(0.3, (sp ? "#7fe3ff" : color) + Math.round(flash * 200).toString(16).padStart(2, "0"));
+      glow.addColorStop(1, "transparent");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - r * 1.4 * flash, r * 2.4, r * 3.2 * flash + r, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Open-note flash spans the board.
+  if (fx.flashes[5] > 0) {
+    fx.flashes[5] = Math.max(0, fx.flashes[5] - dt * 4);
+    const l = project(G, 0, -1), r = project(G, 0, 1);
+    ctx.fillStyle = OPEN_COLOR + Math.round(fx.flashes[5] * 160).toString(16).padStart(2, "0");
+    ctx.fillRect(l.x, l.y - 18, r.x - l.x, 26);
+  }
+  // Hit rings expand from the frets.
+  fx.rings = fx.rings.filter((ring) => {
+    ring.life -= dt * 2.6;
+    if (ring.life <= 0) return false;
+    const p = project(G, 0, ring.lane === 5 ? 0 : laneX(ring.lane));
+    const r = G.bottom * 0.5 * (ring.lane === 5 ? 0.9 : 0.17) * (1 + (1 - ring.life) * 0.9);
+    ctx.strokeStyle = (ring.lane === 5 ? OPEN_COLOR : ring.perfect ? "#ffffff" : FRET_COLORS[ring.lane]) + Math.round(ring.life * 220).toString(16).padStart(2, "0");
+    ctx.lineWidth = 3 * ring.life + 1;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    return true;
+  });
+  // Held sustains crackle at the strike line.
+  if (!reducedMotion())
+    for (const h of s.holds)
+      for (let lane = 0; lane < 5; lane++)
+        if (h.note.mask & (1 << lane) && Math.random() < 0.5) spawnBurst(g, lane, 1, s.spActive);
+}
+
+function drawParticles(g, G, dt) {
+  const { ctx, fx } = g;
+  ctx.globalCompositeOperation = "lighter";
+  fx.particles = fx.particles.filter((p) => {
+    p.life -= dt;
+    if (p.life <= 0) return false;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 720 * dt;
+    const origin = project(G, 0, p.lane === 5 ? (Math.random() - 0.5) * 1.6 : laneX(p.lane));
+    ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(origin.x + p.x * 0.5, origin.y - 8 + p.y * 0.5, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  });
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function drawHud(g, G, t, dt) {
+  const { ctx, session: s, fx } = g;
+  fx.score += (s.score - fx.score) * Math.min(1, dt * 10);
+  fx.rockShown += (s.rock - fx.rockShown) * Math.min(1, dt * 5);
+  fx.multPulse = Math.max(0, (fx.multPulse || 0) - dt * 2.5);
+  fx.missFlash = Math.max(0, fx.missFlash - dt * 3);
+  const sp = s.spActive;
+  const right = project(G, 0, 1.12);
+  const left = project(G, 0, -1.12);
+  const font = (size, weight = 800) => `${weight} ${size}px "Segoe UI", system-ui, sans-serif`;
+  // Score and multiplier orb beside the strike line.
+  const orbX = Math.min(G.w - 56, right.x + 64);
+  const orbY = right.y - 40;
+  const mult = s.multiplier;
+  const multColor = sp ? "#7fe3ff" : ["#d8d8e0", "#ffb14a", "#4ce38a", "#c07dff"][Math.min(4, 1 + Math.floor(s.streak / 10)) - 1];
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const orbR = 30 + fx.multPulse * 8;
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  ctx.beginPath();
+  ctx.arc(orbX, orbY, orbR + 8, 0, Math.PI * 2);
+  ctx.fill();
+  const pips = s.streak >= 30 ? 10 : s.streak % 10;
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+    ctx.strokeStyle = i < pips ? multColor : "rgba(255,255,255,0.15)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, orbR + 3, a + 0.06, a + Math.PI / 5 - 0.06);
+    ctx.stroke();
+  }
+  ctx.fillStyle = multColor;
+  ctx.shadowColor = multColor;
+  ctx.shadowBlur = 14;
+  ctx.font = font(26 + fx.multPulse * 8);
+  ctx.fillText(`×${mult}`, orbX, orbY + 1);
+  ctx.shadowBlur = 0;
+  ctx.font = font(30);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  const scoreX = G.w - 18;
+  ctx.fillText(fmtNum(fx.score), scoreX, 34);
+  ctx.font = font(12, 700);
+  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  ctx.fillText(`${s.streak} streak · ${Math.round(s.accuracy * 100)}%`, scoreX, 60);
+  // Overdrive meter.
+  const meterW = Math.min(240, G.w * 0.3);
+  const mx = G.cx - meterW / 2;
+  const my = Math.min(G.h - 22, G.strikeY + G.bottom * 0.13 + 10);
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  ctx.beginPath();
+  ctx.roundRect(mx - 4, my - 8, meterW + 8, 16, 8);
+  ctx.fill();
+  const fill = ctx.createLinearGradient(mx, 0, mx + meterW, 0);
+  fill.addColorStop(0, "#3aa9ff");
+  fill.addColorStop(1, "#b8f3ff");
+  ctx.fillStyle = fill;
+  if (s.spEnergy >= 0.5 && !sp) {
+    ctx.shadowColor = "#7fe3ff";
+    ctx.shadowBlur = 10 + 8 * Math.sin(t * 8);
+  }
+  ctx.beginPath();
+  ctx.roundRect(mx, my - 4, meterW * s.spEnergy, 8, 4);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 1;
+  for (let q = 1; q < 4; q++) {
+    ctx.beginPath();
+    ctx.moveTo(mx + (meterW * q) / 4, my - 5);
+    ctx.lineTo(mx + (meterW * q) / 4, my + 5);
+    ctx.stroke();
+  }
+  // Rock meter, left of the highway.
+  const rx = Math.max(30, left.x - 56);
+  const ry = left.y - 140;
+  const rh = 120;
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  ctx.beginPath();
+  ctx.roundRect(rx - 9, ry - 6, 18, rh + 12, 9);
+  ctx.fill();
+  const rock = ctx.createLinearGradient(0, ry + rh, 0, ry);
+  rock.addColorStop(0, "#ff3b4e");
+  rock.addColorStop(0.5, "#ffd23f");
+  rock.addColorStop(1, "#2fd36b");
+  ctx.fillStyle = rock;
+  ctx.beginPath();
+  ctx.roundRect(rx - 4, ry, 8, rh, 4);
+  ctx.fill();
+  const needle = ry + rh * (1 - fx.rockShown);
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(rx + 12, needle);
+  ctx.lineTo(rx + 22, needle - 6);
+  ctx.lineTo(rx + 22, needle + 6);
+  ctx.fill();
+  if (s.noFail) {
+    ctx.font = font(9, 700);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.fillText("NO FAIL", rx, ry + rh + 18);
+  }
+  // Progress and section name.
+  const progress = Math.max(0, Math.min(1, t / Math.max(1, g.last)));
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(0, 0, G.w, 4);
+  ctx.fillStyle = sp ? "#7fe3ff" : context.product === "atlantis" ? "#f5c25b" : "#ff6b6b";
+  ctx.fillRect(0, 0, G.w * progress, 4);
+  const tick = C.secToTick(g.tm, t);
+  const section = [...(g.chart.sections || [])].reverse().find((sec) => sec.tick <= tick);
+  ctx.textAlign = "left";
+  ctx.font = font(13, 700);
+  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  ctx.fillText(`${g.chart.title} · ${DIFF_LABELS[g.diff]}`, 16, 24);
+  ctx.font = font(11, 600);
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.fillText(`${section ? section.name + " · " : ""}${fmtTime(t)} / ${fmtTime(g.last)}${g.ticket ? "" : " · practice"}`, 16, 42);
+  // Count-in.
+  const first = s.notes[0]?.time ?? 0;
+  if (t < first && first - t < 3.2 && !g.paused) {
+    const n = Math.ceil(first - t);
+    const k = first - t - Math.floor(first - t);
+    ctx.textAlign = "center";
+    ctx.font = font(64 + k * 24, 900);
+    ctx.fillStyle = `rgba(255,255,255,${k})`;
+    ctx.fillText(n > 3 ? "" : String(n), G.cx, G.h * 0.4);
+  }
+  // Banners.
+  fx.banners = fx.banners.filter((b) => {
+    b.life -= dt;
+    return b.life > 0;
+  });
+  fx.banners.slice(-3).forEach((b, i, all) => {
+    const age = 1 - Math.min(1, b.life / 0.4);
+    const scale = b.big ? 1 + Math.max(0, 0.25 - (performance.now() % 1000) / 4000) : 1;
+    ctx.save();
+    ctx.translate(G.cx, G.h * 0.3 + (all.length - 1 - i) * -40);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = Math.min(1, b.life / 0.35) * (age < 1 ? 1 : 1);
+    ctx.textAlign = "center";
+    ctx.font = font(b.big ? 42 : b.small ? 16 : 26, 900);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "rgba(0,0,0,0.6)";
+    ctx.strokeText(b.text, 0, 0);
+    const fillGrad = ctx.createLinearGradient(0, -20, 0, 20);
+    fillGrad.addColorStop(0, b.sp ? "#e9fbff" : "#ffffff");
+    fillGrad.addColorStop(1, b.sp ? "#5fd0ff" : context.product === "atlantis" ? "#f5c25b" : "#ff9a6b");
+    ctx.fillStyle = fillGrad;
+    ctx.fillText(b.text, 0, 0);
+    ctx.restore();
+  });
+  if (fx.missFlash > 0) {
+    ctx.fillStyle = `rgba(255,30,60,${fx.missFlash * 0.08})`;
+    ctx.fillRect(0, 0, G.w, G.h);
+  }
+}
+
+// ---------------------------------------------------------------- results
+async function finish() {
+  const g = game;
+  if (!g || g.finished) return;
+  g.finished = true;
+  input.enabled = false;
+  const result = g.session.result();
+  const completed = !result.failed;
+  setTimeout(() => g.player.stop(), result.failed ? 600 : 1500);
+  if (result.failed) g.player.guitarLevel(0);
+  const bests = local.get("riffrush.best", {});
+  const key = g.song.key;
+  const prev = bests[key]?.[g.diff];
+  const isBest = !result.failed && (!prev || result.score > prev.score);
+  if (isBest) {
+    bests[key] = { ...(bests[key] || {}), [g.diff]: { score: result.score, stars: result.stars, accuracy: result.accuracy, fc: result.fullCombo } };
+    local.set("riffrush.best", bests);
+  }
+  const panel = document.getElementById("rrResults");
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="rr-card rr-results">
+      <p class="rr-kicker">${result.failed ? "Song failed" : result.fullCombo ? "Full combo!" : "Song complete"}</p>
+      <h2>${esc(g.chart.title)}</h2>
+      <p class="rr-muted">${esc(g.chart.artist)} · ${DIFF_LABELS[g.diff]}</p>
+      <div class="rr-stars-big" aria-label="${result.stars} of 5 stars">${[1, 2, 3, 4, 5].map((n) => `<span data-star="${n}">★</span>`).join("")}</div>
+      <div class="rr-score-big" id="rrFinalScore">0</div>
+      ${isBest && prev ? `<p class="rr-pb">New personal best!</p>` : ""}
+      <dl class="rr-stats">
+        <div><dt>Notes hit</dt><dd>${result.hits} / ${result.total}</dd></div>
+        <div><dt>Accuracy</dt><dd>${(result.accuracy * 100).toFixed(1)}%</dd></div>
+        <div><dt>Best streak</dt><dd>${result.maxStreak}</dd></div>
+        <div><dt>Perfect</dt><dd>${result.perfects}</dd></div>
+        <div><dt>Overstrums</dt><dd>${result.overstrums}</dd></div>
+        <div><dt>Input</dt><dd>${{ guitar: "Guitar", keyboard: "Keyboard", touch: "Touch" }[input.device]}</dd></div>
+      </dl>
+      <p class="rr-reward" id="rrReward">${g.ticket ? "Saving your score…" : g.song.ranked && !context.token ? "Sign in to earn coins on ranked charts." : "Practice run · no coins"}</p>
+      <div class="rr-actions"><button class="primary" id="rrAgain">Play again</button><button id="rrBack">Song list</button></div>
+    </div>`;
+  const target = result.score;
+  const started = performance.now();
+  const tween = () => {
+    const k = Math.min(1, (performance.now() - started) / 1400);
+    const el = document.getElementById("rrFinalScore");
+    if (!el) return;
+    el.textContent = fmtNum(target * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(tween);
+  };
+  requestAnimationFrame(tween);
+  for (let n = 1; n <= result.stars; n++)
+    setTimeout(() => {
+      panel.querySelector(`[data-star="${n}"]`)?.classList.add("on");
+      sfx("star", settings.effects * 0.8);
+    }, 500 + n * 260);
+  panel.querySelector("#rrAgain").onclick = () => {
+    const { song, diff } = g;
+    closeStage();
+    playChart(song, diff);
+  };
+  panel.querySelector("#rrBack").onclick = () => {
+    closeStage();
+    renderDetail();
+    renderList();
+  };
+  panel.querySelector("#rrAgain").focus();
+  if (!g.ticket) return;
+  try {
+    const data = await api("/api/rhythm/runs/submit", {
+      token: g.ticket.token,
+      score: result.score,
+      hits: result.hits,
+      misses: result.misses,
+      maxStreak: result.maxStreak,
+      accuracy: result.accuracy,
+      stars: result.stars,
+      fullCombo: result.fullCombo,
+      completed,
+      inputDevice: input.device,
+    });
+    const el = document.getElementById("rrReward");
+    if (el) {
+      el.innerHTML = `${data.reward > 0 ? `<strong class="rr-coins">+${Number(data.reward).toLocaleString(undefined, { maximumFractionDigits: 3 })} coins</strong>` : "No coins this run"}${data.rank ? ` · #${data.rank} on this chart` : ""}${data.dailyRemaining != null ? ` · ${Math.max(0, Math.round(data.dailyRemaining))} left today` : ""}`;
+      if (data.reward > 0) el.classList.add("earned");
+    }
+    balance(data.balance);
+  } catch (error) {
+    const el = document.getElementById("rrReward");
+    if (el) el.textContent = error.message || "Your score could not be saved.";
+  }
+}
+
+// ---------------------------------------------------------------- controller
+let bindingPad = null;
+function renderController() {
+  const el = document.getElementById("rrController");
+  if (!el || input.capture) return;
+  const pads = input.pads();
+  const lefty = input.lefty;
+  el.innerHTML = `
+    <div class="rr-columns">
+      <section class="rr-panel">
+        <h2>Guitar controllers</h2>
+        ${
+          pads.length
+            ? pads
+                .map((pad) => {
+                  const preset = input.presetName(pad);
+                  return `<div class="rr-pad" data-pad="${pad.index}">
+                    <p><strong>${esc(pad.id.replace(/\s*\(.*$/, "") || "Controller")}</strong><br><small class="rr-muted">${esc(pad.id)}</small></p>
+                    <label>Layout <select data-preset="${pad.index}">${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${preset === k ? "selected" : ""}>${esc(p.label)}</option>`).join("")}${preset === "custom" ? `<option value="custom" selected>Custom bindings</option>` : ""}</select></label>
+                    <div class="rr-live" data-live="${pad.index}">${FRET_NAMES.map((n, i) => `<span style="--fret:${FRET_COLORS[i]}" data-fret="${i}">${n[0]}</span>`).join("")}<span class="rr-live-strum" data-strum>Strum</span><span class="rr-live-sp" data-star>OD</span><meter min="0" max="1" value="0" data-whammy title="Whammy"></meter></div>
+                    <button data-bind="${pad.index}">Bind buttons…</button>
+                  </div>`;
+                })
+                .join("")
+            : `<p class="rr-muted">Plug in a guitar and press a fret. Browsers only reveal controllers after a button press.</p>`
+        }
+        <div id="rrBindWizard"></div>
+        <label class="rr-toggle"><input type="checkbox" id="rrLefty" ${lefty ? "checked" : ""}> Lefty flip (mirror the highway)</label>
+        <details class="rr-help"><summary>Connecting a guitar</summary>
+          <ul>
+            <li><strong>Rock Band for PS3, PS4 or Wii (Harmonix):</strong> plug in the guitar's own USB dongle, then press a fret.</li>
+            <li><strong>Xbox 360 guitars:</strong> wired guitars work directly; wireless ones need an Xbox 360 wireless receiver.</li>
+            <li><strong>Guitar Hero for PS3 (RedOctane):</strong> use its USB dongle.</li>
+            <li>Strum, frets, Overdrive (Select or tilt) and Start work in Chrome, Edge and Firefox. If a button is wrong, use <em>Bind buttons</em>.</li>
+          </ul>
+        </details>
+      </section>
+      <section class="rr-panel">
+        <h2>Keyboard and touch</h2>
+        <div class="rr-keys">${FRET_NAMES.map((n, i) => `<kbd style="--fret:${FRET_COLORS[i]}">${"ASDFG"[i]}</kbd>`).join("")}<span>frets (or 1–5)</span></div>
+        <p><kbd>Enter</kbd> <kbd>↑</kbd> <kbd>↓</kbd> strum · <kbd>Space</kbd> Overdrive · <kbd>Esc</kbd> pause</p>
+        <p class="rr-muted">Keyboard and touch play in tap style by default: press the fret as the note arrives, no strum needed. Change it in Settings.</p>
+        <h2>Calibration</h2>
+        <p class="rr-muted">If notes feel early or late, strum along with the clicks. Riff Rush measures the gap and sets your audio delay.</p>
+        <div class="rr-calibrate"><button class="primary" id="rrCalibrate">Start calibration</button><span id="rrCalOut">Audio delay: ${settings.delay} ms</span></div>
+        <div class="rr-cal-dots" id="rrCalDots"></div>
+      </section>
+    </div>`;
+  el.querySelectorAll("[data-preset]").forEach((sel) =>
+    sel.addEventListener("change", () => {
+      const pad = input.pads().find((p) => p.index === Number(sel.dataset.preset));
+      if (pad && sel.value !== "custom") input.choosePreset(pad, sel.value);
+    }),
+  );
+  el.querySelectorAll("[data-bind]").forEach((b) => b.addEventListener("click", () => bindWizard(input.pads().find((p) => p.index === Number(b.dataset.bind)))));
+  el.querySelector("#rrLefty").addEventListener("change", (e) => input.setLefty(e.target.checked));
+  el.querySelector("#rrCalibrate").addEventListener("click", calibrate);
+  if (!controllerTimer) controllerTimer = setInterval(updateLive, 50);
+}
+let controllerTimer = null;
+function updateLive() {
+  if (view !== "controller") return;
+  for (const pad of input.pads()) {
+    const live = document.querySelector(`[data-live="${pad.index}"]`);
+    if (!live) continue;
+    const state = input.padState.get(pad.index) || {};
+    live.querySelectorAll("[data-fret]").forEach((f) => f.classList.toggle("on", !!(state.mask & (1 << Number(f.dataset.fret)))));
+    live.querySelector("[data-strum]").classList.toggle("on", !!state.strum);
+    live.querySelector("[data-star]").classList.toggle("on", !!state.star);
+    live.querySelector("[data-whammy]").value = input.whammy;
+  }
+}
+async function bindWizard(pad) {
+  if (!pad) return;
+  const box = document.getElementById("rrBindWizard");
+  const steps = [...FRET_NAMES.map((n) => ["frets", `${n} fret`]), ["strum", "Strum down"], ["strum", "Strum up"], ["star", "Overdrive (Select or tilt)"], ["pause", "Start / pause"], ["whammy", "Whammy bar (push it all the way)"]];
+  const profile = { frets: [], strum: [], star: [], pause: [], whammy: null };
+  bindingPad = pad;
+  for (const [slot, label] of steps) {
+    box.innerHTML = `<div class="rr-wizard"><p>Press <strong>${label}</strong> on your guitar…</p><button id="rrSkip">Skip</button><button id="rrStop">Cancel</button></div>`;
+    let skipped = false;
+    let cancelled = false;
+    box.querySelector("#rrSkip").onclick = () => {
+      skipped = true;
+      input.cancelCapture();
+    };
+    box.querySelector("#rrStop").onclick = () => {
+      cancelled = true;
+      input.cancelCapture();
+    };
+    const bind = await input.captureNext(pad);
+    if (cancelled) {
+      box.innerHTML = "";
+      bindingPad = null;
+      return renderController();
+    }
+    if (skipped || !bind) {
+      if (slot === "frets") profile.frets.push({ button: 99 });
+      continue;
+    }
+    if (slot === "whammy") profile.whammy = bind.axis != null ? { axis: bind.axis } : null;
+    else if (slot === "frets") profile.frets.push(bind);
+    else profile[slot].push(bind);
+    sfx("menu", settings.effects);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  input.saveCustom(pad, profile);
+  box.innerHTML = `<p class="rr-ok">Saved custom bindings for this guitar.</p>`;
+  bindingPad = null;
+  setTimeout(renderController, 900);
+}
+function calibrate() {
+  const c = audioContext();
+  const beat = 0.5;
+  const start = c.currentTime + 0.6;
+  const clicks = Array.from({ length: 12 }, (_, i) => start + i * beat);
+  const taps = [];
+  const out = document.getElementById("rrCalOut");
+  const dots = document.getElementById("rrCalDots");
+  dots.innerHTML = clicks.map(() => "<i></i>").join("");
+  for (const [i, at] of clicks.entries()) {
+    const osc = c.createOscillator();
+    const env = c.createGain();
+    osc.frequency.value = i % 4 ? 1000 : 1500;
+    env.gain.setValueAtTime(0.4 * Math.max(0.2, settings.effects * 2), at);
+    env.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+    osc.connect(env).connect(c.destination);
+    osc.start(at);
+    osc.stop(at + 0.06);
+  }
+  out.textContent = "Strum (or press Enter) on each click…";
+  input.enabled = true;
+  const record = () => {
+    const heard = heardClock();
+    const nearest = clicks.reduce((best, at) => (Math.abs(at - heard) < Math.abs(best - heard) ? at : best), clicks[0]);
+    taps.push(heard - nearest);
+    const idx = clicks.indexOf(nearest);
+    dots.children[idx]?.classList.add("on");
+  };
+  input.on({ strum: record, frets: (mask) => mask && record() });
+  setTimeout(() => {
+    input.enabled = false;
+    input.on({ strum() {}, frets() {} });
+    const sorted = taps.filter((d) => Math.abs(d) < 0.3).sort((a, b) => a - b).slice(2);
+    if (sorted.length < 4) {
+      out.textContent = "Not enough strums were heard. Try again.";
+      return;
+    }
+    const median = sorted[Math.floor(sorted.length / 2)];
+    settings.delay = Math.round(median * 1000);
+    saveSettings();
+    out.textContent = `Audio delay set to ${settings.delay} ms`;
+  }, (clicks.length * beat + 1.2) * 1000);
+}
+
+// ---------------------------------------------------------------- settings
+function renderSettings() {
+  const el = document.getElementById("rrSettings");
+  el.innerHTML = `
+    <section class="rr-panel rr-settings">
+      <h2>Settings</h2>
+      <label>Note speed <input type="range" min="1" max="10" step="1" id="rsSpeed" value="${settings.speed}"><output>${settings.speed}</output></label>
+      <label>Audio delay (ms) <input type="range" min="-200" max="300" step="5" id="rsDelay" value="${settings.delay}"><output>${settings.delay}</output></label>
+      <label>Music volume <input type="range" min="0" max="1" step="0.05" id="rsMusic" value="${settings.music}"><output>${Math.round(settings.music * 100)}%</output></label>
+      <label>Effects volume <input type="range" min="0" max="1" step="0.05" id="rsEffects" value="${settings.effects}"><output>${Math.round(settings.effects * 100)}%</output></label>
+      <label>Input style <select id="rsStyle">
+        <option value="auto" ${settings.style === "auto" ? "selected" : ""}>Automatic (strum on guitar, tap on keyboard and touch)</option>
+        <option value="strum" ${settings.style === "strum" ? "selected" : ""}>Always strum</option>
+        <option value="tap" ${settings.style === "tap" ? "selected" : ""}>Always tap (no strum)</option></select></label>
+      <label>Motion <select id="rsMotion">
+        <option value="auto" ${settings.motion === "auto" ? "selected" : ""}>Follow my system setting</option>
+        <option value="full" ${settings.motion === "full" ? "selected" : ""}>Full effects</option>
+        <option value="reduce" ${settings.motion === "reduce" ? "selected" : ""}>Reduced motion</option></select></label>
+      <label class="rr-toggle"><input type="checkbox" id="rsNoFail" ${settings.noFail ? "checked" : ""}> No fail (the rock meter can't end your song)</label>
+      <p class="rr-muted">Settings stay on this device.</p>
+    </section>`;
+  const bindRange = (id, key, fmt = (v) => v) =>
+    el.querySelector(id).addEventListener("input", (e) => {
+      settings[key] = Number(e.target.value);
+      e.target.nextElementSibling.textContent = fmt(settings[key]);
+      saveSettings();
+    });
+  bindRange("#rsSpeed", "speed");
+  bindRange("#rsDelay", "delay");
+  bindRange("#rsMusic", "music", (v) => Math.round(v * 100) + "%");
+  bindRange("#rsEffects", "effects", (v) => Math.round(v * 100) + "%");
+  el.querySelector("#rsStyle").addEventListener("change", (e) => ((settings.style = e.target.value), saveSettings()));
+  el.querySelector("#rsMotion").addEventListener("change", (e) => ((settings.motion = e.target.value), saveSettings()));
+  el.querySelector("#rsNoFail").addEventListener("change", (e) => ((settings.noFail = e.target.checked), saveSettings()));
+}
+
+export { C, esc, fmtTime, local, KEY_DEFAULTS, detectPreset };
+// Read-only hook for automated browser checks.
+export const debug = { get game() { return game; } };
