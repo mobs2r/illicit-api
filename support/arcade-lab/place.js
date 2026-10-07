@@ -523,6 +523,29 @@ export async function mount() {
   $("closePlaceRules").onclick = () => rules.close();
   rules.addEventListener("click", e => { if (e.target === rules) rules.close(); });
   $("placeConfirm").onclick = submit;
+  // Confirmed pixels flash on the map: a ring in the painted color, plus a
+  // short spark burst for the whole batch, so a paid stroke feels landed.
+  function sparkle(confirmed) {
+    const FX = window.ArcadeFX;
+    if (!FX || !confirmed.length || FX.reduced()) return;
+    const box = map.getContainer().getBoundingClientRect(),
+      seen = [];
+    for (const p of confirmed.slice(0, 24)) {
+      const at = map.latLngToContainerPoint(latlng(p.x + 0.5, p.y + 0.5)),
+        point = { x: box.left + at.x, y: box.top + at.y };
+      if (point.x < box.left || point.y < box.top || point.x > box.right || point.y > box.bottom) continue;
+      seen.push(point);
+      FX.ring(point, { radius: 22, width: 3, color: p.color === "transparent" ? "#ffffff" : p.color, life: 0.5 });
+    }
+    if (!seen.length) return;
+    const mid = {
+      x: seen.reduce((s, v) => s + v.x, 0) / seen.length,
+      y: seen.reduce((s, v) => s + v.y, 0) / seen.length,
+    };
+    const colors = [...new Set(confirmed.map((p) => p.color).filter((c) => c !== "transparent"))].slice(0, 6);
+    FX.burst(mid, { kind: "spark", count: Math.min(40, 10 + seen.length * 2), speed: 260, colors: colors.length ? colors : undefined });
+    FX.haptic(10);
+  }
   async function submit() {
     if ($("placeConfirm").disabled) return;
     const turn = generation,
@@ -544,6 +567,7 @@ export async function mount() {
         const result = await api("/api/place/world/batch", { canvas, pixels: batch });
         if (turn !== generation) return;
         let failed = false;
+        const confirmed = [];
         for (const item of result.results || []) {
           const p = pending.find((v) => v.receipt === item.receipt);
           if (item.ok) {
@@ -553,6 +577,7 @@ export async function mount() {
               );
               if (p.color !== "transparent") pixels.push(p);
               pending = pending.filter((v) => v !== p);
+              confirmed.push(p);
             }
           } else {
             failed = true;
@@ -564,6 +589,7 @@ export async function mount() {
           }
         }
         persist(storage);
+        sparkle(confirmed);
         balance(result.new_balance);
         controls();
         if (failed || !result.results?.length || result.results.length < batch.length) break;
