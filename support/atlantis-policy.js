@@ -108,6 +108,7 @@ function httpAllowed(path) {
       "/community-pages.css",
       "/chat-assets/giphy.png",
       "/community-qol.js",
+      "/wiimote.js",
       "/assets/library/minecraft.jpg",
       "/assets/library/webfishing.jpg",
       "/library-assets/hls.min.js",

@@ -47,6 +47,7 @@ test("Atlantis fails closed for adult, wagering, random purchases and new unrevi
     "/api/me/refresh-sar",
     "/api/chat/history",
     "/community-qol.js",
+    "/wiimote.js",
     "/api/chat/safety",
     "/api/chat/blocks",
     "/api/chat/reports",
