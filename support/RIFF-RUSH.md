@@ -9,7 +9,9 @@ Riff Rush is the Illicit Arcade's five-fret rhythm game. It runs in the
   USB dongles), Guitar Hero guitars for PS3 (RedOctane) and Xbox 360 guitars
   work through the browser Gamepad API. Layouts are detected from the
   controller name; the Controller tab has a bind wizard for anything else and
-  a lefty flip.
+  a lefty flip. Guitar Hero guitars for Wii work through a paired Wii Remote
+  (`window.IllicitControllers`, see `WIIMOTE.md`). While a song plays, Riff Rush
+  claims the site's controller layer so strums do not also move focus.
 - **Keyboard:** `A S D F G` (or `1`-`5`) are the frets, `Enter`/arrows strum,
   `Space` triggers Overdrive, `Esc` pauses. Keyboard and touch default to tap
   style (no strum needed).

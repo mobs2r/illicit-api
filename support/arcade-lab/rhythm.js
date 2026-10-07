@@ -1166,6 +1166,7 @@ async function finish() {
       panel.querySelector(`[data-star="${n}"]`)?.classList.add("on");
       sfx("star", settings.effects * 0.8);
     }, 500 + n * 260);
+  if ((result.fullCombo || (isBest && prev)) && !reducedMotion()) setTimeout(() => window.ArcadeFX?.celebrate?.(), 500 + result.stars * 260);
   panel.querySelector("#rrAgain").onclick = () => {
     const { song, diff } = g;
     closeStage();
@@ -1194,7 +1195,10 @@ async function finish() {
     const el = document.getElementById("rrReward");
     if (el) {
       el.innerHTML = `${data.reward > 0 ? `<strong class="rr-coins">+${Number(data.reward).toLocaleString(undefined, { maximumFractionDigits: 3 })} coins</strong>` : "No coins this run"}${data.rank ? ` · #${data.rank} on this chart` : ""}${data.dailyRemaining != null ? ` · ${Math.max(0, Math.round(data.dailyRemaining))} left today` : ""}`;
-      if (data.reward > 0) el.classList.add("earned");
+      if (data.reward > 0) {
+        el.classList.add("earned");
+        window.ArcadeFX?.burst?.(el.querySelector(".rr-coins") || el, { kind: "spark", count: 18, speed: 260 });
+      }
     }
     balance(data.balance);
   } catch (error) {
@@ -1236,6 +1240,7 @@ function renderController() {
             <li><strong>Rock Band for PS3, PS4 or Wii (Harmonix):</strong> plug in the guitar's own USB dongle, then press a fret.</li>
             <li><strong>Xbox 360 guitars:</strong> wired guitars work directly; wireless ones need an Xbox 360 wireless receiver.</li>
             <li><strong>Guitar Hero for PS3 (RedOctane):</strong> use its USB dongle.</li>
+            <li><strong>Guitar Hero for Wii:</strong> plug the guitar into a Wii Remote and pair the remote in the site's Settings → Controllers.</li>
             <li>Strum, frets, Overdrive (Select or tilt) and Start work in Chrome, Edge and Firefox. If a button is wrong, use <em>Bind buttons</em>.</li>
           </ul>
         </details>

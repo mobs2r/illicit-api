@@ -107,12 +107,55 @@ export class InputManager {
     window.addEventListener("blur", () => this.reset());
     window.addEventListener("gamepadconnected", () => this.handlers.any("gamepad"));
     this.timer = setInterval(this.poll, 4);
+    // The site's Wii Remote layer (support/wiimote-client.js) decodes Wii
+    // guitars plugged into a remote and drives site navigation from gamepads.
+    this.wiiMask = 0;
+    this.wiiWhammy = 0;
+    this.wiiPrev = {};
+    this.release = null;
+    try {
+      this.hub = (parent !== window && parent.IllicitControllers) || window.IllicitControllers || null;
+    } catch {
+      this.hub = null;
+    }
+    this.unsubscribe = this.hub?.on?.((event) => this.onHub(event)) || null;
+  }
+  // Claim the site's controller layer while playing so strums and frets do not
+  // also move focus or scroll the page.
+  syncClaim() {
+    const want = this.enabled || !!this.capture;
+    if (want && !this.release && this.hub?.claim) this.release = this.hub.claim();
+    if (!want && this.release) {
+      this.release();
+      this.release = null;
+    }
+  }
+  onHub(event) {
+    const c = event?.controller;
+    const x = c?.extensionState;
+    if (!c || c.extension !== "guitar" || !x?.frets) return;
+    const mask = ["green", "red", "yellow", "blue", "orange"].reduce((m, name, i) => (x.frets[name] ? m | (1 << i) : m), 0);
+    const strum = !!(x.strumUp || x.strumDown);
+    const prev = this.wiiPrev;
+    this.wiiWhammy = Number(x.whammy) || 0;
+    if (mask !== this.wiiMask || (strum && !prev.strum)) this.device = "guitar";
+    if (mask !== this.wiiMask) {
+      this.wiiMask = mask;
+      if (this.enabled) this.emitFrets();
+    }
+    if (this.enabled) {
+      if (strum && !prev.strum) this.handlers.strum("guitar", 0);
+      if (x.minus && !prev.minus) this.handlers.star(0);
+      if (x.plus && !prev.plus) this.handlers.pause();
+    }
+    this.handlers.any("wii", c, mask);
+    this.wiiPrev = { strum, minus: !!x.minus, plus: !!x.plus };
   }
   on(handlers) {
     Object.assign(this.handlers, handlers);
   }
   get mask() {
-    return this.keyMask | this.touchMask | this.padMask;
+    return this.keyMask | this.touchMask | this.padMask | this.wiiMask;
   }
   reset() {
     this.keyMask = 0;
@@ -188,6 +231,7 @@ export class InputManager {
   }
   poll() {
     const pads = this.pads();
+    this.syncClaim();
     if (this.capture) return this.pollCapture(pads);
     let mask = 0;
     let whammy = 0;
@@ -224,7 +268,7 @@ export class InputManager {
       this.padState.set(pad.index, { strum, star, pause, mask: padMask, rest });
       mask |= padMask;
     }
-    this.whammy = whammy;
+    this.whammy = Math.max(whammy, this.wiiWhammy);
     if (mask !== this.padMask) {
       this.padMask = mask;
       if (this.enabled) this.emitFrets(age);
@@ -273,6 +317,8 @@ export class InputManager {
   }
   destroy() {
     clearInterval(this.timer);
+    this.unsubscribe?.();
+    this.release?.();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keyup", this.onKey);
   }
