@@ -40,6 +40,10 @@ const server = http.createServer((req, res) => {
     require('./game-library').createLibrary().metadata('webfishing_lure').then(data=>res.end(JSON.stringify(data))).catch(()=>{res.statusCode=503;res.end('{}');});
     return;
   }
+  if (url.pathname === "/wiimote.js") {
+    res.setHeader("Content-Type", "application/javascript");
+    return res.end(fs.readFileSync(path.join(__dirname, "wiimote-client.js")));
+  }
   if (url.pathname === "/interface-languages.js") {
     res.setHeader("Content-Type", "application/javascript");
     return res.end(

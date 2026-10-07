@@ -759,7 +759,7 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), hid=(self), gamepad=(self)');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
@@ -17518,6 +17518,7 @@ app.get('/api/chat/history', async (req, res) => {
 });
 
 app.get('/community-qol.js', (req, res) => res.sendFile(path.join(__dirname, 'support/community-qol-client.js')));
+app.get('/wiimote.js', (req, res) => res.type('application/javascript').sendFile(path.join(__dirname, 'support/wiimote-client.js')));
 registerChatSafetyRoutes(app, {
   pool, requireUser, moderation: chatModeration, safety: chatSafety, rateLimit,
   adultAccess: req => requestHasAdultAccess(req, req.steamId),
