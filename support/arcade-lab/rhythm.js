@@ -99,6 +99,7 @@ export function mount() {
   window.addEventListener("arcadecontext", () => {
     document.body.classList.toggle("atlantis", context.product === "atlantis");
     // Leaving the Riff Rush tab pauses the song rather than blocking the site.
+    input.suspended = !context.active;
     if (game && !context.active && !game.paused && !game.finished) pause();
     if (!game && context.token !== lastToken) {
       lastToken = context.token;

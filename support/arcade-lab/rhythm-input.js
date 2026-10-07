@@ -105,6 +105,8 @@ export class InputManager {
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keyup", this.onKey);
     window.addEventListener("blur", () => this.reset());
+    // A frame that unloads mid-song must hand the site's controller layer back.
+    window.addEventListener("pagehide", () => this.destroy());
     window.addEventListener("gamepadconnected", () => this.handlers.any("gamepad"));
     this.timer = setInterval(this.poll, 4);
     // The site's Wii Remote layer (support/wiimote-client.js) decodes Wii
@@ -113,6 +115,7 @@ export class InputManager {
     this.wiiWhammy = 0;
     this.wiiPrev = {};
     this.release = null;
+    this.suspended = false;
     try {
       this.hub = (parent !== window && parent.IllicitControllers) || window.IllicitControllers || null;
     } catch {
@@ -123,7 +126,7 @@ export class InputManager {
   // Claim the site's controller layer while playing so strums and frets do not
   // also move focus or scroll the page.
   syncClaim() {
-    const want = this.enabled || !!this.capture;
+    const want = !this.suspended && (this.enabled || !!this.capture);
     if (want && !this.release && this.hub?.claim) this.release = this.hub.claim();
     if (!want && this.release) {
       this.release();
