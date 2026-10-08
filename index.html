@@ -3668,6 +3668,16 @@
       margin: 0 0 12px;
     }
 
+    .legal-topic-link {
+      background: none;
+      border: 0;
+      color: #F4EFEA;
+      cursor: pointer;
+      font: inherit;
+      padding: 0;
+      text-decoration: underline;
+    }
+
     .legal-topic ul {
       display: grid;
       gap: 8px;
@@ -22976,25 +22986,24 @@
               </article>
               <article class="legal-topic active" data-legal-panel="mobs2r">
                 <h2>Who is mobs2r?</h2>
-                <p>mobs2r is the founder and operator of Illicit Corporation, the registered business name behind illicit.page, Omerta Chat, Resupply Locker, and the connected Arcade economy.</p>
-                <p>The project is experimental, community-driven, and built around small internet tools, games, cosmetics, and social spaces that can eventually be self-hosted by other server operators.</p>
+                <p>Alyx (also known as mobs2r) is the founder and operator of Illicit Corporation, the business behind Omerta Chat. They are an experienced webmaster and server administrator, having previously worked with companies such as Overwolf and Ex Corp. They are also experienced with the Source Engine, having contributed to the development of Klaus Veen's Treason on Steam alongside musician Klaus Veen (Lethal League, Bomb Rush Cyberfunk) and Source Engine developer PimoN, who is also responsible for Source Offensive, among other projects. Alyx regards both as two of their greatest mentors in game design.</p>
+                <p>Alyx has also contributed to several popular Counter-Strike community servers. They joined XPlay, operated by Ex Corp, during Season 3. After previously doing QA for Ex Corp's other play-to-earn apps through the Overwolf Alpha program, they joined the XPlay team permanently to help onboard North American players, building its foundations during the grassroots CS:GO era before major partnerships. XPlay now serves thousands of players earning free skins through play-to-earn challenges in CS2, with major partnerships such as Stake, and even had an advertisement during the StarLadder Budapest 2025 Major.</p>
+                <p>Alyx has also been passionate about preservation and fair use. They previously worked with edan's Community, once considered the largest CS:GO community network, with non-intrusive anti-cheat that banned more than 80,000 accounts. It became a signature North American place to play Hide N' Seek, AutoHop, and Old Maps, with plugins such as Scoremoji, extended movement-tracking statistics for HNS, and legacy-focused Old Maps features such as flash boost. edan's Community also maintained a strong connection with Overwolf through its reliance on Tebex for monetization.</p>
+                <p>sneaK's Community remains a signature North American place to play Surf, Bunnyhop, and Kreedz Climbing (KZ), and is one of the last true bastions for legacy CS:GO movement modes. Alyx continues to work closely with sneaK's Community to help maintain a fair and secure environment for players. This was also Alyx's first publicized level-design work, which grew into much more. A great deal of credit goes to sneaK, mbhound, and TopHATTWaffle for teaching Alyx the basics of Hammer Editor and other Source Engine tools. Without the support of this community, their ambition to build might never have grown.</p>
                 <div class="legal-note">Illicit Corporation is an independent business and is not a publisher or official representative of any third-party platform named on the site.</div>
               </article>
 
               <article class="legal-topic" data-legal-panel="resupply">
                 <h2>What is Resupply Locker?</h2>
-                <p>Resupply Locker is the suite of tools focused on third-party game integration, hosting example servers, and proving what Illicit API can do outside the browser.</p>
-                <p>The suite acts as a network of game servers sharing economy and statistics data. That data is relayed back into the Omerta Chat front-end so coins, ranks, inventory state, and other player signals can mirror in-game under each game's own rules.</p>
-                <p>Resupply Locker does not require a large front-end display. Its value is engagement: it lets community servers, mods, and hosted examples tap into the same account and economy layer that powers Omerta Chat.</p>
+                <p>Resupply Locker is the third-party game integration suite inside the Omerta ecosystem. Its full role, along with the shared Illicit API and Omerta Chat layer, is described in <button type="button" class="legal-topic-link" data-legal-topic-target="omerta">What is Omerta Chat?</button></p>
                 <p><a href="/?billing" class="section-item" id="openBillingFromAbout">Open Resupply operator billing ↗</a></p>
               </article>
 
               <article class="legal-topic" data-legal-panel="omerta">
                 <h2>What is Omerta Chat?</h2>
-                <p>Omerta Chat is the front-end display where users can earn coins, earn items, chat, trade, and play Arcade games together.</p>
-                <p>It uses Illicit API to sync personal data for account linking, Steam emotes, Twitch emotes, Kick emotes, configured Discord application emotes, profiles, trades, chat channels, moderation, and Arcade economy features where those integrations are configured.</p>
-                <p>Omerta Chat is designed as a stream-chat replacement and account-linking swiss-army knife. Suites like Resupply Locker can read the same Illicit API data and mirror the essential parts across several apps, games, and servers.</p>
-                <p>Messages may be filtered, removed, rate-limited, edited, deleted, or moderated to keep the service usable and compliant with site rules.</p>
+                <p>The scope here on Omerta Chat is experimental and community-driven. At Illicit Corporation, we believe in private servers and strongly discourage the EU Kids Act. Products within the Illicit ecosystem aim to connect private game servers unlike ever before, with shared economies, backpacks, skins, emoticons, and more. Omerta Chat acts as the web layer for the Illicit ecosystem, like a terminal into the mainframe. It lets you view your in-game inventories, balance, connections, and data that may be collected by Mushrüm Analytics. Illicit Corporation is responsible for hosting Omerta Chat, Atlantis Chat, and Вандам(e)баш.</p>
+                <p>Omerta Chat provides direct authentication into games such as Cod City and gKnuckle. It also provides access to the Resupply Locker suite, which lets you bring your items into third-party games such as DarkRP and FiveM. The goal is simple: one coin, many worlds. This infrastructure is intended to make multigaming server operation easy for players and operators, with a plug-and-play experience. For the sake of presentation, Omerta Chat also serves as a demo of what these tools can enable and what we hope to see others build.</p>
+                <p>Illicit API is the self-hostable spine powering Omerta Chat and sister sites such as Atlantis Chat and Вандам(e)баш. Data collected by Illicit API within the internal Illicit Corporation ecosystem is shared with the internal Mushrüm Analytics platform, which is used to improve Illicit API and Illicit AC. Resupply Locker is the suite focused on third-party game integration and hosting, showing what Illicit API can do beyond the browser. It does not need a large front-end display; its value is engagement, letting games, mods, private servers, and other environments tap into the same Illicit ID used by Omerta Chat.</p>
               </article>
 
               <article class="legal-topic" data-legal-panel="privacy">
@@ -44816,6 +44825,12 @@
       };
       buttons.forEach(button => {
         button.addEventListener('click', () => showTopic(button.dataset.legalTopic));
+      });
+      hub.querySelectorAll('[data-legal-topic-target]').forEach(link => {
+        link.addEventListener('click', event => {
+          event.preventDefault();
+          showTopic(link.dataset.legalTopicTarget);
+        });
       });
       showTopic(buttons.find(button => button.classList.contains('active'))?.dataset.legalTopic || buttons[0]?.dataset.legalTopic || '');
     }
