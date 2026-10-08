@@ -6,6 +6,15 @@ import { audioContext, heardClock, library, importAudioFile, loadAudio, renderDe
 import { InputManager, PRESETS, FRET_NAMES, KEY_DEFAULTS, detectPreset, isDolphinBar } from "./rhythm-input.js";
 
 const C = globalThis.RhythmCore;
+// Clone Hero libraries and disc recognition load on first use.
+let libraryModule = null;
+const lib = () => (libraryModule ||= import("./rhythm-library.js"));
+let discModule = null;
+const discs = () => (discModule ||= import("./rhythm-disc.js").then(() => globalThis.RhythmDisc));
+const PART_LABELS = { guitar: "Guitar", coop: "Co-op guitar", rhythm: "Rhythm", bass: "Bass", keys: "Keys" };
+// The same SD card drawing as the cod.city menu.
+const SD_ICON = `<svg viewBox="0 0 64 80" aria-hidden="true" focusable="false"><path d="M18 4h26l12 12v58H8V14Z"/><path d="M32 4v16h24M17 38h29v23H17Z"/><path d="M18 24v8m8-8v8m8-8v8m8-8v8"/></svg>`;
+const LIST_CAP = 400;
 export const FRET_COLORS = ["#2fd36b", "#ff4b5c", "#ffd23f", "#3a9bff", "#ff9933"];
 const OPEN_COLOR = "#c77dff";
 const DIFF_LABELS = { expert: "Expert", hard: "Hard", medium: "Medium", easy: "Easy" };
@@ -115,13 +124,14 @@ export function mount() {
       <button role="tab" data-view="controller" aria-selected="false">Controller</button>
       <button role="tab" data-view="settings" aria-selected="false">Settings</button>
       <span class="rr-device" id="rrDevice" title="Last input used">⌨ Keyboard</span>
+      <button class="rr-sd" id="rrSd" title="SD card: Clone Hero songs, discs and export" aria-label="SD card: Clone Hero songs, discs and export">${SD_ICON}</button>
       <button class="rr-icon" id="rrFull" title="Full screen" aria-label="Full screen">⛶</button>
     </nav>
     <section class="rr-view" data-panel="play">
       <aside class="rr-songs">
         <div class="rr-songs-head">
           <input id="rrSearch" type="search" placeholder="Search songs and charters" aria-label="Search songs">
-          <label class="rr-file-button">Import Clone Hero song<input id="rrImport" type="file" multiple accept=".chart,.ogg,.opus,.mp3,.wav,.m4a,.flac,.ini"></label>
+          <div class="rr-import-row"><label class="rr-file-button">Import Clone Hero song<input id="rrImport" type="file" multiple accept=".chart,.mid,.midi,.sng,.ini,.ogg,.opus,.mp3,.wav,.m4a,.flac,.png,.jpg,.jpeg"></label><button class="rr-file-button" id="rrOpenSd" type="button">${SD_ICON}<span>Library</span></button></div>
         </div>
         <div id="rrList" class="rr-list" role="listbox" aria-label="Songs"></div>
       </aside>
@@ -140,6 +150,7 @@ export function mount() {
       <div class="rr-overlay" id="rrResults" hidden></div>
       <div class="rr-loading" id="rrLoading" hidden><div class="rr-spinner"></div><p id="rrLoadingText">Tuning the amps…</p></div>
     </div>
+    <dialog class="rr-sd-dialog" id="rrSdDialog" aria-labelledby="rrSdTitle"></dialog>
   </div>`;
   document.body.classList.add("rr-body");
   applyFxLevel();
@@ -150,6 +161,7 @@ export function mount() {
     else document.documentElement.requestFullscreen?.().catch(() => notice("Full screen is unavailable here."));
   });
   document.getElementById("rrSearch").addEventListener("input", renderList);
+  for (const id of ["rrSd", "rrOpenSd"]) document.getElementById(id).addEventListener("click", openSd);
   document.getElementById("rrImport").addEventListener("change", (event) => importCloneHero([...event.target.files]).finally(() => (event.target.value = "")));
   input.on({ any: (kind) => kind === "gamepad" && view === "controller" && renderController() });
   setInterval(() => {
@@ -213,7 +225,26 @@ async function loadSongs() {
   const mine = (await library.listCharts())
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
     .map((record) => ({ key: "local:" + record.localId, kind: "local", record, chart: record.chart, audioSha: record.audioSha, guitarSha: record.guitarSha, chartId: record.remoteId && record.published ? record.remoteId : null, ranked: !!(record.remoteId && record.published) }));
-  songs = [demo, ...mine];
+  for (const song of mine) {
+    const record = song.record;
+    if (record.charts) {
+      song.parts = Object.keys(record.charts);
+      song.part = record.part && record.charts[record.part] ? record.part : song.parts[0];
+      song.chart = record.charts[song.part] || record.chart;
+    }
+    if (record.art instanceof Blob) song.art = URL.createObjectURL(record.art);
+  }
+  const libraryEntries = await lib()
+    .then((m) => m.listSongs())
+    .catch(() => []);
+  const linked = libraryEntries.map((entry) => ({
+    key: "lib:" + entry.id,
+    kind: "library",
+    entry,
+    meta: { title: entry.name, artist: entry.artist, charter: entry.charter, album: entry.album, year: entry.year, duration: (entry.songLength || 0) / 1000, bpm: 0, difficulties: {} },
+    ranked: false,
+  }));
+  songs = [demo, ...mine, ...linked];
   renderList();
   if (!selected || !songs.some((s) => s.key === selected.key)) select(songs[0]);
   else select(songs.find((s) => s.key === selected.key));
@@ -221,19 +252,22 @@ async function loadSongs() {
     const data = await api("/api/rhythm/charts");
     const known = new Set(mine.map((s) => s.chartId).filter(Boolean));
     const community = (data.charts || []).filter((c) => !known.has(c.id)).map((meta) => ({ key: "remote:" + meta.id, kind: "remote", chartId: meta.id, meta, ranked: true }));
-    songs = [demo, ...mine, ...community];
+    songs = [demo, ...mine, ...linked, ...community];
     renderList();
   } catch (error) {
     if (error.status !== 404) notice("Community charts are unavailable right now. Your songs still work.");
   }
 }
+// Summaries are cached per chart so big libraries filter and redraw quickly.
+const summaries = new WeakMap();
 function songInfo(song) {
   if (song.chart) {
-    const summary = C.chartSummary(song.chart);
-    return { title: song.chart.title, artist: song.chart.artist, charter: song.chart.charter, duration: summary.duration, bpm: summary.bpmMax, difficulties: summary.difficulties };
+    let summary = summaries.get(song.chart);
+    if (!summary) summaries.set(song.chart, (summary = C.chartSummary(song.chart)));
+    return { title: song.chart.title, artist: song.chart.artist, charter: song.chart.charter, duration: summary.duration, bpm: summary.bpmMax, difficulties: summary.difficulties, art: song.art, hue: song.hue };
   }
   const m = song.meta;
-  return { title: m.title, artist: m.artist, charter: m.charter, duration: m.duration, bpm: m.bpm, difficulties: m.difficulties || {} };
+  return { title: m.title, artist: m.artist, charter: m.charter, album: m.album, year: m.year, duration: m.duration, bpm: m.bpm, difficulties: m.difficulties || {}, art: song.art, hue: song.hue };
 }
 function renderList() {
   const list = document.getElementById("rrList");
@@ -242,16 +276,19 @@ function renderList() {
   const groups = [
     ["Built in", songs.filter((s) => s.kind === "demo")],
     ["Your charts", songs.filter((s) => s.kind === "local")],
+    ["Clone Hero library", songs.filter((s) => s.kind === "library")],
     ["Community", songs.filter((s) => s.kind === "remote")],
   ];
   list.innerHTML = groups
     .map(([label, items]) => {
-      const shown = items.filter((s) => {
+      const matches = items.filter((s) => {
         const info = songInfo(s);
-        return !q || `${info.title} ${info.artist} ${info.charter}`.toLowerCase().includes(q);
+        return !q || `${info.title} ${info.artist} ${info.charter} ${info.album || ""}`.toLowerCase().includes(q);
       });
-      if (!shown.length && label !== "Your charts") return "";
-      return `<h3>${label}</h3>${
+      if (!matches.length && label !== "Your charts") return "";
+      const shown = matches.slice(0, LIST_CAP);
+      const more = matches.length - shown.length;
+      return `<h3>${label}${items.length > 8 ? ` <small>${matches.length.toLocaleString()}</small>` : ""}</h3>${
         shown.length
           ? shown
               .map((s, index) => {
@@ -262,7 +299,7 @@ function renderList() {
               })
               .join("")
           : `<p class="rr-muted rr-empty">Make one in the Beat Map Maker or import a Clone Hero song.</p>`
-      }`;
+      }${more > 0 ? `<p class="rr-muted rr-empty">${more.toLocaleString()} more · search to find them</p>` : ""}`;
     })
     .join("");
   list.querySelectorAll(".rr-song").forEach((button) =>
@@ -284,6 +321,7 @@ async function select(song) {
     b.setAttribute("aria-selected", String(b.dataset.key === song?.key));
   });
   renderDetail();
+  if (song?.kind === "library" && !song.loaded && !song.loading) loadLibrarySong(song);
   if (song?.kind === "remote" && !song.chart) {
     try {
       const data = await api("/api/rhythm/charts/" + song.chartId);
@@ -295,6 +333,42 @@ async function select(song) {
     }
   }
 }
+// A linked-library song reads its chart and stems only when chosen.
+async function loadLibrarySong(song, part = song.part || "guitar") {
+  song.loading = true;
+  song.error = "";
+  try {
+    const result = await (await lib()).loadSong(song.entry, { part });
+    applyLoaded(song, result);
+  } catch (error) {
+    song.error = error.message || "This song could not be read.";
+  } finally {
+    song.loading = false;
+    if (selected === song) renderDetail();
+    renderList();
+  }
+}
+function applyLoaded(song, result) {
+  song.loaded = result;
+  song.chart = result.chart;
+  song.parts = result.parts;
+  song.part = result.part;
+  if (result.art) song.art = result.art;
+  (result.warnings || []).forEach((w) => notice(w));
+}
+async function choosePart(song, part) {
+  if (part === song.part) return;
+  if (song.kind === "library") return loadLibrarySong(song, part);
+  if (song.record?.charts?.[part]) {
+    song.part = part;
+    song.chart = song.record.charts[part];
+    song.loaded = null;
+    song.record.part = part;
+    library.putChart(song.record).catch(() => {});
+    renderDetail();
+  }
+}
+
 async function renderDetail() {
   const el = document.getElementById("rrDetail");
   if (!el || !selected) return;
@@ -303,16 +377,28 @@ async function renderDetail() {
   const diffs = C.DIFFICULTIES.filter((d) => info.difficulties[d]);
   if (!diffs.includes(settings.difficulty)) settings.difficulty = diffs.includes("medium") ? "medium" : diffs[0];
   const best = local.get("riffrush.best", {})[song.key] || {};
-  const needsAudio = song.kind !== "demo" && !(song.audioSha && (await library.getAudio(song.audioSha)));
+  if (song.kind === "library" && !song.chart) {
+    el.innerHTML = `<div class="rr-hero" style="--hue:${hash(info.title) % 360}"><div class="rr-hero-cover"><b class="rr-disc" aria-hidden="true"></b><div class="rr-hero-art" aria-hidden="true"><span>${esc((info.title || "?").slice(0, 1))}</span><i></i><i></i><i></i></div></div>
+      <div><p class="rr-kicker">Clone Hero library</p><h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p><p class="rr-muted">${[info.album, info.year, info.charter ? "charted by " + info.charter : ""].filter(Boolean).map(esc).join(" · ")}</p></div></div>
+      ${song.error ? `<div class="rr-audio-needed"><p>${esc(song.error)}</p><button id="rrRetry">Try again</button></div>` : `<p class="rr-muted rr-loading-line"><span class="rr-spinner small"></span> Reading the chart and stems…</p>`}`;
+    el.querySelector("#rrRetry")?.addEventListener("click", () => loadLibrarySong(song));
+    if (el.dataset.song !== song.key) {
+      el.dataset.song = song.key;
+      enter(el);
+    }
+    return;
+  }
+  const needsAudio = song.kind !== "demo" && song.kind !== "library" && !(song.audioSha && (await library.getAudio(song.audioSha)));
   if (selected !== song) return;
   const audioName = song.chart?.audio?.name || song.meta?.audioName || "the song";
   el.innerHTML = `
     <div class="rr-hero" style="--hue:${info.hue ?? hash(info.title) % 360}">
       <div class="rr-hero-cover"><b class="rr-disc" aria-hidden="true"></b><div class="rr-hero-art" aria-hidden="true">${info.art ? `<img src="${esc(info.art)}" alt="">` : `<span>${esc((info.title || "?").slice(0, 1))}</span>`}<i></i><i></i><i></i></div></div>
-      <div><p class="rr-kicker">${song.kind === "demo" ? "Built-in demo" : song.kind === "local" ? (song.ranked ? "Your published chart" : "Your chart · practice") : "Community chart"}</p>
+      <div><p class="rr-kicker">${song.kind === "demo" ? "Built-in demo" : song.kind === "library" ? "Clone Hero library · practice" : song.kind === "local" ? (song.ranked ? "Your published chart" : song.record?.source === "clonehero" ? "Imported Clone Hero song · practice" : "Your chart · practice") : "Community chart"}</p>
       <h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p>
       <p class="rr-muted">${fmtTime(info.duration)} · ${Math.round(info.bpm)} BPM${info.charter ? ` · charted by ${esc(info.charter)}` : ""}</p></div>
     </div>
+    ${song.parts?.length > 1 ? `<div class="rr-parts" role="radiogroup" aria-label="Instrument">${song.parts.map((part) => `<button role="radio" aria-checked="${part === song.part}" data-part="${part}">${PART_LABELS[part] || part}</button>`).join("")}</div>` : ""}
     <div class="rr-diffs" role="radiogroup" aria-label="Difficulty">${diffs
       .map((d, i) => `<button role="radio" aria-checked="${d === settings.difficulty}" data-diff="${d}" style="--i:${i}"><span class="rr-diff-dots" aria-hidden="true">${"<i></i>".repeat(4 - C.DIFFICULTIES.indexOf(d))}</span><strong>${DIFF_LABELS[d]}</strong><small>${info.difficulties[d].notes} notes</small>${best[d] ? `<em>${"★".repeat(best[d].stars)}${best[d].fc ? " FC" : ""}</em>` : ""}</button>`)
       .join("")}</div>
@@ -321,7 +407,7 @@ async function renderDetail() {
     <div class="rr-actions">
       <button class="primary rr-play" id="rrPlay" ${needsAudio ? "disabled" : ""}><span>▶ Play ${DIFF_LABELS[settings.difficulty] || ""}</span></button>
       ${song.chart ? `<button id="rrEdit">${song.kind === "local" ? "Edit chart" : "Remix in Beat Map Maker"}</button>` : ""}
-      ${song.kind === "local" ? `<button id="rrDelete" class="rr-danger">Delete</button>` : ""}
+      ${song.kind === "local" ? `<button id="rrExport" title="Save as a Clone Hero song folder (SD card, USB stick or Clone Hero's songs folder)">${SD_ICON} Export</button><button id="rrDelete" class="rr-danger">Delete</button>` : ""}
     </div>
     <p class="rr-muted rr-reward-note">${song.ranked ? (context.token ? "Ranked: earn coins and post scores on this chart." : "Sign in to earn coins and post scores.") : "Practice chart: publish it from the Beat Map Maker to rank it."}</p>
     ${song.chartId ? `<section class="rr-board"><h3>Top scores · ${DIFF_LABELS[settings.difficulty]}</h3><ol id="rrBoard"><li class="rr-muted">Loading…</li></ol></section>` : ""}`;
@@ -338,6 +424,8 @@ async function renderDetail() {
     }),
   );
   el.querySelector("#rrPlay")?.addEventListener("click", () => playChart(song, settings.difficulty));
+  el.querySelectorAll("[data-part]").forEach((b) => b.addEventListener("click", () => (sfx("menu", settings.effects), choosePart(song, b.dataset.part))));
+  el.querySelector("#rrExport")?.addEventListener("click", () => openSd("export"));
   el.querySelector("#rrEdit")?.addEventListener("click", () => editChart(song.kind === "local" ? song.record : { chart: song.chart, audioSha: song.audioSha }));
   el.querySelector("#rrDelete")?.addEventListener("click", async () => {
     if (!confirm(`Delete “${info.title}” from this device?${song.record.remoteId ? " The published copy stays online until you unpublish it in the Beat Map Maker." : ""}`)) return;
@@ -385,42 +473,147 @@ async function loadBoard(chartId, diff) {
   }
 }
 
-// Clone Hero song folders: notes.chart plus song/guitar audio stems.
+// Clone Hero songs: a song folder's files, a .sng package, or notes.chart /
+// notes.mid with its audio. Several songs at once join the linked library.
 async function importCloneHero(files) {
   if (!files.length) return;
-  const chartFile = files.find((f) => /\.chart$/i.test(f.name));
-  if (!chartFile) return notice("Choose the notes.chart file together with the song audio. MIDI charts are not supported yet.");
   try {
-    const chart = C.parseDotChart(await chartFile.text());
-    const ini = files.find((f) => /\.ini$/i.test(f.name));
-    if (ini) {
-      const values = Object.fromEntries((await ini.text()).split(/\r?\n/).map((l) => l.split("=").map((p) => p.trim())).filter((p) => p.length === 2));
-      if (values.name) chart.title = values.name.slice(0, 80);
-      if (values.artist) chart.artist = values.artist.slice(0, 80);
-      if (values.charter || values.frets) chart.charter = (values.charter || values.frets).slice(0, 40);
-      if (Number(values.delay)) chart.offset += Number(values.delay) / 1000;
+    notice("Reading the song…");
+    const result = await (await lib()).importFiles(files);
+    if (result.multiple) {
+      notice(`Added ${result.songs.length} songs to your Clone Hero library.${result.reloadNote ? " " + result.reloadNote : ""}`);
+      return loadSongs();
     }
-    const audioFiles = files.filter((f) => !/\.(chart|ini)$/i.test(f.name));
-    const pick = (re) => audioFiles.find((f) => re.test(f.name));
-    const songFile = pick(/^song\./i) || pick(/^(?!guitar|rhythm|bass|drums|vocals|keys|crowd|preview)/i) || audioFiles[0];
-    const guitarFile = pick(/^guitar\./i);
-    const record = { localId: crypto.randomUUID(), chart, updatedAt: Date.now() };
-    if (songFile) {
-      const audio = await importAudioFile(songFile);
-      record.audioSha = audio.sha256;
-      chart.audio = { sha256: audio.sha256, name: chart.title + " – " + chart.artist, duration: audio.duration };
-    }
-    if (guitarFile) record.guitarSha = (await importAudioFile(guitarFile)).sha256;
-    if (!chart.tracks.expert && !chart.tracks.hard && !chart.tracks.medium && !chart.tracks.easy) throw new Error("No five-fret guitar parts were found in that chart.");
-    record.chart = C.normalizeChart(chart);
-    await library.putChart(record);
-    notice(`Imported “${chart.title}”${songFile ? "" : ". Add its audio from the song page"}.`);
-    selected = { key: "local:" + record.localId };
+    notice(`Imported “${result.chart.title}”${result.backing || result.instrument ? "" : ". Add its audio from the song page"}.`);
+    selected = { key: "local:" + result.record.localId };
     loadSongs();
   } catch (error) {
-    notice(error.message || "That chart could not be imported.");
+    notice(error.message || "That song could not be imported.");
   }
 }
+
+// ---------------------------------------------------------------- SD card
+// One place for local files, like the cod.city SD card: linked Clone Hero
+// libraries, Guitar Hero discs the player owns, and exporting charts back out.
+let sdBusy = "";
+async function openSd(focus) {
+  const dialog = document.getElementById("rrSdDialog");
+  if (!dialog) return;
+  if (!dialog.open) dialog.showModal();
+  await renderSd();
+  if (focus === "export") dialog.querySelector("#rrSdExport")?.scrollIntoView({ block: "nearest" });
+}
+function savedDiscs() {
+  return local.get("riffrush.discs", []);
+}
+async function renderSd() {
+  const dialog = document.getElementById("rrSdDialog");
+  if (!dialog?.open) return;
+  const m = await lib();
+  const folders = await m.listFolders().catch(() => []);
+  const linkedOk = m.supportsLinkedFolders();
+  const record = selected?.kind === "local" ? selected.record : null;
+  const discList = savedDiscs();
+  dialog.innerHTML = `
+    <header class="rr-sd-head"><span class="rr-sd-chip">${SD_ICON}</span><div><small>SD CARD</small><h2 id="rrSdTitle">Local files</h2></div><button class="rr-sd-close" data-sd="close" aria-label="Close">×</button></header>
+    <div class="rr-sd-body">
+      <section>
+        <h3>Clone Hero songs</h3>
+        <p class="rr-muted">Link the folder your Clone Hero songs live in (song folders with notes.chart or notes.mid, and .sng packages). Riff Rush reads them in place: nothing is copied or uploaded.</p>
+        <div class="rr-sd-actions">
+          ${linkedOk ? `<button class="primary" data-sd="link">Link songs folder</button>` : ""}
+          <label class="rr-file-button${linkedOk ? "" : " primary"}">${linkedOk ? "Pick a folder once" : "Choose songs folder"}<input type="file" id="rrSdPick" webkitdirectory multiple></label>
+          <label class="rr-file-button">Import songs or .sng<input type="file" id="rrSdFiles" multiple accept=".chart,.mid,.midi,.sng,.ini,.ogg,.opus,.mp3,.wav,.m4a,.flac,.png,.jpg,.jpeg"></label>
+        </div>
+        ${sdBusy ? `<p class="rr-sd-progress" role="status"><span class="rr-spinner small"></span> ${esc(sdBusy)}</p>` : ""}
+        <ul class="rr-sd-list">${folders.map((f) => `<li><strong>${esc(f.name)}</strong><span>${f.songCount.toLocaleString()} songs${f.kind === "picked" ? " · picked" : ""}${f.available ? "" : " · pick again"}${f.needsPermission ? " · needs permission" : ""}</span><span class="rr-sd-row-actions">${f.needsPermission ? `<button data-sd="allow" data-folder="${esc(f.id)}">Allow</button>` : ""}${f.kind === "handle" ? `<button data-sd="rescan" data-folder="${esc(f.id)}">Rescan</button>` : ""}<button data-sd="unlink" data-folder="${esc(f.id)}">Remove</button></span></li>`).join("") || `<li class="rr-muted">No library linked yet.</li>`}</ul>
+      </section>
+      <section>
+        <h3>Guitar Hero discs</h3>
+        <p class="rr-muted">Read your own discs: pick an extracted disc folder (Dolphin: right-click the game → Extract Entire Disc, or a PS2/PS3/Xbox 360 dump) or a disc image. Only headers are read, on this device.</p>
+        <div class="rr-sd-actions">
+          <label class="rr-file-button">Choose disc folder<input type="file" id="rrSdDisc" webkitdirectory multiple></label>
+          <label class="rr-file-button">Choose disc image<input type="file" id="rrSdImage" accept=".iso,.wbfs,.rvz,.wia,.gcm" multiple></label>
+        </div>
+        <ul class="rr-sd-list rr-sd-discs">${discList.map((d, i) => `<li><strong>${esc(d.label)}</strong><span>${esc(d.platformName)}${d.id ? " · " + esc(d.id) : ""}${d.songFiles ? ` · ${d.songFiles} song files` : ""}</span><p>${esc(d.status)}</p><span class="rr-sd-row-actions"><button data-sd="forget-disc" data-index="${i}">Forget</button></span></li>`).join("") || `<li class="rr-muted">No discs read yet.</li>`}</ul>
+      </section>
+      <section id="rrSdExport">
+        <h3>Export</h3>
+        ${record ? `<p class="rr-muted">Save <strong>${esc(record.chart?.title || "this chart")}</strong> as a Clone Hero song folder (notes.chart, song.ini and its audio) to an SD card, a USB stick or Clone Hero's songs folder.</p>
+          <div class="rr-sd-actions">${"showDirectoryPicker" in window ? `<button class="primary" data-sd="export-folder">Save to folder or SD card</button>` : ""}<button data-sd="export-zip">Download .zip</button></div>` : `<p class="rr-muted">Choose one of your charts or imported songs in the song list to export it as a Clone Hero song.</p>`}
+      </section>
+    </div>`;
+  dialog.querySelector("#rrSdPick").addEventListener("change", (e) => sdTask("Reading the folder…", async () => {
+    const r = await m.addPickedFiles(e.target.files, { onProgress: (p) => sdProgress(`Found ${p.songs} songs…`) });
+    notice(`Found ${r.songs.length} songs.${r.reloadNote ? " " + r.reloadNote : ""}`);
+  }));
+  dialog.querySelector("#rrSdFiles").addEventListener("change", (e) => sdTask("Importing…", () => importCloneHero([...e.target.files])));
+  dialog.querySelector("#rrSdDisc").addEventListener("change", (e) => sdTask("Reading the disc…", async () => {
+    const D = await discs();
+    const entries = [...e.target.files].map((file) => ({ path: (file.webkitRelativePath || file.name).replace(/\\/g, "/"), file }));
+    rememberDiscs(await D.identifyFolders(entries));
+  }));
+  dialog.querySelector("#rrSdImage").addEventListener("change", (e) => sdTask("Reading the image…", async () => {
+    const D = await discs();
+    const found = [];
+    for (const file of e.target.files) found.push((await D.identifyImageFile(file).catch(() => null)) || { label: file.name, platformName: "Disc", status: "Not a disc image Riff Rush recognises.", kind: "other" });
+    rememberDiscs(found);
+  }));
+}
+function rememberDiscs(found) {
+  if (!found.length) return notice("No game disc was found there. Pick the folder that contains sys/ and files/ (Wii), PS3_GAME, or SYSTEM.CNF.");
+  const keep = savedDiscs().filter((d) => !found.some((f) => f.label === d.label && f.id === d.id));
+  local.set("riffrush.discs", [...found.map(({ label, platformName, id, songFiles, status, kind }) => ({ label, platformName, id, songFiles, status, kind })), ...keep].slice(0, 20));
+  notice(found.map((d) => d.label).join(", ") + (found.length === 1 ? " read." : " read."));
+}
+function sdProgress(text) {
+  sdBusy = text;
+  const line = document.querySelector("#rrSdDialog .rr-sd-progress");
+  if (line) line.lastChild.textContent = " " + text;
+}
+async function sdTask(label, fn) {
+  sdBusy = label;
+  await renderSd();
+  try {
+    await fn();
+  } catch (error) {
+    if (error?.name !== "AbortError") notice(error.message || "That did not work.");
+  } finally {
+    sdBusy = "";
+    await renderSd();
+    loadSongs();
+  }
+}
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.("#rrSdDialog [data-sd]");
+  const dialog = document.getElementById("rrSdDialog");
+  if (event.target === dialog) return dialog.close();
+  if (!button) return;
+  const action = button.dataset.sd;
+  const folder = button.dataset.folder;
+  if (action === "close") return dialog.close();
+  lib().then((m) => {
+    if (action === "link") sdTask("Scanning your songs…", () => m.linkFolder({ onProgress: (p) => sdProgress(`Scanning… ${p.songs.toLocaleString()} songs in ${p.folders.toLocaleString()} folders`) }));
+    if (action === "rescan") sdTask("Rescanning…", () => m.rescanFolder(folder, { onProgress: (p) => sdProgress(`Rescanning… ${p.songs.toLocaleString()} songs`) }));
+    if (action === "allow") sdTask("Asking for access…", () => m.requestFolderPermission(folder));
+    if (action === "unlink") sdTask("Removing…", () => m.unlinkFolder(folder));
+    if (action === "forget-disc") {
+      const list = savedDiscs();
+      list.splice(Number(button.dataset.index), 1);
+      local.set("riffrush.discs", list);
+      renderSd();
+    }
+    const record = selected?.record;
+    if (action === "export-folder" && record) sdTask("Exporting…", async () => notice(`Saved “${(await m.exportCloneHeroFolder(record)).folder}”.`));
+    if (action === "export-zip" && record)
+      sdTask("Packing…", async () => {
+        const { blob, filename } = await m.exportCloneHeroZip(record);
+        const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      });
+  });
+});
 
 // ---------------------------------------------------------------- gameplay
 let game = null;
@@ -436,7 +629,7 @@ export async function playChart(song, diff) {
   document.body.classList.add("rr-playing");
   audioContext();
   try {
-    const chart = song.chart;
+    let chart = song.chart;
     let buffer = null;
     let guitar = null;
     if (chart.audio.builtin === "demo") {
@@ -444,6 +637,16 @@ export async function playChart(song, diff) {
       const demo = await renderDemo(C.demoSong());
       buffer = demo.main;
       guitar = demo.guitar;
+    } else if (song.kind === "library" || song.record?.stemShas) {
+      // Clone Hero songs: every stem except the played part is mixed into one
+      // backing track; the part's own stem drops out on misses.
+      document.getElementById("rrLoadingText").textContent = "Mixing the stems…";
+      if (!song.loaded) applyLoaded(song, song.kind === "library" ? await (await lib()).loadSong(song.entry, { part: song.part || "guitar" }) : await (await lib()).loadRecord(song.record, { part: song.part }));
+      chart = song.chart;
+      buffer = song.loaded.backing;
+      guitar = song.loaded.instrument;
+      if (!buffer && !guitar) throw new Error("No audio was found for this song.");
+      if (!buffer) [buffer, guitar] = [guitar, null];
     } else {
       document.getElementById("rrLoadingText").textContent = "Loading your audio…";
       buffer = song.audioSha ? await loadAudio(song.audioSha) : null;
