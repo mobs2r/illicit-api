@@ -48,6 +48,7 @@ const {
 const { WALLET_APPS, walletApp, steamInventoryParams, steamInventoryPage, fetchSteamInventoryApps } = require('./support/external-inventory');
 const { mergeCryptoProfiles } = require('./support/crypto-profile');
 const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
+const codcity = require('./support/codcity');
 const { solanaAddress, loadSolanaInventory } = require('./support/solana-inventory');
 const { hiddenAssetKeys, withItemVisibility } = require('./support/asset-safety');
 const { DEFAULT_NETWORKS: NFT_NETWORKS, NETWORK_LABELS: NFT_NETWORK_LABELS } = require('./support/crypto-profile');
@@ -418,6 +419,10 @@ const BSKY_OAUTH_CLIENT_SECRET = BSKY_CLIENT_SECRET || '';
 const PRIVY_AUTH_APP_ID = PRIVY_APP_ID || PRIVY_CLIENT_ID || '';
 const PRIVY_AUTH_SECRET = PRIVY_APP_SECRET || PRIVY_CLIENT_SECRET || '';
 const WALLETCONNECT_PROJECT_ID = String(process.env.WALLETCONNECT_PROJECT_ID || '').trim();
+// Cod.City: where the launch button sends players, and the secret its game
+// server uses for /api/integrations/codcity/*. Both unset keeps the hub read-only.
+const CODCITY_LAUNCH_URL = String(process.env.CODCITY_LAUNCH_URL || '').trim();
+const CODCITY_API_SECRET = String(process.env.CODCITY_API_SECRET || '').trim();
 const CRYPTO_DONATION_ADDRESSES = Object.freeze({
   eth: String(process.env.CRYPTO_DONATION_ETH_ADDRESS || '0xE7e7f86B917CCE369991d0DA51D61b3e183C9718').trim(),
   btc: String(process.env.CRYPTO_DONATION_BTC_ADDRESS || 'bc1qx5kqn0euaqsplq5y6j9fx59xl729hz2shvyafj').trim(),
@@ -2108,6 +2113,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260919140750_commerce_entitlement_revocations.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260921114500_chasterstrike_extension_sessions.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -18935,6 +18941,22 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       cryptoProfile = mergeCryptoProfiles(loads.filter(item => isSelfRequest || item.row.display_on_profile === true).map(item => item.profile));
     }
     const cryptoAvatar = player.banned_at ? null : await profileAvatarResolver.resolve(profileSettings, walletIdentityRows);
+    const [codcityLinkRows, codcityProfileRows, codcityMatchRows] = await Promise.all([
+      optionalRows('Cod.City link', 'SELECT privacy, linked_at, unlinked_at FROM codcity_links WHERE account_id = $1', [steamId]),
+      optionalRows('Cod.City profile', 'SELECT stats, cosmetics, achievements, updated_at FROM codcity_profiles WHERE account_id = $1', [steamId]),
+      optionalRows('Cod.City matches', `
+        SELECT match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at
+        FROM codcity_matches WHERE account_id = $1 ORDER BY played_at DESC LIMIT 10
+      `, [steamId])
+    ]);
+    // The global Game Stats switch hides Cod.City too; its own switches narrow it further.
+    const codcitySection = !privacy.publicActivity && !isSelfRequest ? null : codcity.publicProfileSection(
+      codcityProfileRows[0] || null,
+      codcityMatchRows.map(codcityMatchPayload),
+      codcityLinkRows[0]?.privacy,
+      { isSelf: isSelfRequest }
+    );
+    if (codcitySection) codcitySection.linked = Boolean(codcityLinkRows[0]?.linked_at && !codcityLinkRows[0]?.unlinked_at);
     if (!privacy.publicInventory && !isSelfRequest) {
       inventoryRows = [];
       loadoutRows = [];
@@ -19117,6 +19139,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         ? sanitizeChaoticIntegrations(player.chaotic_integrations)
         : {},
       apiConnections: externalConnectionRows.map(row => publicExternalConnectionRow(row, { includePrivate: false })).filter(Boolean),
+      codcity: codcitySection,
       privacy
     };
     res.json(cacheKey ? setCachedValue(cacheKey, payload, 45 * 1000) : payload);
@@ -27729,6 +27752,420 @@ app.get('/api/private/balance/:steamId', requireApiKey, async (req, res) => {
     console.error('Private balance lookup failed:', err.message);
     res.status(500).json({ error: 'Failed to fetch balance' });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Cod.City hub
+//
+// Players launch Cod.City from omerta.chat with a one-time ticket. The Cod.City
+// game server redeems it with CODCITY_API_SECRET (never the main API_SECRET),
+// receives an opaque link_id, and later reports stats, unlocks, matches, and
+// its own health back to us. What Cod.City receives, and what profiles show,
+// follows the player's Cod.City privacy settings.
+// ---------------------------------------------------------------------------
+let codcityHeartbeat = null;
+
+function codcityServiceStatus() {
+  return codcity.serviceStatus({ heartbeat: codcityHeartbeat, launchConfigured: Boolean(CODCITY_LAUNCH_URL) });
+}
+
+function requireCodcityKey(req, res, next) {
+  if (!CODCITY_API_SECRET) return res.status(503).json({ error: 'Cod.City integration is not configured' });
+  const supplied = Buffer.from(String(req.headers['x-codcity-key'] || ''));
+  const expected = Buffer.from(CODCITY_API_SECRET);
+  if (!supplied.length || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    return res.status(401).json({ error: 'Invalid Cod.City key' });
+  }
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  next();
+}
+
+async function loadCodcityLink(accountId, db = pool) {
+  const result = await db.query(
+    `SELECT account_id, link_id, codcity_player_id, privacy, linked_at, last_launch_at, last_seen_at, unlinked_at
+     FROM codcity_links WHERE account_id = $1`,
+    [accountId]
+  );
+  return result.rows[0] || null;
+}
+
+// Resolves the opaque link_id Cod.City holds to an actively linked account.
+async function codcityAccountForLink(req, res) {
+  const linkId = String(req.body?.link_id || req.params?.linkId || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(linkId)) {
+    res.status(400).json({ error: 'Invalid link_id' });
+    return null;
+  }
+  const result = await pool.query(
+    `UPDATE codcity_links SET last_seen_at = NOW(), updated_at = NOW()
+     WHERE link_id = $1 AND linked_at IS NOT NULL AND unlinked_at IS NULL
+     RETURNING account_id, privacy`,
+    [linkId]
+  );
+  if (!result.rows.length) {
+    // An unlinked player stops all ingestion; Cod.City must send them through launch again.
+    res.status(409).json({ error: 'This Cod.City link is no longer active' });
+    return null;
+  }
+  return { accountId: result.rows[0].account_id, privacy: codcity.normalizePrivacy(result.rows[0].privacy) };
+}
+
+async function addCodcityNotifications(accountId, privacy, notes, db = pool) {
+  const allowed = notes.filter(note => (note.kind === 'match' && privacy.notifyMatches) || (note.kind === 'unlock' && privacy.notifyUnlocks));
+  for (const note of allowed.slice(0, 20)) {
+    await db.query(
+      `INSERT INTO codcity_notifications (account_id, kind, title, body, ref)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (account_id, kind, ref) DO NOTHING`,
+      [accountId, note.kind, note.title, note.body || '', note.ref || null]
+    );
+  }
+  // Keep the feed lightweight: the newest 100 per player.
+  if (allowed.length) {
+    await db.query(
+      `DELETE FROM codcity_notifications
+       WHERE account_id = $1 AND id NOT IN (
+         SELECT id FROM codcity_notifications WHERE account_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100
+       )`,
+      [accountId]
+    );
+  }
+  return allowed.length;
+}
+
+function codcityMatchPayload(row) {
+  return {
+    match_id: row.match_id,
+    mode: row.mode,
+    map: row.map,
+    result: row.result,
+    placement: row.placement === null ? null : Number(row.placement),
+    score: Number(row.score) || 0,
+    kills: Number(row.kills) || 0,
+    deaths: Number(row.deaths) || 0,
+    assists: Number(row.assists) || 0,
+    xp: Number(row.xp) || 0,
+    duration_seconds: Number(row.duration_seconds) || 0,
+    played_at: row.played_at
+  };
+}
+
+async function loadCodcityMatches(accountId, limit = 20, db = pool) {
+  const result = await db.query(
+    `SELECT match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at
+     FROM codcity_matches WHERE account_id = $1
+     ORDER BY played_at DESC LIMIT $2`,
+    [accountId, limit]
+  );
+  return result.rows.map(codcityMatchPayload);
+}
+
+async function loadCodcityNotifications(accountId, privacy, limit = 20) {
+  const result = await pool.query(
+    `SELECT id, kind, title, body, created_at, read_at
+     FROM codcity_notifications WHERE account_id = $1
+     ORDER BY created_at DESC, id DESC LIMIT $2`,
+    [accountId, limit]
+  );
+  const items = result.rows.map(row => ({
+    id: String(row.id),
+    kind: row.kind,
+    title: row.title,
+    body: row.body,
+    created_at: row.created_at,
+    read: Boolean(row.read_at)
+  }));
+  const status = privacy.notifyStatus ? codcity.statusNotification(codcityServiceStatus()) : null;
+  return status ? [status, ...items] : items;
+}
+
+app.get('/api/codcity/status', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=30');
+  res.json(codcityServiceStatus());
+});
+
+app.get('/api/me/codcity', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const [link, profileResult, matches] = await Promise.all([
+      loadCodcityLink(req.steamId),
+      pool.query('SELECT stats, cosmetics, achievements, updated_at FROM codcity_profiles WHERE account_id = $1', [req.steamId]),
+      loadCodcityMatches(req.steamId, 20)
+    ]);
+    const privacy = codcity.normalizePrivacy(link?.privacy);
+    const notifications = await loadCodcityNotifications(req.steamId, privacy, 12);
+    const profile = profileResult.rows[0] || null;
+    const linked = Boolean(link?.linked_at && !link.unlinked_at);
+    res.json({
+      service: codcityServiceStatus(),
+      link: {
+        state: linked ? 'linked' : link?.unlinked_at ? 'unlinked' : 'not_linked',
+        linked_at: linked ? link.linked_at : null,
+        last_launch_at: link?.last_launch_at || null,
+        last_seen_at: linked ? link.last_seen_at : null,
+        unlinked_at: link?.unlinked_at || null
+      },
+      privacy,
+      profile: profile ? {
+        stats: profile.stats || {},
+        cosmetics: profile.cosmetics || [],
+        achievements: profile.achievements || [],
+        updated_at: profile.updated_at
+      } : null,
+      matches,
+      notifications,
+      unread: notifications.filter(item => !item.read && item.kind !== 'status').length
+    });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City hub load failed');
+    res.status(500).json({ error: 'Could not load Cod.City' });
+  }
+});
+
+app.post('/api/me/codcity/launch', requireUser, async (req, res) => {
+  setNoStore(res);
+  const service = codcityServiceStatus();
+  if (!CODCITY_LAUNCH_URL) return res.status(503).json({ error: 'Cod.City launching is not configured yet' });
+  if (!service.launch_available) return res.status(503).json({ error: `Cod.City is ${service.label.toLowerCase()} right now` });
+  if (!rateLimit(`codcity-launch:${req.steamId}`, 60 * 1000, 6)) return res.status(429).json({ error: 'Too many launches; try again in a minute' });
+  try {
+    await ensureAuthSchemaReady();
+    const ticket = crypto.randomBytes(32).toString('base64url');
+    await pool.query('DELETE FROM codcity_launch_tickets WHERE expires_at < NOW() - INTERVAL \'1 hour\'');
+    await pool.query(
+      `INSERT INTO codcity_launch_tickets (token_hash, account_id, expires_at)
+       VALUES ($1, $2, NOW() + ($3::int * INTERVAL '1 second'))`,
+      [integrationTokenHash(ticket), req.steamId, codcity.LAUNCH_TICKET_TTL_SECONDS]
+    );
+    await pool.query(
+      `INSERT INTO codcity_links (account_id, link_id, last_launch_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (account_id) DO UPDATE SET last_launch_at = NOW(), updated_at = NOW()`,
+      [req.steamId, crypto.randomUUID()]
+    );
+    res.json({ url: codcity.launchUrl(CODCITY_LAUNCH_URL, ticket), expires_in: codcity.LAUNCH_TICKET_TTL_SECONDS });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City launch failed');
+    res.status(500).json({ error: 'Could not start Cod.City' });
+  }
+});
+
+app.put('/api/me/codcity/privacy', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const link = await loadCodcityLink(req.steamId);
+    const privacy = codcity.mergePrivacy(link?.privacy, req.body?.privacy || req.body);
+    await pool.query(
+      `INSERT INTO codcity_links (account_id, link_id, privacy)
+       VALUES ($1, $2, $3::jsonb)
+       ON CONFLICT (account_id) DO UPDATE SET privacy = EXCLUDED.privacy, updated_at = NOW()`,
+      [req.steamId, crypto.randomUUID(), JSON.stringify(privacy)]
+    );
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, privacy });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City privacy save failed');
+    res.status(500).json({ error: 'Could not save Cod.City privacy' });
+  }
+});
+
+// Unlinking stops Cod.City from writing anything new. `erase` also deletes
+// everything Cod.City has synced to this account.
+app.delete('/api/me/codcity/link', requireUser, async (req, res) => {
+  setNoStore(res);
+  const erase = req.body?.erase === true || req.query.erase === '1';
+  const client = await pool.connect();
+  try {
+    await ensureAuthSchemaReady();
+    await client.query('BEGIN');
+    await client.query(
+      `UPDATE codcity_links
+       SET unlinked_at = NOW(), linked_at = NULL, codcity_player_id = NULL, link_id = $2, updated_at = NOW()
+       WHERE account_id = $1`,
+      [req.steamId, crypto.randomUUID()]
+    );
+    await client.query('UPDATE codcity_launch_tickets SET used_at = COALESCE(used_at, NOW()) WHERE account_id = $1', [req.steamId]);
+    if (erase) {
+      await client.query('DELETE FROM codcity_profiles WHERE account_id = $1', [req.steamId]);
+      await client.query('DELETE FROM codcity_matches WHERE account_id = $1', [req.steamId]);
+      await client.query('DELETE FROM codcity_notifications WHERE account_id = $1', [req.steamId]);
+    }
+    await client.query('COMMIT');
+    clearPublicProfileCache(req.steamId);
+    res.json({ success: true, erased: erase });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Cod.City unlink failed');
+    res.status(500).json({ error: 'Could not unlink Cod.City' });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/me/codcity/notifications', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const link = await loadCodcityLink(req.steamId);
+    const notifications = await loadCodcityNotifications(req.steamId, codcity.normalizePrivacy(link?.privacy), parseLimit(req.query.limit, 20, 50));
+    res.json({ notifications, unread: notifications.filter(item => !item.read && item.kind !== 'status').length });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City notifications failed');
+    res.status(500).json({ error: 'Could not load Cod.City notifications' });
+  }
+});
+
+app.post('/api/me/codcity/notifications/read', requireUser, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    await pool.query('UPDATE codcity_notifications SET read_at = NOW() WHERE account_id = $1 AND read_at IS NULL', [req.steamId]);
+    res.json({ success: true });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City notifications read failed');
+    res.status(500).json({ error: 'Could not update Cod.City notifications' });
+  }
+});
+
+app.post('/api/integrations/codcity/ticket/redeem', requireCodcityKey, async (req, res) => {
+  const ticket = String(req.body?.ticket || '').trim();
+  if (!/^[A-Za-z0-9_-]{32,128}$/.test(ticket)) return res.status(400).json({ error: 'Invalid ticket' });
+  const client = await pool.connect();
+  try {
+    await ensureAuthSchemaReady();
+    await client.query('BEGIN');
+    const redeemed = await client.query(
+      `UPDATE codcity_launch_tickets t SET used_at = NOW()
+       FROM players p
+       WHERE t.token_hash = $1 AND t.used_at IS NULL AND t.expires_at > NOW()
+         AND p.steam_id = t.account_id AND p.deleted_at IS NULL AND p.banned_at IS NULL
+       RETURNING t.account_id, p.username, p.avatar`,
+      [integrationTokenHash(ticket)]
+    );
+    if (!redeemed.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(401).json({ error: 'Ticket is invalid, expired, or already used' });
+    }
+    const player = redeemed.rows[0];
+    const codcityPlayerId = String(req.body?.codcity_player_id || '').replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 80) || null;
+    const linked = await client.query(
+      `INSERT INTO codcity_links (account_id, link_id, codcity_player_id, linked_at, last_seen_at)
+       VALUES ($1, $2, $3, NOW(), NOW())
+       ON CONFLICT (account_id) DO UPDATE
+       SET linked_at = COALESCE(codcity_links.linked_at, NOW()),
+           unlinked_at = NULL,
+           codcity_player_id = COALESCE(EXCLUDED.codcity_player_id, codcity_links.codcity_player_id),
+           last_seen_at = NOW(),
+           updated_at = NOW()
+       RETURNING link_id, privacy`,
+      [player.account_id, crypto.randomUUID(), codcityPlayerId]
+    );
+    const privacy = codcity.normalizePrivacy(linked.rows[0].privacy);
+    let loadout = null;
+    if (privacy.shareLoadout) {
+      const loadoutResult = await client.query(
+        `SELECT ball_item_id, trail_item_id, cue_item_id, cue_ball_item_id, felt_item_id
+         FROM user_loadout WHERE steam_id = $1 LIMIT 1`,
+        [player.account_id]
+      );
+      loadout = loadoutResult.rows[0] || {};
+    }
+    await client.query('COMMIT');
+    const linkId = linked.rows[0].link_id;
+    res.json({
+      success: true,
+      link_id: linkId,
+      identity: privacy.shareIdentity
+        ? { name: player.username || 'Omerta player', avatar: player.avatar || null }
+        : { name: `Player ${String(linkId).slice(0, 6)}`, avatar: null },
+      loadout,
+      shares: { identity: privacy.shareIdentity, loadout: privacy.shareLoadout }
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'Cod.City ticket redeem failed');
+    res.status(500).json({ error: 'Could not redeem Cod.City ticket' });
+  } finally {
+    client.release();
+  }
+});
+
+app.put('/api/integrations/codcity/profile', requireCodcityKey, async (req, res) => {
+  try {
+    await ensureAuthSchemaReady();
+    const link = await codcityAccountForLink(req, res);
+    if (!link) return;
+    const previous = (await pool.query('SELECT stats, cosmetics, achievements FROM codcity_profiles WHERE account_id = $1', [link.accountId])).rows[0] || null;
+    // Each field is optional so Cod.City can sync stats without resending collections.
+    const stats = req.body?.stats === undefined ? previous?.stats || {} : codcity.sanitizeStats(req.body.stats);
+    const syncedAt = new Date().toISOString();
+    // Cosmetics rarely carry their own unlock time, so the first sync that shows one stamps it.
+    const cosmetics = req.body?.cosmetics === undefined ? previous?.cosmetics || [] : codcity.carryUnlockTimes(previous?.cosmetics, codcity.sanitizeCosmetics(req.body.cosmetics))
+      .map(item => item.unlocked_at ? item : { ...item, unlocked_at: syncedAt });
+    const achievements = req.body?.achievements === undefined ? previous?.achievements || [] : codcity.carryUnlockTimes(previous?.achievements, codcity.sanitizeAchievements(req.body.achievements));
+    await pool.query(
+      `INSERT INTO codcity_profiles (account_id, stats, cosmetics, achievements, updated_at)
+       VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, NOW())
+       ON CONFLICT (account_id) DO UPDATE
+       SET stats = EXCLUDED.stats, cosmetics = EXCLUDED.cosmetics, achievements = EXCLUDED.achievements, updated_at = NOW()`,
+      [link.accountId, JSON.stringify(stats), JSON.stringify(cosmetics), JSON.stringify(achievements)]
+    );
+    // The very first sync is a baseline, not a burst of "unlocked" alerts.
+    const notes = previous ? [
+      ...codcity.newUnlocks(previous.cosmetics, cosmetics).map(item => codcity.unlockNotification(item, 'cosmetic')),
+      ...codcity.newUnlocks(previous.achievements, achievements).map(item => codcity.unlockNotification(item, 'achievement'))
+    ] : [];
+    const notified = await addCodcityNotifications(link.accountId, link.privacy, notes);
+    clearPublicProfileCache(link.accountId);
+    res.json({ success: true, stats: Object.keys(stats).length, cosmetics: cosmetics.length, achievements: achievements.length, notified });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City profile sync failed');
+    res.status(500).json({ error: 'Could not sync Cod.City profile' });
+  }
+});
+
+app.post('/api/integrations/codcity/matches', requireCodcityKey, async (req, res) => {
+  let match;
+  try {
+    match = codcity.sanitizeMatch(req.body);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ error: err.message });
+  }
+  try {
+    await ensureAuthSchemaReady();
+    const link = await codcityAccountForLink(req, res);
+    if (!link) return;
+    const inserted = await pool.query(
+      `INSERT INTO codcity_matches (account_id, match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       ON CONFLICT (account_id, match_id) DO NOTHING
+       RETURNING match_id`,
+      [link.accountId, match.match_id, match.mode, match.map, match.result, match.placement, match.score,
+        match.kills, match.deaths, match.assists, match.xp, match.duration_seconds, match.played_at]
+    );
+    const duplicate = !inserted.rows.length;
+    if (!duplicate) {
+      await addCodcityNotifications(link.accountId, link.privacy, [codcity.matchNotification(match)]);
+      await pool.query(
+        `DELETE FROM codcity_matches WHERE account_id = $1 AND match_id NOT IN (
+           SELECT match_id FROM codcity_matches WHERE account_id = $1 ORDER BY played_at DESC LIMIT 200
+         )`,
+        [link.accountId]
+      );
+      clearPublicProfileCache(link.accountId);
+    }
+    res.json({ success: true, duplicate });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City match report failed');
+    res.status(500).json({ error: 'Could not record Cod.City match' });
+  }
+});
+
+app.post('/api/integrations/codcity/status', requireCodcityKey, (req, res) => {
+  codcityHeartbeat = codcity.sanitizeHeartbeat(req.body);
+  res.json({ success: true, status: codcityServiceStatus() });
 });
 
 app.post('/api/private/add', requireApiKey, async (req, res) => {

@@ -20389,6 +20389,7 @@
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
                 <header class="community-section-head"><div><small>PLAY TOGETHER</small><h1>Game Library</h1><p>Discover your next world. Find your people.</p></div><div class="library-search"><span aria-hidden="true">⌕</span><input id="librarySearch" class="setting-input" type="search" placeholder="Game, genre, or creator" aria-label="Search game library" oninput="renderGameLibraryTiles()"><button id="librarySearchClear" type="button" aria-label="Clear game search" onclick="clearLibrarySearch()" hidden>×</button></div></header>
+                <section id="codcityHub" class="codcity-hub" aria-label="Cod.City hub" aria-live="polite"></section>
                 <div class="library-browse-toolbar"><div id="libraryGenres" class="library-genres" role="group" aria-label="Filter games by genre"></div><span id="libraryResultCount" role="status" aria-live="polite"></span></div>
                 <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
               </div>
@@ -22238,7 +22239,12 @@
                 <button type="button" class="omerta-btn" data-backpack-page="native" aria-pressed="true" aria-label="Arcade inventory" title="Arcade inventory">◈</button>
                 <button type="button" class="omerta-btn" data-backpack-page="steam" aria-pressed="false" aria-label="Steam inventory" title="Steam inventory">◉</button>
                 <button type="button" class="omerta-btn" data-backpack-page="nfts" aria-pressed="false" aria-label="NFT inventory" title="NFT inventory">▧</button>
+                <button type="button" class="omerta-btn" data-backpack-page="codcity" aria-pressed="false" aria-label="Cod.City inventory" title="Cod.City">CC</button>
               </nav>
+              <section class="codcity-backpack" id="codcityBackpack" aria-labelledby="codcityBackpackTitle" hidden>
+                <h3 id="codcityBackpackTitle">Cod.City</h3>
+                <div id="codcityBackpackBody" aria-live="polite"></div>
+              </section>
               <section class="external-backpack" id="externalBackpack" hidden>
                 <h3 id="externalBackpackTitle">Connected inventory</h3>
                 <div id="steamInventoryLibrary" class="inventory-library" aria-label="Steam game inventories" hidden></div>
@@ -23355,6 +23361,76 @@
     .external-asset img { width: 100%; height: 140px; object-fit: contain; border-radius: 8px; background: #8881; }
     .external-asset a { display: inline-block; margin-top: 10px; }
     .external-asset small { display: block; overflow-wrap: anywhere; opacity: .75; }
+    .codcity-hub { margin: 0 0 18px; }
+    .codcity-hub:empty { display: none; }
+    .codcity-hub-card { --cc-accent: var(--home-accent, #f08372); display: grid; gap: 14px; padding: 16px; border: 1px solid #76645b70; border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, var(--cc-accent) 16%, transparent), transparent 60%), #8881; min-width: 0; }
+    .codcity-hub-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .codcity-hub-brand h2 { margin: 0; font-size: 22px; line-height: 1.1; }
+    .codcity-hub-brand small { font-size: 10px; letter-spacing: .12em; opacity: .7; }
+    .codcity-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--cc-accent, #f08372); color: #120f0e; font-weight: 800; letter-spacing: -.04em; flex: none; }
+    .codcity-status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid currentColor; font-size: 12px; white-space: nowrap; }
+    .codcity-status[data-tone="good"] { color: #4fd47a; }
+    .codcity-status[data-tone="warn"] { color: #e8b84a; }
+    .codcity-status[data-tone="bad"] { color: #ef6b6b; }
+    .codcity-status[data-tone="muted"] { color: inherit; opacity: .7; }
+    .codcity-status-message { margin: 0; font-size: 13px; opacity: .85; }
+    .codcity-hub-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .codcity-link-state { flex: 1 1 240px; min-width: 0; }
+    .codcity-hub-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .codcity-hub-subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .8; margin-bottom: 6px; }
+    .codcity-unread { padding: 2px 8px; border-radius: 999px; background: var(--cc-accent, #f08372); color: #120f0e; text-transform: none; letter-spacing: 0; }
+    .codcity-activity { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .codcity-activity li { display: grid; grid-template-columns: 20px minmax(0,1fr) auto; gap: 8px; align-items: start; padding: 8px 10px; border-radius: 8px; background: #8881; }
+    .codcity-activity li[data-unread="true"] { box-shadow: inset 3px 0 0 var(--cc-accent, #f08372); }
+    .codcity-activity li[data-kind="status"] { box-shadow: inset 3px 0 0 #e8b84a; }
+    .codcity-activity strong { overflow-wrap: anywhere; }
+    .codcity-backpack { display: grid; gap: 12px; min-width: 0; text-align: left; }
+    #codcityBackpackBody { display: grid; gap: 18px; min-width: 0; }
+    .codcity-backpack h3 { margin: 0; }
+    .codcity-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 14px; width: 100%; font-size: 13px; }
+    .codcity-strip .omerta-btn { margin-left: auto; width: auto; flex: 0 0 auto; }
+    .codcity-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+    .codcity-stat { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid #76645b50; border-radius: 8px; min-width: 0; }
+    .codcity-stat span { font-size: 12px; opacity: .75; }
+    .codcity-stat strong { font-size: 16px; overflow-wrap: anywhere; }
+    .codcity-cosmetic { text-align: center; box-shadow: inset 0 3px 0 var(--cc-rarity, #9a9a9a); }
+    .codcity-cosmetic img, .codcity-cosmetic-glyph { display: grid; place-items: center; width: 100%; height: 72px; object-fit: contain; border-radius: 8px; background: #8881; font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+    .codcity-cosmetic[data-rarity="uncommon"] { --cc-rarity: #5bbf6a; }
+    .codcity-cosmetic[data-rarity="rare"] { --cc-rarity: #4b8df0; }
+    .codcity-cosmetic[data-rarity="epic"] { --cc-rarity: #a26cf0; }
+    .codcity-cosmetic[data-rarity="legendary"] { --cc-rarity: #f0a43a; }
+    .codcity-cosmetic[data-rarity="mythic"] { --cc-rarity: #ef5f7a; }
+    .codcity-achievements { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+    .codcity-achievements li { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 10px; padding: 10px; border: 1px solid #76645b50; border-radius: 10px; }
+    .codcity-achievements li[data-unlocked="false"] { opacity: .7; border-style: dashed; }
+    .codcity-achievement-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: #8881; font-size: 18px; overflow: hidden; }
+    .codcity-achievement-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .codcity-progress { height: 6px; margin: 6px 0 2px; border-radius: 999px; background: #8883; overflow: hidden; }
+    .codcity-progress span { display: block; height: 100%; background: var(--accent, #db826b); }
+    .codcity-matches { display: grid; gap: 4px; font-size: 13px; }
+    .codcity-match { display: grid; grid-template-columns: 70px minmax(0,1.6fr) 72px 70px minmax(0,1fr); gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #8881; }
+    .codcity-match > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .codcity-match-head { background: none; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+    .codcity-match[data-result="win"] .codcity-result { color: #4fd47a; font-weight: 700; }
+    .codcity-match[data-result="loss"] .codcity-result { color: #ef6b6b; font-weight: 700; }
+    .codcity-profile .community-empty { margin: 8px 10px; }
+    .codcity-profile > :is(.codcity-stat-grid, .codcity-matches, .codcity-achievements, .item-grid) { margin: 8px 10px; }
+    .codcity-privacy { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #76645b40; }
+    .codcity-privacy-group { margin-top: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+    .codcity-privacy-link { display: grid; gap: 8px; justify-items: start; }
+    .codcity-danger { color: #ef6b6b; border-color: #ef6b6b80; }
+    .notifications-toggle.has-codcity-unread { position: relative; }
+    .notifications-toggle.has-codcity-unread::after { content: attr(data-codcity-unread); position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #ef6b6b; color: #fff; font: 700 10px/16px sans-serif; text-align: center; box-sizing: border-box; }
+    .codcity-notification[data-unread="true"] { box-shadow: inset 3px 0 0 var(--accent, #db826b); }
+    .codcity-notification[data-kind="status"] { box-shadow: inset 3px 0 0 #e8b84a; }
+    @media (max-width: 560px) {
+      .codcity-status { margin-left: 0; }
+      .codcity-match { grid-template-columns: 54px minmax(0,1fr) 64px; }
+      .codcity-match > span:nth-child(4), .codcity-match > span:nth-child(5) { display: none; }
+      .codcity-activity li { grid-template-columns: 20px minmax(0,1fr); }
+      .codcity-activity time { grid-column: 2; }
+    }
+    body.omerta-light-mode .codcity-mark, body.omerta-light-mode .codcity-unread { color: #fff; }
     @media(max-width:700px) {
       #settingsModal .settings-panel { grid-template: auto auto minmax(0,1fr) auto / minmax(0,1fr); }
       .settings-navigation { flex-direction: row; padding: 8px; border: 0; border-bottom: 1px solid #76645b40; }
@@ -23578,6 +23654,23 @@
             <div class="setting-control">
               <input type="checkbox" id="showTips" class="setting-checkbox" checked>
             </div>
+          </div>
+          <div class="codcity-privacy" id="codcityPrivacySettings" aria-labelledby="codcityPrivacyTitle">
+            <div class="setting-label" id="codcityPrivacyTitle">Cod.City</div>
+            <div class="setting-description">These save as soon as you change them. Cod.City never receives your account ID, wallet, or balance; it gets an anonymous link that changes if you unlink.</div>
+            <div id="codcityPrivacyLink" class="codcity-privacy-link"></div>
+            <div class="codcity-privacy-group">Shared with Cod.City when you launch</div>
+            <div class="setting-row"><div><div class="setting-label">Name &amp; avatar</div><div class="setting-description">Off plays under an anonymous name like “Player 3f9a1c”.</div></div><div class="setting-control"><input type="checkbox" id="codcityPrivacyShareIdentity" class="setting-checkbox" data-codcity-privacy="shareIdentity" disabled></div></div>
+            <div class="setting-row"><div><div class="setting-label">Arcade loadout</div><div class="setting-description">Lets Cod.City mirror your equipped Arcade ball, trail, cue, and felt.</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="shareLoadout" disabled></div></div>
+            <div class="codcity-privacy-group">Shown on your profile</div>
+            <div class="setting-row"><div><div class="setting-label">Stats</div><div class="setting-description">Totals Cod.City reports, such as kills and wins. Game Stats off hides all of Cod.City.</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="publicStats" disabled></div></div>
+            <div class="setting-row"><div><div class="setting-label">Match history</div><div class="setting-description">Your ten most recent matches.</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="publicMatches" disabled></div></div>
+            <div class="setting-row"><div><div class="setting-label">Achievements</div><div class="setting-description">Unlocked achievements only; progress stays private.</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="publicAchievements" disabled></div></div>
+            <div class="setting-row"><div><div class="setting-label">Cosmetics</div><div class="setting-description">Cod.City cosmetics you own.</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="publicCosmetics" disabled></div></div>
+            <div class="codcity-privacy-group">Notifications</div>
+            <div class="setting-row"><div><div class="setting-label">Match results</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="notifyMatches" disabled></div></div>
+            <div class="setting-row"><div><div class="setting-label">Unlocks</div><div class="setting-description">New cosmetics and achievements.</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="notifyUnlocks" disabled></div></div>
+            <div class="setting-row"><div><div class="setting-label">Service status</div><div class="setting-description">Outages and maintenance.</div></div><div class="setting-control"><input type="checkbox" class="setting-checkbox" data-codcity-privacy="notifyStatus" disabled></div></div>
           </div>
         </div>
 
@@ -24267,6 +24360,7 @@
       const modal = document.getElementById('settingsModal');
       if (!currentUser && !['connections', 'preferences'].includes(page)) page = 'connections';
       modal.dataset.page = page;
+      if (page === 'privacy' && currentUser) loadCodcityHub();
       const groups = { steamAccountSection: 'connections', apiConnectionsSection: 'connections', adultConnectionsSection: 'connections', profileIdentitySettings: 'profile', profilePrivacySettings: 'privacy', preferencesSettings: 'preferences', securitySettings: 'security', upcomingSettings: 'upcoming' };
       for (const [id, group] of Object.entries(groups)) {
         const section = document.getElementById(id);
@@ -30113,7 +30207,8 @@
         book: '<path d="M12 5v17M12 5S8 2 2 3v16c6-1 10 3 10 3s4-4 10-3V3c-6-1-10 2-10 2Z"/>',
         steam: '<circle cx="16" cy="7" r="4"/><circle cx="16" cy="7" r="2"/><circle cx="7" cy="17" r="4"/><path d="m10 18 9-8M7 13l5-7M1 13l6 3v3l-6-3"/>',
         arcade: '<path d="M7 7h10a4 4 0 0 1 4 3l1 7a3 3 0 0 1-5 2l-3-3h-4l-3 3a3 3 0 0 1-5-2l1-7a4 4 0 0 1 4-3Z M5 11h6M8 8v6M16 11h.01M19 14h.01"/>',
-        nft: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 0v20M3 7l9 5 9-5"/>'
+        nft: '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 0v20M3 7l9 5 9-5"/>',
+        city: '<path d="M3 21h18M5 21V10l4-3v14M9 21V4h6v17M15 21V9l4 2v10M11.5 7h1M11.5 10h1M11.5 13h1"/>'
       };
       return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.external}</svg>`;
     }
@@ -30199,6 +30294,13 @@
       document.getElementById('steamInventoryLibrary').hidden = page !== 'steam';
       [...body.children].forEach(child => { child.hidden = child.classList.contains('backpack-pages') ? false : child.id === 'externalBackpack' ? page === 'native' : page !== 'native'; });
       body.querySelectorAll('[data-backpack-page]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.backpackPage === page)));
+      // Cod.City is its own page: only the page buttons and its section stay visible.
+      document.getElementById('codcityBackpack').hidden = page !== 'codcity';
+      if (page === 'codcity') {
+        document.getElementById('externalBackpack').hidden = true;
+        loadCodcityHub();
+        return;
+      }
       if (page === 'native') return;
       document.getElementById('externalBackpackTitle').textContent = page === 'nfts' ? 'NFTs' : 'Steam backpack';
       const toolbar = document.getElementById('externalInventoryToolbar');
@@ -30390,7 +30492,7 @@
       inventoryActionListener?.abort(); inventoryActionListener = new AbortController(); return inventoryActionListener.signal;
     }
     document.querySelectorAll('[data-backpack-page]').forEach(button => {
-      button.innerHTML = inventoryIcon({ native: 'arcade', steam: 'steam', nfts: 'nft' }[button.dataset.backpackPage]);
+      button.innerHTML = inventoryIcon({ native: 'arcade', steam: 'steam', nfts: 'nft', codcity: 'city' }[button.dataset.backpackPage]);
       button.classList.add('inventory-icon');
     });
     document.querySelectorAll('[data-backpack-page]').forEach(button => button.addEventListener('click', () => selectBackpackPage(button.dataset.backpackPage)));
@@ -33100,6 +33202,8 @@
           pachinkoBalanceSeq = 0;
         }
         currentUser = signedInUser;
+        codcityHubCache = null;
+        startCodcityNotifications();
         setPachinkoBalance(signedInUser.balance, { source: 'auth' });
         try {
           await syncSettingsFromProfile();
@@ -34614,6 +34718,341 @@
       }
     }
 
+    // ---- Cod.City hub ------------------------------------------------------
+    // One fetch of /api/me/codcity feeds the Library hub card, the Backpack
+    // page, and the Privacy controls; notifications poll a lighter endpoint.
+    let codcityHubCache = null;
+    let codcityHubRequest = null;
+    let codcityNotificationTimer = null;
+    const codcitySeenNotifications = new Set();
+    const CODCITY_STATE_TONE = { online: 'good', degraded: 'warn', maintenance: 'warn', offline: 'bad', unknown: 'muted', unconfigured: 'muted' };
+    const CODCITY_RESULT_LABEL = { win: 'Win', loss: 'Loss', draw: 'Draw', abandoned: 'Left' };
+
+    function codcityWhen(value) {
+      if (!value) return 'never';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return 'unknown';
+      const minutes = Math.round((Date.now() - date.getTime()) / 60000);
+      if (minutes < 1) return 'just now';
+      if (minutes < 60) return `${minutes}m ago`;
+      if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h ago`;
+      return date.toLocaleDateString();
+    }
+
+    function codcityStatLabel(key) {
+      return String(key).replace(/[_.:-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+    }
+
+    function codcityStatusPill(service) {
+      const state = service?.state || 'unknown';
+      const players = Number.isFinite(service?.players_online) && service.players_online !== null ? ` · ${Number(service.players_online).toLocaleString()} playing` : '';
+      return `<span class="codcity-status" data-tone="${CODCITY_STATE_TONE[state] || 'muted'}"><span aria-hidden="true">●</span> ${escapeHtml(service?.label || 'No signal')}${escapeHtml(players)}</span>`;
+    }
+
+    function codcityStatsHtml(stats) {
+      const entries = Object.entries(stats || {});
+      if (!entries.length) return '<div class="community-empty">No Cod.City stats yet. They appear after your first match.</div>';
+      return `<div class="codcity-stat-grid">${entries.map(([key, value]) => `<div class="codcity-stat"><span>${escapeHtml(codcityStatLabel(key))}</span><strong>${escapeHtml(Number(value).toLocaleString())}</strong></div>`).join('')}</div>`;
+    }
+
+    function codcityCosmeticsHtml(cosmetics) {
+      const list = Array.isArray(cosmetics) ? cosmetics : [];
+      if (!list.length) return '<div class="community-empty">No Cod.City cosmetics unlocked yet.</div>';
+      return `<div class="item-grid codcity-cosmetic-grid">${list.map(item => `
+        <div class="item-card codcity-cosmetic" data-rarity="${escapeHtml(item.rarity || 'common')}">
+          ${item.icon ? `<img src="${escapeHtml(item.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="codcity-cosmetic-glyph" aria-hidden="true">${escapeHtml((item.name || '?').slice(0, 1).toUpperCase())}</span>`}
+          <div class="item-name-small">${escapeHtml(item.name)}</div>
+          <div class="item-meta">${escapeHtml(codcityStatLabel(item.rarity || 'common'))} · ${escapeHtml(codcityStatLabel(item.slot || 'other'))}${item.equipped ? ' · <strong>Equipped</strong>' : ''}</div>
+        </div>`).join('')}</div>`;
+    }
+
+    function codcityAchievementsHtml(achievements) {
+      const list = Array.isArray(achievements) ? achievements : [];
+      if (!list.length) return '<div class="community-empty">No Cod.City achievements yet.</div>';
+      const sorted = [...list].sort((a, b) => Number(b.unlocked) - Number(a.unlocked));
+      return `<ul class="codcity-achievements">${sorted.map(item => {
+        const goal = Number(item.goal) || 0;
+        const percent = item.unlocked ? 100 : goal ? Math.min(100, Math.round((Number(item.progress) || 0) / goal * 100)) : 0;
+        return `<li data-unlocked="${item.unlocked ? 'true' : 'false'}">
+          <span class="codcity-achievement-icon" aria-hidden="true">${item.icon ? `<img src="${escapeHtml(item.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : (item.unlocked ? '★' : '☆')}</span>
+          <div><div class="item-name-small">${escapeHtml(item.name)}</div>${item.description ? `<div class="item-meta">${escapeHtml(item.description)}</div>` : ''}
+            ${item.unlocked ? `<div class="item-meta">Unlocked ${escapeHtml(codcityWhen(item.unlocked_at))}</div>` : goal ? `<div class="codcity-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Number(item.progress) || 0}" aria-label="${escapeHtml(item.name)} progress"><span style="width:${percent}%"></span></div><div class="item-meta">${Number(item.progress) || 0} / ${goal}</div>` : ''}
+          </div>
+        </li>`;
+      }).join('')}</ul>`;
+    }
+
+    function codcityMatchesHtml(matches) {
+      const list = Array.isArray(matches) ? matches : [];
+      if (!list.length) return '<div class="community-empty">No Cod.City matches recorded yet.</div>';
+      return `<div class="codcity-matches" role="table" aria-label="Cod.City match history">
+        <div class="codcity-match codcity-match-head" role="row"><span role="columnheader">Result</span><span role="columnheader">Match</span><span role="columnheader">K/D/A</span><span role="columnheader">XP</span><span role="columnheader">When</span></div>
+        ${list.map(match => `<div class="codcity-match" role="row" data-result="${escapeHtml(match.result)}">
+          <span role="cell" class="codcity-result">${escapeHtml(CODCITY_RESULT_LABEL[match.result] || match.result)}${match.placement ? ` #${Number(match.placement)}` : ''}</span>
+          <span role="cell">${escapeHtml([match.mode, match.map].filter(Boolean).join(' · '))}</span>
+          <span role="cell">${Number(match.kills) || 0}/${Number(match.deaths) || 0}/${Number(match.assists) || 0}</span>
+          <span role="cell">${match.xp ? `+${Number(match.xp).toLocaleString()}` : '—'}</span>
+          <span role="cell">${escapeHtml(codcityWhen(match.played_at))}</span>
+        </div>`).join('')}
+      </div>`;
+    }
+
+    function codcityActivityHtml(data) {
+      const items = (data.notifications || []).slice(0, 5);
+      if (!items.length) return '<div class="item-meta">No recent activity. Match results and unlocks show up here.</div>';
+      const icon = { match: '⚔', unlock: '★', status: '⚠' };
+      return `<ul class="codcity-activity">${items.map(item => `<li data-kind="${escapeHtml(item.kind)}"${item.read ? '' : ' data-unread="true"'}><span aria-hidden="true">${icon[item.kind] || '•'}</span><div><strong>${escapeHtml(item.title)}</strong>${item.body ? `<div class="item-meta">${escapeHtml(item.body)}</div>` : ''}</div><time class="item-meta">${escapeHtml(codcityWhen(item.created_at))}</time></li>`).join('')}</ul>`;
+    }
+
+    function codcityLinkHtml(data) {
+      if (data.signedOut) return '<div class="item-meta">Sign in to launch Cod.City. Your first launch links this account.</div>';
+      const link = data.link || {};
+      if (link.state === 'linked') return `<div><strong>Linked</strong> <span class="item-meta">since ${escapeHtml(codcityWhen(link.linked_at))} · last seen ${escapeHtml(codcityWhen(link.last_seen_at))}</span></div>`;
+      if (link.state === 'unlinked') return `<div><strong>Unlinked</strong> <span class="item-meta">${escapeHtml(codcityWhen(link.unlinked_at))}. Launching again creates a fresh link.</span></div>`;
+      return '<div><strong>Not linked yet</strong> <span class="item-meta">Launching signs you in and links this account.</span></div>';
+    }
+
+    function renderCodcityHubCard(data) {
+      const hub = document.getElementById('codcityHub');
+      if (!hub) return;
+      if (data.error) {
+        hub.innerHTML = `<article class="codcity-hub-card"><div class="codcity-hub-brand"><span class="codcity-mark" aria-hidden="true">CC</span><div><small>OMERTA ORIGINAL</small><h2>Cod.City</h2></div></div><div class="item-meta">${escapeHtml(data.error)}</div><button type="button" class="omerta-btn" data-codcity-refresh>Try again</button></article>`;
+        return;
+      }
+      const service = data.service || { state: 'unknown', label: 'No signal' };
+      const canLaunch = !data.signedOut && service.launch_available !== false;
+      const launchLabel = service.state === 'unconfigured' ? 'Launch coming soon' : service.launch_available === false ? `Launch paused` : 'Launch Cod.City';
+      hub.innerHTML = `<article class="codcity-hub-card" data-state="${escapeHtml(service.state)}">
+        <div class="codcity-hub-brand"><span class="codcity-mark" aria-hidden="true">CC</span><div><small>OMERTA ORIGINAL</small><h2>Cod.City</h2></div>${codcityStatusPill(service)}</div>
+        ${service.message ? `<p class="codcity-status-message">${escapeHtml(service.message)}</p>` : ''}
+        <div class="codcity-hub-row">
+          <div class="codcity-link-state">${codcityLinkHtml(data)}</div>
+          <div class="codcity-hub-actions">
+            ${data.signedOut
+              ? '<button type="button" class="omerta-btn primary" data-codcity-signin>Sign in to play</button>'
+              : `<button type="button" class="omerta-btn primary" data-codcity-launch${canLaunch ? '' : ' disabled'}>${escapeHtml(launchLabel)}</button>`}
+            ${data.signedOut ? '' : '<button type="button" class="omerta-btn" data-codcity-open="backpack">Stats &amp; cosmetics</button><button type="button" class="omerta-btn" data-codcity-open="privacy">Sharing</button>'}
+          </div>
+        </div>
+        ${data.signedOut ? '' : `<div class="codcity-hub-activity"><div class="codcity-hub-subhead"><span>Recent activity</span>${data.unread ? `<span class="codcity-unread">${Number(data.unread)} new</span>` : ''}</div>${codcityActivityHtml(data)}</div>`}
+      </article>`;
+    }
+
+    function renderCodcityBackpack(data) {
+      const panel = document.getElementById('codcityBackpackBody');
+      if (!panel) return;
+      if (data.signedOut) { panel.innerHTML = '<div class="community-empty">Sign in to see your Cod.City stats, cosmetics, and matches.</div>'; return; }
+      if (data.error) { panel.innerHTML = `<div class="community-empty">${escapeHtml(data.error)}</div>`; return; }
+      const profile = data.profile || {};
+      const unlocked = (profile.achievements || []).filter(item => item.unlocked).length;
+      panel.innerHTML = `
+        <div class="codcity-strip">${codcityStatusPill(data.service)}<span>${data.link?.state === 'linked' ? 'Linked' : 'Not linked'}</span><span>Synced ${escapeHtml(codcityWhen(profile.updated_at))}</span><button type="button" class="omerta-btn" data-codcity-refresh aria-label="Refresh Cod.City">↻</button></div>
+        <section class="inventory-section"><div class="settings-section-title">Stats</div>${codcityStatsHtml(profile.stats)}</section>
+        <section class="inventory-section"><div class="settings-section-title">Cosmetics <span class="item-meta">${(profile.cosmetics || []).length} owned</span></div>${codcityCosmeticsHtml(profile.cosmetics)}</section>
+        <section class="inventory-section"><div class="settings-section-title">Achievements <span class="item-meta">${unlocked} / ${(profile.achievements || []).length}</span></div>${codcityAchievementsHtml(profile.achievements)}</section>
+        <section class="inventory-section"><div class="settings-section-title">Match history</div>${codcityMatchesHtml(data.matches)}</section>`;
+    }
+
+    function codcityProfileHtml(section) {
+      if (!section) return '<div class="community-empty">No Cod.City records shared.</div>';
+      const hidden = label => `<div class="community-empty">${label} are private.</div>`;
+      return `<div class="codcity-profile">
+        <div class="settings-section-title" style="padding:10px 10px 0;">Cod.City stats</div>${section.stats ? codcityStatsHtml(section.stats) : hidden('Stats')}
+        <div class="settings-section-title" style="padding:10px 10px 0;">Match history</div>${section.matches ? codcityMatchesHtml(section.matches) : hidden('Matches')}
+        <div class="settings-section-title" style="padding:10px 10px 0;">Achievements</div>${section.achievements ? codcityAchievementsHtml(section.achievements) : hidden('Achievements')}
+        <div class="settings-section-title" style="padding:10px 10px 0;">Cosmetics</div>${section.cosmetics ? codcityCosmeticsHtml(section.cosmetics) : hidden('Cosmetics')}
+      </div>`;
+    }
+
+    function renderCodcityPrivacy(data) {
+      const privacy = data.privacy || null;
+      document.querySelectorAll('[data-codcity-privacy]').forEach(input => {
+        input.disabled = !privacy;
+        if (privacy) input.checked = privacy[input.dataset.codcityPrivacy] === true;
+      });
+      const status = document.getElementById('codcityPrivacyLink');
+      if (!status) return;
+      const linked = data.link?.state === 'linked';
+      const hasData = Boolean(data.profile || (data.matches || []).length);
+      status.innerHTML = `${data.signedOut || data.error ? `<div class="item-meta">${escapeHtml(data.error || 'Sign in to manage Cod.City.')}</div>` : codcityLinkHtml(data)}
+        ${linked || hasData ? `<div class="codcity-hub-actions">${linked ? '<button type="button" class="omerta-btn" data-codcity-unlink="keep">Unlink</button>' : ''}<button type="button" class="omerta-btn codcity-danger" data-codcity-unlink="erase">${linked ? 'Unlink &amp; erase data' : 'Erase Cod.City data'}</button></div>` : ''}`;
+    }
+
+    function renderCodcitySurfaces(data) {
+      renderCodcityHubCard(data);
+      renderCodcityBackpack(data);
+      renderCodcityPrivacy(data);
+    }
+
+    async function loadCodcityHub(force = false) {
+      if (!currentUser || !getSessionToken()) {
+        codcityHubCache = null;
+        const service = await fetch(`${API_BASE}/api/codcity/status`).then(res => res.ok ? res.json() : null).catch(() => null);
+        renderCodcitySurfaces({ signedOut: true, service: service || { state: 'unknown', label: 'No signal' } });
+        return null;
+      }
+      if (codcityHubCache && !force) { renderCodcitySurfaces(codcityHubCache); return codcityHubCache; }
+      if (codcityHubRequest) return codcityHubRequest;
+      codcityHubRequest = (async () => {
+        try {
+          const res = await fetch(`${API_BASE}/api/me/codcity`, { headers: { Authorization: `Bearer ${getSessionToken()}` } });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Cod.City is unavailable right now.');
+          codcityHubCache = data;
+          renderCodcitySurfaces(data);
+          return data;
+        } catch (err) {
+          renderCodcitySurfaces({ error: err.message || 'Cod.City is unavailable right now.' });
+          return null;
+        } finally {
+          codcityHubRequest = null;
+        }
+      })();
+      return codcityHubRequest;
+    }
+
+    async function launchCodcity(button) {
+      if (!requireSignedIn('launching Cod.City')) return;
+      // Open the tab inside the click so popup blockers allow it, then point it at the ticket URL.
+      const tab = window.open('about:blank', '_blank');
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/codcity/launch`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) throw new Error(data.error || 'Could not start Cod.City.');
+        if (tab) { tab.opener = null; tab.location.replace(data.url); } else window.location.assign(data.url);
+        showToast('Launching Cod.City…', 'success');
+        setTimeout(() => loadCodcityHub(true), 4000);
+      } catch (err) {
+        tab?.close();
+        showToast(err.message || 'Could not start Cod.City.', 'warning');
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function saveCodcityPrivacy(input) {
+      const key = input.dataset.codcityPrivacy;
+      const value = input.checked;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/codcity/privacy`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ privacy: { [key]: value } })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not save Cod.City sharing.');
+        if (codcityHubCache) codcityHubCache.privacy = data.privacy;
+        showToast('Cod.City sharing saved.', 'success');
+      } catch (err) {
+        input.checked = !value;
+        showToast(err.message || 'Could not save Cod.City sharing.', 'warning');
+      }
+    }
+
+    async function unlinkCodcity(mode) {
+      const erase = mode === 'erase';
+      const prompt = erase
+        ? 'Unlink Cod.City and permanently delete its stats, cosmetics, achievements, matches, and notifications from omerta.chat?'
+        : 'Unlink Cod.City? It stops syncing until you launch again. Your synced history stays.';
+      if (!window.confirm(prompt)) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/me/codcity/link`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getSessionToken()}` },
+          body: JSON.stringify({ erase })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not unlink Cod.City.');
+        showToast(erase ? 'Cod.City unlinked and its data erased.' : 'Cod.City unlinked.', 'success');
+        await loadCodcityHub(true);
+      } catch (err) {
+        showToast(err.message || 'Could not unlink Cod.City.', 'warning');
+      }
+    }
+
+    function openCodcitySurface(target) {
+      if (target === 'backpack') {
+        switchTab('inventory');
+        setTimeout(() => selectBackpackPage('codcity'), 0);
+      } else if (target === 'privacy') {
+        openProfileSettingsSection('profilePrivacySettings', 'codcityPrivacyShareIdentity');
+      }
+    }
+
+    document.addEventListener('click', event => {
+      const target = event.target.closest('[data-codcity-launch],[data-codcity-open],[data-codcity-refresh],[data-codcity-unlink],[data-codcity-signin]');
+      if (!target) return;
+      if (target.hasAttribute('data-codcity-launch')) launchCodcity(target);
+      else if (target.hasAttribute('data-codcity-open')) openCodcitySurface(target.dataset.codcityOpen);
+      else if (target.hasAttribute('data-codcity-refresh')) loadCodcityHub(true);
+      else if (target.hasAttribute('data-codcity-unlink')) unlinkCodcity(target.dataset.codcityUnlink);
+      else requireSignedIn('launching Cod.City');
+    });
+    document.addEventListener('change', event => {
+      if (event.target.matches?.('[data-codcity-privacy]')) saveCodcityPrivacy(event.target);
+    });
+
+    // Lightweight notifications: a slow poll while the tab is visible, a dot on
+    // the notifications button, and a toast for anything new since last look.
+    function codcityNotificationsHtml(items) {
+      if (!items.length) return '<div class="notification-row"><div class="item-meta">No Cod.City updates.</div></div>';
+      return items.slice(0, 6).map(item => `<div class="notification-row codcity-notification" data-kind="${escapeHtml(item.kind)}"${item.read ? '' : ' data-unread="true"'}>
+        <div class="notification-name">${escapeHtml(item.title)}</div>
+        <div class="item-meta">${escapeHtml([item.body, codcityWhen(item.created_at)].filter(Boolean).join(' · '))}</div>
+      </div>`).join('');
+    }
+
+    function setCodcityNotificationDot(count) {
+      const toggle = document.getElementById('notificationsToggle');
+      if (!toggle) return;
+      toggle.classList.toggle('has-codcity-unread', count > 0);
+      toggle.dataset.codcityUnread = count > 0 ? String(Math.min(count, 9)) : '';
+    }
+
+    async function fetchCodcityNotifications() {
+      if (!currentUser || !getSessionToken()) return [];
+      const res = await fetch(`${API_BASE}/api/me/codcity/notifications?limit=10`, { headers: { Authorization: `Bearer ${getSessionToken()}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Cod.City notifications unavailable');
+      return Array.isArray(data.notifications) ? data.notifications : [];
+    }
+
+    async function pollCodcityNotifications({ announce = true } = {}) {
+      if (!currentUser) { codcityHubCache = null; setCodcityNotificationDot(0); return; }
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const items = await fetchCodcityNotifications();
+        const unread = items.filter(item => !item.read);
+        // Service status is live state, not a message to clear, so it never lights the dot.
+        setCodcityNotificationDot(unread.filter(item => item.kind !== 'status').length);
+        const fresh = unread.filter(item => !codcitySeenNotifications.has(item.id));
+        unread.forEach(item => codcitySeenNotifications.add(item.id));
+        if (announce) fresh.slice(0, 2).forEach(item => showToast(`Cod.City · ${item.title}`, item.kind === 'status' ? 'warning' : 'success'));
+        if (fresh.length && codcityHubCache) loadCodcityHub(true);
+      } catch (err) {
+        // Notifications are a nicety; a failed poll waits for the next tick.
+      }
+    }
+
+    function startCodcityNotifications() {
+      clearInterval(codcityNotificationTimer);
+      codcitySeenNotifications.clear();
+      if (!currentUser) { setCodcityNotificationDot(0); return; }
+      // The first poll only learns what already exists, so sign-in is not a toast storm.
+      pollCodcityNotifications({ announce: false });
+      codcityNotificationTimer = setInterval(() => pollCodcityNotifications(), 90 * 1000);
+    }
+
+    async function markCodcityNotificationsRead() {
+      if (!currentUser || !document.getElementById('notificationsToggle')?.classList.contains('has-codcity-unread')) return;
+      setCodcityNotificationDot(0);
+      try {
+        await fetch(`${API_BASE}/api/me/codcity/notifications/read`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
+        if (codcityHubCache) codcityHubCache = { ...codcityHubCache, unread: 0, notifications: (codcityHubCache.notifications || []).map(item => ({ ...item, read: item.kind === 'status' ? item.read : true })) };
+      } catch (err) {}
+    }
+
     function notificationDate(value) {
       const date = value ? new Date(value) : null;
       return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString() : 'Unknown date';
@@ -34686,7 +35125,12 @@
         const incoming = friendsPayload.pendingIncoming || [];
         const outgoing = friendsPayload.pendingOutgoing || [];
         const trades = (tradesData.trades || []).filter(trade => (trade.status || 'pending') === 'pending');
+        const codcityItems = await fetchCodcityNotifications().catch(() => []);
         const sections = [];
+        if (codcityItems.length) {
+          sections.push('<div class="notifications-section-title">Cod.City</div>');
+          sections.push(codcityNotificationsHtml(codcityItems));
+        }
         sections.push('<div class="notifications-section-title">Pending Requests</div>');
         sections.push(incoming.length
           ? incoming.map(person => notificationPersonRow(person, {
@@ -34746,7 +35190,7 @@
       toggle.classList.toggle('active', open);
       toggle.setAttribute('aria-expanded', String(open));
       menu.closest('.tab-bar')?.classList.toggle('notifications-open', open);
-      if (open) refreshNotificationsMenu();
+      if (open) refreshNotificationsMenu().then(markCodcityNotificationsRead);
     }
 
     function startInventoryTrade(targetSteamId) {
@@ -35027,9 +35471,10 @@
         <div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="${escapeHtml(profilePlayer.username || 'Player')} avatar">
           <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
           <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
-        <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],['connections','Connections'],...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
+        <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],...(profileData.codcity ? [['codcity','Cod.City']] : []),['connections','Connections'],...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
         <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Total arcade bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0} (+${Number(profilePlayer.sar_bonus_percent || 0).toFixed(2)}% SAR)${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${cryptoProfileHtml}${loadoutSectionHtml}</section>
         <section data-profile-section="stats" hidden>${statsHtml}</section><section data-profile-section="collection" hidden>${privateInventory ? '<div class="community-empty">This collection is private.</div>' : inventorySectionHtml}</section>
+        ${profileData.codcity ? `<section data-profile-section="codcity" hidden>${codcityProfileHtml(profileData.codcity)}</section>` : ''}
         <section data-profile-section="connections" hidden>${linkedIdentityHtml ? '<div class="profile-connection-grid">' + linkedIdentityHtml + '</div>' : ''}${externalConnectionsHtml}${chaoticWidgetsHtml}${!linkedIdentityHtml && !externalConnectionsHtml && !chaoticWidgetsHtml ? '<div class="community-empty">No public connections shared yet.</div>' : ''}</section>
         ${isSelf ? '<section data-profile-section="appearance" hidden></section>' : ''}
       </article>`;
@@ -44183,6 +44628,7 @@
         };
         if (targetPanelId === 'libraryPanel') {
           clearArcadeGamePresence();
+          loadCodcityHub();
         } else {
           saveArcadeGamePresence(
             targetPanelId.replace(/Panel$/, ''),

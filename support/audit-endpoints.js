@@ -132,7 +132,7 @@ for (const [key, routeLines] of routeKeys) {
   if (routeLines.length > 1) fail(`Duplicate route ${key} at lines ${routeLines.join(', ')}`);
 }
 
-const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey|ChasterExtension(?:MainSession|Configuration))\b/;
+const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey|CodcityKey|ChasterExtension(?:MainSession|Configuration))\b/;
 const intentionallyPublicMutations = new Set([
   'POST /api/auth/register',
   'POST /api/auth/local',
@@ -169,6 +169,10 @@ for (const route of routes) {
       ].includes(route.path)
       && !/\brequireWebfishingToken\b/.test(route.handlers)) {
     fail(`WEBFISHING route lacks scoped-token middleware: ${key} (line ${route.line})`);
+  }
+  // Cod.City's game server has its own secret, never the main API_SECRET.
+  if (route.path.startsWith('/api/integrations/codcity/') && !/\brequireCodcityKey\b/.test(route.handlers)) {
+    fail(`Cod.City route lacks its scoped key middleware: ${key} (line ${route.line})`);
   }
   const adultRoute = route.path.startsWith('/api/chasterstrike')
     || route.path === '/api/chaster/locks'

@@ -48,6 +48,22 @@ Item metadata should stay portable. Put game-specific values such as skin ids,
 drop tables, model names, or icon URLs in the `properties` object, and use
 `color_data` for paint/tint data.
 
+## Cod.City
+
+Cod.City signs players in through omerta.chat rather than shipping a mod. The
+launch button opens `CODCITY_LAUNCH_URL#omerta_ticket=<ticket>`; the ticket is
+single-use and expires after two minutes. Cod.City's game server authenticates
+with its own `x-codcity-key: $CODCITY_API_SECRET` header, never `API_SECRET`:
+
+- `POST /api/integrations/codcity/ticket/redeem` with `{ "ticket": "...", "codcity_player_id": "optional" }` returns `link_id`, a display identity, and the Arcade loadout only when the player allows it
+- `PUT /api/integrations/codcity/profile` with `{ "link_id", "stats": {}, "cosmetics": [], "achievements": [] }` (each field optional; new unlocks notify the player)
+- `POST /api/integrations/codcity/matches` with `{ "link_id", "match_id", "result": "win|loss|draw|abandoned", "mode", "map", "kills", "deaths", "assists", "xp", "placement", "duration_seconds", "played_at" }` (idempotent per `match_id`)
+- `POST /api/integrations/codcity/status` with `{ "state": "online|degraded|maintenance|offline", "players_online", "message" }` about once a minute; the hub shows "No signal" after three silent minutes
+
+`link_id` is an opaque per-link id; Cod.City never receives the omerta account
+id. After a player unlinks, every call with the old `link_id` returns 409 until
+they launch again, which issues a new `link_id`.
+
 ## Folders
 
 - `generic_http` - reusable Lua and Node helpers, published as separate ResupplyLocker packages

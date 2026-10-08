@@ -1,0 +1,117 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const codcity = require('./codcity');
+
+const NOW = Date.UTC(2026, 9, 8, 12, 0, 0);
+
+test('privacy defaults share identity but not the Arcade loadout, and merges ignore unknown keys', () => {
+  const defaults = codcity.normalizePrivacy(null);
+  assert.equal(defaults.shareIdentity, true);
+  assert.equal(defaults.shareLoadout, false);
+  assert.equal(defaults.publicMatches, true);
+  const merged = codcity.mergePrivacy(defaults, { publicMatches: false, shareLoadout: 'yes', isAdmin: true });
+  assert.equal(merged.publicMatches, false);
+  assert.equal(merged.shareLoadout, false);
+  assert.equal('isAdmin' in merged, false);
+});
+
+test('stats keep finite numbers under clean keys and cap the count', () => {
+  const raw = { 'Kills Total': 12.345, deaths: '4', bad: 'nope', inf: Infinity, '<script>': 1 };
+  for (let i = 0; i < 40; i += 1) raw[`extra_${i}`] = i;
+  const stats = codcity.sanitizeStats(raw);
+  assert.equal(stats.kills_total, 12.35);
+  assert.equal(stats.deaths, 4);
+  assert.equal('bad' in stats, false);
+  assert.equal('inf' in stats, false);
+  assert.ok(Object.keys(stats).length <= 24);
+});
+
+test('cosmetics and achievements are deduplicated, https-only, and achievements track unlocks', () => {
+  const cosmetics = codcity.sanitizeCosmetics([
+    { id: 'Gold Jacket', name: 'Gold <b>Jacket</b>', rarity: 'LEGENDARY', slot: 'body', icon: 'javascript:alert(1)', equipped: true },
+    { id: 'gold jacket', name: 'duplicate' },
+    { name: 'no id' }
+  ], { now: NOW });
+  assert.equal(cosmetics.length, 1);
+  assert.deepEqual(cosmetics[0], { id: 'gold_jacket', name: 'Gold bJacket/b', icon: '', unlocked_at: null, slot: 'body', rarity: 'legendary', equipped: true });
+
+  const achievements = codcity.sanitizeAchievements([
+    { id: 'first_blood', name: 'First Blood', goal: 1, progress: 1 },
+    { id: 'marathon', name: 'Marathon', goal: 100, progress: 250000 },
+    { id: 'pending', name: 'Pending', goal: 10, progress: 3, icon: 'https://cod.city/a.png' }
+  ], { now: NOW });
+  assert.equal(achievements[0].unlocked, true);
+  assert.equal(achievements[0].unlocked_at, new Date(NOW).toISOString());
+  assert.equal(achievements[1].progress, 100);
+  assert.equal(achievements[2].unlocked, false);
+  assert.equal(achievements[2].icon, 'https://cod.city/a.png');
+});
+
+test('only newly unlocked items produce unlock events, and resyncs keep the first unlock time', () => {
+  const before = [{ id: 'a', unlocked: true, unlocked_at: '2026-01-01T00:00:00.000Z' }, { id: 'b', unlocked: false }];
+  const after = [{ id: 'a', unlocked: true, unlocked_at: '2026-10-08T00:00:00.000Z' }, { id: 'b', unlocked: true }, { id: 'c', unlocked: true }];
+  assert.deepEqual(codcity.newUnlocks(before, after).map(item => item.id), ['b', 'c']);
+  assert.equal(codcity.carryUnlockTimes(before, after)[0].unlocked_at, '2026-01-01T00:00:00.000Z');
+  // Cosmetics have no `unlocked` flag; owning one is the unlock.
+  assert.deepEqual(codcity.newUnlocks([{ id: 'hat' }], [{ id: 'hat' }, { id: 'boots' }]).map(item => item.id), ['boots']);
+});
+
+test('matches require an id and a known result, and clamp future timestamps', () => {
+  assert.throws(() => codcity.sanitizeMatch({ result: 'win' }), /match_id/);
+  assert.throws(() => codcity.sanitizeMatch({ match_id: 'm1', result: 'victory' }), /result/);
+  const match = codcity.sanitizeMatch({ match_id: 'M-1', result: 'WIN', mode: 'Heist', map: 'Docks', kills: 7, deaths: 2, assists: 3, xp: 1250, played_at: NOW + 60 * 60 * 1000 }, { now: NOW });
+  assert.equal(match.match_id, 'm-1');
+  assert.equal(match.result, 'win');
+  assert.equal(match.played_at, new Date(NOW).toISOString());
+  const note = codcity.matchNotification(match);
+  assert.equal(note.title, 'Victory in Heist · Docks');
+  assert.equal(note.body, '7/2/3 K/D/A · +1,250 XP');
+});
+
+test('service status trusts only fresh heartbeats and gates launching', () => {
+  const heartbeat = codcity.sanitizeHeartbeat({ state: 'maintenance', players_online: 41, message: 'Patching' }, NOW);
+  const live = codcity.serviceStatus({ heartbeat, launchConfigured: true, now: NOW + 1000 });
+  assert.equal(live.state, 'maintenance');
+  assert.equal(live.launch_available, false);
+  assert.equal(codcity.statusNotification(live).title, 'Cod.City: Maintenance');
+
+  const stale = codcity.serviceStatus({ heartbeat, launchConfigured: true, now: NOW + codcity.HEARTBEAT_STALE_MS + 1 });
+  assert.equal(stale.state, 'unknown');
+  assert.equal(stale.launch_available, true);
+  assert.equal(stale.players_online, null);
+  assert.equal(codcity.statusNotification(stale), null);
+
+  assert.equal(codcity.serviceStatus({}).state, 'unconfigured');
+  assert.equal(codcity.sanitizeHeartbeat({ state: 'exploded' }, NOW).state, 'online');
+});
+
+test('launch URLs carry the ticket in the fragment and refuse insecure hosts', () => {
+  assert.equal(codcity.launchUrl('https://cod.city/play?region=us', 'abc/def'), 'https://cod.city/play?region=us#omerta_ticket=abc%2Fdef');
+  assert.equal(codcity.launchUrl('http://localhost:3000/', 't'), 'http://localhost:3000/#omerta_ticket=t');
+  assert.equal(codcity.launchUrl('http://cod.city/', 't'), '');
+  assert.equal(codcity.launchUrl('not a url', 't'), '');
+});
+
+test('public profile section follows each privacy switch, and owners always see everything', () => {
+  const profile = {
+    stats: { kills: 3 },
+    cosmetics: [{ id: 'hat' }],
+    achievements: [{ id: 'a', unlocked: true }, { id: 'b', unlocked: false }],
+    updated_at: '2026-10-08T00:00:00.000Z'
+  };
+  const matches = Array.from({ length: 15 }, (_, i) => ({ match_id: `m${i}` }));
+  const visitor = codcity.publicProfileSection(profile, matches, { publicStats: false, publicCosmetics: false });
+  assert.equal(visitor.stats, null);
+  assert.equal(visitor.cosmetics, null);
+  assert.deepEqual(visitor.achievements.map(item => item.id), ['a']);
+  assert.equal(visitor.matches.length, 10);
+
+  const hidden = { publicStats: false, publicCosmetics: false, publicAchievements: false, publicMatches: false };
+  assert.equal(codcity.publicProfileSection(profile, matches, hidden), null);
+  const owner = codcity.publicProfileSection(profile, matches, hidden, { isSelf: true });
+  assert.deepEqual(owner.stats, { kills: 3 });
+  assert.equal(owner.achievements.length, 2);
+  assert.equal(codcity.publicProfileSection(null, [], {}), null);
+});
