@@ -22,7 +22,6 @@ const PRIVACY_KEYS = Object.freeze(Object.keys(PRIVACY_DEFAULTS));
 
 const MATCH_RESULTS = new Set(['win', 'loss', 'draw', 'abandoned']);
 const SERVICE_STATES = new Set(['online', 'degraded', 'maintenance', 'offline']);
-const RARITIES = new Set(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
 const MAX_STATS = 24;
 const MAX_COLLECTION = 200;
 const HEARTBEAT_STALE_MS = 3 * 60 * 1000;
@@ -87,7 +86,9 @@ function sanitizeStats(raw) {
   return stats;
 }
 
-function sanitizeCollection(raw, kind, options = {}) {
+// Achievements Cod.City syncs. Cosmetics are not synced: they are omerta
+// inventory items (see codcity-items.js).
+function sanitizeAchievements(raw, options = {}) {
   const list = Array.isArray(raw) ? raw : [];
   const seen = new Set();
   const items = [];
@@ -103,26 +104,17 @@ function sanitizeCollection(raw, kind, options = {}) {
       icon: httpsUrl(entry.icon || entry.image),
       unlocked_at: isoDate(entry.unlocked_at ?? entry.unlockedAt, options)
     };
-    if (kind === 'cosmetic') {
-      item.slot = slug(entry.slot, 24) || 'other';
-      const rarity = slug(entry.rarity, 16);
-      item.rarity = RARITIES.has(rarity) ? rarity : 'common';
-      item.equipped = entry.equipped === true;
-    } else {
-      item.description = text(entry.description, 160);
-      item.goal = count(entry.goal, 1e9);
-      item.progress = Math.min(count(entry.progress, 1e9), item.goal || 1e9);
-      const unlocked = entry.unlocked === true || Boolean(item.unlocked_at) || (item.goal > 0 && item.progress >= item.goal);
-      item.unlocked = unlocked;
-      if (unlocked && !item.unlocked_at) item.unlocked_at = isoDate(options.now ?? Date.now());
-    }
+    item.description = text(entry.description, 160);
+    item.goal = count(entry.goal, 1e9);
+    item.progress = Math.min(count(entry.progress, 1e9), item.goal || 1e9);
+    const unlocked = entry.unlocked === true || Boolean(item.unlocked_at) || (item.goal > 0 && item.progress >= item.goal);
+    item.unlocked = unlocked;
+    if (unlocked && !item.unlocked_at) item.unlocked_at = isoDate(options.now ?? Date.now());
     items.push(item);
   }
   return items;
 }
 
-const sanitizeCosmetics = (raw, options) => sanitizeCollection(raw, 'cosmetic', options);
-const sanitizeAchievements = (raw, options) => sanitizeCollection(raw, 'achievement', options);
 
 function sanitizeMatch(raw, options = {}) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -172,11 +164,11 @@ function matchNotification(match) {
   return { kind: 'match', title: `${label}${where ? ` in ${where}` : ''}`, body: line, ref: match.match_id };
 }
 
-function unlockNotification(item, type) {
+function unlockNotification(item, type = 'achievement') {
   return {
     kind: 'unlock',
-    title: type === 'cosmetic' ? `Unlocked ${item.name}` : `Achievement: ${item.name}`,
-    body: type === 'cosmetic' ? `${item.rarity} ${item.slot}`.replace(/_/g, ' ') : item.description || '',
+    title: `Achievement: ${item.name}`,
+    body: item.description || '',
     ref: `${type}:${item.id}`
   };
 }
@@ -237,14 +229,17 @@ function launchUrl(base, ticket) {
 }
 
 // Applies a player's privacy choices to the Cod.City block on a public profile.
-function publicProfileSection(profile, matches, privacy, { isSelf = false } = {}) {
+// `cosmetics` is the player's Cod.City inventory (null when their collection is
+// private) and `progress` their level; both live in omerta, not in Cod.City.
+function publicProfileSection(profile, matches, privacy, { isSelf = false, cosmetics = [], progress = null } = {}) {
   const settings = normalizePrivacy(privacy);
-  if (!profile && !(matches || []).length) return null;
+  if (!profile && !(matches || []).length && !(cosmetics || []).length && !progress) return null;
   const show = key => isSelf || settings[key];
   const section = {
     linked: true,
+    progress: show('publicStats') ? progress : null,
     stats: show('publicStats') ? profile?.stats || {} : null,
-    cosmetics: show('publicCosmetics') ? (profile?.cosmetics || []) : null,
+    cosmetics: show('publicCosmetics') && Array.isArray(cosmetics) ? cosmetics : null,
     achievements: show('publicAchievements') ? (profile?.achievements || []).filter(item => isSelf || item.unlocked) : null,
     matches: show('publicMatches') ? (matches || []).slice(0, 10) : null,
     updated_at: profile?.updated_at || null
@@ -261,7 +256,6 @@ module.exports = {
   normalizePrivacy,
   mergePrivacy,
   sanitizeStats,
-  sanitizeCosmetics,
   sanitizeAchievements,
   sanitizeMatch,
   sanitizeHeartbeat,

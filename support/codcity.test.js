@@ -28,20 +28,19 @@ test('stats keep finite numbers under clean keys and cap the count', () => {
   assert.ok(Object.keys(stats).length <= 24);
 });
 
-test('cosmetics and achievements are deduplicated, https-only, and achievements track unlocks', () => {
-  const cosmetics = codcity.sanitizeCosmetics([
-    { id: 'Gold Jacket', name: 'Gold <b>Jacket</b>', rarity: 'LEGENDARY', slot: 'body', icon: 'javascript:alert(1)', equipped: true },
-    { id: 'gold jacket', name: 'duplicate' },
-    { name: 'no id' }
-  ], { now: NOW });
-  assert.equal(cosmetics.length, 1);
-  assert.deepEqual(cosmetics[0], { id: 'gold_jacket', name: 'Gold bJacket/b', icon: '', unlocked_at: null, slot: 'body', rarity: 'legendary', equipped: true });
-
+test('achievements are deduplicated, https-only, and track unlocks', () => {
   const achievements = codcity.sanitizeAchievements([
+    { id: 'First Blood', name: 'First <b>Blood</b>', goal: 1, progress: 1, icon: 'javascript:alert(1)' },
+    { id: 'first blood', name: 'duplicate' },
+    { name: 'no id' },
     { id: 'first_blood', name: 'First Blood', goal: 1, progress: 1 },
     { id: 'marathon', name: 'Marathon', goal: 100, progress: 250000 },
     { id: 'pending', name: 'Pending', goal: 10, progress: 3, icon: 'https://cod.city/a.png' }
   ], { now: NOW });
+  assert.equal(achievements.length, 3);
+  assert.equal(achievements[0].id, 'first_blood');
+  assert.equal(achievements[0].name, 'First bBlood/b');
+  assert.equal(achievements[0].icon, '');
   assert.equal(achievements[0].unlocked, true);
   assert.equal(achievements[0].unlocked_at, new Date(NOW).toISOString());
   assert.equal(achievements[1].progress, 100);
@@ -54,8 +53,6 @@ test('only newly unlocked items produce unlock events, and resyncs keep the firs
   const after = [{ id: 'a', unlocked: true, unlocked_at: '2026-10-08T00:00:00.000Z' }, { id: 'b', unlocked: true }, { id: 'c', unlocked: true }];
   assert.deepEqual(codcity.newUnlocks(before, after).map(item => item.id), ['b', 'c']);
   assert.equal(codcity.carryUnlockTimes(before, after)[0].unlocked_at, '2026-01-01T00:00:00.000Z');
-  // Cosmetics have no `unlocked` flag; owning one is the unlock.
-  assert.deepEqual(codcity.newUnlocks([{ id: 'hat' }], [{ id: 'hat' }, { id: 'boots' }]).map(item => item.id), ['boots']);
 });
 
 test('matches require an id and a known result, and clamp future timestamps', () => {
@@ -97,21 +94,28 @@ test('launch URLs carry the ticket in the fragment and refuse insecure hosts', (
 test('public profile section follows each privacy switch, and owners always see everything', () => {
   const profile = {
     stats: { kills: 3 },
-    cosmetics: [{ id: 'hat' }],
     achievements: [{ id: 'a', unlocked: true }, { id: 'b', unlocked: false }],
     updated_at: '2026-10-08T00:00:00.000Z'
   };
   const matches = Array.from({ length: 15 }, (_, i) => ({ match_id: `m${i}` }));
-  const visitor = codcity.publicProfileSection(profile, matches, { publicStats: false, publicCosmetics: false });
+  const extras = { cosmetics: [{ item_id: 'codcity:head:bowler_hat' }], progress: { level: 4 } };
+  const visitor = codcity.publicProfileSection(profile, matches, { publicStats: false, publicCosmetics: false }, extras);
   assert.equal(visitor.stats, null);
+  assert.equal(visitor.progress, null);
   assert.equal(visitor.cosmetics, null);
+  // A private collection arrives as null and stays hidden even with Cosmetics on.
+  assert.equal(codcity.publicProfileSection(profile, matches, {}, { ...extras, cosmetics: null }).cosmetics, null);
+  assert.equal(codcity.publicProfileSection(profile, matches, {}, extras).cosmetics.length, 1);
   assert.deepEqual(visitor.achievements.map(item => item.id), ['a']);
   assert.equal(visitor.matches.length, 10);
 
   const hidden = { publicStats: false, publicCosmetics: false, publicAchievements: false, publicMatches: false };
   assert.equal(codcity.publicProfileSection(profile, matches, hidden), null);
-  const owner = codcity.publicProfileSection(profile, matches, hidden, { isSelf: true });
+  const owner = codcity.publicProfileSection(profile, matches, hidden, { isSelf: true, ...extras });
   assert.deepEqual(owner.stats, { kills: 3 });
+  assert.equal(owner.progress.level, 4);
   assert.equal(owner.achievements.length, 2);
   assert.equal(codcity.publicProfileSection(null, [], {}), null);
+  // Owning Cod.City items is enough for the section to exist.
+  assert.equal(codcity.publicProfileSection(null, [], {}, extras).cosmetics.length, 1);
 });
