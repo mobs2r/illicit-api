@@ -1132,7 +1132,9 @@ for (const marker of [
 }
 for (const marker of [
   'func _illicit_install_cloud_button()',
-  'func _illicit_connect_cloud(dialog, host)',
+  'func _illicit_connect_cloud(dialog, host, import_box)',
+  'func _illicit_export_progress()',
+  '"/api/integrations/webfishing/cloud-save"',
   'UserSave.current_loaded_slot = -1',
   'WriteText(GetProfileCachePath(), response.Body)',
   'yield return Path.Combine(GetUserDataPath(), "illicit_webfishing_config.json")'

@@ -1,12 +1,12 @@
 {
   "Id": "page.illicit.resupply_locker_webfishing",
   "AssemblyPath": "IllicitWebfishingBridge.dll",
-  "Dependencies": [],
+  "Dependencies": ["Sulayre.Lure"],
   "Metadata": {
     "Name": "ResupplyLocker WEBFISHING",
     "Author": "ResupplyLocker",
-    "Version": "1.1.0",
-    "Description": "Steam-authenticated ResupplyLocker profile, authoritative wallet and inventory events, Chaster status, and same-instance WEBFISHING lobbies. Native save slots remain untouched.",
+    "Version": "1.2.0",
+    "Description": "Steam-authenticated ResupplyLocker cloud profile: authoritative wallet and inventory events, cloud progression saves (level, journal, quests, upgrades), Chaster status, and same-instance WEBFISHING lobbies. Native save slots remain untouched.",
     "Homepage": "https://illicit.page"
   }
 }

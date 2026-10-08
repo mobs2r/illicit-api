@@ -1,18 +1,39 @@
 # ResupplyLocker for WEBFISHING
 
-ResupplyLocker is a public GDWeave mod that connects WEBFISHING to one Illicit API instance without shipping a server secret. The current release targets WEBFISHING Steam build `16887780` and GDWeave `2.0.14`.
+ResupplyLocker is a public GDWeave mod that connects WEBFISHING to one Illicit API instance without shipping a server secret. The current release (1.2.0) targets WEBFISHING Steam build `16887780`, GDWeave `2.0.14`, and requires Lure.
 
 ## Install
 
-1. Install GDWeave for WEBFISHING.
-2. Download `ResupplyLocker-WEBFISHING-GDWeave.zip` from `https://illicit.page/?downloads`.
-3. Extract `ResupplyLocker` into `<WEBFISHING>/GDWeave/mods/`.
-4. Start the game through Steam. A red lightning marker in the main menu confirms that the bridge loaded.
-5. Click the cloud icon beside WEBFISHING's save selector, confirm the Illicit API host, and choose **Connect Cloud Profile**.
+With a mod manager (r2modman, Gale, Thunderstore Mod Manager):
 
-The cloud button does not create or overwrite a fifth local save. It saves the active native slot before switching, then runs with local saving disabled while the server profile supplies the wallet, character, and WEBFISHING inventory. The game's four normal save slots remain untouched. The default API host is `https://illicit.up.railway.app`, branded as `illicit.page`; the Cloud dialog can point the profile at another HTTPS Illicit API instance. Tokens, sessions, balances, inventories, presence, and compatible lobbies are isolated by normalized API origin.
+1. Download `ResupplyLocker-WEBFISHING-Thunderstore.zip` from `https://illicit.page/?downloads` (or the WEBFISHING page of the Omerta inventory).
+2. Import it as a local mod in a WEBFISHING profile. The package declares GDWeave and Lure as dependencies.
+3. Launch through the mod manager with Steam running. A red lightning marker in the main menu confirms that the bridge loaded.
 
-The GDWeave bridge does not require Lure and the release archive contains one runtime only.
+Manual: install GDWeave and Lure, then extract `ResupplyLocker` from `ResupplyLocker-WEBFISHING-GDWeave.zip` into `<WEBFISHING>/GDWeave/mods/`.
+
+Then click the cloud icon beside WEBFISHING's save selector, confirm the Illicit API host, and choose **Connect Cloud Profile**. On the first connect, leave **Bring this save's level, journal and upgrades** ticked to seed the cloud profile from the native slot that is currently loaded.
+
+The cloud button does not create or overwrite a fifth local save. It saves the active native slot before switching, then runs with local saving disabled while the server profile supplies the wallet, character, WEBFISHING inventory, and cloud progression. The game's four normal save slots remain untouched. The default API host is `https://illicit.up.railway.app`, branded as `illicit.page`; the Cloud dialog can point the profile at another HTTPS Illicit API instance. Tokens, sessions, balances, inventories, presence, and compatible lobbies are isolated by normalized API origin.
+
+Lure is a hard dependency (`Sulayre.Lure` in the GDWeave manifest), so GDWeave refuses to load the bridge without it and mod managers install it automatically. Each release archive contains one runtime only.
+
+## Cloud progression saves
+
+Wallet and items stay server-authoritative through the event stream below. Everything else a native save holds is stored as a sanitized progression snapshot in `webfishing_cloud_saves`:
+
+- Synced: level and XP, journal, active and completed quests, rod/bait/lure upgrades and selections, buddies, guitar shapes, saved tags, voice, equipped cosmetics (only those the server inventory owns).
+- Never synced: money, inventory, hotbar, locked refs, aquarium fish, mail, loans.
+
+The mod hydrates the snapshot once per game run, exports changes every few seconds, and the C# bridge uploads them about every 10 seconds and once more when the session ends. Only the account's live session may write (`409` otherwise). A native slot can seed an empty cloud save once (`source: native_import`); after that the cloud copy is canonical. The inventory's WEBFISHING page shows the save summary.
+
+## Thunderstore package
+
+`thunderstore/` holds the Thunderstore manifest, icon, README and changelog. `node support/integrations/webfishing_lure/build-thunderstore.js` writes `dist/ResupplyLocker-WEBFISHING-Thunderstore-<version>.zip`, bumping the GDWeave and Lure dependency versions to the latest Thunderstore releases (pass `--offline` to keep the pinned ones). Upload that ZIP at thunderstore.io under the WEBFISHING community. The site serves the same layout at `/downloads/resupplylocker-webfishing-thunderstore.zip`.
+
+## Building the DLL
+
+`gdweave/bridge/` builds with the .NET 8 SDK and C# 13 against the `GDWeave.dll` and `Serilog.dll` from a GDWeave 2.0.14 install: `dotnet build -c Release -p:GDWeaveCore=<path to GDWeave/core>`. Copy `bin/Release/net8.0/IllicitWebfishingBridge.dll` over `gdweave/IllicitWebfishingBridge.dll` and keep `ModVersion`, `gdweave/manifest.json` and `thunderstore/manifest.json` on the same version.
 
 ## Runtime contract
 
@@ -56,17 +77,21 @@ Verified WEBFISHING acquisitions are stored as distinct `webfishing:*` instances
 - `GET /api/integrations/webfishing/balance`
 - `GET /api/integrations/webfishing/inventory`
 - `GET /api/integrations/webfishing/avatar`
+- `GET /api/integrations/webfishing/cloud-save`
+- `PUT /api/integrations/webfishing/cloud-save`
 - `GET /api/integrations/webfishing/join/:sessionId`
 
 All routes except Steam authentication and the join redirect use `Authorization: Bearer <scoped token>`.
 
-Legacy client-authoritative sale and purchase routes return `410 Gone`. Native save upload/download routes also return `410 Gone`; ResupplyLocker never replaces or deletes the game's save files.
+Legacy client-authoritative sale and purchase routes return `410 Gone`. The old native save mirror routes (`/save`) also return `410 Gone`; ResupplyLocker never replaces or deletes the game's save files, and progression lives at `/cloud-save` instead.
 
 ## Files
 
 - `gdweave/IllicitWebfishingBridge.dll` — reviewed release DLL used by the download archive.
 - `gdweave/manifest.json` — GDWeave metadata.
 - `gdweave/config.example.json` — optional initial host configuration.
+- `thunderstore/` — Thunderstore manifest, icon, README and changelog.
+- `build-thunderstore.js` — builds the uploadable Thunderstore ZIP.
 - `gdweave/bridge/` — C# source; ignored `bin` and `obj` files are not distributed.
 - `catalog.json` — generated, build-pinned native item definitions.
 - `build-catalog.js` — maintainer-only catalog generator.

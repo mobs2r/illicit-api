@@ -343,7 +343,15 @@ async function run() {
     const archive = Buffer.from(await response.arrayBuffer());
     assert(response.status === 200, `Expected ${download.id} package 200, received ${response.status}`);
     assert(archive.length > 22 && archive.readUInt32LE(0) === 0x04034B50, `${download.id} is not a ZIP archive`);
-    assert(archive.includes(Buffer.from('ResupplyLocker/INSTALL.md')), `${download.id} omitted installation instructions at the suite root`);
+    if (download.id === 'resupplylocker-webfishing-thunderstore') {
+      // Mod-manager layout: package metadata at the root, the mod under GDWeave/mods.
+      for (const entry of ['manifest.json', 'icon.png', 'README.md', 'GDWeave/mods/ResupplyLocker/IllicitWebfishingBridge.dll']) {
+        assert(archive.includes(Buffer.from(entry)), `${download.id} omitted ${entry}`);
+      }
+      assert(!archive.includes(Buffer.from('ResupplyLocker/INSTALL.md')), `${download.id} must not add files outside the Thunderstore layout`);
+    } else {
+      assert(archive.includes(Buffer.from('ResupplyLocker/INSTALL.md')), `${download.id} omitted installation instructions at the suite root`);
+    }
     assert(new RegExp(`attachment; filename="${download.downloadFileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'i').test(response.headers.get('content-disposition') || ''), `${download.id} did not use its ResupplyLocker filename`);
   }
 

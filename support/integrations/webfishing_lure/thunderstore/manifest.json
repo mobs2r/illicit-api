@@ -1,0 +1,10 @@
+{
+  "name": "ResupplyLocker",
+  "version_number": "1.2.0",
+  "website_url": "https://illicit.page",
+  "description": "Play WEBFISHING on an Illicit API cloud profile: server-side wallet, items in your web inventory, cloud-saved level, journal and upgrades. Native saves stay untouched.",
+  "dependencies": [
+    "NotNet-GDWeave-2.0.14",
+    "Sulayre-Lure-4.1.2"
+  ]
+}

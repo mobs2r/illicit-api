@@ -38,6 +38,7 @@ receipts:
 - `GET /api/integrations/webfishing/balance`
 - `GET /api/integrations/webfishing/inventory`
 - `GET /api/integrations/webfishing/avatar`
+- `GET|PUT /api/integrations/webfishing/cloud-save`
 - `GET /api/integrations/webfishing/join/:sessionId`
 
 The `steam_id` field is the canonical account key used by the current API. For
@@ -110,7 +111,7 @@ salvage and trade up (only with other Cod.City items) like any other item.
 - `fivem_redm_altv` - shared FXServer logic with target-specific FiveM and RedM manifests, plus a separate alt:V resource
 - `counter_strike` - SourceMod, CounterStrikeSharp, and custom HTTP bridge layers
 - `project_zomboid` - Lua helper and Workshop-style packaging files
-- `webfishing_lure` - release GDWeave bridge plus legacy Lure/BepInEx reference files
+- `webfishing_lure` - release GDWeave bridge (requires Lure, ships a Thunderstore package) plus legacy Lure/BepInEx reference files
 
 ## Security notes
 

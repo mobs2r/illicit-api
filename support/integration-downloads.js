@@ -392,18 +392,47 @@ module.exports = function createIntegrationDownloads(rootDir) {
       requiresServerSecret: false
     },
     {
+      id: 'resupplylocker-webfishing-thunderstore',
+      title: 'ResupplyLocker · Thunderstore',
+      game: 'WEBFISHING',
+      iconUrl: steamHeader('3146520'),
+      iconLabel: 'WF',
+      summary: 'Mod-manager package for r2modman, Gale and Thunderstore. Pulls in GDWeave and Lure, then plays on a cloud profile with server wallet, web inventory and cloud-saved progression.',
+      status: 'ready',
+      format: 'zip',
+      downloadFileName: 'ResupplyLocker-WEBFISHING-Thunderstore.zip',
+      installTarget: 'r2modman / Gale → Import local mod',
+      thunderstore: true,
+      steps: [
+        'In r2modman or Gale, pick WEBFISHING, create a profile, and install GDWeave and Lure (or let the import pull them in).',
+        'Import this ZIP as a local mod, then launch WEBFISHING through the mod manager with Steam running.',
+        'Click the cloud button beside the save selector and connect. Tick the import box once to bring your current save\'s level and journal along.'
+      ],
+      guideUrl: '/support/integrations/webfishing_lure',
+      requiresServerSecret: false,
+      files: [
+        ['support/integrations/webfishing_lure/thunderstore/manifest.json', 'manifest.json'],
+        ['support/integrations/webfishing_lure/thunderstore/icon.png', 'icon.png'],
+        ['support/integrations/webfishing_lure/thunderstore/README.md', 'README.md'],
+        ['support/integrations/webfishing_lure/thunderstore/CHANGELOG.md', 'CHANGELOG.md'],
+        ['support/integrations/webfishing_lure/gdweave/IllicitWebfishingBridge.dll', 'GDWeave/mods/ResupplyLocker/IllicitWebfishingBridge.dll'],
+        ['support/integrations/webfishing_lure/gdweave/manifest.json', 'GDWeave/mods/ResupplyLocker/manifest.json'],
+        ['support/integrations/webfishing_lure/gdweave/config.example.json', 'GDWeave/mods/ResupplyLocker/config.example.json']
+      ]
+    },
+    {
       id: 'resupplylocker-webfishing-gdweave',
       title: 'ResupplyLocker · GDWeave',
       game: 'WEBFISHING',
       iconUrl: steamHeader('3146520'),
       iconLabel: 'WF',
-      summary: 'Steam-authenticated WEBFISHING profile, authoritative wallet events, isolated lobbies, and web inventory trades. Native saves remain untouched.',
+      summary: 'Manual install of the same mod: Steam-authenticated cloud profile, authoritative wallet events, cloud-saved progression, isolated lobbies and web inventory trades. Native saves remain untouched.',
       status: 'ready',
       format: 'zip',
       downloadFileName: 'ResupplyLocker-WEBFISHING-GDWeave.zip',
       installTarget: '<WEBFISHING>/GDWeave/mods/ResupplyLocker/',
       steps: [
-        'Install GDWeave for WEBFISHING. Lure is not required by this package.',
+        'Install GDWeave and Lure for WEBFISHING. Lure is required; GDWeave will not load ResupplyLocker without it.',
         'Extract the ResupplyLocker folder from this ZIP into GDWeave/mods.',
         'Start WEBFISHING through Steam and sign in with the same Steam account used on illicit.page.'
       ],
