@@ -3,14 +3,14 @@
 import { root, context, notice, api, balance } from "./app.js";
 import "./rhythm-core.js";
 import { audioContext, heardClock, library, importAudioFile, loadAudio, renderDemo, sfx, Player } from "./rhythm-audio.js";
-import { InputManager, PRESETS, FRET_NAMES, KEY_DEFAULTS, detectPreset } from "./rhythm-input.js";
+import { InputManager, PRESETS, FRET_NAMES, KEY_DEFAULTS, detectPreset, isDolphinBar } from "./rhythm-input.js";
 
 const C = globalThis.RhythmCore;
 export const FRET_COLORS = ["#2fd36b", "#ff4b5c", "#ffd23f", "#3a9bff", "#ff9933"];
 const OPEN_COLOR = "#c77dff";
 const DIFF_LABELS = { expert: "Expert", hard: "Hard", medium: "Medium", easy: "Easy" };
 const SETTINGS_KEY = "riffrush.settings";
-const DEFAULTS = { speed: 6, delay: 0, music: 0.9, effects: 0.45, noFail: true, style: "auto", motion: "auto", difficulty: "medium" };
+const DEFAULTS = { speed: 6, delay: 0, music: 0.9, effects: 0.45, noFail: true, style: "auto", motion: "auto", fx: 1, difficulty: "medium" };
 const reduceMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmtTime = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
@@ -31,12 +31,70 @@ const local = {
 };
 export const settings = { ...DEFAULTS, ...local.get(SETTINGS_KEY, {}) };
 export const saveSettings = () => local.set(SETTINGS_KEY, settings);
-const reducedMotion = () => settings.motion === "reduce" || (settings.motion === "auto" && reduceMotionQuery.matches);
+const reducedMotion = () => settings.motion === "reduce" || (settings.motion === "auto" && reduceMotionQuery.matches) || settings.fx <= 0;
+// Effect intensity 0..1.5 scales particles, shake, lights and menu motion.
+const fxLevel = () => (reducedMotion() ? 0 : Math.max(0, Math.min(1.5, Number(settings.fx) || 0)));
+function applyFxLevel() {
+  const level = fxLevel();
+  document.documentElement.style.setProperty("--rr-fx", String(level));
+  document.body.classList.toggle("rr-still", level === 0);
+}
+// Restart an element's entrance animation (song changes, tab switches).
+function enter(el) {
+  if (!el) return;
+  el.classList.remove("rr-enter");
+  void el.offsetWidth;
+  el.classList.add("rr-enter");
+}
 function shade(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
   const ch = (v) => Math.max(0, Math.min(255, Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount)));
   return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
 }
+
+// Pre-rendered sprites: gems, glows and sparks are drawn once per look and
+// scaled with drawImage, which is far cheaper than paths, gradients and
+// shadowBlur every frame (and keeps software-rendered canvases smooth).
+const sprites = new Map();
+function sprite(key, w, h, paint) {
+  let canvas = sprites.get(key);
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(w);
+    canvas.height = Math.ceil(h);
+    paint(canvas.getContext("2d"), canvas.width, canvas.height);
+    sprites.set(key, canvas);
+  }
+  return canvas;
+}
+const GEM_R = 48;
+function gemSprite(color, kind, spNote) {
+  return sprite(`gem|${color}|${kind}|${spNote ? 1 : 0}`, GEM_R * 3, GEM_R * 3, (ctx) => {
+    ctx.translate(GEM_R * 1.5, GEM_R * 1.5);
+    gemPath(ctx, 0, 0, GEM_R, color, kind, spNote);
+  });
+}
+function glowSprite(color) {
+  return sprite(`glow|${color}`, 128, 128, (ctx) => {
+    const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    glow.addColorStop(0, "rgba(255,255,255,0.9)");
+    glow.addColorStop(0.3, color);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+}
+function dotSprite(color) {
+  return sprite(`dot|${color}`, 16, 16, (ctx) => {
+    const dot = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+    dot.addColorStop(0, "#ffffff");
+    dot.addColorStop(0.35, color);
+    dot.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = dot;
+    ctx.fillRect(0, 0, 16, 16);
+  });
+}
+const alphaHex = (a) => Math.max(0, Math.min(255, Math.round(a * 255))).toString(16).padStart(2, "0");
 
 export let input;
 let songs = [];
@@ -49,8 +107,9 @@ export function mount() {
   input = new InputManager();
   root.innerHTML = `
   <div class="rr" id="rr">
+    <div class="rr-backdrop" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
     <nav class="rr-nav" role="tablist" aria-label="Riff Rush">
-      <strong class="rr-logo"><span aria-hidden="true">♫</span> Riff Rush</strong>
+      <strong class="rr-logo"><span aria-hidden="true">♫</span> Riff Rush <i class="rr-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></i></strong>
       <button role="tab" data-view="play" aria-selected="true">Play</button>
       <button role="tab" data-view="create" aria-selected="false">Beat Map Maker</button>
       <button role="tab" data-view="controller" aria-selected="false">Controller</button>
@@ -83,6 +142,8 @@ export function mount() {
     </div>
   </div>`;
   document.body.classList.add("rr-body");
+  applyFxLevel();
+  reduceMotionQuery.addEventListener?.("change", applyFxLevel);
   root.querySelectorAll(".rr-nav [data-view]").forEach((tab) => tab.addEventListener("click", () => showView(tab.dataset.view)));
   document.getElementById("rrFull").addEventListener("click", () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -117,7 +178,10 @@ export function showView(name, record) {
   if (game) return;
   view = name;
   root.querySelectorAll(".rr-nav [data-view]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === name)));
-  root.querySelectorAll(".rr-view").forEach((panel) => (panel.hidden = panel.dataset.panel !== name));
+  root.querySelectorAll(".rr-view").forEach((panel) => {
+    panel.hidden = panel.dataset.panel !== name;
+    if (!panel.hidden) enter(panel);
+  });
   input.cancelCapture();
   if (name === "controller") renderController();
   if (name === "settings") renderSettings();
@@ -190,11 +254,11 @@ function renderList() {
       return `<h3>${label}</h3>${
         shown.length
           ? shown
-              .map((s) => {
+              .map((s, index) => {
                 const info = songInfo(s);
                 const best = local.get("riffrush.best", {})[s.key];
                 const stars = best ? Math.max(...Object.values(best).map((b) => b.stars || 0)) : 0;
-                return `<button class="rr-song${selected?.key === s.key ? " active" : ""}" role="option" aria-selected="${selected?.key === s.key}" data-key="${esc(s.key)}"><span class="rr-song-art" style="--hue:${hash(info.title) % 360}">${esc((info.title || "?").slice(0, 1))}</span><span class="rr-song-copy"><strong>${esc(info.title)}</strong><small>${esc(info.artist)} · ${fmtTime(info.duration)}</small></span><span class="rr-song-stars" aria-label="${stars} stars">${stars ? "★".repeat(stars) : ""}</span></button>`;
+                return `<button class="rr-song${selected?.key === s.key ? " active" : ""}" role="option" aria-selected="${selected?.key === s.key}" data-key="${esc(s.key)}" style="--i:${Math.min(index, 14)}"><span class="rr-song-art" style="--hue:${info.hue ?? hash(info.title) % 360}">${info.art ? `<img src="${esc(info.art)}" alt="" loading="lazy">` : esc((info.title || "?").slice(0, 1))}</span><span class="rr-song-copy"><strong>${esc(info.title)}</strong><small>${esc(info.artist)} · ${fmtTime(info.duration)}</small></span><span class="rr-song-stars" aria-label="${stars} stars">${stars ? "★".repeat(stars) : ""}</span></button>`;
               })
               .join("")
           : `<p class="rr-muted rr-empty">Make one in the Beat Map Maker or import a Clone Hero song.</p>`
@@ -243,24 +307,28 @@ async function renderDetail() {
   if (selected !== song) return;
   const audioName = song.chart?.audio?.name || song.meta?.audioName || "the song";
   el.innerHTML = `
-    <div class="rr-hero" style="--hue:${hash(info.title) % 360}">
-      <div class="rr-hero-art" aria-hidden="true"><span>${esc((info.title || "?").slice(0, 1))}</span><i></i><i></i><i></i></div>
+    <div class="rr-hero" style="--hue:${info.hue ?? hash(info.title) % 360}">
+      <div class="rr-hero-cover"><b class="rr-disc" aria-hidden="true"></b><div class="rr-hero-art" aria-hidden="true">${info.art ? `<img src="${esc(info.art)}" alt="">` : `<span>${esc((info.title || "?").slice(0, 1))}</span>`}<i></i><i></i><i></i></div></div>
       <div><p class="rr-kicker">${song.kind === "demo" ? "Built-in demo" : song.kind === "local" ? (song.ranked ? "Your published chart" : "Your chart · practice") : "Community chart"}</p>
       <h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p>
       <p class="rr-muted">${fmtTime(info.duration)} · ${Math.round(info.bpm)} BPM${info.charter ? ` · charted by ${esc(info.charter)}` : ""}</p></div>
     </div>
     <div class="rr-diffs" role="radiogroup" aria-label="Difficulty">${diffs
-      .map((d) => `<button role="radio" aria-checked="${d === settings.difficulty}" data-diff="${d}"><strong>${DIFF_LABELS[d]}</strong><small>${info.difficulties[d].notes} notes</small>${best[d] ? `<em>${"★".repeat(best[d].stars)}${best[d].fc ? " FC" : ""}</em>` : ""}</button>`)
+      .map((d, i) => `<button role="radio" aria-checked="${d === settings.difficulty}" data-diff="${d}" style="--i:${i}"><span class="rr-diff-dots" aria-hidden="true">${"<i></i>".repeat(4 - C.DIFFICULTIES.indexOf(d))}</span><strong>${DIFF_LABELS[d]}</strong><small>${info.difficulties[d].notes} notes</small>${best[d] ? `<em>${"★".repeat(best[d].stars)}${best[d].fc ? " FC" : ""}</em>` : ""}</button>`)
       .join("")}</div>
     ${best[settings.difficulty] ? `<p class="rr-best">Your best: <strong>${fmtNum(best[settings.difficulty].score)}</strong> · ${Math.round(best[settings.difficulty].accuracy * 100)}%</p>` : ""}
     ${needsAudio ? `<div class="rr-audio-needed"><p><strong>Bring your own copy of ${esc(audioName)}.</strong> Songs are never uploaded, so pick the audio file on this device once and Riff Rush remembers it.</p><label class="rr-file-button primary">Choose audio file<input type="file" id="rrAudioPick" accept="audio/*,.ogg,.opus"></label></div>` : ""}
     <div class="rr-actions">
-      <button class="primary rr-play" id="rrPlay" ${needsAudio ? "disabled" : ""}>▶ Play ${DIFF_LABELS[settings.difficulty] || ""}</button>
+      <button class="primary rr-play" id="rrPlay" ${needsAudio ? "disabled" : ""}><span>▶ Play ${DIFF_LABELS[settings.difficulty] || ""}</span></button>
       ${song.chart ? `<button id="rrEdit">${song.kind === "local" ? "Edit chart" : "Remix in Beat Map Maker"}</button>` : ""}
       ${song.kind === "local" ? `<button id="rrDelete" class="rr-danger">Delete</button>` : ""}
     </div>
     <p class="rr-muted rr-reward-note">${song.ranked ? (context.token ? "Ranked: earn coins and post scores on this chart." : "Sign in to earn coins and post scores.") : "Practice chart: publish it from the Beat Map Maker to rank it."}</p>
     ${song.chartId ? `<section class="rr-board"><h3>Top scores · ${DIFF_LABELS[settings.difficulty]}</h3><ol id="rrBoard"><li class="rr-muted">Loading…</li></ol></section>` : ""}`;
+  if (el.dataset.song !== song.key) {
+    el.dataset.song = song.key;
+    enter(el);
+  }
   el.querySelectorAll("[data-diff]").forEach((b) =>
     b.addEventListener("click", () => {
       settings.difficulty = b.dataset.diff;
@@ -510,7 +578,8 @@ function setupTouch() {
 }
 function resize() {
   if (!game) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // Render scale drops on slow machines (see adaptQuality) and recovers later.
+  const dpr = Math.min(2, window.devicePixelRatio || 1) * (game.quality || 1);
   const w = innerWidth;
   const h = innerHeight;
   game.canvas.width = Math.round(w * dpr);
@@ -520,6 +589,27 @@ function resize() {
   game.dpr = dpr;
   game.w = w;
   game.h = h;
+  game.bgCanvas = null;
+}
+
+// Dynamic resolution: most of a frame's cost is filling pixels after our draw
+// calls return, so watch the real frame interval. Below ~45 fps render fewer
+// pixels; with headroom, step back up. Changes are rate-limited.
+function adaptQuality(g, gap) {
+  if (g.paused || !(gap > 0) || gap > 250) return;
+  g.gap = g.gap == null ? gap : g.gap * 0.9 + gap * 0.1;
+  const now = performance.now();
+  if (now - (g.qualityAt || g.startedAt) < 1200) return;
+  const quality = g.quality || 1;
+  // Never below ~0.6 device pixels per CSS pixel, so text stays legible.
+  const floor = Math.max(0.4, 0.6 / Math.min(2, window.devicePixelRatio || 1));
+  let next = quality;
+  if (g.gap > 22 && quality > floor) next = Math.max(floor, quality * 0.8);
+  else if (g.gap < 17.5 && quality < 1 && now - (g.qualityAt || 0) > 4000) next = Math.min(1, quality + 0.1);
+  if (next === quality) return;
+  g.quality = next;
+  g.qualityAt = now;
+  resize();
 }
 
 function frame() {
@@ -527,7 +617,8 @@ function frame() {
   game.raf = requestAnimationFrame(frame);
   const g = game;
   const t = g.paused ? g.lastT ?? -3 : g.now();
-  const dt = Math.min(0.05, Math.max(0, (performance.now() - (g.lastFrame || performance.now())) / 1000));
+  const gap = performance.now() - (g.lastFrame || performance.now());
+  const dt = Math.min(0.05, Math.max(0, gap / 1000));
   g.lastFrame = performance.now();
   if (!g.paused && !g.finished) {
     g.session.update(t, input.whammy);
@@ -536,6 +627,7 @@ function frame() {
   }
   g.lastT = t;
   draw(g, t, dt);
+  adaptQuality(g, gap);
 }
 
 function consumeEvents(g, t) {
@@ -547,7 +639,7 @@ function consumeEvents(g, t) {
       g.player.guitarLevel(1);
       for (const lane of lanes) {
         fx.flashes[lane] = 1;
-        if (motion) spawnBurst(g, lane, e.perfect ? 22 : 14, e.note.sp >= 0 || g.session.spActive);
+        if (motion) spawnBurst(g, lane, Math.round((e.perfect ? 22 : 14) * fxLevel()), e.note.sp >= 0 || g.session.spActive);
         fx.rings.push({ lane, life: 1, perfect: e.perfect });
       }
     } else if (e.type === "miss" || e.type === "over") {
@@ -570,7 +662,7 @@ function consumeEvents(g, t) {
       fx.banners.push({ text: input.device === "guitar" ? "Overdrive ready · tilt or press Select" : "Overdrive ready · press Space", life: 1.8, sp: true });
     } else if (e.type === "spon") {
       fx.spGlow = 1;
-      if (motion) fx.shake = 0.6;
+      if (motion) fx.shake = 0.6 * fxLevel();
       fx.banners.push({ text: "OVERDRIVE!", life: 1.4, big: true, sp: true });
     } else if (e.type === "spoff") {
       fx.banners.push({ text: "Overdrive spent", life: 0.8, small: true });
@@ -629,24 +721,34 @@ function draw(g, t, dt) {
   }
   fx.beatPulse = Math.max(0, fx.beatPulse - dt * 3.2);
 
-  // Stage background.
+  // Stage background: soft gradients render at an eighth of the size and are
+  // scaled up, which looks identical and costs a fraction of the fill rate.
+  const bgW = Math.max(16, Math.round(G.w / 8)), bgH = Math.max(16, Math.round(G.h / 8));
+  if (!g.bgCanvas || g.bgCanvas.width !== bgW || g.bgCanvas.height !== bgH) {
+    g.bgCanvas = document.createElement("canvas");
+    g.bgCanvas.width = bgW;
+    g.bgCanvas.height = bgH;
+  }
+  const bx = g.bgCanvas.getContext("2d");
   const base = atlantis ? ["#04101f", "#0a2a4a", "#0f4c6e"] : ["#0d0708", "#2a0c12", "#4a1420"];
-  const bg = ctx.createLinearGradient(0, 0, 0, G.h);
+  const bg = bx.createLinearGradient(0, 0, 0, bgH);
   bg.addColorStop(0, base[0]);
   bg.addColorStop(0.55, base[1]);
   bg.addColorStop(1, base[0]);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, G.w, G.h);
+  bx.fillStyle = bg;
+  bx.fillRect(0, 0, bgW, bgH);
   const lightColors = sp ? ["#4fd8ff", "#9b7bff"] : atlantis ? ["#3aa0ff", "#f5c25b"] : ["#ff4b5c", "#ffb347"];
   for (let i = 0; i < 2; i++) {
-    const x = G.w * (i ? 0.82 : 0.18) + Math.sin(t * 0.7 + i * 2) * G.w * 0.06;
-    const r = G.h * (0.55 + fx.beatPulse * 0.08);
-    const glow = ctx.createRadialGradient(x, G.h * 0.08, 0, x, G.h * 0.08, r);
-    glow.addColorStop(0, lightColors[i] + (motion ? "55" : "33"));
+    const x = bgW * (i ? 0.82 : 0.18) + Math.sin(t * 0.7 + i * 2) * bgW * 0.06;
+    const r = bgH * (0.55 + fx.beatPulse * 0.08);
+    const glow = bx.createRadialGradient(x, bgH * 0.08, 0, x, bgH * 0.08, r);
+    glow.addColorStop(0, lightColors[i] + alphaHex(motion ? 0.2 + 0.13 * Math.min(1, fxLevel()) : 0.2));
     glow.addColorStop(1, "transparent");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, G.w, G.h);
+    bx.fillStyle = glow;
+    bx.fillRect(0, 0, bgW, bgH);
   }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(g.bgCanvas, 0, 0, G.w, G.h);
   if (motion) {
     ctx.fillStyle = "#ffffff";
     for (const star of g.stars) {
@@ -733,15 +835,17 @@ function drawHighway(g, G, t, tick, dt) {
     grad.addColorStop(0.3, railColor);
     grad.addColorStop(1, railColor);
     ctx.strokeStyle = grad;
-    ctx.lineWidth = 3 + fx.beatPulse * 2 + (s.spActive ? 2 : 0);
-    ctx.shadowColor = railColor;
-    ctx.shadowBlur = 12 + fx.beatPulse * 14;
+    // A wide faint stroke under the rail stands in for a blur glow.
+    ctx.globalAlpha = 0.18 + fx.beatPulse * 0.22;
+    ctx.lineWidth = 14 + fx.beatPulse * 12;
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 3 + fx.beatPulse * 2 + (s.spActive ? 2 : 0);
+    ctx.stroke();
   }
-  ctx.shadowBlur = 0;
   // Strike line.
   const sl = project(G, 0, -1.04), sr = project(G, 0, 1.04);
   ctx.strokeStyle = s.spActive ? "rgba(127,227,255,0.9)" : "rgba(255,255,255,0.55)";
@@ -753,7 +857,13 @@ function drawHighway(g, G, t, tick, dt) {
 }
 
 function gem(ctx, x, y, r, color, kind, spNote, alpha = 1) {
+  const img = gemSprite(color, kind, spNote);
+  const size = (img.width * r) / GEM_R;
   ctx.globalAlpha = alpha;
+  ctx.drawImage(img, x - size / 2, y - size / 2, size, size);
+  ctx.globalAlpha = 1;
+}
+function gemPath(ctx, x, y, r, color, kind, spNote) {
   const rx = r;
   const ry = r * 0.62;
   ctx.fillStyle = "rgba(0,0,0,0.45)";
@@ -783,7 +893,6 @@ function gem(ctx, x, y, r, color, kind, spNote, alpha = 1) {
     ctx.ellipse(x, y - ry * 0.2, rx * 0.26, ry * 0.2, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.globalAlpha = 1;
 }
 
 function drawNotes(g, G, t) {
@@ -826,13 +935,16 @@ function drawNotes(g, G, t) {
       right.reverse().forEach(([x, y]) => ctx.lineTo(x, y));
       ctx.closePath();
       ctx.fillStyle = dead ? "rgba(120,120,130,0.35)" : color;
-      ctx.globalAlpha = dead ? 0.5 : held ? 0.95 : 0.75;
       if (held) {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 16;
+        // Glow: the same tail stroked wide and faint underneath.
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 10;
+        ctx.lineJoin = "round";
+        ctx.stroke();
       }
+      ctx.globalAlpha = dead ? 0.5 : held ? 0.95 : 0.75;
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
     }
   }
@@ -849,14 +961,18 @@ function drawNotes(g, G, t) {
       const p = project(G, u, 0);
       const width = G.bottom * 0.47 * p.s;
       const height = 9 * p.s;
+      if (!n.missed) {
+        ctx.globalAlpha = fade * 0.3;
+        ctx.fillStyle = OPEN_COLOR;
+        ctx.beginPath();
+        ctx.roundRect(p.x - width - 5, p.y - height / 2 - 5, width * 2 + 10, height + 10, height / 2 + 5);
+        ctx.fill();
+      }
       ctx.globalAlpha = fade;
       ctx.fillStyle = n.missed ? "#666" : spNote ? "#e9fbff" : OPEN_COLOR;
-      ctx.shadowColor = OPEN_COLOR;
-      ctx.shadowBlur = n.missed ? 0 : 10;
       ctx.beginPath();
       ctx.roundRect(p.x - width, p.y - height / 2, width * 2, height, height / 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
       continue;
     }
@@ -897,22 +1013,20 @@ function drawFrets(g, G, dt) {
     ctx.fill();
     const flash = fx.flashes[lane];
     if (flash > 0) {
-      const sp = s.spActive;
-      const glow = ctx.createRadialGradient(p.x, p.y - r * 0.4, 0, p.x, p.y - r * 0.4, r * (2.6 + (1 - flash) * 1.2));
-      glow.addColorStop(0, `rgba(255,255,255,${0.85 * flash})`);
-      glow.addColorStop(0.3, (sp ? "#7fe3ff" : color) + Math.round(flash * 200).toString(16).padStart(2, "0"));
-      glow.addColorStop(1, "transparent");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - r * 1.4 * flash, r * 2.4, r * 3.2 * flash + r, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const img = glowSprite(s.spActive ? "#7fe3ff" : color);
+      const gw = r * (4.8 + (1 - flash) * 1.6), gh = r * (6.4 * flash + 2);
+      ctx.globalAlpha = flash;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(img, p.x - gw / 2, p.y - r * 1.4 * flash - gh / 2, gw, gh);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
     }
   }
   // Open-note flash spans the board.
   if (fx.flashes[5] > 0) {
     fx.flashes[5] = Math.max(0, fx.flashes[5] - dt * 4);
     const l = project(G, 0, -1), r = project(G, 0, 1);
-    ctx.fillStyle = OPEN_COLOR + Math.round(fx.flashes[5] * 160).toString(16).padStart(2, "0");
+    ctx.fillStyle = OPEN_COLOR + alphaHex(fx.flashes[5] * 0.63);
     ctx.fillRect(l.x, l.y - 18, r.x - l.x, 26);
   }
   // Hit rings expand from the frets.
@@ -921,7 +1035,7 @@ function drawFrets(g, G, dt) {
     if (ring.life <= 0) return false;
     const p = project(G, 0, ring.lane === 5 ? 0 : laneX(ring.lane));
     const r = G.bottom * 0.5 * (ring.lane === 5 ? 0.9 : 0.17) * (1 + (1 - ring.life) * 0.9);
-    ctx.strokeStyle = (ring.lane === 5 ? OPEN_COLOR : ring.perfect ? "#ffffff" : FRET_COLORS[ring.lane]) + Math.round(ring.life * 220).toString(16).padStart(2, "0");
+    ctx.strokeStyle = (ring.lane === 5 ? OPEN_COLOR : ring.perfect ? "#ffffff" : FRET_COLORS[ring.lane]) + alphaHex(ring.life * 0.86);
     ctx.lineWidth = 3 * ring.life + 1;
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, r, r * 0.6, 0, 0, Math.PI * 2);
@@ -932,26 +1046,31 @@ function drawFrets(g, G, dt) {
   if (!reducedMotion())
     for (const h of s.holds)
       for (let lane = 0; lane < 5; lane++)
-        if (h.note.mask & (1 << lane) && Math.random() < 0.5) spawnBurst(g, lane, 1, s.spActive);
+        if (h.note.mask & (1 << lane) && Math.random() < 0.5 * fxLevel()) spawnBurst(g, lane, 1, s.spActive);
 }
 
 function drawParticles(g, G, dt) {
   const { ctx, fx } = g;
+  const list = fx.particles;
+  if (!list.length) return;
+  const origins = [0, 1, 2, 3, 4].map((lane) => project(G, 0, laneX(lane)));
+  const centre = project(G, 0, 0);
   ctx.globalCompositeOperation = "lighter";
-  fx.particles = fx.particles.filter((p) => {
+  let kept = 0;
+  for (const p of list) {
     p.life -= dt;
-    if (p.life <= 0) return false;
+    if (p.life <= 0) continue;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.vy += 720 * dt;
-    const origin = project(G, 0, p.lane === 5 ? (Math.random() - 0.5) * 1.6 : laneX(p.lane));
-    ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6);
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(origin.x + p.x * 0.5, origin.y - 8 + p.y * 0.5, p.size, 0, Math.PI * 2);
-    ctx.fill();
-    return true;
-  });
+    if (p.lane === 5 && p.spread == null) p.spread = (Math.random() - 0.5) * G.bottom * 0.8;
+    const origin = p.lane === 5 ? centre : origins[p.lane];
+    const size = p.size * 3;
+    ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.6);
+    ctx.drawImage(dotSprite(p.color), origin.x + (p.spread || 0) + p.x * 0.5 - size / 2, origin.y - 8 + p.y * 0.5 - size / 2, size, size);
+    list[kept++] = p;
+  }
+  list.length = kept;
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
 }
@@ -987,12 +1106,12 @@ function drawHud(g, G, t, dt) {
     ctx.arc(orbX, orbY, orbR + 3, a + 0.06, a + Math.PI / 5 - 0.06);
     ctx.stroke();
   }
+  ctx.globalAlpha = 0.35 + fx.multPulse * 0.4;
+  ctx.drawImage(glowSprite(multColor), orbX - orbR * 1.6, orbY - orbR * 1.6, orbR * 3.2, orbR * 3.2);
+  ctx.globalAlpha = 1;
   ctx.fillStyle = multColor;
-  ctx.shadowColor = multColor;
-  ctx.shadowBlur = 14;
   ctx.font = font(26 + fx.multPulse * 8);
   ctx.fillText(`×${mult}`, orbX, orbY + 1);
-  ctx.shadowBlur = 0;
   ctx.font = font(30);
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
@@ -1012,15 +1131,18 @@ function drawHud(g, G, t, dt) {
   const fill = ctx.createLinearGradient(mx, 0, mx + meterW, 0);
   fill.addColorStop(0, "#3aa9ff");
   fill.addColorStop(1, "#b8f3ff");
-  ctx.fillStyle = fill;
   if (s.spEnergy >= 0.5 && !sp) {
-    ctx.shadowColor = "#7fe3ff";
-    ctx.shadowBlur = 10 + 8 * Math.sin(t * 8);
+    ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 8);
+    ctx.fillStyle = "#7fe3ff";
+    ctx.beginPath();
+    ctx.roundRect(mx - 6, my - 10, meterW * s.spEnergy + 12, 20, 10);
+    ctx.fill();
+    ctx.globalAlpha = 1;
   }
+  ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.roundRect(mx, my - 4, meterW * s.spEnergy, 8, 4);
   ctx.fill();
-  ctx.shadowBlur = 0;
   ctx.strokeStyle = "rgba(255,255,255,0.35)";
   ctx.lineWidth = 1;
   for (let q = 1; q < 4; q++) {
@@ -1225,7 +1347,8 @@ function renderController() {
                 .map((pad) => {
                   const preset = input.presetName(pad);
                   return `<div class="rr-pad" data-pad="${pad.index}">
-                    <p><strong>${esc(pad.id.replace(/\s*\(.*$/, "") || "Controller")}</strong><br><small class="rr-muted">${esc(pad.id)}</small></p>
+                    <p><strong>${esc(isDolphinBar(pad) ? "Wii Remote via DolphinBar (mode 3)" : pad.id.replace(/\s*\(.*$/, "") || "Controller")}</strong><br><small class="rr-muted">${esc(pad.id)}</small></p>
+                    ${isDolphinBar(pad) ? `<p class="rr-hint">For a Wii guitar, switch the DolphinBar to <strong>mode 4</strong> and pair below: whammy, Overdrive tilt and every fret work with no setup. In mode 3, use <em>Bind buttons</em> once.</p>` : ""}
                     <label>Layout <select data-preset="${pad.index}">${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${preset === k ? "selected" : ""}>${esc(p.label)}</option>`).join("")}${preset === "custom" ? `<option value="custom" selected>Custom bindings</option>` : ""}</select></label>
                     <div class="rr-live" data-live="${pad.index}">${FRET_NAMES.map((n, i) => `<span style="--fret:${FRET_COLORS[i]}" data-fret="${i}">${n[0]}</span>`).join("")}<span class="rr-live-strum" data-strum>Strum</span><span class="rr-live-sp" data-star>OD</span><meter min="0" max="1" value="0" data-whammy title="Whammy"></meter></div>
                     <button data-bind="${pad.index}">Bind buttons…</button>
@@ -1235,13 +1358,15 @@ function renderController() {
             : `<p class="rr-muted">Plug in a guitar and press a fret. Browsers only reveal controllers after a button press.</p>`
         }
         <div id="rrBindWizard"></div>
+        <div class="rr-wii" id="rrWii">${wiiPanel()}</div>
         <label class="rr-toggle"><input type="checkbox" id="rrLefty" ${lefty ? "checked" : ""}> Lefty flip (mirror the highway)</label>
         <details class="rr-help"><summary>Connecting a guitar</summary>
           <ul>
             <li><strong>Rock Band for PS3, PS4 or Wii (Harmonix):</strong> plug in the guitar's own USB dongle, then press a fret.</li>
             <li><strong>Xbox 360 guitars:</strong> wired guitars work directly; wireless ones need an Xbox 360 wireless receiver.</li>
             <li><strong>Guitar Hero for PS3 (RedOctane):</strong> use its USB dongle.</li>
-            <li><strong>Guitar Hero for Wii:</strong> plug the guitar into a Wii Remote and pair the remote in the site's Settings → Controllers.</li>
+            <li><strong>Guitar Hero for Wii:</strong> plug the guitar into a Wii Remote and pair the remote here (Bluetooth, or a Mayflash DolphinBar in mode 4).</li>
+            <li><strong>Xbox 360 Guitar Hero guitars:</strong> detected from the whammy's resting position; pick the Xbox 360 layout if a button is wrong.</li>
             <li>Strum, frets, Overdrive (Select or tilt) and Start work in Chrome, Edge and Firefox. If a button is wrong, use <em>Bind buttons</em>.</li>
           </ul>
         </details>
@@ -1266,11 +1391,33 @@ function renderController() {
   el.querySelectorAll("[data-bind]").forEach((b) => b.addEventListener("click", () => bindWizard(input.pads().find((p) => p.index === Number(b.dataset.bind)))));
   el.querySelector("#rrLefty").addEventListener("change", (e) => input.setLefty(e.target.checked));
   el.querySelector("#rrCalibrate").addEventListener("click", calibrate);
+  el.querySelector("#rrWiiPair")?.addEventListener("click", () => input.hub?.pair?.());
   if (!controllerTimer) controllerTimer = setInterval(updateLive, 50);
+}
+
+// Wii guitars arrive through the site's Wii Remote layer (Bluetooth or a
+// DolphinBar in mode 4); each remote is its own player there.
+function wiiPanel() {
+  const hub = input.hub;
+  if (!hub?.list) return "";
+  const remotes = hub.list().filter((c) => c.kind === "wiimote");
+  const rows = remotes
+    .map((c) => `<li style="--player:${["#4fc3ff", "#ff5d6c", "#6bff9a", "#ffd166"][(c.player - 1) % 4]}"><b>P${c.player}</b> ${esc(c.name)} · ${c.extension === "guitar" ? "🎸 Guitar ready" : c.extension ? esc(c.extension) + " attached" : "plug a guitar into the remote"}${c.battery != null ? ` · ${Math.round(c.battery * 100)}%` : ""}</li>`)
+    .join("");
+  return `<h3>Wii guitars</h3>
+    ${rows ? `<ul class="rr-wii-list">${rows}</ul>` : `<p class="rr-muted">Plug the guitar into a Wii Remote, then pair the remote over Bluetooth or a Mayflash DolphinBar in mode 4.</p>`}
+    <button id="rrWiiPair">Pair a Wii Remote</button>`;
 }
 let controllerTimer = null;
 function updateLive() {
   if (view !== "controller") return;
+  const wii = document.getElementById("rrWii");
+  const html = wii && wiiPanel();
+  if (wii && wii.dataset.html !== html) {
+    wii.innerHTML = html;
+    wii.dataset.html = html;
+    wii.querySelector("#rrWiiPair")?.addEventListener("click", () => input.hub?.pair?.());
+  }
   for (const pad of input.pads()) {
     const live = document.querySelector(`[data-live="${pad.index}"]`);
     if (!live) continue;
@@ -1382,6 +1529,7 @@ function renderSettings() {
         <option value="auto" ${settings.motion === "auto" ? "selected" : ""}>Follow my system setting</option>
         <option value="full" ${settings.motion === "full" ? "selected" : ""}>Full effects</option>
         <option value="reduce" ${settings.motion === "reduce" ? "selected" : ""}>Reduced motion</option></select></label>
+      <label>Effects intensity <input type="range" min="0" max="1.5" step="0.1" id="rsFx" value="${settings.fx}"><output>${Math.round(settings.fx * 100)}%</output></label>
       <label class="rr-toggle"><input type="checkbox" id="rsNoFail" ${settings.noFail ? "checked" : ""}> No fail (the rock meter can't end your song)</label>
       <p class="rr-muted">Settings stay on this device.</p>
     </section>`;
@@ -1395,8 +1543,10 @@ function renderSettings() {
   bindRange("#rsDelay", "delay");
   bindRange("#rsMusic", "music", (v) => Math.round(v * 100) + "%");
   bindRange("#rsEffects", "effects", (v) => Math.round(v * 100) + "%");
+  bindRange("#rsFx", "fx", (v) => Math.round(v * 100) + "%");
   el.querySelector("#rsStyle").addEventListener("change", (e) => ((settings.style = e.target.value), saveSettings()));
-  el.querySelector("#rsMotion").addEventListener("change", (e) => ((settings.motion = e.target.value), saveSettings()));
+  el.querySelector("#rsMotion").addEventListener("change", (e) => ((settings.motion = e.target.value), saveSettings(), applyFxLevel()));
+  el.querySelector("#rsFx").addEventListener("input", applyFxLevel);
   el.querySelector("#rsNoFail").addEventListener("change", (e) => ((settings.noFail = e.target.checked), saveSettings()));
 }
 

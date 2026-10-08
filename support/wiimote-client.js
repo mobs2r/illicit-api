@@ -1,10 +1,11 @@
 /*
  * Wii Remote and gamepad controls for Omerta and Atlantis.
  *
- * A Wii Remote paired over Bluetooth (or through a DolphinBar in mode 4) is
- * driven directly with WebHID: buttons, accelerometer, sensor-bar pointer and
- * the Nunchuk, Classic Controller and Guitar extensions. Standard gamepads go
- * through the Gamepad API with the same actions. Everything turns into the
+ * A Wii Remote paired over Bluetooth (or through a Mayflash DolphinBar in mode
+ * 4) is driven directly with WebHID: buttons, accelerometer, sensor-bar pointer
+ * and the Nunchuk, Classic Controller and Guitar extensions. Standard gamepads,
+ * and a DolphinBar in mode 3 (four USB joysticks), go through the Gamepad API
+ * with the same actions. Every player gets their own cursor. Everything turns into the
  * pointer, focus and key events the site already handles, and games can read
  * raw state or claim the buttons through window.IllicitControllers.
  */
@@ -137,7 +138,37 @@ function irToScreen(dots, options = {}, last = null) {
   return { x: clamp(0.5 + (nx - 0.5) * gain), y: clamp(0.5 + (ny - 0.5) * gain), rawX: nx + (options.offsetX || 0), rawY: ny + (options.offsetY || 0), roll: angle, mid, half, angle };
 }
 
-const parsers = { parseButtons, parseAccel, parseBasicIR, extensionKind, parseExtension, extensionButtons, irToScreen };
+// A Mayflash DolphinBar in mode 3 enumerates as four joysticks (USB 0079:1803);
+// modes 1 and 2 drive the system mouse and keyboard and need nothing here.
+function isDolphinBarPad(id) {
+  const text = String(id || '');
+  return /dolphin\s*bar|mayflash/i.test(text) || /0079/i.test(text) && /1803/i.test(text);
+}
+
+// Generic HID joysticks report the D-pad as one hat axis: -1 (up) clockwise in
+// steps of 2/7, and anything outside -1..1 when centred.
+function hatDirections(value) {
+  if (!Number.isFinite(value) || value < -1.05 || value > 1.05) return {};
+  const step = Math.round((value + 1) * 3.5) % 8;
+  return {
+    up: step === 7 || step <= 1,
+    right: step >= 1 && step <= 3,
+    down: step >= 3 && step <= 5,
+    left: step >= 5 && step <= 7
+  };
+}
+
+// Absolute pointer axes (-1..1) to a 0..1 screen point.
+function axesToScreen(x, y, options = {}) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const gain = options.speed || 1;
+  let nx = (x + 1) / 2 - (options.offsetX || 0), ny = (y + 1) / 2 - (options.offsetY || 0);
+  if (options.flipY) ny = 1 - ny;
+  return { x: clamp(0.5 + (nx - 0.5) * gain), y: clamp(0.5 + (ny - 0.5) * gain) };
+}
+
+const parsers = { parseButtons, parseAccel, parseBasicIR, extensionKind, parseExtension, extensionButtons, irToScreen, isDolphinBarPad, hatDirections, axesToScreen };
 if (typeof module === 'object' && module.exports) module.exports = parsers;
 if (typeof document === 'undefined' || root.IllicitControllers) return;
 
@@ -145,13 +176,17 @@ if (typeof document === 'undefined' || root.IllicitControllers) return;
 // Preferences
 
 const PREF_KEY = 'illicit.controllers.v1';
-const prefs = Object.assign({ pointer: 'auto', speed: 1, rumble: true, flipY: false, offsetX: 0, offsetY: 0 }, (() => {
+const prefs = Object.assign({ pointer: 'auto', speed: 1, rumble: true, flipY: false, offsetX: 0, offsetY: 0, offsets: {}, padMaps: {} }, (() => {
   try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; }
 })());
 function savePrefs() {
   try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {}
   renderSettings();
 }
+if (!prefs.offsets || typeof prefs.offsets !== 'object') prefs.offsets = {};
+if (!prefs.padMaps || typeof prefs.padMaps !== 'object') prefs.padMaps = {};
+// Each player re-centres their own pointer; older single offsets act as everyone's default.
+const pointerPrefs = player => Object.assign({}, prefs, prefs.offsets[player] || {});
 const reducedMotion = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // ---------------------------------------------------------------------------
@@ -283,6 +318,7 @@ class WiiRemote {
       this.waiters.splice(this.waiters.indexOf(waiter), 1);
       waiter.resolve(bytes);
     }
+    this.lastReport = performance.now();
     if (id === 0x20) return this.onStatus(bytes);
     if (id < 0x30 || id > 0x3f) return;
     this.buttons = parseButtons(bytes);
@@ -326,25 +362,42 @@ function extensionLabel(kind) {
 
 const GAMEPAD_BUTTONS = { 0: 'a', 1: 'b', 2: 'one', 3: 'two', 6: 'minus', 7: 'plus', 8: 'minus', 9: 'plus', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 16: 'home' };
 
+// Unmapped joysticks: face buttons in order, Select/Start near the end.
+const GENERIC_BUTTONS = { 0: 'a', 1: 'b', 2: 'one', 3: 'two', 8: 'minus', 9: 'plus', 12: 'home' };
+
 class Pad {
   constructor(gamepad) {
     this.kind = 'gamepad';
     this.index = gamepad.index;
-    this.name = String(gamepad.id || 'Controller').replace(/\s*\(.*$/, '').slice(0, 40) || 'Controller';
+    this.id = String(gamepad.id || '');
+    this.dolphinBar = isDolphinBarPad(gamepad.id);
+    this.standard = gamepad.mapping === 'standard';
+    this.name = this.dolphinBar ? 'Wii Remote (DolphinBar)' : this.id.replace(/\s*\(.*$/, '').slice(0, 40) || 'Controller';
     this.buttons = {};
     this.gamepad = gamepad;
   }
+  get map() { return prefs.padMaps[this.id] || null; }
   poll(gamepad) {
     this.gamepad = gamepad;
     const pressed = {};
-    gamepad.buttons.forEach((button, i) => { const name = GAMEPAD_BUTTONS[i]; if (name && button.pressed) pressed[name] = true; });
-    const [lx = 0, ly = 0, rx = 0, ry = 0] = gamepad.axes;
-    if (lx < -0.6) pressed.left = true;
-    if (lx > 0.6) pressed.right = true;
-    if (ly < -0.6) pressed.up = true;
-    if (ly > 0.6) pressed.down = true;
+    const learned = this.map;
+    const names = learned?.buttons ? mergeButtonMap(this.standard ? GAMEPAD_BUTTONS : GENERIC_BUTTONS, learned.buttons) : this.standard ? GAMEPAD_BUTTONS : GENERIC_BUTTONS;
+    gamepad.buttons.forEach((button, i) => { const name = names[i]; if (name && button.pressed) pressed[name] = true; });
+    const axes = gamepad.axes;
+    const [lx = 0, ly = 0, rx = 0, ry = 0] = axes;
+    const pointerAxes = learned?.pointer || (this.dolphinBar ? null : this.standard ? [2, 3] : null);
+    // Without a learned pointer, a non-standard pad's first stick moves focus.
+    if (!pointerAxes || pointerAxes[0] !== 0) {
+      if (lx < -0.6) pressed.left = true;
+      if (lx > 0.6) pressed.right = true;
+      if (ly < -0.6) pressed.up = true;
+      if (ly > 0.6) pressed.down = true;
+    }
+    if (!this.standard) Object.entries(hatDirections(axes[9])).forEach(([name, on]) => { if (on) pressed[name] = true; });
     this.buttons = pressed;
-    this.stick = { x: rx, y: ry };
+    this.pointerMode = learned?.absolute ? 'absolute' : 'stick';
+    this.stick = pointerAxes ? { x: axes[pointerAxes[0]] ?? 0, y: axes[pointerAxes[1]] ?? 0 } : { x: rx, y: ry };
+    if (!pointerAxes && !this.standard) this.stick = { x: 0, y: 0 };
   }
   buttonState() { return this.buttons; }
   rumble(ms) {
@@ -356,6 +409,7 @@ class Pad {
 // ---------------------------------------------------------------------------
 // DOM helpers: hit testing through same-origin arcade frames, synthetic input
 
+const hoverOwners = new WeakMap(); // element -> set of players hovering it
 const INTERACTIVE = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],[role=checkbox],[tabindex]:not([tabindex="-1"]),[onclick],.square';
 const styledDocs = new WeakSet();
 
@@ -509,11 +563,20 @@ class Cursor {
   }
   setHover(el) {
     if (el === this.hoverEl) return;
-    this.hoverEl?.classList.remove('ilc-hover');
+    const old = this.hoverEl;
+    if (old) {
+      // Another player may still be pointing at the same button.
+      const owners = hoverOwners.get(old);
+      owners?.delete(this.player);
+      if (!owners?.size) { old.classList.remove('ilc-hover'); hoverOwners.delete(old); }
+      else old.style.setProperty('--ilc-color', PLAYER_COLORS[[...owners][0] % 4]);
+    }
     this.hoverEl = el;
     this.el.classList.toggle('over', !!el);
     if (el) {
       injectStyles(el.ownerDocument);
+      if (!hoverOwners.has(el)) hoverOwners.set(el, new Set());
+      hoverOwners.get(el).add(this.player);
       el.classList.add('ilc-hover');
       el.style.setProperty('--ilc-color', PLAYER_COLORS[this.player % 4]);
       hub.feedback(this.player, 18);
@@ -723,6 +786,17 @@ const hub = {
   pointer(controller) {
     const cursor = controller.cursor;
     const now = performance.now();
+    if (controller.kind === 'gamepad' && controller.pointerMode === 'absolute') {
+      const { x = 0, y = 0 } = controller.stick || {};
+      const point = axesToScreen(x, y, pointerPrefs(controller.player));
+      if (point && (Math.abs(x) > 0.02 || Math.abs(y) > 0.02 || cursor.visible)) {
+        controller.irSeen = now;
+        controller.lastAbs = { rawX: (x + 1) / 2, rawY: (y + 1) / 2 };
+        cursor.show(true);
+        cursor.moveTo(point.x * innerWidth, point.y * innerHeight);
+      }
+      return;
+    }
     if (controller.kind === 'gamepad') {
       const { x = 0, y = 0 } = controller.stick || {};
       const mag = Math.hypot(x, y);
@@ -747,7 +821,7 @@ const hub = {
       cursor.nudge(dx * 26 * prefs.speed, -dy * 26 * prefs.speed);
       return;
     }
-    const point = irToScreen(controller.dots, prefs, now - controller.irSeen < 250 ? controller.lastIR : null);
+    const point = irToScreen(controller.dots, pointerPrefs(controller.player), now - controller.irSeen < 250 ? controller.lastIR : null);
     if (point) {
       controller.irSeen = now;
       controller.lastIR = point;
@@ -822,11 +896,11 @@ const hub = {
         return;
       case 'one':
         if (!down || repeat) return;
-        if (controller.lastIR) {
-          prefs.offsetX = controller.lastIR.rawX - 0.5;
-          prefs.offsetY = controller.lastIR.rawY - 0.5;
+        if (controller.lastIR || controller.lastAbs) {
+          const raw = controller.lastIR || controller.lastAbs;
+          prefs.offsets[controller.player] = { offsetX: raw.rawX - 0.5, offsetY: raw.rawY - 0.5 };
           savePrefs();
-          toast('Pointer centred');
+          toast(`Pointer centred · Player ${controller.player + 1}`);
         } else if (controller.accel) {
           controller.neutral = { x: controller.accel.x, y: controller.accel.y };
           cursor.moveTo(innerWidth / 2, innerHeight / 2);
@@ -857,10 +931,23 @@ const hub = {
     const tick = () => {
       this.frame = 0;
       this.pollGamepads();
+      this.watchRemotes();
       this.controllers.forEach(c => c.cursor.frame());
       if (this.controllers.length || this.padsSeen) this.frame = requestAnimationFrame(tick);
     };
     this.frame = requestAnimationFrame(tick);
+  },
+
+  // A remote that goes quiet (powered off, or a DolphinBar slot losing its
+  // remote) drops its player; the slot waits for the next remote to wake it.
+  watchRemotes() {
+    const now = performance.now();
+    for (const remote of this.controllers.filter(c => c.kind === 'wiimote' && c.ready)) {
+      if (now - (remote.lastReport || now) < 4000) continue;
+      const device = remote.device;
+      this.remove(remote, `${remote.name} ${remote.player + 1} went to sleep`);
+      if (device.opened) waitForRemote(device);
+    }
   },
 
   pollGamepads() {
@@ -868,7 +955,12 @@ const hub = {
     const pads = [...navigator.getGamepads()].filter(Boolean);
     this.padsSeen = pads.length > 0;
     for (const gamepad of pads) {
-      if (gamepad.mapping !== 'standard' || /wii|nintendo rvl/i.test(gamepad.id) && wiiPaired()) continue;
+      if (learning?.pending && gamepad.buttons.some(b => b.pressed)) startLearning(gamepad);
+      if (learning && learning.index === gamepad.index) { learnStep(gamepad); continue; }
+      if (/wii|nintendo rvl/i.test(gamepad.id) && wiiPaired()) continue;
+      // Guitars, drums and other non-standard pads only join when they are a
+      // DolphinBar or the player taught the site their buttons.
+      if (gamepad.mapping !== 'standard' && !isDolphinBarPad(gamepad.id) && !prefs.padMaps[gamepad.id]) continue;
       let pad = this.controllers.find(c => c.kind === 'gamepad' && c.index === gamepad.index);
       if (!pad) {
         if (!gamepad.buttons.some(b => b.pressed)) continue; // wait for a press so idle pads stay hidden
@@ -889,11 +981,83 @@ const hub = {
   }
 };
 
+// ---------------------------------------------------------------------------
+// Teaching an unmapped joystick (DolphinBar mode 3, arcade sticks, adapters)
+
+const LEARN_STEPS = [
+  ['a', 'Press the button you want for Select (A).'],
+  ['b', 'Press the button you want for Back (B).'],
+  ['home', 'Press the button that should open this menu (Home), or wait to skip.'],
+  ['pointer', 'Point around the whole screen (or move the stick you want as the pointer) for a few seconds.']
+];
+let learning = null;
+
+function mergeButtonMap(base, learned) {
+  const names = new Set(Object.values(learned));
+  const merged = {};
+  for (const [index, name] of Object.entries(base)) if (!names.has(name)) merged[index] = name;
+  return Object.assign(merged, learned);
+}
+
+function teachController() {
+  learning = { pending: true };
+  toast('Press any button on the controller to teach');
+  renderOverlay();
+}
+
+function startLearning(gamepad) {
+  learning = {
+    index: gamepad.index, id: String(gamepad.id || ''), step: 0, buttons: {}, stepStart: performance.now(),
+    held: new Set(gamepad.buttons.map((b, i) => (b.pressed ? i : -1)).filter(i => i >= 0)),
+    ranges: gamepad.axes.map(v => [v, v])
+  };
+  renderOverlay();
+}
+
+function learnNext() {
+  learning.step++;
+  learning.stepStart = performance.now();
+  hub.feedback(0, 30);
+  renderOverlay();
+}
+
+function learnStep(gamepad) {
+  const L = learning, now = performance.now();
+  const [name] = LEARN_STEPS[L.step];
+  if (name === 'pointer') {
+    gamepad.axes.forEach((v, i) => { if (L.ranges[i] && i !== 9) { L.ranges[i][0] = Math.min(L.ranges[i][0], v); L.ranges[i][1] = Math.max(L.ranges[i][1], v); } });
+    if (now - L.stepStart < 3500) return;
+    const moved = L.ranges.map(([lo, hi], i) => ({ i, span: i === 9 ? 0 : hi - lo })).filter(a => a.span > 0.4).sort((a, b) => b.span - a.span).slice(0, 2).map(a => a.i).sort((a, b) => a - b);
+    return finishLearning(moved.length === 2 ? moved : null);
+  }
+  gamepad.buttons.forEach((b, i) => { if (!b.pressed) L.held.delete(i); });
+  const index = gamepad.buttons.findIndex((b, i) => b.pressed && !L.held.has(i));
+  if (index >= 0 && !L.buttons[index]) { L.buttons[index] = name; L.held.add(index); learnNext(); }
+  else if (name === 'home' && now - L.stepStart > 5000) learnNext();
+}
+
+function finishLearning(pointer) {
+  const { id, buttons } = learning;
+  // A DolphinBar's pointer axes follow the sensor bar, so they place the cursor directly.
+  prefs.padMaps[id] = { buttons, pointer, absolute: !!pointer && isDolphinBarPad(id) };
+  learning = null;
+  savePrefs();
+  toast(pointer ? 'Controller taught, pointer included' : 'Controller taught (no pointer axes found; the stick moves between buttons)');
+  renderOverlay();
+}
+
+function forgetTaught() {
+  prefs.padMaps = {};
+  savePrefs();
+  toast('Taught controllers forgotten');
+  renderOverlay();
+}
+
 function wiiPaired() { return hub.controllers.some(c => c.kind === 'wiimote'); }
 
 function describe(c) {
   return {
-    kind: c.kind, name: c.name, player: c.player + 1,
+    kind: c.kind, name: c.name, player: c.player + 1, dolphinBar: !!c.dolphinBar,
     buttons: Object.assign({}, c.buttonState()),
     battery: c.battery ?? null,
     accel: c.accel ? Object.assign({}, c.accel) : null,
@@ -911,28 +1075,69 @@ addEventListener('gamepadconnected', () => hub.loop());
 
 const hidAllowed = () => !!navigator.hid && (document.featurePolicy?.allowsFeature?.('hid') ?? true);
 
+const standby = new Map(); // HID device -> { timer, wake }
+const busyMessage = 'The Wii Remote is in use by another app (close Dolphin and try again)';
+
+// A DolphinBar in mode 4 lists all four slots even with no remote synced, so a
+// slot only becomes a player (and gets a cursor) once a remote answers on it.
 async function connect(device) {
+  if (hub.controllers.some(c => c.device === device) || standby.has(device)) return;
+  try {
+    if (!device.opened) await device.open();
+  } catch (error) {
+    toast(/open|busy|access/i.test(error?.message) ? busyMessage : 'The Wii Remote could not be opened');
+    return;
+  }
+  waitForRemote(device);
+}
+
+function waitForRemote(device) {
+  if (standby.has(device)) return;
+  const entry = {};
+  // Start after this report is delivered, so the wake-up status reply is not handled twice.
+  entry.wake = () => { leaveStandby(device); setTimeout(() => start(device)); };
+  device.addEventListener('inputreport', entry.wake);
+  const poke = () => { device.sendReport(0x15, Uint8Array.of(0)).catch(() => {}); };
+  poke();
+  entry.timer = setInterval(poke, 2000);
+  standby.set(device, entry);
+  renderSettings();
+}
+
+function leaveStandby(device) {
+  const entry = standby.get(device);
+  if (!entry) return;
+  standby.delete(device);
+  clearInterval(entry.timer);
+  device.removeEventListener('inputreport', entry.wake);
+}
+
+async function start(device) {
   if (hub.controllers.some(c => c.device === device)) return;
   const remote = new WiiRemote(device);
+  remote.lastReport = performance.now();
   const player = hub.add(remote);
   try {
     await remote.start(player);
+    remote.ready = true;
+    remote.lastReport = performance.now();
     toast(`${remote.name} connected · Player ${player + 1}`);
     hub.emit({ type: 'connect', controller: describe(remote) });
     renderSettings();
   } catch (error) {
-    hub.remove(remote, /open|busy|access/i.test(error?.message) ? 'The Wii Remote is in use by another app (close Dolphin and try again)' : 'The Wii Remote could not be started');
+    hub.remove(remote, /open|busy|access/i.test(error?.message) ? busyMessage : 'The Wii Remote could not be started');
   }
 }
 
 async function pair() {
   if (!hidAllowed()) {
-    toast(navigator.hid ? 'Open Atlantis in its own tab to pair a Wii Remote' : 'Wii Remote pairing needs Chrome or Edge on a computer');
+    toast(navigator.hid ? 'Open this site in its own tab to pair a Wii Remote' : 'Wii Remote pairing needs Chrome or Edge on a computer');
     return;
   }
   try {
     const devices = await navigator.hid.requestDevice({ filters: REMOTE_PRODUCTS.map(productId => ({ vendorId: NINTENDO, productId })) });
     devices.forEach(connect);
+    if (devices.length) toast('Paired. A DolphinBar shows one entry per remote: press Pair again for each player.');
   } catch {
     toast('Pairing was cancelled');
   }
@@ -942,8 +1147,10 @@ if (hidAllowed()) {
   navigator.hid.getDevices().then(devices => devices.filter(d => d.vendorId === NINTENDO && REMOTE_PRODUCTS.includes(d.productId)).forEach(connect)).catch(() => {});
   navigator.hid.addEventListener('connect', event => { if (event.device.vendorId === NINTENDO) connect(event.device); });
   navigator.hid.addEventListener('disconnect', event => {
+    leaveStandby(event.device);
     const remote = hub.controllers.find(c => c.device === event.device);
     if (remote) hub.remove(remote);
+    renderSettings();
   });
 }
 
@@ -1003,6 +1210,11 @@ function injectShell() {
     .ilc-actions button:hover,.ilc-actions button.ilc-hover,.ilc-actions button.ilc-focus{background:#4fc3ff40;transform:translateY(-1px)}
     @keyframes ilc-fade{from{opacity:0}}
     @keyframes ilc-pop{from{opacity:0;transform:translateY(18px) scale(.94)}}
+    .ilc-learn{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:#4fc3ff14;border:1px solid #4fc3ff55;animation:ilc-pop .3s cubic-bezier(.2,.9,.3,1.25)}
+    .ilc-learn span{grid-column:1;color:#cfe3f7}
+    .ilc-learn i{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,#4fc3ff calc(var(--p)*100%),#ffffff1a 0);transition:background .3s}
+    .ilc-learn button{grid-row:1/3;grid-column:2;font:600 12px system-ui,sans-serif;padding:7px 12px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff10;color:#eef6ff;cursor:pointer}
+    .ilc-dolphinbar{font-size:12px;opacity:.8}
     .ilc-settings-status{font-size:12px;opacity:.8;margin-top:2px}
     #controllerSettings select{font:inherit;font-size:13px;padding:5px 10px;border-radius:8px;border:1px solid #8886;background:transparent;color:inherit;cursor:pointer}
     #controllerSettings option{background:#171513;color:#f4efea}
@@ -1040,6 +1252,9 @@ function toggleOverlay(force) {
       if (action === 'pair') pair();
       if (action === 'mode') { prefs.pointer = { auto: 'tilt', tilt: 'dpad', dpad: 'auto' }[prefs.pointer] || 'auto'; savePrefs(); renderOverlay(); }
       if (action === 'close') toggleOverlay(false);
+      if (action === 'teach') teachController();
+      if (action === 'forget') forgetTaught();
+      if (action === 'cancel-teach') { learning = null; renderOverlay(); }
     });
     document.body.append(overlay);
   }
@@ -1062,7 +1277,7 @@ function renderOverlay() {
   const players = hub.controllers.map(c => `
     <div class="ilc-player" style="--ilc-color:${PLAYER_COLORS[c.player % 4]}">
       <span class="dot">${c.player + 1}</span>
-      <span><strong></strong><small>${c.kind === 'wiimote' ? (c.extensionKind ? extensionLabel(c.extensionKind) + ' attached' : 'No extension') : 'Gamepad'}</small></span>
+      <span><strong></strong><small>${c.kind === 'wiimote' ? (c.extensionKind ? extensionLabel(c.extensionKind) + ' attached' : 'No extension') : c.dolphinBar ? (c.map ? 'DolphinBar mode 3 · taught' : 'DolphinBar mode 3 · teach it to add the pointer') : 'Gamepad'}</small></span>
       ${c.battery == null ? '' : `<span class="ilc-battery${c.batteryLow ? ' low' : ''}" style="--level:${c.battery.toFixed(2)}" title="Battery ${Math.round(c.battery * 100)}%" aria-label="Battery ${Math.round(c.battery * 100)}%"></span>`}
     </div>`).join('');
   overlay.innerHTML = `
@@ -1080,8 +1295,12 @@ function renderOverlay() {
         <li><kbd>⌂</kbd>This menu</li>
         <li><kbd>B</kbd>Space in games</li>
       </ul>
+      ${learning ? `<div class="ilc-learn" role="status"><strong>${learning.pending ? 'Press any button on the controller to teach' : `Step ${learning.step + 1} of ${LEARN_STEPS.length}`}</strong>${learning.pending ? '' : `<span>${LEARN_STEPS[learning.step][1]}</span><i style="--p:${(learning.step / LEARN_STEPS.length).toFixed(2)}"></i>`}<button type="button" data-ilc="cancel-teach">Cancel</button></div>` : ''}
+      <p class="ilc-dolphinbar">Mayflash DolphinBar: mode 4 pairs each remote here with its own cursor. Mode 3 works as joysticks (teach it once). Modes 1–2 move your normal mouse.</p>
       <div class="ilc-actions">
         <button type="button" data-ilc="pair">Pair a Wii Remote</button>
+        <button type="button" data-ilc="teach">Teach a controller</button>
+        ${Object.keys(prefs.padMaps).length ? '<button type="button" data-ilc="forget">Forget taught</button>' : ''}
         <button type="button" data-ilc="mode">Pointer: ${POINTER_MODES[prefs.pointer]}</button>
         <button type="button" data-ilc="close">Close</button>
       </div>
@@ -1143,10 +1362,12 @@ function renderSettings() {
   $('wiimoteStatus').textContent = !navigator.hid
     ? 'Pairing needs Chrome or Edge on a computer. Gamepads work everywhere.'
     : !hidAllowed()
-      ? 'Open Atlantis in its own tab to pair. Gamepads work here.'
+      ? 'Open this site in its own tab to pair. Gamepads work here.'
       : remotes.length
         ? remotes.map(r => `Player ${r.player + 1}${r.extensionKind ? ' + ' + extensionLabel(r.extensionKind) : ''}${r.battery == null ? '' : ` · ${Math.round(r.battery * 100)}%`}`).join(', ')
-        : 'Pair it in your Bluetooth settings first (press 1 + 2), then press Pair.';
+        : standby.size
+          ? `Waiting for a remote on ${standby.size} DolphinBar slot${standby.size === 1 ? '' : 's'}: press a button on the remote.`
+          : 'Pair it in your Bluetooth settings first (press 1 + 2), or plug in a DolphinBar in mode 4, then press Pair.';
   $('wiimotePairBtn').disabled = !hidAllowed();
   $('wiimotePointerSetting').value = prefs.pointer;
   $('wiimoteSpeedSetting').value = String(prefs.speed);

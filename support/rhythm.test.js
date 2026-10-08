@@ -250,3 +250,14 @@ test("Riff Rush is wired into the arcade, Atlantis policy and both schemas", () 
   process.env.PRODUCT_PROFILE = previous;
   delete require.cache[require.resolve("./atlantis-policy")];
 });
+
+test("Xbox 360 Guitar Hero guitars and DolphinBar joysticks are recognised", async () => {
+  const { looksLikeXinputGuitar, isDolphinBar, detectPreset } = await import(require("node:url").pathToFileURL(path.join(__dirname, "arcade-lab", "rhythm-input.js")).href);
+  const xinput = { id: "Xbox 360 Controller (XInput STANDARD GAMEPAD)", mapping: "standard", axes: [0, 0, -1, 0] };
+  assert.equal(looksLikeXinputGuitar(xinput), true, "whammy resting at -1");
+  assert.equal(looksLikeXinputGuitar({ ...xinput, axes: [0, 0, 0.02, -0.01] }), false, "a gamepad's right stick rests at 0");
+  assert.equal(detectPreset({ ...xinput, axes: [0, 0, 0, 0] }), "gamepad");
+  assert.equal(isDolphinBar({ id: "USB Joystick (Vendor: 0079 Product: 1803)" }), true);
+  assert.equal(isDolphinBar({ id: "Guitar Hero3 for PlayStation (R) 3 (Vendor: 12ba Product: 0100)" }), false);
+  assert.equal(detectPreset({ id: "Guitar Hero3 for PlayStation (R) 3 (Vendor: 12ba Product: 0100)", mapping: "" }), "redoctane");
+});

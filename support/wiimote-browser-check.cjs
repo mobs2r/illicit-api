@@ -36,8 +36,10 @@ const server = http.createServer((req, res) => {
   res.end(req.url === "/game" ? game : page);
 });
 
-// A fake HID remote: acknowledges register writes, answers calibration reads and status requests.
+// Fake HID remotes: acknowledge register writes, answer calibration reads and
+// status requests. Like a DolphinBar in mode 4, one extra slot never answers.
 const fakeHid = () => {
+  const makeRemote = (answers) => {
   const listeners = new Set();
   const sent = [];
   const emit = (reportId, bytes) => {
@@ -51,6 +53,7 @@ const fakeHid = () => {
     removeEventListener(type, fn) { listeners.delete(fn); },
     async sendReport(id, data) {
       sent.push([id, ...data]);
+      if (!answers) return;
       setTimeout(() => {
         if (id === 0x16) emit(0x22, [0, 0, 0x16, 0]);
         if (id === 0x17) emit(0x21, [0, 0, 0x90, 0x00, 0x16, 0x80, 0x80, 0x80, 0, 0x9a, 0x9a, 0x9a, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -58,16 +61,21 @@ const fakeHid = () => {
       }, 1);
     },
   };
-  Object.defineProperty(navigator, "hid", { value: {
-    getDevices: async () => [device], requestDevice: async () => [device], addEventListener() {},
-  } });
   // report(buttons0, buttons1, dots) sends a 0x37 data report; dots are camera pixels.
-  window.__wii = { sent, report(b0, b1, dots = []) {
+  return { device, sent, report(b0, b1, dots = []) {
     const ir = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
     const [a, b] = dots;
     if (a && b) ir.splice(0, 5, a.x & 0xff, a.y & 0xff, ((a.y >> 8) << 6) | ((a.x >> 8) << 4) | ((b.y >> 8) << 2) | (b.x >> 8), b.x & 0xff, b.y & 0xff);
     emit(0x37, [b0, b1, 0x80, 0x80, 0x9a, ...ir, 0, 0, 0, 0, 0, 0]);
   } };
+  };
+  window.__wii = makeRemote(true);
+  window.__emptySlot = makeRemote(false);
+  window.__wii2 = makeRemote(true);
+  const devices = [window.__wii.device, window.__emptySlot.device];
+  Object.defineProperty(navigator, "hid", { value: {
+    getDevices: async () => devices, requestDevice: async () => [window.__wii2.device], addEventListener() {},
+  } });
 };
 
 // Camera dots that put the pointer at screen fraction (fx, fy) with default settings.
@@ -91,7 +99,10 @@ const dotsAt = (fx, fy) => {
   await tab.waitForTimeout(50);
 
   const sent = await tab.evaluate(() => window.__wii.sent.map((r) => r[0]));
-  assert.deepEqual(sent.slice(0, 2), [0x11, 0x17], "LEDs then calibration read");
+  assert.equal(sent[0], 0x15, "a slot is asked for status before it becomes a player");
+  assert.deepEqual(sent.slice(sent.indexOf(0x11), sent.indexOf(0x11) + 2), [0x11, 0x17], "LEDs then calibration read");
+  assert.equal(await tab.locator(".ilc-cursor").count(), 1, "the silent DolphinBar slot gets no player or cursor");
+  assert.ok((await tab.evaluate(() => window.__emptySlot.sent.map((r) => r[0]))).every((id) => id === 0x15), "silent slot is only polled");
   assert.ok(sent.includes(0x13) && sent.includes(0x1a), "IR camera enabled");
   assert.equal(await tab.locator("#controllerSettings").count(), 1, "settings section mounted");
   assert.match(await tab.locator("#wiimoteStatus").textContent(), /Player 1/);
@@ -136,6 +147,30 @@ const dotsAt = (fx, fy) => {
   await send(0, 0x08, []); await send(0, 0, []);
   log = await tab.evaluate(() => window.log);
   assert.ok(log.includes("click:three"), "A activates the focused button");
+
+  // A second remote paired from Settings gets player 2 and its own cursor.
+  await tab.click("#wiimotePairBtn");
+  await tab.waitForFunction(() => window.__wii2.sent.some(([id]) => id === 0x12));
+  await tab.waitForTimeout(50);
+  assert.equal(await tab.locator(".ilc-cursor").count(), 2, "two cursors");
+  for (let i = 0; i < 12; i++) {
+    await tab.evaluate(([a, b]) => { window.__wii.report(0, 0, a); window.__wii2.report(0, 0, b); }, [dotsAt(110 / 800, 70 / 600), dotsAt(380 / 800, 70 / 600)]);
+    await tab.waitForTimeout(16);
+  }
+  const boxes = await tab.locator(".ilc-cursor.on").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().x + 9));
+  assert.equal(boxes.length, 2, "both cursors visible");
+  assert.ok(boxes.some((x) => Math.abs(x - 110) < 8) && boxes.some((x) => Math.abs(x - 380) < 8), `independent cursors at ${boxes}`);
+  assert.equal(await tab.evaluate(() => ["one", "two"].every((id) => document.getElementById(id).classList.contains("ilc-hover"))), true, "each cursor highlights its own button");
+  for (let i = 0; i < 3; i++) { await tab.evaluate((b) => window.__wii2.report(0, 0x08, b), dotsAt(380 / 800, 70 / 600)); await tab.waitForTimeout(16); }
+  await tab.evaluate((b) => window.__wii2.report(0, 0, b), dotsAt(380 / 800, 70 / 600));
+  await tab.waitForTimeout(30);
+  log = await tab.evaluate(() => window.log);
+  assert.equal(log.filter((e) => e === "click:two").length, 2, "player 2 clicks with their own cursor");
+  await send(0, 0, []);
+  await tab.evaluate(() => window.__wii2.report(0, 0, []));
+  await tab.waitForTimeout(600);
+  await send(0, 0, []);
+  await tab.evaluate(() => window.__wii2.report(0, 0, []));
 
   // Home opens the controller menu, B closes it.
   await send(0, 0x80, []); await send(0, 0, []);

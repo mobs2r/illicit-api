@@ -82,9 +82,30 @@ test('sensor bar point maps to screen, undoes roll and survives one dot', () => 
   assert.ok(Math.abs(flipped.y - (1 - normal.y)) < 1e-9);
 });
 
-test('script is served, allowed in Atlantis and loaded by the shared page', () => {
+test('script is served, allowed where present and loaded by the shared page', () => {
   const root = path.join(__dirname, '..');
-  assert.match(fs.readFileSync(path.join(root, 'server.js'), 'utf8'), /app\.get\('\/wiimote\.js'/);
-  assert.equal(require('./atlantis-policy.js').httpAllowed('/wiimote.js'), true);
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /app\.get\('\/wiimote\.js'/);
+  assert.match(server, /hid=\(self\), gamepad=\(self\)/);
+  if (fs.existsSync(path.join(__dirname, 'atlantis-policy.js'))) assert.equal(require('./atlantis-policy.js').httpAllowed('/wiimote.js'), true);
+  for (const file of fs.readdirSync(__dirname).filter(name => name.endsWith('-embed.html'))) {
+    const iframe = fs.readFileSync(path.join(__dirname, file), 'utf8').match(/<iframe[^>]*allow="([^"]*)"/);
+    if (iframe) assert.match(iframe[1], /\bhid\b.*\bgamepad\b/, file);
+  }
   assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /<script src="\/wiimote\.js" defer><\/script>/);
+});
+
+test('DolphinBar joysticks are recognised and their hat and pointer axes decode', () => {
+  assert.equal(wii.isDolphinBarPad('Mayflash DolphinBar (Vendor: 0079 Product: 1803)'), true);
+  assert.equal(wii.isDolphinBarPad('USB Joystick (Vendor: 0079 Product: 1803)'), true);
+  assert.equal(wii.isDolphinBarPad('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), false);
+  assert.deepEqual(wii.hatDirections(-1), { up: true, right: false, down: false, left: false });
+  assert.deepEqual(wii.hatDirections(-1 + 2 / 7), { up: true, right: true, down: false, left: false });
+  assert.deepEqual(wii.hatDirections(-1 + 8 / 7), { up: false, right: false, down: true, left: false });
+  assert.deepEqual(wii.hatDirections(-1 + 6 / 7), { up: false, right: true, down: true, left: false });
+  assert.deepEqual(wii.hatDirections(3.2857), {});
+  const centre = wii.axesToScreen(0, 0);
+  assert.deepEqual(centre, { x: 0.5, y: 0.5 });
+  const corner = wii.axesToScreen(-1, 1, { offsetX: 0.1 });
+  assert.ok(corner.x === 0 && corner.y === 1);
 });
