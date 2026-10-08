@@ -51,6 +51,10 @@ drop tables, model names, or icon URLs in the `properties` object, and use
 
 ## Cod.City
 
+The Cod.City game (browser client, runtime and asset tooling) lives in its own
+repository. This repo only holds the omerta.chat side: the hub, launch tickets,
+the inventory items below and these endpoints.
+
 Cod.City signs players in through omerta.chat rather than shipping a mod. The
 launch button opens `CODCITY_LAUNCH_URL#omerta_ticket=<ticket>`; the ticket is
 single-use and expires after two minutes. Cod.City's game server authenticates
