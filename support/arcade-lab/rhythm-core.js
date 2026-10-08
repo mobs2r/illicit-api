@@ -21,6 +21,8 @@
   const WINDOW = 0.07;
   const PERFECT = 0.035;
   const fail = (message) => Object.assign(new Error(message), { status: 400 });
+  // Built-in songs synthesized in the browser: the demo and the bi-* setlist.
+  const BUILTIN = /^(?:demo|bi-[a-z0-9-]{3,40})$/;
 
   const int = (value, min, max, fallback = min) => {
     const n = Math.round(Number(value));
@@ -107,7 +109,7 @@
         sha256: /^[a-f0-9]{64}$/.test(String(audio.sha256 || "")) ? String(audio.sha256) : "",
         name: text(audio.name, 120),
         duration: num(audio.duration, 0, LIMITS.duration, 0),
-        ...(audio.builtin === "demo" ? { builtin: "demo" } : {}),
+        ...(BUILTIN.test(String(audio.builtin || "")) ? { builtin: String(audio.builtin) } : {}),
       },
       tracks,
     };
@@ -609,10 +611,194 @@
     }
     return { notes, sp: (track.sp || []).map((p) => p.slice()) };
   }
+  // Contour mapping, shared by the song arranger (pitches) and the reducer
+  // (lanes). Each value's target is its place inside a sliding window of its
+  // phrase; a Viterbi pass then picks the lanes that stay closest to those
+  // targets while every step keeps its direction and size, repeats stay put,
+  // trills return to the same frets and different pitches avoid sharing a
+  // lane in a row. Long runs zig-zag back the way charters chart scales.
+  // Phrase breaks relax the rules so the next phrase can re-anchor.
+  function contourLanes(values, lanes, opts = {}) {
+    const n = values.length;
+    if (!n) return [];
+    const radius = opts.radius ?? 6;
+    const minSpan = opts.minSpan ?? lanes - 1;
+    const top = lanes - 1;
+    const step = opts.step || ((d) => (d <= 2 ? 1 : d <= 5 ? 2 : d <= 9 ? 3 : 4));
+    const leap = opts.leap || ((d) => (d >= 5 ? 2 : 1));
+    const breaks = opts.breaks || [];
+    const target = [];
+    for (let i = 0, start = 0; i < n; i++) {
+      if (breaks[i]) start = i;
+      let end = i;
+      while (end + 1 < n && end + 1 - i <= radius && !breaks[end + 1]) end++;
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let j = Math.max(start, i - radius); j <= end; j++) {
+        lo = Math.min(lo, values[j]);
+        hi = Math.max(hi, values[j]);
+      }
+      const span = Math.max(hi - lo, minSpan, 1e-9);
+      target.push(((values[i] - lo + (span - (hi - lo)) / 2) / span) * top);
+    }
+    const node = (i, b) => 1.5 * Math.abs(b - target[i]);
+    const move = (i, a, b) => {
+      const d = values[i] - values[i - 1];
+      const size = Math.abs(b - a);
+      if (breaks[i]) return d === 0 ? (size ? 10 : 0) : !size ? 4 : (b - a) * d < 0 ? 2 : 0;
+      if (d === 0) return size ? 100 : 0;
+      if (!size) return 80;
+      if ((b - a) * d < 0) return (d > 0 ? a === top : a === 0) ? 30 + size : 40 + 2 * size;
+      return 4 * Math.max(0, size - step(Math.abs(d))) + (size < leap(Math.abs(d)) ? 3 : 0);
+    };
+    const trill = (i, c, b) => (i >= 2 && !breaks[i] && !breaks[i - 1] && values[i] === values[i - 2] && c !== b ? 6 : 0);
+    // State (a, b): lanes of notes i-1 and i.
+    const L = lanes;
+    let cost = new Float64Array(L * L).fill(Infinity);
+    const back = [];
+    if (n === 1) return [Math.round(Math.min(top, Math.max(0, target[0])))];
+    for (let a = 0; a < L; a++) for (let b = 0; b < L; b++) cost[a * L + b] = node(0, a) + node(1, b) + move(1, a, b);
+    for (let i = 2; i < n; i++) {
+      const next = new Float64Array(L * L).fill(Infinity);
+      const ptr = new Int8Array(L * L);
+      for (let a = 0; a < L; a++)
+        for (let b = 0; b < L; b++) {
+          const base = node(i, b) + move(i, a, b);
+          for (let c = 0; c < L; c++) {
+            const value = cost[c * L + a] + base + trill(i, c, b);
+            if (value < next[a * L + b]) {
+              next[a * L + b] = value;
+              ptr[a * L + b] = c;
+            }
+          }
+        }
+      back.push(ptr);
+      cost = next;
+    }
+    let best = 0;
+    for (let k = 1; k < L * L; k++) if (cost[k] < cost[best]) best = k;
+    const out = new Array(n);
+    out[n - 1] = best % L;
+    out[n - 2] = Math.floor(best / L);
+    for (let i = n - 1; i >= 2; i--) out[i - 2] = back[i - 2][out[i - 1] * L + out[i]];
+    return out;
+  }
+
+  // Balanced reduction: notes are ranked by beat strength, length, chords,
+  // contour peaks and phrase starts, then kept greedily under a minimum gap and
+  // a notes-per-second ceiling (any 2 s window). Lanes are remapped by contour,
+  // chords shrink, sustains never run into the next note, and every Overdrive
+  // phrase keeps at least one note.
+  const BALANCE = {
+    hard: { lanes: 5, chord: 3, gap: 1 / 4, nps: 6, taps: true },
+    medium: { lanes: 4, chord: 2, gap: 1 / 2, nps: 4, taps: false },
+    easy: { lanes: 3, chord: 1, gap: 1, nps: 2.5, taps: false },
+  };
+  function balanceTrack(chart, level, from = "expert") {
+    const rules = BALANCE[level];
+    const source = chart.tracks && chart.tracks[from];
+    if (!rules || !source) return source;
+    const res = chart.resolution || RES;
+    const tm = tempoMap(chart);
+    const groups = [];
+    for (const [tick, lane, len, flags] of [...source.notes].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+      let g = groups[groups.length - 1];
+      if (!g || g.tick !== tick) groups.push((g = { tick, lanes: [], open: false, len: 0, flags: 0 }));
+      if (lane === OPEN) g.open = true;
+      else if (!g.lanes.includes(lane)) g.lanes.push(lane);
+      g.len = Math.max(g.len, len);
+      g.flags |= flags;
+    }
+    groups.forEach((g, i) => {
+      g.time = tickToSec(tm, g.tick);
+      g.rep = g.open && !g.lanes.length ? -1 : Math.max(...g.lanes);
+      const beat = g.tick % (res * 2) === 0 ? 4 : g.tick % res === 0 ? 3 : g.tick % (res / 2) === 0 ? 2 : g.tick % (res / 4) === 0 ? 1 : 0.5;
+      const prev = groups[i - 1];
+      const next = groups[i + 1];
+      const gapAfter = next ? next.tick - g.tick : res * 2;
+      let p = beat + Math.min(2, gapAfter / res) + (g.len > res / 4 ? 2 : 0) + (g.lanes.length > 1 ? 1 : 0);
+      if (!prev || g.tick - prev.tick >= res) p += 1.5;
+      if (prev && next && g.rep >= 0 && ((g.rep > prev.rep && g.rep > next.rep) || (g.rep < prev.rep && g.rep < next.rep && prev.rep >= 0 && next.rep >= 0))) p += 1;
+      g.priority = p;
+    });
+    const minGap = res * rules.gap - 0.5;
+    const perWindow = Math.floor(rules.nps * 2 + 1e-9);
+    // Kept notes stay sorted by tick, so the gap and the window are checked
+    // against neighbours only.
+    const kept = [];
+    const place = (tick) => {
+      let lo = 0;
+      let hi = kept.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (kept[mid].tick < tick) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+    const fits = (g, at) => {
+      if ((at > 0 && g.tick - kept[at - 1].tick < minGap) || (at < kept.length && kept[at].tick - g.tick < minGap)) return false;
+      const near = [g.time];
+      for (let j = at - 1; j >= 0 && g.time - kept[j].time < 2; j--) near.unshift(kept[j].time);
+      for (let j = at; j < kept.length && kept[j].time - g.time < 2; j++) near.push(kept[j].time);
+      for (let a = 0, b = 0; b < near.length; b++) {
+        while (near[b] - near[a] >= 2) a++;
+        if (b - a + 1 > perWindow) return false;
+      }
+      return true;
+    };
+    const take = (g) => {
+      if (g.kept) return;
+      const at = place(g.tick);
+      if (!fits(g, at)) return;
+      g.kept = true;
+      kept.splice(at, 0, g);
+    };
+    const ranked = [...groups].sort((a, b) => b.priority - a.priority || a.tick - b.tick);
+    for (const [start, len] of source.sp || []) {
+      const best = ranked.find((g) => g.tick >= start && g.tick < start + len);
+      if (best) take(best);
+    }
+    ranked.forEach(take);
+    const chosen = groups.filter((g) => g.kept);
+    const fretted = chosen.filter((g) => g.rep >= 0);
+    const mapped =
+      rules.lanes === 5
+        ? fretted.map((g) => g.rep)
+        : contourLanes(fretted.map((g) => g.rep), rules.lanes, {
+            minSpan: 4,
+            step: (d) => Math.max(1, Math.round((d * (rules.lanes - 1)) / 4)),
+            leap: () => 1,
+            breaks: fretted.map((g, i) => i > 0 && g.tick - fretted[i - 1].tick >= res * 2),
+          });
+    fretted.forEach((g, i) => (g.lane = mapped[i]));
+    const notes = [];
+    chosen.forEach((g, i) => {
+      const next = chosen[i + 1];
+      let len = g.len > res / 4 ? g.len : 0;
+      if (len && next) len = Math.min(len, next.tick - g.tick - res / 8);
+      if (len <= res / 4) len = 0;
+      const prev = chosen[i - 1];
+      const flags = rules.taps && g.flags & FLAG_TAP && prev && g.tick - prev.tick <= res / 4 ? FLAG_TAP : 0;
+      if (g.rep < 0) return notes.push([g.tick, level === "easy" ? 0 : OPEN, len, flags]);
+      let lanes;
+      if (rules.chord === 1 || g.lanes.length === 1) lanes = [g.lane];
+      else if (rules.lanes === 5) {
+        const sorted = [...g.lanes].sort((a, b) => a - b);
+        lanes = sorted.length > rules.chord ? [sorted[0], sorted[1], sorted[sorted.length - 1]].slice(0, rules.chord) : sorted;
+      } else {
+        const width = Math.max(...g.lanes) - Math.min(...g.lanes) >= 2 ? 2 : 1;
+        const hi = Math.max(width, g.lane);
+        lanes = [hi - width, hi];
+      }
+      for (const lane of lanes) notes.push([g.tick, lane, len, flags]);
+    });
+    return { notes, sp: (source.sp || []).map((p) => p.slice()) };
+  }
   function fillDifficulties(chart, from = "expert") {
     const source = chart.tracks[from];
     if (!source) return chart;
-    for (const diff of DIFFICULTIES.slice(DIFFICULTIES.indexOf(from) + 1)) chart.tracks[diff] = reduceTrack(source, chart.resolution, diff);
+    for (const diff of DIFFICULTIES.slice(DIFFICULTIES.indexOf(from) + 1)) chart.tracks[diff] = balanceTrack(chart, diff, from);
     return chart;
   }
 
@@ -854,6 +1040,7 @@
     RES, OPEN, FLAG_FORCE, FLAG_TAP, DIFFICULTIES, WINDOW, PERFECT, LIMITS, LOCAL_LIMITS, DOT_PARTS,
     normalizeChart, tempoMap, tickToSec, secToTick, bpmAt, chartEnd, buildNotes, scoreTotals, starsFor, chartSummary,
     Session, parseDotChart, dotChartParts, toDotChart, resolveForces, defaultHopo, reduceTrack, fillDifficulties,
+    contourLanes, balanceTrack, BALANCE, BUILTIN,
     detectOnsets, estimateTempo, draftFromOnsets, demoSong, demoChart, bits, highest,
   };
   root.RhythmCore = api;

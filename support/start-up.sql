@@ -2493,7 +2493,7 @@ CREATE INDEX IF NOT EXISTS rhythm_charts_owner_idx ON public.rhythm_charts (owne
 CREATE TABLE IF NOT EXISTS public.rhythm_scores (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   run_id uuid NOT NULL UNIQUE,
-  chart_id text NOT NULL CHECK (chart_id = 'demo' OR chart_id ~ '^[a-f0-9]{16}$'),
+  chart_id text NOT NULL CONSTRAINT rhythm_scores_chart_id_check CHECK (chart_id = 'demo' OR chart_id ~ '^bi-[a-z0-9-]{3,40}$' OR chart_id ~ '^[a-f0-9]{16}$'),
   steam_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
   difficulty text NOT NULL CHECK (difficulty IN ('expert', 'hard', 'medium', 'easy')),
   score integer NOT NULL CHECK (score >= 0),
@@ -2508,6 +2508,11 @@ CREATE TABLE IF NOT EXISTS public.rhythm_scores (
   reward numeric(20,3) NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- Built-in songs (bi-*) rank too. The inline CHECK above was auto-named
+-- rhythm_scores_chart_id_check on older installs, so replace it by that name.
+ALTER TABLE public.rhythm_scores DROP CONSTRAINT IF EXISTS rhythm_scores_chart_id_check;
+ALTER TABLE public.rhythm_scores ADD CONSTRAINT rhythm_scores_chart_id_check
+  CHECK (chart_id = 'demo' OR chart_id ~ '^bi-[a-z0-9-]{3,40}$' OR chart_id ~ '^[a-f0-9]{16}$');
 CREATE INDEX IF NOT EXISTS rhythm_scores_board_idx ON public.rhythm_scores (chart_id, difficulty, score DESC);
 CREATE INDEX IF NOT EXISTS rhythm_scores_player_day_idx ON public.rhythm_scores (steam_id, created_at DESC);
 ALTER TABLE public.rhythm_charts ENABLE ROW LEVEL SECURITY;
