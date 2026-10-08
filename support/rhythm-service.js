@@ -3,6 +3,7 @@
 // capped coin rewards. Charts are validated with the same core the game uses.
 const crypto = require("node:crypto");
 const core = require("./arcade-lab/rhythm-core");
+const songs = require("./arcade-lab/rhythm-songs");
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const DAILY_CAP = 400;
@@ -11,12 +12,25 @@ const CHART_BYTES = 240000;
 const OWNER_LIMIT = 100;
 const WEIGHT = { expert: 1, hard: 0.85, medium: 0.7, easy: 0.55 };
 const validId = (id) => /^[a-f0-9]{16}$/.test(String(id || ""));
+// Built-in songs: the demo and the bi-* setlist, synthesized in the browser.
+const builtinId = (id) => id === "demo" || songs.has(id);
 const unavailable = (err) => err && (err.code === "42P01" || err.code === "42501");
 
-function rewardFor({ hits, total, completed, fullCombo, difficulty }) {
+// Per-run reward, before account bonuses and the daily cap:
+//   notes      = sqrt(hits / 2) for a completed run (10 coins at 200 notes,
+//                ~17 at 600, ~22 at 1000: long, dense charts earn more, with
+//                diminishing returns), or min(0.05 * hits, that) for a run
+//                that was quit, so quitting early never pays better.
+//   completion = 12 * accuracy^3, and a full combo adds 5; both scale with
+//                min(1, seconds / 45) so very short charts cannot farm them.
+//   reward     = (notes + completion + combo) * difficulty weight, capped at
+//                RUN_CAP (60). Weights: expert 1, hard 0.85, medium 0.7, easy 0.55.
+function rewardFor({ hits, total, completed, fullCombo, difficulty, seconds }) {
   if (!total) return 0;
   const accuracy = hits / total;
-  const base = 0.05 * hits + (completed ? 12 * accuracy ** 3 : 0) + (fullCombo ? 5 : 0);
+  const notes = completed ? Math.sqrt(hits / 2) : Math.min(0.05 * hits, Math.sqrt(hits / 2));
+  const length = Number.isFinite(seconds) ? Math.max(0, Math.min(1, seconds / 45)) : 1;
+  const base = notes + length * ((completed ? 12 * accuracy ** 3 : 0) + (fullCombo ? 5 : 0));
   return Math.min(RUN_CAP, Math.round(base * (WEIGHT[difficulty] || 0.5) * 1000) / 1000);
 }
 
@@ -52,6 +66,7 @@ function createRhythmService({ pool, secret, product = "omerta", normalizeCoinAm
   }
   async function loadChart(id, { owner } = {}) {
     if (id === "demo") return { id: "demo", chart: core.demoChart(product), owner_id: null, published: true, hidden: false };
+    if (songs.has(id)) return { id, chart: songs.chart(id), owner_id: null, published: true, hidden: false };
     if (!validId(id)) throw fail(404, "Chart not found.");
     const row = (await pool.query("SELECT id, owner_id, chart, published, hidden, updated_at FROM rhythm_charts WHERE id = $1", [id])).rows[0];
     if (!row || ((!row.published || row.hidden) && row.owner_id !== owner)) throw fail(404, "Chart not found.");
@@ -128,7 +143,7 @@ function createRhythmService({ pool, secret, product = "omerta", normalizeCoinAm
       return { success: true };
     },
     async scores(id, difficulty) {
-      if (id !== "demo" && !validId(id)) throw fail(404, "Chart not found.");
+      if (!builtinId(id) && !validId(id)) throw fail(404, "Chart not found.");
       const diff = core.DIFFICULTIES.includes(difficulty) ? difficulty : "expert";
       const rows = (
         await pool.query(
@@ -181,7 +196,7 @@ function createRhythmService({ pool, secret, product = "omerta", normalizeCoinAm
         if (!player.rows.length) throw fail(404, "Player not found.");
         const today = await client.query("SELECT COALESCE(SUM(reward),0)::numeric AS total FROM rhythm_scores WHERE steam_id=$1 AND created_at >= CURRENT_DATE", [steamId]);
         const earned = normalizeCoinAmount(today.rows[0].total, 0);
-        const base = rewardFor({ hits, total: run.total, completed, fullCombo, difficulty: run.difficulty });
+        const base = rewardFor({ hits, total: run.total, completed, fullCombo, difficulty: run.difficulty, seconds: run.end - run.start });
         const bonus = await getB1BonusForSteamId(steamId, client);
         const reward = normalizeCoinAmount(Math.min(Math.max(0, DAILY_CAP - earned), applyB1BonusAmount(base, bonus)), 0);
         const inserted = await client.query(
@@ -196,7 +211,7 @@ function createRhythmService({ pool, secret, product = "omerta", normalizeCoinAm
           await client.query("UPDATE players SET balance=$1 WHERE steam_id=$2", [newBalance, steamId]);
           await client.query("INSERT INTO transactions (steam_id, amount, reason) VALUES ($1,$2,$3)", [steamId, reward, "rhythm_reward"]);
         }
-        if (run.chartId !== "demo") await client.query("UPDATE rhythm_charts SET plays=plays+1 WHERE id=$1", [run.chartId]);
+        if (validId(run.chartId)) await client.query("UPDATE rhythm_charts SET plays=plays+1 WHERE id=$1", [run.chartId]);
         const rank = completed
           ? (
               await client.query(
@@ -266,4 +281,4 @@ function registerRhythmRoutes(app, { service, requireUser, rateLimit, setNoStore
   });
 }
 
-module.exports = { createRhythmService, registerRhythmRoutes, rewardFor, DAILY_CAP };
+module.exports = { createRhythmService, registerRhythmRoutes, rewardFor, builtinId, DAILY_CAP, RUN_CAP };
