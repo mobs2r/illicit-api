@@ -3,7 +3,7 @@
 ## Local setup
 
 1. Install Node.js 18 or newer and PostgreSQL.
-2. Run `npm ci`.
+2. Run `npm ci`, then `corepack pnpm install --frozen-lockfile` inside `services/cs2-demo-resolver` (its tests run in `npm test` and need `unbzip2-stream`).
 3. Copy `.env.example` to `.env` and replace the placeholder values.
 4. Run `npm run doctor` to catch common setup problems without exposing secret values.
 5. Run `npm run dev` for automatic restarts while editing the server.

@@ -113,6 +113,8 @@ test("Feed keeps ticking after a human dies, bots wear skins, and rejoining pres
   ac.y = bc.y = 1200;
   ac.mass = 200;
   bc.mass = 28;
+  // Joining grants a spawn shield; let it lapse so this test exercises eating.
+  ac.spawnShieldUntil = bc.spawnShieldUntil = 0;
   arena.step();
   assert.ok(!arena.cells.some((c) => c.owner === b.owner));
   const tick = arena.tick,
