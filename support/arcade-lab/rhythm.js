@@ -10,7 +10,7 @@ export const FRET_COLORS = ["#2fd36b", "#ff4b5c", "#ffd23f", "#3a9bff", "#ff9933
 const OPEN_COLOR = "#c77dff";
 const DIFF_LABELS = { expert: "Expert", hard: "Hard", medium: "Medium", easy: "Easy" };
 const SETTINGS_KEY = "riffrush.settings";
-const DEFAULTS = { speed: 6, delay: 0, music: 0.9, effects: 0.45, noFail: true, style: "auto", motion: "auto", difficulty: "medium" };
+const DEFAULTS = { speed: 6, delay: 0, music: 0.9, effects: 0.45, noFail: true, style: "auto", motion: "auto", fx: 1, difficulty: "medium" };
 const reduceMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmtTime = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
@@ -31,7 +31,21 @@ const local = {
 };
 export const settings = { ...DEFAULTS, ...local.get(SETTINGS_KEY, {}) };
 export const saveSettings = () => local.set(SETTINGS_KEY, settings);
-const reducedMotion = () => settings.motion === "reduce" || (settings.motion === "auto" && reduceMotionQuery.matches);
+const reducedMotion = () => settings.motion === "reduce" || (settings.motion === "auto" && reduceMotionQuery.matches) || settings.fx <= 0;
+// Effect intensity 0..1.5 scales particles, shake, lights and menu motion.
+const fxLevel = () => (reducedMotion() ? 0 : Math.max(0, Math.min(1.5, Number(settings.fx) || 0)));
+function applyFxLevel() {
+  const level = fxLevel();
+  document.documentElement.style.setProperty("--rr-fx", String(level));
+  document.body.classList.toggle("rr-still", level === 0);
+}
+// Restart an element's entrance animation (song changes, tab switches).
+function enter(el) {
+  if (!el) return;
+  el.classList.remove("rr-enter");
+  void el.offsetWidth;
+  el.classList.add("rr-enter");
+}
 function shade(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
   const ch = (v) => Math.max(0, Math.min(255, Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount)));
@@ -93,8 +107,9 @@ export function mount() {
   input = new InputManager();
   root.innerHTML = `
   <div class="rr" id="rr">
+    <div class="rr-backdrop" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
     <nav class="rr-nav" role="tablist" aria-label="Riff Rush">
-      <strong class="rr-logo"><span aria-hidden="true">♫</span> Riff Rush</strong>
+      <strong class="rr-logo"><span aria-hidden="true">♫</span> Riff Rush <i class="rr-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></i></strong>
       <button role="tab" data-view="play" aria-selected="true">Play</button>
       <button role="tab" data-view="create" aria-selected="false">Beat Map Maker</button>
       <button role="tab" data-view="controller" aria-selected="false">Controller</button>
@@ -127,6 +142,8 @@ export function mount() {
     </div>
   </div>`;
   document.body.classList.add("rr-body");
+  applyFxLevel();
+  reduceMotionQuery.addEventListener?.("change", applyFxLevel);
   root.querySelectorAll(".rr-nav [data-view]").forEach((tab) => tab.addEventListener("click", () => showView(tab.dataset.view)));
   document.getElementById("rrFull").addEventListener("click", () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -161,7 +178,10 @@ export function showView(name, record) {
   if (game) return;
   view = name;
   root.querySelectorAll(".rr-nav [data-view]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === name)));
-  root.querySelectorAll(".rr-view").forEach((panel) => (panel.hidden = panel.dataset.panel !== name));
+  root.querySelectorAll(".rr-view").forEach((panel) => {
+    panel.hidden = panel.dataset.panel !== name;
+    if (!panel.hidden) enter(panel);
+  });
   input.cancelCapture();
   if (name === "controller") renderController();
   if (name === "settings") renderSettings();
@@ -234,11 +254,11 @@ function renderList() {
       return `<h3>${label}</h3>${
         shown.length
           ? shown
-              .map((s) => {
+              .map((s, index) => {
                 const info = songInfo(s);
                 const best = local.get("riffrush.best", {})[s.key];
                 const stars = best ? Math.max(...Object.values(best).map((b) => b.stars || 0)) : 0;
-                return `<button class="rr-song${selected?.key === s.key ? " active" : ""}" role="option" aria-selected="${selected?.key === s.key}" data-key="${esc(s.key)}"><span class="rr-song-art" style="--hue:${hash(info.title) % 360}">${esc((info.title || "?").slice(0, 1))}</span><span class="rr-song-copy"><strong>${esc(info.title)}</strong><small>${esc(info.artist)} · ${fmtTime(info.duration)}</small></span><span class="rr-song-stars" aria-label="${stars} stars">${stars ? "★".repeat(stars) : ""}</span></button>`;
+                return `<button class="rr-song${selected?.key === s.key ? " active" : ""}" role="option" aria-selected="${selected?.key === s.key}" data-key="${esc(s.key)}" style="--i:${Math.min(index, 14)}"><span class="rr-song-art" style="--hue:${info.hue ?? hash(info.title) % 360}">${info.art ? `<img src="${esc(info.art)}" alt="" loading="lazy">` : esc((info.title || "?").slice(0, 1))}</span><span class="rr-song-copy"><strong>${esc(info.title)}</strong><small>${esc(info.artist)} · ${fmtTime(info.duration)}</small></span><span class="rr-song-stars" aria-label="${stars} stars">${stars ? "★".repeat(stars) : ""}</span></button>`;
               })
               .join("")
           : `<p class="rr-muted rr-empty">Make one in the Beat Map Maker or import a Clone Hero song.</p>`
@@ -287,24 +307,28 @@ async function renderDetail() {
   if (selected !== song) return;
   const audioName = song.chart?.audio?.name || song.meta?.audioName || "the song";
   el.innerHTML = `
-    <div class="rr-hero" style="--hue:${hash(info.title) % 360}">
-      <div class="rr-hero-art" aria-hidden="true"><span>${esc((info.title || "?").slice(0, 1))}</span><i></i><i></i><i></i></div>
+    <div class="rr-hero" style="--hue:${info.hue ?? hash(info.title) % 360}">
+      <div class="rr-hero-cover"><b class="rr-disc" aria-hidden="true"></b><div class="rr-hero-art" aria-hidden="true">${info.art ? `<img src="${esc(info.art)}" alt="">` : `<span>${esc((info.title || "?").slice(0, 1))}</span>`}<i></i><i></i><i></i></div></div>
       <div><p class="rr-kicker">${song.kind === "demo" ? "Built-in demo" : song.kind === "local" ? (song.ranked ? "Your published chart" : "Your chart · practice") : "Community chart"}</p>
       <h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p>
       <p class="rr-muted">${fmtTime(info.duration)} · ${Math.round(info.bpm)} BPM${info.charter ? ` · charted by ${esc(info.charter)}` : ""}</p></div>
     </div>
     <div class="rr-diffs" role="radiogroup" aria-label="Difficulty">${diffs
-      .map((d) => `<button role="radio" aria-checked="${d === settings.difficulty}" data-diff="${d}"><strong>${DIFF_LABELS[d]}</strong><small>${info.difficulties[d].notes} notes</small>${best[d] ? `<em>${"★".repeat(best[d].stars)}${best[d].fc ? " FC" : ""}</em>` : ""}</button>`)
+      .map((d, i) => `<button role="radio" aria-checked="${d === settings.difficulty}" data-diff="${d}" style="--i:${i}"><span class="rr-diff-dots" aria-hidden="true">${"<i></i>".repeat(4 - C.DIFFICULTIES.indexOf(d))}</span><strong>${DIFF_LABELS[d]}</strong><small>${info.difficulties[d].notes} notes</small>${best[d] ? `<em>${"★".repeat(best[d].stars)}${best[d].fc ? " FC" : ""}</em>` : ""}</button>`)
       .join("")}</div>
     ${best[settings.difficulty] ? `<p class="rr-best">Your best: <strong>${fmtNum(best[settings.difficulty].score)}</strong> · ${Math.round(best[settings.difficulty].accuracy * 100)}%</p>` : ""}
     ${needsAudio ? `<div class="rr-audio-needed"><p><strong>Bring your own copy of ${esc(audioName)}.</strong> Songs are never uploaded, so pick the audio file on this device once and Riff Rush remembers it.</p><label class="rr-file-button primary">Choose audio file<input type="file" id="rrAudioPick" accept="audio/*,.ogg,.opus"></label></div>` : ""}
     <div class="rr-actions">
-      <button class="primary rr-play" id="rrPlay" ${needsAudio ? "disabled" : ""}>▶ Play ${DIFF_LABELS[settings.difficulty] || ""}</button>
+      <button class="primary rr-play" id="rrPlay" ${needsAudio ? "disabled" : ""}><span>▶ Play ${DIFF_LABELS[settings.difficulty] || ""}</span></button>
       ${song.chart ? `<button id="rrEdit">${song.kind === "local" ? "Edit chart" : "Remix in Beat Map Maker"}</button>` : ""}
       ${song.kind === "local" ? `<button id="rrDelete" class="rr-danger">Delete</button>` : ""}
     </div>
     <p class="rr-muted rr-reward-note">${song.ranked ? (context.token ? "Ranked: earn coins and post scores on this chart." : "Sign in to earn coins and post scores.") : "Practice chart: publish it from the Beat Map Maker to rank it."}</p>
     ${song.chartId ? `<section class="rr-board"><h3>Top scores · ${DIFF_LABELS[settings.difficulty]}</h3><ol id="rrBoard"><li class="rr-muted">Loading…</li></ol></section>` : ""}`;
+  if (el.dataset.song !== song.key) {
+    el.dataset.song = song.key;
+    enter(el);
+  }
   el.querySelectorAll("[data-diff]").forEach((b) =>
     b.addEventListener("click", () => {
       settings.difficulty = b.dataset.diff;
@@ -577,8 +601,10 @@ function adaptQuality(g, gap) {
   const now = performance.now();
   if (now - (g.qualityAt || g.startedAt) < 1200) return;
   const quality = g.quality || 1;
+  // Never below ~0.6 device pixels per CSS pixel, so text stays legible.
+  const floor = Math.max(0.4, 0.6 / Math.min(2, window.devicePixelRatio || 1));
   let next = quality;
-  if (g.gap > 22 && quality > 0.4) next = Math.max(0.4, quality * 0.8);
+  if (g.gap > 22 && quality > floor) next = Math.max(floor, quality * 0.8);
   else if (g.gap < 17.5 && quality < 1 && now - (g.qualityAt || 0) > 4000) next = Math.min(1, quality + 0.1);
   if (next === quality) return;
   g.quality = next;
@@ -613,7 +639,7 @@ function consumeEvents(g, t) {
       g.player.guitarLevel(1);
       for (const lane of lanes) {
         fx.flashes[lane] = 1;
-        if (motion) spawnBurst(g, lane, e.perfect ? 22 : 14, e.note.sp >= 0 || g.session.spActive);
+        if (motion) spawnBurst(g, lane, Math.round((e.perfect ? 22 : 14) * fxLevel()), e.note.sp >= 0 || g.session.spActive);
         fx.rings.push({ lane, life: 1, perfect: e.perfect });
       }
     } else if (e.type === "miss" || e.type === "over") {
@@ -636,7 +662,7 @@ function consumeEvents(g, t) {
       fx.banners.push({ text: input.device === "guitar" ? "Overdrive ready · tilt or press Select" : "Overdrive ready · press Space", life: 1.8, sp: true });
     } else if (e.type === "spon") {
       fx.spGlow = 1;
-      if (motion) fx.shake = 0.6;
+      if (motion) fx.shake = 0.6 * fxLevel();
       fx.banners.push({ text: "OVERDRIVE!", life: 1.4, big: true, sp: true });
     } else if (e.type === "spoff") {
       fx.banners.push({ text: "Overdrive spent", life: 0.8, small: true });
@@ -716,7 +742,7 @@ function draw(g, t, dt) {
     const x = bgW * (i ? 0.82 : 0.18) + Math.sin(t * 0.7 + i * 2) * bgW * 0.06;
     const r = bgH * (0.55 + fx.beatPulse * 0.08);
     const glow = bx.createRadialGradient(x, bgH * 0.08, 0, x, bgH * 0.08, r);
-    glow.addColorStop(0, lightColors[i] + (motion ? "55" : "33"));
+    glow.addColorStop(0, lightColors[i] + alphaHex(motion ? 0.2 + 0.13 * Math.min(1, fxLevel()) : 0.2));
     glow.addColorStop(1, "transparent");
     bx.fillStyle = glow;
     bx.fillRect(0, 0, bgW, bgH);
@@ -1020,7 +1046,7 @@ function drawFrets(g, G, dt) {
   if (!reducedMotion())
     for (const h of s.holds)
       for (let lane = 0; lane < 5; lane++)
-        if (h.note.mask & (1 << lane) && Math.random() < 0.5) spawnBurst(g, lane, 1, s.spActive);
+        if (h.note.mask & (1 << lane) && Math.random() < 0.5 * fxLevel()) spawnBurst(g, lane, 1, s.spActive);
 }
 
 function drawParticles(g, G, dt) {
@@ -1503,6 +1529,7 @@ function renderSettings() {
         <option value="auto" ${settings.motion === "auto" ? "selected" : ""}>Follow my system setting</option>
         <option value="full" ${settings.motion === "full" ? "selected" : ""}>Full effects</option>
         <option value="reduce" ${settings.motion === "reduce" ? "selected" : ""}>Reduced motion</option></select></label>
+      <label>Effects intensity <input type="range" min="0" max="1.5" step="0.1" id="rsFx" value="${settings.fx}"><output>${Math.round(settings.fx * 100)}%</output></label>
       <label class="rr-toggle"><input type="checkbox" id="rsNoFail" ${settings.noFail ? "checked" : ""}> No fail (the rock meter can't end your song)</label>
       <p class="rr-muted">Settings stay on this device.</p>
     </section>`;
@@ -1516,8 +1543,10 @@ function renderSettings() {
   bindRange("#rsDelay", "delay");
   bindRange("#rsMusic", "music", (v) => Math.round(v * 100) + "%");
   bindRange("#rsEffects", "effects", (v) => Math.round(v * 100) + "%");
+  bindRange("#rsFx", "fx", (v) => Math.round(v * 100) + "%");
   el.querySelector("#rsStyle").addEventListener("change", (e) => ((settings.style = e.target.value), saveSettings()));
-  el.querySelector("#rsMotion").addEventListener("change", (e) => ((settings.motion = e.target.value), saveSettings()));
+  el.querySelector("#rsMotion").addEventListener("change", (e) => ((settings.motion = e.target.value), saveSettings(), applyFxLevel()));
+  el.querySelector("#rsFx").addEventListener("input", applyFxLevel);
   el.querySelector("#rsNoFail").addEventListener("change", (e) => ((settings.noFail = e.target.checked), saveSettings()));
 }
 
