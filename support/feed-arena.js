@@ -12,6 +12,11 @@ const BOT_SKINS = [
   "sapphireBall",
   "nebulaBall",
 ];
+// Keep the arena readable for new arrivals. Without a ceiling, one lucky
+// cell can grow until every spawn candidate is inside its radius.
+const MAX_CELL_MASS = 780;
+const SPAWN_CLEARANCE = 170;
+const SPAWN_SHIELD_SECONDS = 4;
 const radius = (mass) => Math.sqrt(mass) * 3.2;
 class FeedArena {
   constructor(random = Math.random) {
@@ -41,22 +46,31 @@ class FeedArena {
       vx: 0,
       vy: 0,
       mergeAt: 0,
+      spawnShieldUntil: 0,
     };
   }
   spawn() {
-    for (let i = 0; i < 30; i++) {
+    let best = null,
+      bestClearance = -Infinity;
+    for (let i = 0; i < 96; i++) {
       const p = {
         x: 100 + this.random() * (this.size - 200),
         y: 100 + this.random() * (this.size - 200),
-      };
-      if (
-        !this.cells.some(
-          (c) => Math.hypot(p.x - c.x, p.y - c.y) < radius(c.mass) + 160,
-        )
-      )
-        return p;
+      },
+        clearance = this.cells.reduce(
+          (nearest, c) =>
+            Math.min(nearest, Math.hypot(p.x - c.x, p.y - c.y) - radius(c.mass)),
+          Infinity,
+        );
+      if (clearance > bestClearance) {
+        best = p;
+        bestClearance = clearance;
+      }
+      if (clearance >= SPAWN_CLEARANCE) return p;
     }
-    return { x: this.size / 2, y: this.size / 2 };
+    // If the arena is unusually crowded, use the best sampled pocket rather
+    // than forcing a spawn into the centre of the largest cell.
+    return best || { x: this.size / 2, y: this.size / 2 };
   }
   bot(i) {
     const p = this.spawn();
@@ -107,7 +121,9 @@ class FeedArena {
       throw new Error("Wait a moment before rejoining.");
     p.lastJoin = this.time;
     const spawn = this.spawn();
-    this.cells.push(this.cell(p.owner, spawn.x, spawn.y, 28, p.skin));
+    const cell = this.cell(p.owner, spawn.x, spawn.y, 28, p.skin);
+    cell.spawnShieldUntil = this.time + SPAWN_SHIELD_SECONDS;
+    this.cells.push(cell);
   }
   input(key, value) {
     const p = this.players.get(key);
@@ -236,14 +252,17 @@ class FeedArena {
       );
       c.vx *= Math.exp(-4 * dt);
       c.vy *= Math.exp(-4 * dt);
-      c.mass = Math.max(10, c.mass * (1 - 0.001 * dt));
+      c.mass = Math.min(
+        MAX_CELL_MASS,
+        Math.max(10, c.mass * (1 - 0.001 * dt)),
+      );
       for (let i = this.food.length - 1; i >= 0; i--) {
         const p = this.food[i];
         if (
           (p.ready || 0) <= this.time &&
           Math.hypot(c.x - p.x, c.y - p.y) < r
         ) {
-          c.mass += p.mass;
+          c.mass = Math.min(MAX_CELL_MASS, c.mass + p.mass);
           this.food.splice(i, 1);
         }
       }
@@ -255,12 +274,14 @@ class FeedArena {
           dist = Math.hypot(a.x - b.x, a.y - b.y),
           ra = radius(a.mass),
           rb = radius(b.mass);
+        if (a.spawnShieldUntil > this.time || b.spawnShieldUntil > this.time)
+          continue;
         if (a.owner === b.owner) {
           if (
             this.time >= Math.max(a.mergeAt, b.mergeAt) &&
             dist < Math.max(ra, rb)
           ) {
-            a.mass += b.mass;
+            a.mass = Math.min(MAX_CELL_MASS, a.mass + b.mass);
             this.cells.splice(j, 1);
           } else if (dist > 0 && dist < ra + rb) {
             const push = (ra + rb - dist) * Math.min(0.45, dt * 4),
@@ -279,7 +300,7 @@ class FeedArena {
           big.mass > small.mass * 1.25 &&
           dist < radius(big.mass) - radius(small.mass) * 0.35
         ) {
-          big.mass += small.mass * 0.9;
+          big.mass = Math.min(MAX_CELL_MASS, big.mass + small.mass * 0.9);
           this.cells.splice(this.cells.indexOf(small), 1);
           if (small === a) {
             i--;
@@ -331,6 +352,7 @@ class FeedArena {
         y: Math.round(c.y * 10) / 10,
         mass: Math.round(c.mass * 10) / 10,
         skin: c.skin,
+        spawnShielded: c.spawnShieldUntil > this.time,
       })),
       food: this.food.map((p) => ({
         x: Math.round(p.x),
@@ -472,4 +494,12 @@ function createFeedService({
     },
   };
 }
-module.exports = { FeedArena, createFeedService, BOT_SKINS, radius };
+module.exports = {
+  FeedArena,
+  createFeedService,
+  BOT_SKINS,
+  MAX_CELL_MASS,
+  SPAWN_CLEARANCE,
+  SPAWN_SHIELD_SECONDS,
+  radius,
+};

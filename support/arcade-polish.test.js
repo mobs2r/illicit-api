@@ -2,7 +2,13 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { FeedArena } = require("./feed-arena");
+const {
+  FeedArena,
+  MAX_CELL_MASS,
+  SPAWN_CLEARANCE,
+  SPAWN_SHIELD_SECONDS,
+  radius,
+} = require("./feed-arena");
 const { placeBatch } = require("./place-batch");
 const { Chess } = require("chess.js");
 test("canvas balls use Pool's screen-space size independently of canvas scale and DPR", () => {
@@ -54,6 +60,35 @@ test("Feed: a larger cell can consume prey in all four corners without escaping 
     }
     assert.equal(arena.cells.length, 1, `${x},${y} must not provide immunity`);
   }
+});
+test("Feed limits runaway cells and gives crowded arenas a safe, temporary spawn", () => {
+  const arena = new FeedArena(() => 0.99);
+  arena.cells = [];
+  arena.food = [];
+  arena.viruses = [];
+  arena.bot = () => {};
+  arena.restock = () => {};
+  const giant = arena.connect("giant");
+  const cell = arena.cell(giant.owner, 1200, 1200, MAX_CELL_MASS + 900, "clash");
+  arena.cells = [cell];
+  arena.step(0.05);
+  assert.ok(cell.mass <= MAX_CELL_MASS);
+  const spawn = arena.spawn();
+  assert.ok(
+    Math.hypot(spawn.x - cell.x, spawn.y - cell.y) >=
+      radius(cell.mass) + SPAWN_CLEARANCE,
+  );
+
+  arena.time = 0;
+  const newcomer = arena.connect("newcomer");
+  arena.join("newcomer");
+  const protectedCell = arena.cells.find((value) => value.owner === newcomer.owner);
+  assert.ok(protectedCell);
+  assert.equal(protectedCell.spawnShieldUntil, SPAWN_SHIELD_SECONDS);
+  assert.equal(
+    arena.snapshot(newcomer.owner).cells.find((value) => value.owner === newcomer.owner).spawnShielded,
+    true,
+  );
 });
 function ledger() {
   let balance = 100,

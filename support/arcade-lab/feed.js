@@ -256,6 +256,16 @@ export function mount() {
       ctx.strokeStyle = c.owner === state.me ? "#ffffffaa" : "#ffffff44";
       ctx.lineWidth = 2;
       ctx.stroke();
+      if (c.owner === state.me && c.spawnShielded) {
+        const pulse = 1 + Math.sin(now / 180) * 0.045;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 1.18 * pulse, 0, Math.PI * 2);
+        ctx.strokeStyle = "#9fe7ffbb";
+        ctx.lineWidth = 2 / camera.zoom;
+        ctx.setLineDash([7 / camera.zoom, 6 / camera.zoom]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
     ctx.restore();
     if (now - lastPacket > 2500)
