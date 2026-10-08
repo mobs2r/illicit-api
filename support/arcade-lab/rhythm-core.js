@@ -11,6 +11,13 @@
   const DIFFICULTIES = ["expert", "hard", "medium", "easy"];
   const DOT_NAMES = { expert: "ExpertSingle", hard: "HardSingle", medium: "MediumSingle", easy: "EasySingle" };
   const LIMITS = { notes: 6000, tempos: 512, sections: 200, phrases: 400, duration: 1200, ticks: 192 * 4000 };
+  // Looser caps for songs played straight from a local Clone Hero library;
+  // they are never sent to the server, which keeps LIMITS.
+  const LOCAL_LIMITS = { notes: 30000, tempos: 20000, sections: 1000, phrases: 2000, duration: 1200, ticks: 192 * 40000 };
+  // .chart track names per part; "Single" is lead guitar.
+  const DOT_PARTS = { guitar: "Single", coop: "DoubleGuitar", rhythm: "DoubleRhythm", bass: "DoubleBass", keys: "Keyboard" };
+  const defaultHopo = (res) => Math.round((res * 65) / 192);
+  const LIMITS_BASE = LIMITS;
   const WINDOW = 0.07;
   const PERFECT = 0.035;
   const fail = (message) => Object.assign(new Error(message), { status: 400 });
@@ -37,8 +44,9 @@
   const highest = (mask) => (mask ? 31 - Math.clz32(mask) : -1);
 
   // Charts are stored in ticks so tempo edits keep notes on the grid.
-  function normalizeChart(input) {
+  function normalizeChart(input, options = {}) {
     if (!input || typeof input !== "object") throw fail("Chart data is missing.");
+    const LIMITS = options.limits ? { ...LIMITS_BASE, ...options.limits } : LIMITS_BASE;
     const resolution = int(input.resolution, 48, 960, RES);
     const maxTick = LIMITS.ticks * (resolution / RES);
     const tempos = (Array.isArray(input.tempos) ? input.tempos : [])
@@ -90,6 +98,8 @@
       charter: text(input.charter, 40),
       resolution,
       offset: num(input.offset, -5, 30, 0),
+      // Optional natural HOPO threshold in ticks (Clone Hero song.ini).
+      ...(Number(input.hopoFrequency) > 0 ? { hopoFrequency: int(input.hopoFrequency, 1, resolution * 4) } : {}),
       tempos,
       ts,
       sections,
@@ -153,7 +163,7 @@
     if (!track) return [];
     const tm = tempoMap(chart);
     const res = tm.res;
-    const hopoGap = Math.round((res * 65) / 192);
+    const hopoGap = chart.hopoFrequency > 0 ? chart.hopoFrequency : defaultHopo(res);
     const out = [];
     for (const [tick, lane, len, flags] of track.notes) {
       let note = out[out.length - 1];
@@ -192,6 +202,21 @@
       if (last) last.spLast = true;
     });
     return out;
+  }
+
+  // Sets FLAG_FORCE so each tick in `wanted` (tick -> HOPO or not) ends up in
+  // that state under the chart's own threshold. Other ticks keep their flags.
+  function resolveForces(chart, diff, wanted) {
+    const track = chart.tracks[diff];
+    const sorted = track.notes.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const plain = { ...chart, tracks: { [diff]: { notes: sorted.map((n) => [n[0], n[1], n[2], n[3] & ~(FLAG_FORCE | FLAG_TAP)]), sp: [] } } };
+    const natural = new Map(buildNotes(plain, diff).map((n) => [n.tick, n.hopo]));
+    const notes = sorted.map((n) => {
+      if (!wanted.has(n[0])) return n.slice();
+      const flags = (n[3] & ~FLAG_FORCE) | (!!wanted.get(n[0]) !== natural.get(n[0]) ? FLAG_FORCE : 0);
+      return [n[0], n[1], n[2], flags];
+    });
+    return { ...track, notes };
   }
 
   function scoreTotals(notes, tm) {
@@ -425,47 +450,59 @@
   }
 
   // Clone Hero .chart text format (sections of "tick = TYPE values").
-  function parseDotChart(source) {
+  // options.part picks lead (default), coop, rhythm, bass or keys.
+  function readDotSections(source) {
     const sections = {};
     let current = null;
     for (const rawLine of String(source || "").replace(/^﻿/, "").split(/\r?\n/)) {
       const line = rawLine.trim();
       const header = line.match(/^\[(.+)\]$/);
       if (header) {
-        current = sections[header[1]] = [];
+        current = sections[header[1]] = sections[header[1]] || [];
         continue;
       }
       if (!current || !line || line === "{" || line === "}") continue;
       const eq = line.indexOf("=");
       if (eq > 0) current.push([line.slice(0, eq).trim(), line.slice(eq + 1).trim()]);
     }
+    return sections;
+  }
+  const dotTrackName = (diff, part = "guitar") => diff[0].toUpperCase() + diff.slice(1) + DOT_PARTS[part];
+  function parseDotChart(source, options = {}) {
+    const part = options.part || "guitar";
+    if (!DOT_PARTS[part]) throw fail("Unknown part.");
+    const sections = readDotSections(source);
     const song = Object.fromEntries((sections.Song || []).map(([k, v]) => [k, v.replace(/^"|"$/g, "")]));
     const resolution = int(song.Resolution, 48, 960, RES);
+    // Out-of-range resolutions are rescaled rather than clamped.
+    const raw = Number(song.Resolution) > 0 ? Number(song.Resolution) : resolution;
+    const scale = resolution / raw;
+    const at = (value) => Math.round(int(value, 0, 1e9) * scale);
     const tempos = [];
     const ts = [];
     for (const [key, value] of sections.SyncTrack || []) {
       const [type, a] = value.split(/\s+/);
-      if (type === "B") tempos.push({ tick: int(key, 0, 1e9), bpm: Number(a) / 1000 });
-      if (type === "TS") ts.push({ tick: int(key, 0, 1e9), num: int(a, 1, 16, 4) });
+      if (type === "B") tempos.push({ tick: at(key), bpm: Number(a) / 1000 });
+      if (type === "TS") ts.push({ tick: at(key), num: int(a, 1, 16, 4) });
     }
     const sectionList = [];
     for (const [key, value] of sections.Events || []) {
       const match = value.match(/^E\s+"?section\s+([^"]+)"?/i);
-      if (match) sectionList.push({ tick: int(key, 0, 1e9), name: match[1].replace(/_/g, " ") });
+      if (match) sectionList.push({ tick: at(key), name: match[1].replace(/_/g, " ") });
     }
     const tracks = {};
     for (const diff of DIFFICULTIES) {
-      const lines = sections[DOT_NAMES[diff]];
+      const lines = sections[dotTrackName(diff, part)];
       if (!lines) continue;
       const byTick = new Map();
       const sp = [];
       for (const [key, value] of lines) {
-        const tick = int(key, 0, 1e9);
+        const tick = at(key);
         const [type, a, b] = value.split(/\s+/);
-        if (type === "S" && a === "2") sp.push([tick, int(b, 1, 1e9, resolution)]);
+        if (type === "S" && a === "2") sp.push([tick, Math.max(1, Math.round(int(b, 1, 1e9, raw) * scale))]);
         if (type !== "N") continue;
         const code = Number(a);
-        const len = int(b, 0, 1e9, 0);
+        const len = Math.round(int(b, 0, 1e9, 0) * scale);
         if (!byTick.has(tick)) byTick.set(tick, { lanes: [], flags: 0 });
         const entry = byTick.get(tick);
         if (code >= 0 && code <= 4) entry.lanes.push([code, len]);
@@ -477,18 +514,31 @@
       for (const [tick, entry] of byTick) for (const [lane, len] of entry.lanes) notes.push([tick, lane, len, entry.flags]);
       if (notes.length) tracks[diff] = { notes, sp };
     }
-    return normalizeChart({
-      title: song.Name,
-      artist: song.Artist,
-      charter: song.Charter,
-      resolution,
-      offset: Number(song.Offset) || 0,
-      tempos,
-      ts,
-      sections: sectionList,
-      audio: { name: song.MusicStream || "" },
-      tracks,
-    });
+    return normalizeChart(
+      {
+        title: song.Name,
+        artist: song.Artist,
+        charter: song.Charter,
+        resolution,
+        offset: Number(song.Offset) || 0,
+        tempos,
+        ts,
+        sections: sectionList,
+        audio: { name: song.MusicStream || "" },
+        tracks,
+      },
+      options,
+    );
+  }
+  // Which parts and difficulties a .chart file has.
+  function dotChartParts(source) {
+    const sections = readDotSections(source);
+    const out = [];
+    for (const part of Object.keys(DOT_PARTS)) {
+      const difficulties = DIFFICULTIES.filter((diff) => (sections[dotTrackName(diff, part)] || []).some(([, v]) => /^N\s+[0-47]\b/.test(v)));
+      if (difficulties.length) out.push({ part, difficulties });
+    }
+    return out;
   }
   function toDotChart(chart) {
     const q = (value) => '"' + String(value || "").replace(/"/g, "'") + '"';
@@ -503,9 +553,15 @@
     lines.push("}", "[Events]", "{");
     for (const s of chart.sections || []) lines.push(`  ${s.tick} = E "section ${s.name}"`);
     lines.push("}");
+    // .chart has no HOPO threshold, so a custom one is baked into force flags.
+    const custom = chart.hopoFrequency > 0 && chart.hopoFrequency !== defaultHopo(chart.resolution);
     for (const diff of DIFFICULTIES) {
-      const track = chart.tracks[diff];
+      let track = chart.tracks[diff];
       if (!track) continue;
+      if (custom) {
+        const wanted = new Map(buildNotes(chart, diff).filter((n) => !n.tap).map((n) => [n.tick, n.hopo]));
+        track = resolveForces({ ...chart, hopoFrequency: 0 }, diff, wanted);
+      }
       const rows = [];
       const flagged = new Map();
       for (const [tick, lane, len, flags] of track.notes) {
@@ -795,9 +851,9 @@
   }
 
   const api = {
-    RES, OPEN, FLAG_FORCE, FLAG_TAP, DIFFICULTIES, WINDOW, PERFECT, LIMITS,
+    RES, OPEN, FLAG_FORCE, FLAG_TAP, DIFFICULTIES, WINDOW, PERFECT, LIMITS, LOCAL_LIMITS, DOT_PARTS,
     normalizeChart, tempoMap, tickToSec, secToTick, bpmAt, chartEnd, buildNotes, scoreTotals, starsFor, chartSummary,
-    Session, parseDotChart, toDotChart, reduceTrack, fillDifficulties,
+    Session, parseDotChart, dotChartParts, toDotChart, resolveForces, defaultHopo, reduceTrack, fillDifficulties,
     detectOnsets, estimateTempo, draftFromOnsets, demoSong, demoChart, bits, highest,
   };
   root.RhythmCore = api;
