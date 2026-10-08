@@ -34820,18 +34820,20 @@
       }
     }
 
-    function canonicalProfileUrl(player = {}) {
+    function canonicalPublicOrigin() {
       const atlantis = window.ATLANTIS_PROFILE?.product === 'atlantis';
-      const origin = atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://omerta.chat/';
-      const url = new URL('/', origin);
+      return atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://omerta.chat/';
+    }
+
+    function canonicalProfileUrl(player = {}) {
+      const url = new URL('/', canonicalPublicOrigin());
       const identifier = player.vanity_url || player.vanityUrl || player.uid || player.profile_username || player.profileUsername || player.steam_id || player.steamId || player.id;
       if (identifier) url.searchParams.set('id', String(identifier));
       return url.href;
     }
 
     function canonicalPublicViewUrl(location = window.location) {
-      const atlantis = window.ATLANTIS_PROFILE?.product === 'atlantis';
-      const origin = atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://omerta.chat/';
+      const origin = canonicalPublicOrigin();
       const url = new URL('/', origin);
       const current = new URL(location.href || `${location.origin || origin}${location.pathname || '/'}${location.search || ''}${location.hash || ''}`);
       current.searchParams.forEach((value, key) => {
@@ -34839,6 +34841,24 @@
       });
       url.hash = current.hash;
       return url.href;
+    }
+
+    // Visible hyperlinks to in-app routes (/?id=1, /?arcade=crash, ...) should
+    // show and share the public brand domain, not the Railway origin that serves
+    // the iframe. Returns null for anything that is not an app route link.
+    function canonicalPublicRouteUrl(href, location = window.location) {
+      if (window.ATLANTIS_PROFILE?.product === 'atlantis' && !window.ATLANTIS_PROFILE.publicOrigin) return null;
+      const raw = String(href || '').trim();
+      // Fragment-only and script links stay local; they are not routes.
+      if (!/^(?:\/|\?|https?:\/\/)/i.test(raw)) return null;
+      let target;
+      try { target = new URL(raw, location.href); } catch (_error) { return null; }
+      const publicOrigin = new URL(canonicalPublicOrigin()).origin;
+      const appOrigins = [location.origin, publicOrigin, publicOrigin.replace('://', '://www.')];
+      if (!appOrigins.includes(target.origin) || !/^\/(?:index\.html)?$/.test(target.pathname) || (!target.search && !target.hash)) return null;
+      const url = new URL(canonicalPublicViewUrl(target));
+      // Keep bare route flags readable: ?billing, not ?billing=.
+      return `${url.origin}${url.pathname}${url.search.replace(/=(?=&|$)/g, '')}${url.hash}`;
     }
 
     function bindProfileSocialActions(panel, player, isSelf) {
@@ -44494,9 +44514,51 @@
     }
 
     function queryRouteAbsolute(key, value = null) {
-      const origin = window.location?.origin || 'https://illicit.page';
-      return `${origin}${queryRoutePath(key, value)}`;
+      return canonicalPublicRouteUrl(queryRoutePath(key, value)) || `${window.location?.origin || 'https://illicit.page'}${queryRoutePath(key, value)}`;
     }
+
+    // Rewrite app route hyperlinks to the public domain as they are rendered.
+    // Hover, copy-link and new-tab use the public URL; an ordinary click that no
+    // other handler claimed still navigates inside this document, so the
+    // embedded app never loads its own wrapper inside the iframe.
+    (function installCanonicalRouteLinks() {
+      if (!window.MutationObserver || !document.documentElement) return;
+      const publicOrigin = new URL(canonicalPublicOrigin()).origin;
+      if (window.location.origin === publicOrigin) return;
+      const rewrite = link => {
+        if (link.tagName !== 'A' || !link.hasAttribute('href') || link.hasAttribute('download')) return;
+        const href = link.getAttribute('href');
+        if (href === link.dataset.publicRouteHref) return;
+        const publicHref = canonicalPublicRouteUrl(href);
+        if (!publicHref || publicHref === href) return;
+        link.dataset.publicRouteHref = publicHref;
+        link.setAttribute('href', publicHref);
+      };
+      const scan = root => {
+        if (root.nodeType !== 1) return;
+        if (root.matches('a[href]')) rewrite(root);
+        root.querySelectorAll('a[href]').forEach(rewrite);
+      };
+      scan(document.documentElement);
+      new MutationObserver(records => {
+        for (const record of records) {
+          if (record.type === 'attributes') rewrite(record.target);
+          else record.addedNodes.forEach(scan);
+        }
+      }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['href'] });
+      document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest?.('a[data-public-route-href]');
+        if (!link || link.getAttribute('href') !== link.dataset.publicRouteHref) return;
+        if (link.target && link.target !== '_self') return;
+        event.preventDefault();
+        const next = new URL(link.href);
+        const app = new URL(`/${next.search}${next.hash}`, window.location.origin);
+        const embed = new URLSearchParams(window.location.search).get('embed');
+        if (embed) app.searchParams.set('embed', embed);
+        window.location.assign(app.href);
+      });
+    })();
 
     function replaceQueryRoute(key, value = null) {
       if (!window.history?.replaceState) return;

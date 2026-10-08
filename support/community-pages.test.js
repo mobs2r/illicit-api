@@ -213,7 +213,7 @@ test('both inventory and shop offer type sorting without replacing existing choi
 });
 
 test('profile shares always use the canonical brand origin, preferring vanity then UID', () => {
-  const start=html.indexOf('    function canonicalProfileUrl('),end=html.indexOf('    function bindProfileSocialActions(',start);
+  const start=html.indexOf('    function canonicalPublicOrigin('),end=html.indexOf('    function bindProfileSocialActions(',start);
   const context=vm.createContext({URL,window:{location:{origin:'https://staging.invalid',pathname:'/embed'}},String});
   vm.runInContext(html.slice(start,end),context);
   assert.equal(context.canonicalProfileUrl({uid:42,vanity_url:'mobs2r'}),'https://omerta.chat/?id=mobs2r');
@@ -226,12 +226,37 @@ test('profile shares always use the canonical brand origin, preferring vanity th
 });
 
 test('public view links use the brand domain and strip embed-only state', () => {
-  const start=html.indexOf('    function canonicalPublicViewUrl('),end=html.indexOf('    function bindProfileSocialActions(',start);
+  const start=html.indexOf('    function canonicalPublicOrigin('),end=html.indexOf('    function bindProfileSocialActions(',start);
   const context=vm.createContext({URL,window:{location:{href:'https://illicit.up.railway.app/?stats&embed=neocities&preview=1#top'}}});
   vm.runInContext(html.slice(start,end),context);
   assert.equal(context.canonicalPublicViewUrl(),'https://omerta.chat/?stats=#top');
   context.window.ATLANTIS_PROFILE={product:'atlantis',publicOrigin:'https://mobs2r.tumblr.com/'};
   assert.equal(context.canonicalPublicViewUrl(),'https://mobs2r.tumblr.com/?stats=#top');
+});
+
+test('in-app route hyperlinks show the public domain while other links stay untouched', () => {
+  const start=html.indexOf('    function canonicalPublicOrigin('),end=html.indexOf('    function bindProfileSocialActions(',start);
+  const location={href:'https://illicit.up.railway.app/?stats&embed=neocities',origin:'https://illicit.up.railway.app'};
+  const context=vm.createContext({URL,window:{location},String});
+  vm.runInContext(html.slice(start,end),context);
+  const route=href=>context.canonicalPublicRouteUrl(href,location);
+  assert.equal(route('/?id=1'),'https://omerta.chat/?id=1');
+  assert.equal(route('?arcade=crash'),'https://omerta.chat/?arcade=crash');
+  assert.equal(route('https://illicit.up.railway.app/?id=mobs2r&embed=mmm#top'),'https://omerta.chat/?id=mobs2r#top');
+  assert.equal(route('https://www.omerta.chat/?shop'),'https://omerta.chat/?shop');
+  assert.equal(route('/?arcade&seed=4'),'https://omerta.chat/?arcade&seed=4');
+  for(const href of ['#','#top','javascript:void(0)','/','/api/auth/steam?x=1','https://illicit.page/directory','https://store.steampowered.com/?id=1','mailto:a@b.c'])
+    assert.equal(route(href),null,href);
+  context.window.ATLANTIS_PROFILE={product:'atlantis'};
+  assert.equal(route('/?id=1'),null);
+  context.window.ATLANTIS_PROFILE.publicOrigin='https://atlantis.example/';
+  assert.equal(route('/?id=1'),'https://atlantis.example/?id=1');
+});
+
+test('app route links are rewritten as they render and still navigate inside the app', () => {
+  assert.match(html,/\(function installCanonicalRouteLinks\(\)/);
+  assert.match(html,/link\.dataset\.publicRouteHref = publicHref/);
+  assert.match(html,/new URL\(`\/\$\{next\.search\}\$\{next\.hash\}`, window\.location\.origin\)/);
 });
 
 test('expanded game catalog keeps all requested titles in client and metadata sources', () => {
