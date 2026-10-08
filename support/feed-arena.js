@@ -74,15 +74,15 @@ class FeedArena {
   }
   bot(i) {
     const p = this.spawn();
-    this.cells.push(
-      this.cell(
-        "bot:" + i,
-        p.x,
-        p.y,
-        28 + this.random() * 55,
-        BOT_SKINS[i % BOT_SKINS.length],
-      ),
+    const cell = this.cell(
+      "bot:" + i,
+      p.x,
+      p.y,
+      28 + this.random() * 55,
+      BOT_SKINS[i % BOT_SKINS.length],
     );
+    cell.spawnShieldUntil = this.time + SPAWN_SHIELD_SECONDS;
+    this.cells.push(cell);
   }
   connect(key, skin = "clash") {
     let player = this.players.get(key);
