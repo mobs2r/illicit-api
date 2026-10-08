@@ -1,7 +1,8 @@
 // Riff Rush Beat Map Maker: chart a song against its waveform, record by
 // playing along, auto-draft from the audio, and publish for everyone.
 import { context, notice, api } from "./app.js";
-import { library, importAudioFile, loadAudio, renderDemo, peaks, monoSamples, sfx, Player, audioContext } from "./rhythm-audio.js";
+import { library, importAudioFile, loadAudio, renderDemo, renderSong, peaks, monoSamples, sfx, Player, audioContext } from "./rhythm-audio.js";
+import "./rhythm-songs.js";
 import { input, settings, FRET_COLORS, C, esc, fmtTime } from "./rhythm.js";
 
 const SNAPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
@@ -95,8 +96,8 @@ class Editor {
   async loadAudioFor() {
     const chart = this.chart;
     try {
-      if (chart.audio.builtin === "demo") {
-        const demo = await renderDemo(C.demoSong());
+      if (chart.audio.builtin === "demo" || globalThis.RhythmSongs?.has(chart.audio.builtin)) {
+        const demo = chart.audio.builtin === "demo" ? await renderDemo(C.demoSong()) : await renderSong(globalThis.RhythmSongs.score(chart.audio.builtin));
         this.setBuffer(demo.main, demo.guitar);
       } else if (this.record.audioSha) {
         const buffer = await loadAudio(this.record.audioSha);
@@ -311,7 +312,7 @@ class Editor {
     $("reOffset").value = this.chart.offset;
     $("reSnap").value = this.snap;
     $("reDiff").value = this.diff;
-    $("reAudioName").textContent = this.chart.audio.builtin === "demo" ? "Built-in demo track" : this.buffer ? `${this.chart.audio.name} · ${fmtTime(this.buffer.duration)}` : "No audio loaded";
+    $("reAudioName").textContent = this.chart.audio.builtin ? "Built-in track" : this.buffer ? `${this.chart.audio.name} · ${fmtTime(this.buffer.duration)}` : "No audio loaded";
     $("rePublish").textContent = this.record.remoteId && this.record.published ? "Update published chart" : "Publish";
     $("reUnpublish").hidden = !(this.record.remoteId && this.record.published);
     this.stats();
@@ -814,7 +815,7 @@ class Editor {
   normalized() {
     try {
       const chart = C.normalizeChart(this.withNotes());
-      if (this.chart.audio.builtin === "demo") chart.audio.builtin = "demo";
+      if (this.chart.audio.builtin) chart.audio.builtin = this.chart.audio.builtin;
       return chart;
     } catch (error) {
       notice(error.message);

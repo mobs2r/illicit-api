@@ -2,10 +2,12 @@
 // touch, with community beat maps. Songs are the player's own audio files.
 import { root, context, notice, api, balance } from "./app.js";
 import "./rhythm-core.js";
-import { audioContext, heardClock, library, importAudioFile, loadAudio, renderDemo, sfx, Player } from "./rhythm-audio.js";
+import "./rhythm-songs.js";
+import { audioContext, heardClock, library, importAudioFile, loadAudio, renderDemo, renderSong, sfx, Player } from "./rhythm-audio.js";
 import { InputManager, PRESETS, FRET_NAMES, KEY_DEFAULTS, detectPreset, isDolphinBar } from "./rhythm-input.js";
 
 const C = globalThis.RhythmCore;
+const Songs = globalThis.RhythmSongs;
 // Clone Hero libraries and disc recognition load on first use.
 let libraryModule = null;
 const lib = () => (libraryModule ||= import("./rhythm-library.js"));
@@ -221,7 +223,11 @@ export function editChart(record) {
 // Song library: the built-in demo, charts saved on this device, and
 // published community charts.
 async function loadSongs() {
-  const demo = { key: "demo", kind: "demo", chartId: "demo", chart: C.demoChart(context.product), ranked: true };
+  // The built-in setlist: the demo, then the classics in difficulty order.
+  const builtins = Songs.list()
+    .sort((a, b) => a.tier - b.tier)
+    .map((meta) => ({ key: meta.id, kind: "demo", chartId: meta.id, chart: Songs.chart(meta.id), ranked: true, hue: meta.hue, builtin: meta }));
+  const demo = [{ key: "demo", kind: "demo", chartId: "demo", chart: C.demoChart(context.product), ranked: true }, ...builtins];
   const mine = (await library.listCharts())
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
     .map((record) => ({ key: "local:" + record.localId, kind: "local", record, chart: record.chart, audioSha: record.audioSha, guitarSha: record.guitarSha, chartId: record.remoteId && record.published ? record.remoteId : null, ranked: !!(record.remoteId && record.published) }));
@@ -244,7 +250,7 @@ async function loadSongs() {
     meta: { title: entry.name, artist: entry.artist, charter: entry.charter, album: entry.album, year: entry.year, duration: (entry.songLength || 0) / 1000, bpm: 0, difficulties: {} },
     ranked: false,
   }));
-  songs = [demo, ...mine, ...linked];
+  songs = [...demo, ...mine, ...linked];
   renderList();
   if (!selected || !songs.some((s) => s.key === selected.key)) select(songs[0]);
   else select(songs.find((s) => s.key === selected.key));
@@ -252,7 +258,7 @@ async function loadSongs() {
     const data = await api("/api/rhythm/charts");
     const known = new Set(mine.map((s) => s.chartId).filter(Boolean));
     const community = (data.charts || []).filter((c) => !known.has(c.id)).map((meta) => ({ key: "remote:" + meta.id, kind: "remote", chartId: meta.id, meta, ranked: true }));
-    songs = [demo, ...mine, ...linked, ...community];
+    songs = [...demo, ...mine, ...linked, ...community];
     renderList();
   } catch (error) {
     if (error.status !== 404) notice("Community charts are unavailable right now. Your songs still work.");
@@ -394,9 +400,10 @@ async function renderDetail() {
   el.innerHTML = `
     <div class="rr-hero" style="--hue:${info.hue ?? hash(info.title) % 360}">
       <div class="rr-hero-cover"><b class="rr-disc" aria-hidden="true"></b><div class="rr-hero-art" aria-hidden="true">${info.art ? `<img src="${esc(info.art)}" alt="">` : `<span>${esc((info.title || "?").slice(0, 1))}</span>`}<i></i><i></i><i></i></div></div>
-      <div><p class="rr-kicker">${song.kind === "demo" ? "Built-in demo" : song.kind === "library" ? "Clone Hero library · practice" : song.kind === "local" ? (song.ranked ? "Your published chart" : song.record?.source === "clonehero" ? "Imported Clone Hero song · practice" : "Your chart · practice") : "Community chart"}</p>
+      <div><p class="rr-kicker">${song.builtin ? `Built in · Tier ${song.builtin.tier} · ${esc(song.builtin.tierLabel)}` : song.kind === "demo" ? "Built-in demo" : song.kind === "library" ? "Clone Hero library · practice" : song.kind === "local" ? (song.ranked ? "Your published chart" : song.record?.source === "clonehero" ? "Imported Clone Hero song · practice" : "Your chart · practice") : "Community chart"}</p>
       <h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p>
-      <p class="rr-muted">${fmtTime(info.duration)} · ${Math.round(info.bpm)} BPM${info.charter ? ` · charted by ${esc(info.charter)}` : ""}</p></div>
+      <p class="rr-muted">${fmtTime(info.duration)} · ${song.builtin && song.builtin.bpmMin !== song.builtin.bpmMax ? `${Math.round(song.builtin.bpmMin)}→${Math.round(song.builtin.bpmMax)}` : Math.round(info.bpm)} BPM${song.builtin ? ` · ${esc(song.builtin.genre)}` : info.charter ? ` · charted by ${esc(info.charter)}` : ""}</p>
+      ${song.builtin ? `<p class="rr-credit">${esc(song.builtin.work)} · ${esc(song.builtin.credit)}</p>` : ""}</div>
     </div>
     ${song.parts?.length > 1 ? `<div class="rr-parts" role="radiogroup" aria-label="Instrument">${song.parts.map((part) => `<button role="radio" aria-checked="${part === song.part}" data-part="${part}">${PART_LABELS[part] || part}</button>`).join("")}</div>` : ""}
     <div class="rr-diffs" role="radiogroup" aria-label="Difficulty">${diffs
@@ -632,9 +639,9 @@ export async function playChart(song, diff) {
     let chart = song.chart;
     let buffer = null;
     let guitar = null;
-    if (chart.audio.builtin === "demo") {
+    if (chart.audio.builtin) {
       document.getElementById("rrLoadingText").textContent = "Tuning the amps…";
-      const demo = await renderDemo(C.demoSong());
+      const demo = chart.audio.builtin === "demo" ? await renderDemo(C.demoSong()) : await renderSong(Songs.score(chart.audio.builtin));
       buffer = demo.main;
       guitar = demo.guitar;
     } else if (song.kind === "library" || song.record?.stemShas) {
