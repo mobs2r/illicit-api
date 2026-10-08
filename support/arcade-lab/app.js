@@ -1,3 +1,4 @@
+import "./fx.js";
 export const context = {
   token: "",
   account: "",
@@ -9,6 +10,7 @@ export const context = {
   active: true,
   light: false,
   locale: "en",
+  product: "omerta",
 };
 export const root = document.getElementById("game");
 export function notice(message) {
@@ -77,7 +79,10 @@ window.addEventListener("message", (event) => {
   context.active = !!data.active;
   context.light = !!data.light;
   context.locale = ["en", "fr-CA", "es", "de", "ru", "zh-Hans", "ja", "uk", "ko"].includes(data.locale) ? data.locale : "en";
+  context.product = data.product === "atlantis" ? "atlantis" : "omerta";
+  document.title = context.product === "atlantis" ? "Atlantis Arcade" : "Omerta Arcade";
   document.body.classList.toggle("light", context.light);
+  document.body.classList.toggle("atlantis", context.product === "atlantis");
   window.dispatchEvent(new Event("arcadecontext"));
 });
 parent.postMessage({ type: "omerta-arcade-ready" }, location.origin);
@@ -89,6 +94,7 @@ document.body.dataset.game = mode;
       feed: () => import("./feed.js"),
       chess: () => import("./chess.js"),
       place: () => import("./place.js"),
+      rhythm: () => import("./rhythm.js"),
     };
     if (!games[mode]) throw new Error("Unknown game.");
     await (await games[mode]()).mount();

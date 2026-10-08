@@ -20338,6 +20338,7 @@
               <div id="chessPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="chess" title="Omerta Chess"></iframe></div>
               <div id="feedPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="feed" title="Omerta Feed"></iframe></div>
               <div id="placePanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="place" title="Omerta Place"></iframe></div>
+              <div id="rhythmPanel" class="game-panel arcade-lab-panel"><iframe class="arcade-lab-frame" data-arcade-lab="rhythm" title="Riff Rush" allow="gamepad; hid; fullscreen; autoplay"></iframe></div>
               <div id="poolPanel" class="game-panel">
                 <div class="pool-status" id="poolStatus">Drag from the cue ball to aim.</div>
                 <div class="pool-ball-tray" id="poolBallTray"></div>
@@ -45167,7 +45168,7 @@
         poolPanel: 'pool',
         crashPanel: 'crash',
         typingPanel: 'typing',
-        chessPanel: 'chess',feedPanel: 'feed',placePanel: 'place',
+        chessPanel: 'chess',feedPanel: 'feed',placePanel: 'place',rhythmPanel: 'rhythm',
         libraryPanel: 'library'
       }[panelId] || '';
     }
@@ -45194,7 +45195,7 @@
         crash: 'crashPanel',
         typing: 'typingPanel',
         typer: 'typingPanel',
-        chess: 'chessPanel',feed: 'feedPanel',place: 'placePanel',
+        chess: 'chessPanel',feed: 'feedPanel',place: 'placePanel',rhythm: 'rhythmPanel',riffrush: 'rhythmPanel',
         library: 'libraryPanel'
       }[normalized] || '';
     }
@@ -45229,7 +45230,7 @@
           tab.setAttribute('aria-selected', 'false');
           tab.tabIndex = -1;
         });
-        document.querySelectorAll('#dailyPanel,#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel,#chessPanel,#feedPanel,#placePanel').forEach(panel => {
+        document.querySelectorAll('#dailyPanel,#pachinkoPanel,#roulettePanel,#poolPanel,#crashPanel,#typingPanel,#libraryPanel,#chessPanel,#feedPanel,#placePanel,#rhythmPanel').forEach(panel => {
           panel.classList.remove('active');
           panel.setAttribute('aria-hidden', 'true');
           panel.setAttribute('role', 'tabpanel');
@@ -45272,6 +45273,7 @@
           chessPanel: 'Omerta Chess',
           feedPanel: 'Omerta Feed',
           placePanel: 'Omerta Place',
+          rhythmPanel: 'Riff Rush',
           libraryPanel: 'Game Integrations'
         };
         if (targetPanelId === 'libraryPanel') {
@@ -45305,7 +45307,7 @@
     safeOn(window, 'omerta-language-change', syncArcadeLabs);
     function setupArcadeControls() {
       const strip=document.querySelector('[aria-label="Arcade games"]');
-      for(const [game,label,icon] of [['chess','Chess','♟'],['feed','Feed','◉'],['place','Place','▦']]) {
+      for(const [game,label,icon] of [['chess','Chess','♟'],['feed','Feed','◉'],['place','Place','▦'],['rhythm','Riff Rush','♫']]) {
         const button=document.createElement('button');button.type='button';button.className='mini-tab';button.dataset.miniTab=game+'Panel';button.setAttribute('role','tab');button.setAttribute('aria-controls',game+'Panel');button.setAttribute('aria-selected','false');button.tabIndex=-1;button.innerHTML=`<span class="mini-tab-icon" aria-hidden="true">${icon}</span><span>${label}</span>`;strip?.append(button);
       }
       window.addEventListener('message',event=>{
@@ -49069,6 +49071,7 @@
           <text x="29" y="38" fill="currentColor" font-size="24" font-family="monospace">2.48×</text><text x="30" y="52" fill="currentColor" opacity=".55" font-size="7" letter-spacing="2">MULTIPLIER</text><path d="M27 126H258" stroke="currentColor" stroke-opacity=".2"/>`)+ball;
       } else if(route==='chess') scene=svg(`<g transform="translate(70 8)">${Array.from({length:8},(_,y)=>Array.from({length:8},(_,x)=>`<rect x="${x*16}" y="${y*16}" width="16" height="16" fill="${(x+y)%2?'#657166':'#c8c1b3'}"/>`).join('')).join('')}<g fill="#f4f0e5" stroke="#34363a" stroke-width="2"><path d="M34 83h14v8h-4l5 22H33l5-22h-4Z"/><circle cx="41" cy="76" r="8"/></g><path d="M78 25h8v8h7v7h-7v8l9 24H69l9-24v-8h-7v-7h7Z" fill="#17191e" stroke="#eee"/></g>`);
       else if(route==='feed') scene=svg(`${Array.from({length:32},(_,i)=>`<circle cx="${12+(i*73)%260}" cy="${12+(i*47)%120}" r="2.5" fill="${['#e9bd6c','#87bb85','#849dde'][i%3]}"/>`).join('')}<circle cx="103" cy="78" r="36" fill="#cb775f" stroke="#f4c4a4"/><circle cx="176" cy="45" r="20" fill="#7c9fd1" stroke="#cee4ff"/><circle cx="202" cy="110" r="12" fill="#86af71"/>`)+ball;
+      else if(route==='rhythm') scene=svg(`<path d="M118 10H162L236 136H44Z" fill="#14121c" stroke="#ffffff22"/>${[0,1,2,3].map(i=>`<path d="M${132.8+i*8.8} 10L${73.6+i*29.6} 136" stroke="#ffffff14"/>`).join('')}${[30,62,98].map(y=>`<path d="M${140-22-y*0.59} ${y}H${140+22+y*0.59}" stroke="#ffffff1f"/>`).join('')}${[[0,34],[2,58],[1,82],[3,82],[4,106]].map(([l,y])=>{const w=22+y*0.59,x=140-w+(l+0.5)*(w*2/5),r=4+y*0.07;return `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*0.62}" fill="${['#2fd36b','#ff4b5c','#ffd23f','#3a9bff','#ff9933'][l]}"/><ellipse cx="${x}" cy="${y-r*0.1}" rx="${r*0.5}" ry="${r*0.3}" fill="#0006"/>`;}).join('')}${['#2fd36b','#ff4b5c','#ffd23f','#3a9bff','#ff9933'].map((c,i)=>`<ellipse cx="${66+i*37}" cy="126" rx="12" ry="7" fill="#0008" stroke="${c}" stroke-width="3"/>`).join('')}<text x="250" y="30" text-anchor="end" fill="currentColor" font-size="15" font-family="system-ui" font-weight="800">×4</text>`);
       else if(route==='place') scene=svg(`<rect x="65" y="8" width="150" height="130" rx="4" fill="#e8e8e3"/>${Array.from({length:13},(_,y)=>Array.from({length:15},(_,x)=>{const bolt=(y<6&&x>=7-y/2&&x<10)||(y>=6&&x>4&&x<12-y/2);return `<rect x="${65+x*10}" y="${8+y*10}" width="9" height="9" fill="${bolt?'#b2223c':(x+y)%4===0?'#c3d5c2':'#e0e6db'}"/>`;}).join('')).join('')}`);
       else scene=`<span class="home-keyboard-render"><span class="home-keyboard-prompt" aria-label="brown fox">brown <span class="home-typing-target">f<span class="home-typing-ball">${item(getEquippedBallId())}</span></span>ox</span>${['QWERT','ASDF'].map(row=>`<span class="omerta-home-keys">${[...row].map(key=>`<i${key==='F'?' class="is-active"':''}>${key}</i>`).join('')}</span>`).join('')}</span>`;
       if (route === 'crash' || route === 'pachinko') scene = scene.replace(ball, homeTrailPreview(route) + ball);
@@ -49436,7 +49439,7 @@
       document.getElementById('welcomeZap')?.addEventListener('click', event => pingWelcomeZap(event.currentTarget));
       const rail = document.querySelector?.('.omerta-home-games');
       if (rail) {
-        const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel'],['Chess','chess','chessPanel'],['Feed','feed','feedPanel'],['Place','place','placePanel']];
+        const games = [['Typing','typing','typingPanel'],['Pool','pool','poolPanel'],['Pachinko','pachinko','pachinkoPanel'],['Roulette','roulette','roulettePanel'],['Crash','crash','crashPanel'],['Chess','chess','chessPanel'],['Feed','feed','feedPanel'],['Place','place','placePanel'],['Riff Rush','rhythm','rhythmPanel']];
         rail.innerHTML = games.map(([name,route,panel]) => '<a class="omerta-home-card" href="/?arcade=' + route + '" data-home-panel="' + panel + '"><span class="omerta-home-visual" data-home-preview="' + route + '" aria-hidden="true"></span><span class="omerta-home-card-copy"><strong>' + name + '</strong></span></a>').join('');
         rail.dataset.ready = 'true';
         mountHomeScroller(rail, 'Arcade');
