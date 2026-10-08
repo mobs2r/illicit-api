@@ -44,6 +44,13 @@ export const PRESETS = {
     whammy: { axis: 2 },
   },
 };
+// A Mayflash DolphinBar in mode 3 shows each Wii Remote (and its guitar) as a
+// generic joystick. Mode 4 goes through the site's Wii Remote layer instead.
+export const isDolphinBar = (pad) => /dolphin\s*bar|mayflash/i.test(String(pad?.id || "")) || /0079/i.test(String(pad?.id || "")) && /1803/i.test(String(pad?.id || ""));
+// Chromium names every XInput device "Xbox 360 Controller", guitar or not. A
+// guitar's whammy (right stick X) rests at -1 where a gamepad stick rests at 0.
+export const looksLikeXinputGuitar = (pad) =>
+  pad?.mapping === "standard" && /xinput|xbox|045e/i.test(String(pad.id || "")) && Number(pad.axes?.[2]) < -0.85 && Math.abs(Number(pad.axes?.[0]) || 0) < 0.3;
 export function detectPreset(pad) {
   const id = String(pad?.id || "").toLowerCase();
   if (/1bad|harmonix|rock ?band|0738.*(?:8261|4262)|pdp.*guitar|stratocaster/.test(id)) return "harmonix";
@@ -169,6 +176,12 @@ export class InputManager {
   }
   profileFor(pad) {
     if (this.custom[pad.id]) return this.custom[pad.id];
+    // Remember an XInput guitar once its whammy is seen resting, so pressing
+    // the whammy later cannot flip it back to a gamepad layout.
+    if (!this.choice[pad.id] && looksLikeXinputGuitar(pad)) {
+      this.choice[pad.id] = "xinput";
+      store.set("riffrush.preset", this.choice);
+    }
     return PRESETS[this.choice[pad.id] || detectPreset(pad)];
   }
   presetName(pad) {
