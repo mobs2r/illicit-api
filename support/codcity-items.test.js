@@ -33,8 +33,15 @@ test('catalog ids are unique, inventory-safe, and every skin points at a real we
 
 test('every item is a real Cod.City asset: Wii player models, gloves and camos on armory weapons', () => {
   // Player models and gloves point at bodies the Cod.City client loads.
-  assert.deepEqual(items.ITEMS.filter(item => item.type === items.COSMETIC_TYPE).map(item => item.game_id).sort(),
+  assert.deepEqual(items.ITEMS.filter(item => item.type === items.COSMETIC_TYPE && item.slot !== 'cape').map(item => item.game_id).sort(),
     ['c_rus_spet_mp_body_standard', 'c_rus_spet_mp_body_standard', 'c_usa_cia_mp_body_camo', 'c_usa_cia_mp_body_camo', 'zombie']);
+  // Capes and cod.city finishes are the styles the game builds in engine.
+  assert.deepEqual(items.ITEMS.filter(item => item.slot === 'cape').map(item => item.game_id).sort(),
+    ['black-budget', 'crimson', 'ectoplasm', 'gilded', 'lava-lamp', 'midnight', 'money', 'neon']);
+  const city = items.CAMOS.filter(camo => camo.collection === 'city');
+  assert.equal(city.length, 22);
+  assert.ok(city.every(camo => camo.finish.startsWith('city-') && camo.confirmed));
+  assert.equal(items.getItem('codcity:skin:m1911:gilded').finish, 'city-gilded');
   // Weapons are the game's canonical armory ids, and every camo exists for every weapon.
   assert.ok(items.WEAPONS.some(weapon => weapon.id === 'raygun'));
   assert.equal(items.ITEMS.filter(item => item.type === items.SKIN_TYPE).length, items.WEAPONS.length * items.CAMOS.length);
@@ -145,11 +152,12 @@ test('loadout slots accept only matching items, fall back to defaults, and map t
   assert.equal(empty.cosmetics.character.name, 'CIA Operative');
   assert.equal(empty.cosmetics.gloves, null);
   assert.deepEqual(empty.weapons.filter(weapon => weapon.unlocked).map(weapon => weapon.id), ['m1911', 'mp5k']);
-  assert.deepEqual(empty.customization, { model: 'c_usa_cia_mp_body_standard', gloves: 'outfit', weaponSkins: { m1911: 'standard', mp5k: 'standard' } });
+  assert.deepEqual(empty.customization, { model: 'c_usa_cia_mp_body_standard', gloves: 'outfit', cape: { style: 'none', emblem: true }, weaponSkins: { m1911: 'standard', mp5k: 'standard' } });
 
   const dressed = items.gameLoadout([
     { slot: 'character', item_id: 'codcity:character:recon', instance_id: 'a' },
     { slot: 'gloves', item_id: 'codcity:character:spetsnaz', instance_id: 'b' },
+    { slot: 'cape', item_id: 'codcity:cape:money', instance_id: 'd' },
     { slot: 'weapon:ak47', item_id: 'codcity:skin:ak47:red_tiger', instance_id: 'c', wear_float: '0.031', paint_seed: 412 }
   ], 14);
   assert.equal(dressed.cosmetics.character.name, 'Recon');
@@ -160,6 +168,7 @@ test('loadout slots accept only matching items, fall back to defaults, and map t
   assert.equal(ak.skin.seed, 412);
   assert.equal(dressed.customization.model, 'c_usa_cia_mp_body_camo');
   assert.equal(dressed.customization.weaponSkins.ak47, 'red-tiger-pattern');
+  assert.deepEqual(dressed.customization.cape, { style: 'money', emblem: true });
 });
 
 test('drop and weapon notifications read like the rest of the feed', () => {

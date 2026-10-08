@@ -84,6 +84,9 @@ salvage and trade up (only with other Cod.City items) like any other item.
 - **Default look.** Everyone starts as the CIA operative
   (`c_usa_cia_mp_body_standard`) with stock weapons. Nothing else is unlocked
   by default.
+- **Capes**: cloth capes the game simulates and prints the player's emblem
+  on (Family Crimson, Midnight Velvet, Neon Wings, Money, Gilded, Lava Lamp,
+  Ectoplasm, Black Budget). `game_id` is the game's cape style.
 - **Player models**: Spetsnaz (`c_rus_spet_mp_body_standard`), Recon
   (`c_usa_cia_mp_body_camo`) and Infected (`zombie`). **Gloves**: Spetsnaz
   tactical and Recon black, by the body they come from.
@@ -92,7 +95,10 @@ salvage and trade up (only with other Cod.City items) like any other item.
 - **Camos** exist for every weapon: Black Ops (Dusty, Olive, Nevada, Sahara,
   Woodland, Ice, Whiteout, Yukon, ERDL, Red, Tiger, Berlin, Warsaw, Siberia,
   Flora, Gold), Reflex (Desert, Digital, Blue Tiger, Red Tiger) and Zombies
-  (Pack-a-Punch, and the drop-only World at War Pack-a-Punch). Each has a
+  (Pack-a-Punch, and the drop-only World at War Pack-a-Punch), plus 22
+  cod.city Originals (Gilded, Ectoplasm, Disco Inferno, Crab Rave, the
+  drop-only Fade and Doppler Static, ...) that the game paints in engine as
+  `city-*` finishes on the same paint mask as the disc camos. Each has a
   `finish` id for the game's finish catalog. `camo_gold`,
   `solid_camo_woodland`, `red-tiger-pattern`, `blue-tiger-pattern`,
   `pack-a-punch` and `waw-pack-a-punch` appear in the game code as written;
@@ -106,7 +112,7 @@ salvage and trade up (only with other Cod.City items) like any other item.
   Mythical 0.8%, Shiny 0.2%. Camos get a random float inside their range.
   Cod.City cannot grant items itself.
 - **Shop.** Six pieces a day for coins: one Legendary or Mythical feature, one
-  player model or glove set, and four camos (at least two Black Ops and one
+  player model, glove set or cape, and four camos (at least two Black Ops and one
   Reflex). Shiny pieces only drop.
 
 `locker` looks like this. `customization` is the same look in the shape the
@@ -127,6 +133,7 @@ directly:
   "customization": {
     "model": "c_usa_cia_mp_body_camo",
     "gloves": "outfit",
+    "cape": { "style": "money", "emblem": true },
     "weaponSkins": { "m1911": "standard", "ak47": "red-tiger-pattern" }
   }
 }

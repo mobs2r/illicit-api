@@ -35041,6 +35041,7 @@
     const CODCITY_SLOT_SHAPES = {
       character: '<path d="M14 100 C14 72 30 62 50 62 C70 62 86 72 86 100Z"/>',
       body: '<path d="M30 14 L42 10 L50 30 L58 10 L70 14 L88 30 L82 92 L18 92 L12 30Z"/><path d="M50 30 L50 92" stroke-width="1.5"/>',
+      cape: '<path d="M28 12 L72 12 L90 92 Q50 80 10 92Z"/>',
       gloves: '<path d="M30 90 L30 52 Q30 46 35 46 Q40 46 40 52 L40 30 Q40 24 45 24 Q50 24 50 30 L50 26 Q50 20 55 20 Q60 20 60 26 L60 30 Q60 25 65 25 Q70 25 70 31 L70 60 L76 50 Q80 44 85 48 Q89 52 85 58 L72 82 Q68 90 60 90Z"/>'
     };
     // Weapon silhouettes by armory class, so every gun in the catalog gets art.
@@ -35082,11 +35083,13 @@
         return `<g transform="${transform}" fill="${paint.fill}" stroke="${paint.accent}" stroke-opacity=".45" stroke-width="1.4" stroke-linejoin="round">${shape}</g>`;
       };
       const glove = cosmetics.gloves?.art ? cosmetics.gloves : { art: { palette: [character.art?.palette?.[0] || '#23282b', character.art?.palette?.[1] || '#4a5348', '#8c8e80'], pattern: 'solid' } };
+      const capeLayer = layer(cosmetics.cape, null, 'translate(36 88) scale(1.28 1.5)', CODCITY_SLOT_SHAPES.cape);
       const bodyLayer = layer(character, null, 'translate(36 96) scale(1.28 1.3)', CODCITY_SLOT_SHAPES.body);
       const gloveLayers = layer(glove, null, 'translate(14 150) scale(.34 .34)', CODCITY_SLOT_SHAPES.gloves)
         + layer(glove, null, 'translate(186 150) scale(-.34 .34)', CODCITY_SLOT_SHAPES.gloves);
       return `<svg class="codcity-doll-art" viewBox="0 0 200 270" role="img" aria-label="${escapeHtml(`Your Cod.City look: ${character.name || 'CIA Operative'}`)}"><defs>${defs.join('')}</defs>
         <ellipse cx="100" cy="258" rx="70" ry="8" fill="#000" opacity=".25"/>
+        ${capeLayer}
         <rect x="72" y="206" width="24" height="40" rx="4" fill="#15171b"/><rect x="104" y="206" width="24" height="40" rx="4" fill="#15171b"/>
         ${bodyLayer}${gloveLayers}
         <text x="100" y="62" font-size="70" text-anchor="middle" dominant-baseline="central">${escapeHtml(character.art?.glyph || '🕵️')}</text>
@@ -35146,7 +35149,7 @@
     function codcityPickerHtml(locker, slot, label) {
       const owned = codcityOwnedForSlot(locker, slot);
       const isWeapon = slot.startsWith('weapon:');
-      const defaultLabel = slot === 'character' ? 'CIA Operative (default)' : slot === 'gloves' ? 'Match the model' : isWeapon ? 'Stock finish' : 'Nothing';
+      const defaultLabel = slot === 'character' ? 'CIA Operative (default)' : slot === 'gloves' ? 'Match the model' : slot === 'cape' ? 'No cape' : isWeapon ? 'Stock finish' : 'Nothing';
       return `<div class="codcity-picker" role="group" aria-label="${escapeHtml(`Choose ${label}`)}">
         <div class="codcity-picker-head"><strong>${escapeHtml(label)}</strong><button type="button" class="omerta-btn" data-codcity-pick="">Close</button></div>
         <div class="item-grid codcity-item-grid">
@@ -35163,7 +35166,7 @@
 
     function codcityLoadoutTabHtml(locker) {
       const cosmetics = locker.loadout?.cosmetics || {};
-      const slots = (codcityCatalog?.slots || [{ id: 'character', name: 'Player model' }, { id: 'gloves', name: 'Gloves' }]);
+      const slots = (codcityCatalog?.slots || [{ id: 'character', name: 'Player model' }, { id: 'gloves', name: 'Gloves' }, { id: 'cape', name: 'Cape' }]);
       const slotRows = slots.map(slot => {
         const equipped = cosmetics[slot.id];
         const owned = codcityOwnedForSlot(locker, slot.id).length;
@@ -35198,7 +35201,7 @@
     }
 
     function codcityLockerTabHtml(locker) {
-      const filters = [['all', 'All'], ['character', 'Player models'], ['gloves', 'Gloves'], ['skins', 'Weapon camos']];
+      const filters = [['all', 'All'], ['character', 'Player models'], ['gloves', 'Gloves'], ['cape', 'Capes'], ['skins', 'Weapon camos']];
       const items = (locker.items || []).filter(entry => codcityLockerFilter === 'all'
         || (codcityLockerFilter === 'skins' ? entry.type === 'codcity_skin' : entry.slot === codcityLockerFilter));
       const rarityOrder = ['Shiny', 'Mythical', 'Legendary', 'Epic', 'Rare', 'Uncommon', 'Common'];
@@ -35227,7 +35230,7 @@
       const ownedCounts = new Map();
       (locker.items || []).forEach(entry => ownedCounts.set(entry.item_id, (ownedCounts.get(entry.item_id) || 0) + 1));
       const collections = new Map((codcityCatalog.collections || []).map(collection => [collection.id, collection.name]));
-      return `<div class="codcity-shop-head"><span>Six pieces a day: a featured piece, a player model or gloves, and camos from Black Ops and Reflex. Refreshes in <strong>${escapeHtml(codcityCountdown(shop.refreshes_at))}</strong>.</span><span class="item-meta">Shiny pieces never sell; they only drop.</span></div>
+      return `<div class="codcity-shop-head"><span>Six pieces a day: a featured piece, a player model, gloves or cape, and camos from Black Ops, Reflex and cod.city. Refreshes in <strong>${escapeHtml(codcityCountdown(shop.refreshes_at))}</strong>.</span><span class="item-meta">Shiny pieces never sell; they only drop.</span></div>
         <div class="item-grid codcity-item-grid codcity-shop-grid">${shop.items.map(entry => {
           const item = codcityItemFromId(entry.item_id);
           const owned = ownedCounts.get(item.id) || 0;
