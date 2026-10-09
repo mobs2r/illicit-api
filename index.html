@@ -35446,7 +35446,9 @@
       document.body.appendChild(overlay);
       const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       let index = 0;
+      let landTimer = null;
       const close = () => {
+        clearTimeout(landTimer);
         overlay.remove();
         document.removeEventListener('keydown', onKey);
         returnFocus?.focus?.();
@@ -35507,7 +35509,8 @@
         const drop = queue[index];
         const cards = Array.from({ length: 44 }, () => codcityWeightedFiller());
         const landing = 38;
-        cards[landing] = drop.item || cards[landing];
+        // A drop whose item was retired lands on a blank card, not a random one.
+        cards[landing] = drop.item || { name: 'Retired piece', rarity: 'Common', art: { palette: ['#2a2a2a', '#3a3a3a', '#777777'], pattern: 'solid', glyph: '?' } };
         overlay.innerHTML = `<div class="codcity-reveal-panel">
             <div class="codcity-reveal-head"><strong>Level ${Number(drop.level)} drop</strong><span class="codcity-hub-actions">${queue.length - index > 1 ? `<button type="button" class="omerta-btn" data-reveal-all>Reveal all ${queue.length - index}</button>` : ''}<button type="button" class="omerta-btn" data-reveal-skip>${reduceMotion ? 'Close' : 'Skip'}</button></span></div>
             <div class="codcity-reel-window"><div class="codcity-reel">${cards.map(item => `<div class="codcity-reel-card" style="--cc-rarity:${codcityRarityColor(item?.rarity)}">${codcityArtSvg(item || {}, { className: 'codcity-art is-small' })}<span>${escapeHtml(item?.name || '')}</span></div>`).join('')}</div><div class="codcity-reel-marker" aria-hidden="true"></div></div>
@@ -35517,7 +35520,7 @@
         const windowEl = overlay.querySelector('.codcity-reel-window');
         let finished = false;
         const finish = () => {
-          if (finished) return;
+          if (finished || !overlay.isConnected) return;
           finished = true;
           reel.style.transition = 'none';
           reel.style.transform = `translateX(${target}px)`;
@@ -35534,7 +35537,8 @@
           reel.style.transform = `translateX(${target}px)`;
         }));
         reel.addEventListener('transitionend', finish, { once: true });
-        setTimeout(finish, 6500);
+        clearTimeout(landTimer);
+        landTimer = setTimeout(finish, 6500);
       };
       spin();
     }

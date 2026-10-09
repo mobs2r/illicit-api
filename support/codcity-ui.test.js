@@ -104,3 +104,10 @@ test('shop cards offer Equip for pieces already owned', () => {
   assert.match(context.codcityShopEquipButton(locker, 'codcity:cape:b'), /disabled>Equipped/);
   assert.equal(context.codcityShopEquipButton(locker, 'codcity:character:x'), '');
 });
+
+test('closing the reveal early never marks the drop seen, and retired drops land on a blank card', () => {
+  const reveal = slice('    function codcityRevealDrops(', '    document.addEventListener(\'click\', event => {');
+  assert.match(reveal, /clearTimeout\(landTimer\);\s*overlay\.remove\(\)/);
+  assert.match(reveal, /if \(finished \|\| !overlay\.isConnected\) return;/);
+  assert.match(reveal, /drop\.item \|\| \{ name: 'Retired piece'/);
+});

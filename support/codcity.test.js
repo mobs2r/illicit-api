@@ -168,3 +168,26 @@ test('first-catalog pieces stay visible as retired, and the refund script never 
   const items = require('./codcity-items');
   for (const [, id] of script.matchAll(/\('(codcity:[^']+)'/g)) assert.equal(items.getItem(id), null, `${id} is still a live item`);
 });
+
+test('deleting or banning an account closes Cod.City and its data goes with the account', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const columns = server.slice(server.indexOf('const ACCOUNT_ID_COLUMNS = ['), server.indexOf('];', server.indexOf('const ACCOUNT_ID_COLUMNS = [')));
+  for (const table of ['codcity_links', 'codcity_launch_tickets', 'codcity_profiles', 'codcity_matches', 'codcity_notifications', 'codcity_progress', 'codcity_drops', 'codcity_loadout', 'codcity_match_awards', 'rhythm_charts', 'rhythm_scores']) {
+    assert.match(columns, new RegExp(`\\['${table}', '`), table);
+  }
+  const link = server.slice(server.indexOf('async function codcityAccountForLink('), server.indexOf('async function addCodcityNotifications('));
+  assert.match(link, /p\.deleted_at IS NULL AND p\.banned_at IS NULL/);
+});
+
+test('the Cosmetics switch hides Cod.City pieces from the public backpack, and follow-up failures keep the reward', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /!codcity\.normalizePrivacy\(codcityLinkRows\[0\]\?\.privacy\)\.publicCosmetics\) \{\s*inventoryRows = inventoryRows\.filter\(row => !codcityItems\.isCodcityItemId\(row\.item_id\)\)/);
+  const route = server.slice(server.indexOf("app.post('/api/integrations/codcity/matches'"), server.indexOf("app.post('/api/integrations/codcity/status'"));
+  assert.match(route, /if \(!duplicate\) try \{[\s\S]*\} catch \(err\) \{\s*logEndpointError\(req, err, 'Cod\.City match follow-up failed after commit'\)/);
+  const seen = server.slice(server.indexOf("app.post('/api/me/codcity/drops/seen'"), server.indexOf("app.get('/api/integrations/codcity/loadout/:linkId'"));
+  assert.match(seen, /supplied\.length && !ids\.length\) return res\.status\(400\)/);
+});

@@ -1300,7 +1300,18 @@ const ACCOUNT_ID_COLUMNS = [
   ['chasterstrike_lock_profiles', 'account_id'],
   ['integration_access_tokens', 'account_id'],
   ['webfishing_profiles', 'account_id'],
-  ['webfishing_profiles', 'provider_user_id']
+  ['webfishing_profiles', 'provider_user_id'],
+  ['codcity_links', 'account_id'],
+  ['codcity_launch_tickets', 'account_id'],
+  ['codcity_profiles', 'account_id'],
+  ['codcity_matches', 'account_id'],
+  ['codcity_notifications', 'account_id'],
+  ['codcity_progress', 'account_id'],
+  ['codcity_drops', 'account_id'],
+  ['codcity_loadout', 'account_id'],
+  ['codcity_match_awards', 'account_id'],
+  ['rhythm_charts', 'owner_id'],
+  ['rhythm_scores', 'steam_id']
 ];
 
 function sqlStringLiteral(value) {
@@ -19026,6 +19037,10 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       inventoryRows = [];
       loadoutRows = [];
     }
+    // Cod.City's own Cosmetics switch hides its pieces from the profile backpack too.
+    if (!isSelfRequest && !codcity.normalizePrivacy(codcityLinkRows[0]?.privacy).publicCosmetics) {
+      inventoryRows = inventoryRows.filter(row => !codcityItems.isCodcityItemId(row.item_id));
+    }
     if (!privacy.publicActivity && !isSelfRequest) {
       statsRows = [{}];
       typingRows = [{}];
@@ -28005,13 +28020,15 @@ async function codcityAccountForLink(req, res) {
     return null;
   }
   const result = await pool.query(
-    `UPDATE codcity_links SET last_seen_at = NOW(), updated_at = NOW()
-     WHERE link_id = $1 AND linked_at IS NOT NULL AND unlinked_at IS NULL
-     RETURNING account_id, privacy`,
+    `UPDATE codcity_links l SET last_seen_at = NOW(), updated_at = NOW()
+     FROM players p
+     WHERE l.link_id = $1 AND l.linked_at IS NOT NULL AND l.unlinked_at IS NULL
+       AND p.steam_id = l.account_id AND p.deleted_at IS NULL AND p.banned_at IS NULL
+     RETURNING l.account_id, l.privacy`,
     [linkId]
   );
   if (!result.rows.length) {
-    // An unlinked player stops all ingestion; Cod.City must send them through launch again.
+    // An unlinked, deleted or banned player stops all ingestion; Cod.City must send them through launch again.
     res.status(409).json({ error: 'This Cod.City link is no longer active' });
     return null;
   }
@@ -28370,8 +28387,10 @@ app.post('/api/me/codcity/shop/buy', requireUser, async (req, res) => {
 
 app.post('/api/me/codcity/drops/seen', requireUser, async (req, res) => {
   setNoStore(res);
-  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [])
-    .map(id => String(id || '').trim()).filter(id => /^\d{1,18}$/.test(id)).slice(0, 50);
+  const supplied = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  const ids = supplied.map(id => String(id || '').trim()).filter(id => /^\d{1,18}$/.test(id)).slice(0, 50);
+  // An empty list means "mark every drop seen"; a list with no valid ids is a mistake, not that.
+  if (supplied.length && !ids.length) return res.status(400).json({ error: 'Invalid drop ids' });
   try {
     await ensureAuthSchemaReady();
     await pool.query(
@@ -28687,7 +28706,9 @@ app.post('/api/integrations/codcity/matches', requireCodcityKey, async (req, res
       client.release();
     }
     const duplicate = !reward;
-    if (!duplicate) {
+    // The reward is committed; follow-up bookkeeping must not turn it into an
+    // error, or a retry would read as a duplicate and the drops would never show.
+    if (!duplicate) try {
       await addCodcityNotifications(link.accountId, link.privacy, [
         codcity.matchNotification(match, reward.gained),
         ...reward.weapons_unlocked.map(codcityItems.weaponNotification),
@@ -28701,6 +28722,8 @@ app.post('/api/integrations/codcity/matches', requireCodcityKey, async (req, res
       );
       clearPublicProfileCache(link.accountId);
       if (reward.drops.length) invalidatePublicEconomyCache();
+    } catch (err) {
+      logEndpointError(req, err, 'Cod.City match follow-up failed after commit');
     }
     // Cod.City shows these on its end-of-match screen.
     res.json({
