@@ -28473,6 +28473,27 @@ app.post('/api/me/codcity/drops/seen', requireUser, async (req, res) => {
   }
 });
 
+// Match chat uses the same linked Steam ownership as Omerta. Never accept a
+// browser-supplied Steam ID, provider entitlement or image URL here.
+app.get('/api/integrations/codcity/emotes/:linkId', requireCodcityKey, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const link = await codcityAccountForLink(req, res);
+    if (!link) return;
+    const steamId = await getLinkedSteamId(link.accountId);
+    if (!isValidSteamId(steamId)) return res.json({ emotes: [], steamLinked: false });
+    const sync = await pool.query('SELECT b1_last_synced FROM players WHERE steam_id = $1', [link.accountId]);
+    const age = Date.now() - new Date(sync.rows[0]?.b1_last_synced || 0).getTime();
+    if (age > 15 * 60 * 1000 && rateLimit(`codcity:emotes:${link.accountId}`, 5 * 60 * 1000, 1)) await refreshAllEmotes(link.accountId, steamId);
+    const owned = await loadChatEmoteRows(link.accountId);
+    res.json({ emotes: mergeChatEmotes(steamConnectionChatEmotes(), owned), steamLinked: true });
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City Steam emote lookup failed');
+    res.status(503).json({ error: 'Steam backpack is temporarily unavailable' });
+  }
+});
+
 app.get('/api/integrations/codcity/loadout/:linkId', requireCodcityKey, async (req, res) => {
   try {
     await ensureAuthSchemaReady();
