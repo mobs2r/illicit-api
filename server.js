@@ -433,8 +433,14 @@ const CODCITY_API_SECRET = String(process.env.CODCITY_API_SECRET || '').trim();
 const CRYPTO_DONATION_ADDRESSES = Object.freeze({
   eth: String(process.env.CRYPTO_DONATION_ETH_ADDRESS || '0xE7e7f86B917CCE369991d0DA51D61b3e183C9718').trim(),
   btc: String(process.env.CRYPTO_DONATION_BTC_ADDRESS || 'bc1qx5kqn0euaqsplq5y6j9fx59xl729hz2shvyafj').trim(),
-  sol: String(process.env.CRYPTO_DONATION_SOL_ADDRESS || '4J4Xp9ysBS68r9RGjPSULP8ZwUyUYurzRa4FGKH4YoC4').trim()
+  sol: String(process.env.CRYPTO_DONATION_SOL_ADDRESS || '4J4Xp9ysBS68r9RGjPSULP8ZwUyUYurzRa4FGKH4YoC4').trim(),
+  // Avalanche, Polygon and the Ethereum tokens pay the ETH wallet unless set.
+  avax: String(process.env.CRYPTO_DONATION_AVAX_ADDRESS || process.env.CRYPTO_DONATION_ETH_ADDRESS || '0xE7e7f86B917CCE369991d0DA51D61b3e183C9718').trim(),
+  pol: String(process.env.CRYPTO_DONATION_POL_ADDRESS || process.env.CRYPTO_DONATION_ETH_ADDRESS || '0xE7e7f86B917CCE369991d0DA51D61b3e183C9718').trim(),
+  usdc: String(process.env.CRYPTO_DONATION_USDC_ADDRESS || process.env.CRYPTO_DONATION_ETH_ADDRESS || '0xE7e7f86B917CCE369991d0DA51D61b3e183C9718').trim(),
+  ape: String(process.env.CRYPTO_DONATION_APE_ADDRESS || process.env.CRYPTO_DONATION_ETH_ADDRESS || '0xE7e7f86B917CCE369991d0DA51D61b3e183C9718').trim()
 });
+const COMMERCE_CHAIN_IDS = new Set(['btc', 'eth', 'sol']);
 const COMMERCE_PAYMENT_ADDRESSES = Object.freeze({
   eth: String(process.env.COMMERCE_ETH_ADDRESS || '').trim(),
   btc: String(process.env.COMMERCE_BTC_ADDRESS || '').trim(),
@@ -448,6 +454,7 @@ function commerceAddressConfigured(chain) {
   return false;
 }
 const CRYPTO_DONATION_MIN_USD_CENTS = 200;
+const CRYPTO_DONATION_MAX_USD_CENTS = 100000;
 const CRYPTO_DONATION_QUOTE_TTL_MS = 30 * 60 * 1000;
 const CRYPTO_QUOTE_SETTLEMENT_GRACE_MS = 12 * 60 * 1000;
 const CRYPTO_CLAIM_DEADLINE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -457,6 +464,8 @@ const cryptoDonationVerifier = createCryptoDonationVerifier({
   ethereumRpc: process.env.CRYPTO_ETH_RPC_URL,
   bitcoinApi: process.env.CRYPTO_BTC_API_URL,
   solanaRpc: process.env.CRYPTO_SOL_RPC_URL,
+  avalancheRpc: process.env.CRYPTO_AVAX_RPC_URL,
+  polygonRpc: process.env.CRYPTO_POL_RPC_URL,
   priceApi: process.env.CRYPTO_PRICE_API_URL
 });
 const cryptoCommerceProvider = createCryptoTransferProvider({ verifier: cryptoDonationVerifier, addresses: COMMERCE_PAYMENT_ADDRESSES });
@@ -2135,6 +2144,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009120000_crypto_donation_chains.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -5546,10 +5556,10 @@ const ARCADE_CATALOG = [
   { id: 'bitcoin', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
   { id: 'ethereum', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
   { id: 'solana', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
-  { id: 'avalancheBall', type: 'ball', price: 120, rarity: 'Rare' },
-  { id: 'polygonBall', type: 'ball', price: 120, rarity: 'Rare' },
-  { id: 'usdcBall', type: 'ball', price: 120, rarity: 'Rare' },
-  { id: 'apeBall', type: 'ball', price: 120, rarity: 'Rare' },
+  { id: 'avalancheBall', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
+  { id: 'polygonBall', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
+  { id: 'usdcBall', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
+  { id: 'apeBall', type: 'ball', price: 120, rarity: 'Rare', cryptoDonationOnly: true, storeHidden: true },
   { id: 'pearlBall', type: 'ball', price: 140, rarity: 'Rare' },
   { id: 'rubyBall', type: 'ball', price: 180, rarity: 'Epic' },
   { id: 'slimeBall', type: 'ball', price: 160, rarity: 'Epic' },
@@ -5783,7 +5793,7 @@ const TRADE_UP_RARITY_TIERS = new Map([
 const ARCADE_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', 'scratcher', ...WEBFISHING_ITEM_TYPES, ...CODCITY_ITEM_TYPES]);
 const STORE_BLOCKED_RARITIES = new Set(['Legendary', 'Mythical', 'Shiny']);
 const NIGHT_SHOP_RARITIES = new Set(['Freaky', 'Xenium', 'Twilight']);
-const CRYPTO_DONATION_ITEM_IDS = new Set(['bitcoin', 'ethereum', 'solana']);
+const CRYPTO_DONATION_ITEM_IDS = new Set(Object.values(CRYPTO_CHAINS).map(config => config.itemId));
 const INVENTORY_MATERIAL_DEFINITIONS = Object.freeze({
   parts: { id: 'parts', name: 'Parts', description: 'Reliable components recovered from equipment and cosmetics.' },
   thread: { id: 'thread', name: 'Thread', description: 'Flexible material used for wearables, bait, and finishing work.' },
@@ -13481,10 +13491,43 @@ app.get('/api/public/crypto-donations/config', (req, res) => {
   res.set('Cache-Control', 'public, max-age=300');
   res.json({
     minimumUsd: CRYPTO_DONATION_MIN_USD_CENTS / 100,
-    chains: Object.fromEntries(Object.entries(CRYPTO_CHAINS).map(([id, config]) => [id, {
-      id, symbol: config.symbol, address: CRYPTO_DONATION_ADDRESSES[id], confirmations: config.confirmations, rewardItemId: config.itemId
-    }]))
+    maximumUsd: CRYPTO_DONATION_MAX_USD_CENTS / 100,
+    chains: Object.fromEntries(Object.entries(CRYPTO_CHAINS).map(([id, config]) => [id, cryptoDonationChainInfo(id)]))
   });
+});
+
+function cryptoDonationChainInfo(id) {
+  const config = CRYPTO_CHAINS[id];
+  return {
+    id,
+    symbol: config.symbol,
+    name: config.name,
+    kind: config.kind,
+    network: config.network || id,
+    chainId: config.chainId || null,
+    token: config.token || null,
+    decimals: config.decimals,
+    address: CRYPTO_DONATION_ADDRESSES[id],
+    confirmations: config.confirmations,
+    rewardItemId: config.itemId,
+    // Whether /detect can find a payment without a transaction id.
+    autoDetect: config.kind !== 'evm'
+  };
+}
+
+// Spot prices for the slider's live estimate. Quotes always fetch their own.
+let cryptoDonationPriceCache = { at: 0, prices: null };
+app.get('/api/public/crypto-donations/prices', async (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  if (cryptoDonationPriceCache.prices && Date.now() - cryptoDonationPriceCache.at < 60 * 1000) {
+    return res.json({ prices: cryptoDonationPriceCache.prices, at: new Date(cryptoDonationPriceCache.at).toISOString() });
+  }
+  const entries = await Promise.all(Object.keys(CRYPTO_CHAINS).map(async id => {
+    try { return [id, await cryptoDonationVerifier.price(id)]; } catch { return [id, null]; }
+  }));
+  const prices = Object.fromEntries(entries.filter(([, price]) => price));
+  if (Object.keys(prices).length) cryptoDonationPriceCache = { at: Date.now(), prices };
+  res.json({ prices, at: new Date().toISOString() });
 });
 
 app.post('/api/me/crypto-donations/intents', requireUser, async (req, res) => {
@@ -13493,8 +13536,8 @@ app.post('/api/me/crypto-donations/intents', requireUser, async (req, res) => {
   const chain = normalizeCryptoChain(req.body?.chain);
   const requested = Number(req.body?.amountUsd || 2);
   const usdCents = Math.round(requested * 100);
-  if (!chain || !Number.isFinite(requested) || usdCents < CRYPTO_DONATION_MIN_USD_CENTS || usdCents > 100000) {
-    return res.status(400).json({ error: 'Choose BTC, ETH, or SOL and an amount from $2 to $1,000 USD.' });
+  if (!chain || !Number.isFinite(requested) || usdCents < CRYPTO_DONATION_MIN_USD_CENTS || usdCents > CRYPTO_DONATION_MAX_USD_CENTS) {
+    return res.status(400).json({ error: `Choose a supported coin and an amount from $2 to $${(CRYPTO_DONATION_MAX_USD_CENTS / 100).toLocaleString('en-US')} USD.` });
   }
   try {
     await ensureAuthSchemaReady();
@@ -13538,18 +13581,41 @@ app.post('/api/me/crypto-donations/intents', requireUser, async (req, res) => {
     }
     if (!result) return res.status(503).json({ error: 'No unique donation quote is available right now. Try again shortly.' });
     res.json({
+      ...cryptoDonationChainInfo(chain),
       intentId: result.rows[0].id,
       chain,
-      symbol: CRYPTO_CHAINS[chain].symbol,
-      address: CRYPTO_DONATION_ADDRESSES[chain],
+      amountUsd: (usdCents / 100).toFixed(2),
       exactAmount: atomicToDecimal(expectedAtomic, CRYPTO_CHAINS[chain].decimals),
-      expiresAt: expiresAt.toISOString(),
-      rewardItemId: CRYPTO_CHAINS[chain].itemId
+      expectedAtomic: expectedAtomic.toString(),
+      expiresAt: expiresAt.toISOString()
     });
   } catch (err) {
     logEndpointError(req, err, 'Crypto donation quote failed');
     const status = Number(err.status) || 500;
     res.status(status).json({ code: status < 500 ? err.code || 'quote_failed' : 'quote_failed', error: status < 500 ? err.message : 'Could not create a donation quote right now.' });
+  }
+});
+
+// Finds the payment for a quote on chain so the donor never has to copy a
+// transaction id. The claim endpoint still does every check before minting.
+app.post('/api/me/crypto-donations/detect', requireUser, async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`crypto-donation-detect:${req.steamId}`, 60 * 1000, 10)) return res.status(429).json({ error: 'Payment detection is cooling down.' });
+  const intentId = String(req.body?.intentId || '').trim();
+  if (!/^[a-f0-9-]{36}$/i.test(intentId)) return res.status(400).json({ error: 'Donation quote not found.' });
+  try {
+    await ensureAuthSchemaReady();
+    const lookup = await pool.query('SELECT * FROM crypto_donation_intents WHERE id = $1 AND account_id = $2 LIMIT 1', [intentId, req.steamId]);
+    const intent = lookup.rows[0];
+    if (!intent) return res.status(404).json({ error: 'Donation quote not found.' });
+    if (intent.status === 'claimed') return res.json({ found: true, claimed: true });
+    if (!cryptoDonationChainInfo(intent.chain).autoDetect) return res.json({ found: false, supported: false });
+    if (new Date(intent.expires_at).getTime() + CRYPTO_QUOTE_SETTLEMENT_GRACE_MS < Date.now()) return res.json({ found: false, expired: true });
+    const transactionId = await cryptoDonationVerifier.find(intent.chain, intent.recipient_address, intent.expected_atomic, new Date(intent.created_at).getTime());
+    res.json({ found: !!transactionId, transactionId: transactionId || null });
+  } catch (err) {
+    logEndpointError(req, err, 'Crypto donation detection failed');
+    res.json({ found: false, unavailable: true });
   }
 });
 
@@ -13922,7 +13988,8 @@ app.post('/api/me/commerce/checkouts', requireUser, async (req, res) => {
   const offerId = String(req.body?.offerId || '').trim();
   const serverId = String(req.body?.serverId || '').trim().toLowerCase();
   const idempotencyKey = String(req.body?.idempotencyKey || '').trim();
-  const chain = normalizeCryptoChain(req.body?.chain);
+  const requestedChain = normalizeCryptoChain(req.body?.chain);
+  const chain = COMMERCE_CHAIN_IDS.has(requestedChain) ? requestedChain : null;
   if (offerId !== RESUPPLY_OFFER_ID || !/^[a-f0-9-]{36}$/i.test(serverId) || !/^[A-Za-z0-9_-]{8,120}$/.test(idempotencyKey) || !chain) {
     return res.status(400).json({ error: 'Choose the Resupply offer, your server, BTC/ETH/SOL, and a unique checkout key.' });
   }
@@ -19524,6 +19591,7 @@ app.get('/api/chat/history', async (req, res) => {
 });
 
 app.get('/community-qol.js', (req, res) => res.sendFile(path.join(__dirname, 'support/community-qol-client.js')));
+app.get('/qrcode.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'public, max-age=86400').sendFile(path.join(__dirname, 'support/vendor/qrcode-generator.js')));
 app.get('/wiimote.js', (req, res) => res.type('application/javascript').sendFile(path.join(__dirname, 'support/wiimote-client.js')));
 registerChatSafetyRoutes(app, {
   pool, requireUser, moderation: chatModeration, safety: chatSafety, rateLimit,

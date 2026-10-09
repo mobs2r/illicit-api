@@ -22,7 +22,8 @@
     "check:postgres": "node support/check-postgres-parameter-reuse.js",
     "smoke": "node support/smoke-http.js",
     "check:rhythm:browser": "node support/rhythm-browser-check.cjs && node support/rhythm-depth-browser-check.cjs",
-    "check:wiimote:browser": "node support/wiimote-browser-check.cjs"
+    "check:wiimote:browser": "node support/wiimote-browser-check.cjs",
+    "check:donations:browser": "node support/crypto-donation-browser-check.cjs"
   },
   "engines": {
     "node": ">=18"
