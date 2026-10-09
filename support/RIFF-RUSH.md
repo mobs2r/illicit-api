@@ -24,6 +24,26 @@ Gameplay follows the classics: HOPOs (with Clone Hero's forced and tap flags),
 chords, open notes, sustains with whammy, Overdrive phrases, a 4x multiplier
 (8x in Overdrive), a rock meter (No Fail by default) and 5-star scoring.
 
+## Career, practice and modifiers
+
+- **Career:** built-in tiers unlock with stars earned on earlier songs (tier 3
+  at 4★, then 8, 12, 16 and 21). The song list shows progress and locked songs
+  show how many stars they still need. Library and imported songs are never
+  locked, and Settings can turn locks off.
+- **Previews:** hovering or selecting a song plays a 14-second clip from the
+  chart's `preview_start_time` (or about a third of the way in). Settings can
+  turn previews off.
+- **Practice:** pick a From/To section, a speed from 50% to 100% and whether to
+  loop. Each loop restarts the slice and reports the last pass's accuracy.
+  Practice runs never count for bests or rewards.
+- **Modifiers:** Hyperspeed, Mirror, Precision (tighter ±45 ms window) and All
+  strums stay ranked. All taps is practice only. All taps and All strums are
+  mutually exclusive.
+- **Results breakdown:** a timing histogram, early/on-time/late counts and the
+  average offset, with a one-click fix that adds that offset to the audio delay
+  (shown once there are at least 20 hits and the average is 12 ms or more off).
+  Per-section accuracy marks the weakest section and offers to practise it.
+
 ## Songs
 
 Audio never leaves the player's device. Songs are kept in IndexedDB by
@@ -231,4 +251,5 @@ wiring. `node --test support/rhythm-songs.test.js` checks the setlist:
 - the schema constraint;
 - the synthesizer's level, pitch and determinism. `node support/rhythm-browser-check.cjs`
 plays the demo to a full combo in Chromium with the keyboard and with a
-simulated Rock Band guitar.
+simulated Rock Band guitar. `node support/rhythm-depth-browser-check.cjs`
+covers career locks, previews, modifiers, a practice loop and the timing fix.

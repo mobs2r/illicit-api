@@ -21,7 +21,7 @@
     "check:qol": "node --test support/emote-picker.test.js support/shop-purchase.test.js support/chat-reliability.test.js support/x-oauth.test.js support/site-polish.test.js support/profile-sar.test.js support/art-contributions.test.js",
     "check:postgres": "node support/check-postgres-parameter-reuse.js",
     "smoke": "node support/smoke-http.js",
-    "check:rhythm:browser": "node support/rhythm-browser-check.cjs",
+    "check:rhythm:browser": "node support/rhythm-browser-check.cjs && node support/rhythm-depth-browser-check.cjs",
     "check:wiimote:browser": "node support/wiimote-browser-check.cjs"
   },
   "engines": {

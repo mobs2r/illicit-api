@@ -262,3 +262,36 @@ test("Xbox 360 Guitar Hero guitars and DolphinBar joysticks are recognised", asy
   assert.equal(isDolphinBar({ id: "Guitar Hero3 for PlayStation (R) 3 (Vendor: 12ba Product: 0100)" }), false);
   assert.equal(detectPreset({ id: "Guitar Hero3 for PlayStation (R) 3 (Vendor: 12ba Product: 0100)", mapping: "" }), "redoctane");
 });
+
+test("sections, practice slices, mirror, all strums and the run breakdown", () => {
+  const S = require("./arcade-lab/rhythm-songs.js");
+  const chart = S.chart(S.ids().find((id) => /mountain/.test(id)));
+  const ranges = C.sectionRanges(chart);
+  assert.ok(ranges.length > 4);
+  ranges.forEach((r, i) => i && assert.equal(r.start, ranges[i - 1].end, "sections are contiguous"));
+  const part = ranges[2];
+  const sliced = new C.Session(C.sliceChart(chart, part.tick, part.endTick), "expert");
+  assert.ok(sliced.notes.length > 0);
+  assert.ok(sliced.notes.every((n) => n.tick >= part.tick && n.tick < part.endTick && n.end <= part.end + 1e-6), "slice keeps only that part, sustains clipped");
+  const full = new C.Session(chart, "expert");
+  const mirrored = new C.Session(C.mirrorChart(chart), "expert");
+  full.notes.forEach((n, i) => {
+    const m = mirrored.notes[i];
+    if (n.open) return assert.equal(m.open, true);
+    for (let lane = 0; lane < 5; lane++) assert.equal(!!(m.mask & (1 << (4 - lane))), !!(n.mask & (1 << lane)));
+  });
+  // All strums, on a built-in that has hammer-ons or taps to remove.
+  const legato = S.ids().map((id) => S.chart(id)).find((c) => new C.Session(c, "expert").notes.some((n) => n.hopo || n.tap));
+  assert.ok(new C.Session(legato, "expert", { allStrum: true }).notes.every((n) => !n.hopo && !n.tap));
+  // 20 ms late on every note in all sections but one.
+  full.notes.forEach((n) => {
+    if (n.tick >= part.tick && n.tick < part.endTick) return;
+    n.hit = true;
+    n.hitAt = n.time + 0.02;
+  });
+  const b = C.runBreakdown(full, chart);
+  assert.equal(b.mean, 20);
+  assert.equal(b.weakest.name, part.name);
+  assert.equal(b.bins.reduce((sum, bin) => sum + bin.count, 0), full.notes.filter((n) => n.hit).length);
+  assert.ok(b.sections.find((s) => s.name === part.name).hits === 0);
+});

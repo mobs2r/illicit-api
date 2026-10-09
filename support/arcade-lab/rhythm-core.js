@@ -263,6 +263,8 @@
     constructor(chart, diff, options = {}) {
       this.tm = tempoMap(chart);
       this.notes = buildNotes(chart, diff);
+      // All strums: every note must be strummed, no hammer-ons or taps.
+      if (options.allStrum) for (const note of this.notes) note.hopo = note.tap = false;
       this.totals = scoreTotals(this.notes, this.tm);
       this.window = options.window || WINDOW;
       this.tapStyle = !!options.tapStyle;
@@ -449,6 +451,66 @@
         failed: this.failed,
       };
     }
+  }
+
+  // Song sections with their time ranges, for practice and the results
+  // breakdown. A chart without sections is one "Full song" section.
+  function sectionRanges(chart) {
+    const tm = tempoMap(chart);
+    const end = chartEnd(chart);
+    const list = (chart.sections || []).filter((s) => s && s.name).slice().sort((a, b) => a.tick - b.tick);
+    if (!list.length || list[0].tick > 0) list.unshift({ tick: 0, name: list.length ? "Intro" : "Full song" });
+    return list.map((s, i) => {
+      const nextTick = i + 1 < list.length ? list[i + 1].tick : Infinity;
+      return { index: i, name: s.name, tick: s.tick, endTick: nextTick, start: tickToSec(tm, s.tick), end: nextTick === Infinity ? end : tickToSec(tm, nextTick) };
+    }).filter((s, i, all) => s.end > s.start || i === all.length - 1);
+  }
+
+  // A copy of the chart keeping only notes and phrases in [fromTick, toTick).
+  // Tempos are untouched, so note times stay where they are in the audio.
+  function sliceChart(chart, fromTick, toTick) {
+    const tracks = {};
+    for (const [diff, track] of Object.entries(chart.tracks || {})) {
+      const notes = track.notes.filter((n) => n[0] >= fromTick && n[0] < toTick).map((n) => [n[0], n[1], Math.min(n[2], Math.max(0, toTick - n[0])), n[3]]);
+      if (notes.length) tracks[diff] = { notes, sp: (track.sp || []).filter((p) => p[0] < toTick && p[0] + p[1] > fromTick).map((p) => p.slice()) };
+    }
+    return { ...chart, tracks };
+  }
+
+  // Mirror: green and orange swap places (open notes stay open).
+  function mirrorChart(chart) {
+    const tracks = {};
+    for (const [diff, track] of Object.entries(chart.tracks || {})) {
+      tracks[diff] = { notes: track.notes.map((n) => [n[0], n[1] === OPEN ? OPEN : 4 - n[1], n[2], n[3]]), sp: (track.sp || []).map((p) => p.slice()) };
+    }
+    return { ...chart, tracks };
+  }
+
+  // After a run: hit timing (negative = early), per-section accuracy and the
+  // weakest section, from the session's notes.
+  function runBreakdown(session, chart, { binMs = 10, windowMs = Math.round((session.window || WINDOW) * 1000) } = {}) {
+    const offsets = session.notes.filter((n) => n.hit && Number.isFinite(n.hitAt)).map((n) => (n.hitAt - n.time) * 1000);
+    const bins = [];
+    for (let from = -windowMs; from < windowMs; from += binMs) bins.push({ from, to: from + binMs, count: 0 });
+    for (const ms of offsets) {
+      const i = Math.min(bins.length - 1, Math.max(0, Math.floor((ms + windowMs) / binMs)));
+      bins[i].count++;
+    }
+    const mean = offsets.length ? offsets.reduce((a, b) => a + b, 0) / offsets.length : 0;
+    const sections = sectionRanges(chart).map((range) => {
+      const notes = session.notes.filter((n) => n.tick >= range.tick && n.tick < range.endTick);
+      return { name: range.name, index: range.index, tick: range.tick, endTick: range.endTick, start: range.start, end: range.end, total: notes.length, hits: notes.filter((n) => n.hit).length };
+    }).filter((s) => s.total > 0);
+    const weakest = sections.filter((s) => s.hits < s.total).sort((a, b) => a.hits / a.total - b.hits / b.total || b.total - a.total)[0] || null;
+    return {
+      bins,
+      mean: Math.round(mean * 10) / 10,
+      early: offsets.filter((ms) => ms < -PERFECT * 1000).length,
+      late: offsets.filter((ms) => ms > PERFECT * 1000).length,
+      onTime: offsets.filter((ms) => Math.abs(ms) <= PERFECT * 1000).length,
+      sections,
+      weakest,
+    };
   }
 
   // Clone Hero .chart text format (sections of "tick = TYPE values").
@@ -1038,6 +1100,7 @@
 
   const api = {
     RES, OPEN, FLAG_FORCE, FLAG_TAP, DIFFICULTIES, WINDOW, PERFECT, LIMITS, LOCAL_LIMITS, DOT_PARTS,
+    sectionRanges, sliceChart, mirrorChart, runBreakdown,
     normalizeChart, tempoMap, tickToSec, secToTick, bpmAt, chartEnd, buildNotes, scoreTotals, starsFor, chartSummary,
     Session, parseDotChart, dotChartParts, toDotChart, resolveForces, defaultHopo, reduceTrack, fillDifficulties,
     contourLanes, balanceTrack, BALANCE, BUILTIN,

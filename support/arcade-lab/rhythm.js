@@ -21,7 +21,17 @@ export const FRET_COLORS = ["#2fd36b", "#ff4b5c", "#ffd23f", "#3a9bff", "#ff9933
 const OPEN_COLOR = "#c77dff";
 const DIFF_LABELS = { expert: "Expert", hard: "Hard", medium: "Medium", easy: "Easy" };
 const SETTINGS_KEY = "riffrush.settings";
-const DEFAULTS = { speed: 6, delay: 0, music: 0.9, effects: 0.45, noFail: true, style: "auto", motion: "auto", fx: 1, difficulty: "medium" };
+const DEFAULTS = { speed: 6, delay: 0, music: 0.9, effects: 0.45, noFail: true, style: "auto", motion: "auto", fx: 1, difficulty: "medium", previews: true, careerLocks: true };
+// Modifiers. Ones that make a song easier (All taps) or change its timing
+// (practice speed) turn a run into practice; the rest stay ranked.
+const MODS = [
+  ["hyperspeed", "Hyperspeed", "Notes fly in faster", true],
+  ["mirror", "Mirror", "Green and orange swap sides", true],
+  ["precision", "Precision", "Tighter timing window", true],
+  ["allStrum", "All strums", "No hammer-ons, pull-offs or taps", true],
+  ["allTaps", "All taps", "Every note can be tapped (practice only)", false],
+];
+const PRECISION_WINDOW = 0.045;
 const reduceMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmtTime = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
@@ -41,6 +51,10 @@ const local = {
   },
 };
 export const settings = { ...DEFAULTS, ...local.get(SETTINGS_KEY, {}) };
+settings.mods = { ...(settings.mods && typeof settings.mods === "object" ? settings.mods : {}) };
+settings.practice = { speed: 1, loop: true, ...(settings.practice && typeof settings.practice === "object" ? settings.practice : {}) };
+const modsOn = () => MODS.filter(([id]) => settings.mods[id]);
+const unrankedMods = () => modsOn().filter(([, , , ranked]) => !ranked);
 export const saveSettings = () => local.set(SETTINGS_KEY, settings);
 const reducedMotion = () => settings.motion === "reduce" || (settings.motion === "auto" && reduceMotionQuery.matches) || settings.fx <= 0;
 // Effect intensity 0..1.5 scales particles, shake, lights and menu motion.
@@ -176,12 +190,14 @@ export function mount() {
     // Leaving the Riff Rush tab pauses the song rather than blocking the site.
     input.suspended = !context.active;
     if (game && !context.active && !game.paused && !game.finished) pause();
+    if (!context.active) stopPreview();
     if (!game && context.token !== lastToken) {
       lastToken = context.token;
       renderDetail();
     }
   });
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopPreview();
     if (document.hidden && game && !game.paused && !game.finished) pause();
   });
   setupTouch();
@@ -191,6 +207,7 @@ export function mount() {
 export function showView(name, record) {
   if (game) return;
   view = name;
+  if (name !== "play") stopPreview();
   root.querySelectorAll(".rr-nav [data-view]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === name)));
   root.querySelectorAll(".rr-view").forEach((panel) => {
     panel.hidden = panel.dataset.panel !== name;
@@ -294,14 +311,17 @@ function renderList() {
       if (!matches.length && label !== "Your charts") return "";
       const shown = matches.slice(0, LIST_CAP);
       const more = matches.length - shown.length;
-      return `<h3>${label}${items.length > 8 ? ` <small>${matches.length.toLocaleString()}</small>` : ""}</h3>${
+      const career = label === "Built in" && settings.careerLocks ? careerState() : null;
+      const careerHtml = career ? `<div class="rr-career"><strong>Career · ${career.stars} / ${career.max} ★</strong><div>${career.next ? `${career.needed - career.stars} more ★ unlocks tier ${career.next}` : "Every tier unlocked"}</div><div class="rr-career-bar"><i style="--p:${Math.round((career.stars / Math.max(1, career.max)) * 100)}%"></i></div></div>` : "";
+      return `<h3>${label}${items.length > 8 ? ` <small>${matches.length.toLocaleString()}</small>` : ""}</h3>${careerHtml}${
         shown.length
           ? shown
               .map((s, index) => {
                 const info = songInfo(s);
                 const best = local.get("riffrush.best", {})[s.key];
                 const stars = best ? Math.max(...Object.values(best).map((b) => b.stars || 0)) : 0;
-                return `<button class="rr-song${selected?.key === s.key ? " active" : ""}" role="option" aria-selected="${selected?.key === s.key}" data-key="${esc(s.key)}" style="--i:${Math.min(index, 14)}"><span class="rr-song-art" style="--hue:${info.hue ?? hash(info.title) % 360}">${info.art ? `<img src="${esc(info.art)}" alt="" loading="lazy">` : esc((info.title || "?").slice(0, 1))}</span><span class="rr-song-copy"><strong>${esc(info.title)}</strong><small>${esc(info.artist)} · ${fmtTime(info.duration)}</small></span><span class="rr-song-stars" aria-label="${stars} stars">${stars ? "★".repeat(stars) : ""}</span></button>`;
+                const locked = careerLock(s);
+                return `<button class="rr-song${selected?.key === s.key ? " active" : ""}${locked ? " locked" : ""}" role="option" aria-selected="${selected?.key === s.key}" data-key="${esc(s.key)}" style="--i:${Math.min(index, 14)}"><span class="rr-song-art" style="--hue:${info.hue ?? hash(info.title) % 360}">${info.art ? `<img src="${esc(info.art)}" alt="" loading="lazy">` : esc((info.title || "?").slice(0, 1))}</span><span class="rr-song-copy"><strong>${esc(info.title)}</strong><small>${esc(info.artist)} · ${fmtTime(info.duration)}</small></span><span class="rr-song-stars" aria-label="${locked ? `Locked: ${locked} stars to unlock` : `${stars} stars`}">${locked ? `🔒 ${locked}★` : stars ? "★".repeat(stars) : ""}</span></button>`;
               })
               .join("")
           : `<p class="rr-muted rr-empty">Make one in the Beat Map Maker or import a Clone Hero song.</p>`
@@ -315,6 +335,26 @@ function renderList() {
     }),
   );
 }
+// ---------------------------------------------------------------- career
+// The built-in setlist unlocks tier by tier with stars earned on it (best run
+// per song), like a classic career. Settings can switch locks off.
+const CAREER_GATES = { 1: 0, 2: 0, 3: 4, 4: 8, 5: 12, 6: 16, 7: 21 };
+// Stars still needed for a locked built-in, or 0.
+function careerLock(song) {
+  if (!settings.careerLocks || !song?.builtin) return 0;
+  const state = careerState();
+  return state.locked(song) ? state.gate(song.builtin.tier) - state.stars : 0;
+}
+function careerState() {
+  const bests = local.get("riffrush.best", {});
+  const builtins = songs.filter((s) => s.builtin);
+  const stars = builtins.reduce((sum, s) => sum + Math.max(0, ...Object.values(bests[s.key] || {}).map((b) => b.stars || 0)), 0);
+  const tiers = [...new Set(builtins.map((s) => s.builtin.tier))].sort((a, b) => a - b);
+  const gate = (tier) => CAREER_GATES[tier] ?? Math.max(0, (tier - 2) * 4);
+  const next = tiers.find((tier) => gate(tier) > stars);
+  return { stars, max: builtins.length * 5, next, needed: next ? gate(next) : 0, locked: (song) => !!(settings.careerLocks && song?.builtin && gate(song.builtin.tier) > stars), gate };
+}
+
 function hash(text) {
   let h = 7;
   for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -322,6 +362,7 @@ function hash(text) {
 }
 async function select(song) {
   selected = song;
+  schedulePreview(song);
   root.querySelectorAll(".rr-song").forEach((b) => {
     b.classList.toggle("active", b.dataset.key === song?.key);
     b.setAttribute("aria-selected", String(b.dataset.key === song?.key));
@@ -375,6 +416,53 @@ async function choosePart(song, part) {
   }
 }
 
+// ---------------------------------------------------------------- practice
+// Loop any run of sections at 50-100% speed. Practice never ranks or pays.
+let practiceFor = null;
+let practiceRange = { from: 0, to: 0 };
+function practicePanel(song) {
+  const sections = C.sectionRanges(song.chart);
+  if (practiceRange.key !== song.key) practiceRange = { key: song.key, from: 0, to: Math.min(sections.length - 1, 1) };
+  const option = (s, value) => `<option value="${s.index}" ${s.index === value ? "selected" : ""}>${esc(s.name)} · ${fmtTime(s.start)}</option>`;
+  return `<section class="rr-practice" aria-label="Practice">
+    <h3>Practice</h3>
+    <div class="rr-practice-grid">
+      <label>From <select id="rrPracticeFrom">${sections.map((s) => option(s, practiceRange.from)).join("")}</select></label>
+      <label>To <select id="rrPracticeTo">${sections.map((s) => option(s, practiceRange.to)).join("")}</select></label>
+      <label>Speed <input type="range" id="rrPracticeSpeed" min="0.5" max="1" step="0.05" value="${settings.practice.speed}"><output>${Math.round(settings.practice.speed * 100)}%</output></label>
+      <label class="rr-toggle"><input type="checkbox" id="rrPracticeLoop" ${settings.practice.loop ? "checked" : ""}> Loop</label>
+    </div>
+    <div class="rr-practice-sections" aria-hidden="true">${sections.map((s) => `<i style="flex:${Math.max(0.5, s.end - s.start).toFixed(2)}" class="${s.index >= Math.min(practiceRange.from, practiceRange.to) && s.index <= Math.max(practiceRange.from, practiceRange.to) ? "on" : ""}" title="${esc(s.name)}"></i>`).join("")}</div>
+    <button class="primary" id="rrPracticeStart">▶ Practice ${DIFF_LABELS[settings.difficulty] || ""}</button>
+    <p class="rr-muted">Slower speeds also lower the pitch. Practice runs don't post scores or earn coins.</p>
+  </section>`;
+}
+function wirePractice(el, song) {
+  const from = el.querySelector("#rrPracticeFrom");
+  if (!from) return;
+  const to = el.querySelector("#rrPracticeTo");
+  const update = () => {
+    practiceRange.from = Number(from.value);
+    practiceRange.to = Number(to.value);
+    renderDetail();
+  };
+  from.addEventListener("change", update);
+  to.addEventListener("change", update);
+  el.querySelector("#rrPracticeSpeed").addEventListener("input", (e) => {
+    settings.practice.speed = Number(e.target.value);
+    e.target.nextElementSibling.textContent = Math.round(settings.practice.speed * 100) + "%";
+    saveSettings();
+  });
+  el.querySelector("#rrPracticeLoop").addEventListener("change", (e) => ((settings.practice.loop = e.target.checked), saveSettings()));
+  el.querySelector("#rrPracticeStart").addEventListener("click", () => startPractice(song, Math.min(practiceRange.from, practiceRange.to), Math.max(practiceRange.from, practiceRange.to)));
+}
+function startPractice(song, fromIndex, toIndex) {
+  const sections = C.sectionRanges(song.chart);
+  const first = sections[fromIndex] || sections[0];
+  const last = sections[toIndex] || first;
+  playChart(song, settings.difficulty, { practice: { fromTick: first.tick, toTick: last.endTick, name: first === last ? first.name : `${first.name} → ${last.name}`, speed: settings.practice.speed, loop: settings.practice.loop, sections: [fromIndex, toIndex] } });
+}
+
 async function renderDetail() {
   const el = document.getElementById("rrDetail");
   if (!el || !selected) return;
@@ -388,6 +476,20 @@ async function renderDetail() {
       <div><p class="rr-kicker">Clone Hero library</p><h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p><p class="rr-muted">${[info.album, info.year, info.charter ? "charted by " + info.charter : ""].filter(Boolean).map(esc).join(" · ")}</p></div></div>
       ${song.error ? `<div class="rr-audio-needed"><p>${esc(song.error)}</p><button id="rrRetry">Try again</button></div>` : `<p class="rr-muted rr-loading-line"><span class="rr-spinner small"></span> Reading the chart and stems…</p>`}`;
     el.querySelector("#rrRetry")?.addEventListener("click", () => loadLibrarySong(song));
+    if (el.dataset.song !== song.key) {
+      el.dataset.song = song.key;
+      enter(el);
+    }
+    return;
+  }
+  const lockedBy = careerLock(song);
+  if (lockedBy) {
+    const state = careerState();
+    el.innerHTML = `<div class="rr-hero" style="--hue:${info.hue ?? hash(info.title) % 360}"><div class="rr-hero-cover"><b class="rr-disc" aria-hidden="true"></b><div class="rr-hero-art" aria-hidden="true"><span>🔒</span><i></i><i></i><i></i></div></div>
+      <div><p class="rr-kicker">Tier ${song.builtin.tier} · ${esc(song.builtin.tierLabel)}</p><h2>${esc(info.title)}</h2><p class="rr-artist">${esc(info.artist)}</p></div></div>
+      <div class="rr-locked"><p><strong>Earn ${lockedBy} more ★ to unlock this tier.</strong> You have ${state.stars} ★ across the built-in setlist; replay earlier songs on a higher difficulty for more.</p>
+      <div class="rr-career-bar"><i style="--p:${Math.round((state.stars / Math.max(1, state.gate(song.builtin.tier))) * 100)}%"></i></div>
+      <p class="rr-muted">Just want to play? Turn off career locks in Settings.</p></div>`;
     if (el.dataset.song !== song.key) {
       el.dataset.song = song.key;
       enter(el);
@@ -409,14 +511,17 @@ async function renderDetail() {
     <div class="rr-diffs" role="radiogroup" aria-label="Difficulty">${diffs
       .map((d, i) => `<button role="radio" aria-checked="${d === settings.difficulty}" data-diff="${d}" style="--i:${i}"><span class="rr-diff-dots" aria-hidden="true">${"<i></i>".repeat(4 - C.DIFFICULTIES.indexOf(d))}</span><strong>${DIFF_LABELS[d]}</strong><small>${info.difficulties[d].notes} notes</small>${best[d] ? `<em>${"★".repeat(best[d].stars)}${best[d].fc ? " FC" : ""}</em>` : ""}</button>`)
       .join("")}</div>
+    <div class="rr-mods" role="group" aria-label="Modifiers">${MODS.map(([id, label, hint]) => `<button type="button" class="rr-mod" data-mod="${id}" aria-pressed="${!!settings.mods[id]}" title="${esc(hint)}">${label}</button>`).join("")}</div>
     ${best[settings.difficulty] ? `<p class="rr-best">Your best: <strong>${fmtNum(best[settings.difficulty].score)}</strong> · ${Math.round(best[settings.difficulty].accuracy * 100)}%</p>` : ""}
     ${needsAudio ? `<div class="rr-audio-needed"><p><strong>Bring your own copy of ${esc(audioName)}.</strong> Songs are never uploaded, so pick the audio file on this device once and Riff Rush remembers it.</p><label class="rr-file-button primary">Choose audio file<input type="file" id="rrAudioPick" accept="audio/*,.ogg,.opus"></label></div>` : ""}
     <div class="rr-actions">
       <button class="primary rr-play" id="rrPlay" ${needsAudio ? "disabled" : ""}><span>▶ Play ${DIFF_LABELS[settings.difficulty] || ""}</span></button>
+      <button id="rrPracticeOpen" aria-expanded="${practiceFor === song.key}" ${needsAudio ? "disabled" : ""}>Practice</button>
       ${song.chart ? `<button id="rrEdit">${song.kind === "local" ? "Edit chart" : "Remix in Beat Map Maker"}</button>` : ""}
       ${song.kind === "local" ? `<button id="rrExport" title="Save as a Clone Hero song folder (SD card, USB stick or Clone Hero's songs folder)">${SD_ICON} Export</button><button id="rrDelete" class="rr-danger">Delete</button>` : ""}
     </div>
-    <p class="rr-muted rr-reward-note">${song.ranked ? (context.token ? "Ranked: earn coins and post scores on this chart." : "Sign in to earn coins and post scores.") : "Practice chart: publish it from the Beat Map Maker to rank it."}</p>
+    ${practiceFor === song.key && song.chart ? practicePanel(song) : ""}
+    <p class="rr-muted rr-reward-note">${unrankedMods().length && song.ranked ? `${unrankedMods().map(([, label]) => label).join(", ")} is on, so runs are practice.` : song.ranked ? (context.token ? "Ranked: earn coins and post scores on this chart." : "Sign in to earn coins and post scores.") : "Practice chart: publish it from the Beat Map Maker to rank it."}</p>
     ${song.chartId ? `<section class="rr-board"><h3>Top scores · ${DIFF_LABELS[settings.difficulty]}</h3><ol id="rrBoard"><li class="rr-muted">Loading…</li></ol></section>` : ""}`;
   if (el.dataset.song !== song.key) {
     el.dataset.song = song.key;
@@ -431,6 +536,21 @@ async function renderDetail() {
     }),
   );
   el.querySelector("#rrPlay")?.addEventListener("click", () => playChart(song, settings.difficulty));
+  el.querySelectorAll("[data-mod]").forEach((b) =>
+    b.addEventListener("click", () => {
+      settings.mods[b.dataset.mod] = !settings.mods[b.dataset.mod];
+      // All taps and All strums contradict each other.
+      if (settings.mods.allTaps && settings.mods.allStrum) settings.mods[b.dataset.mod === "allTaps" ? "allStrum" : "allTaps"] = false;
+      saveSettings();
+      sfx("menu", settings.effects);
+      renderDetail();
+    }),
+  );
+  el.querySelector("#rrPracticeOpen")?.addEventListener("click", () => {
+    practiceFor = practiceFor === song.key ? null : song.key;
+    renderDetail();
+  });
+  wirePractice(el, song);
   el.querySelectorAll("[data-part]").forEach((b) => b.addEventListener("click", () => (sfx("menu", settings.effects), choosePart(song, b.dataset.part))));
   el.querySelector("#rrExport")?.addEventListener("click", () => openSd("export"));
   el.querySelector("#rrEdit")?.addEventListener("click", () => editChart(song.kind === "local" ? song.record : { chart: song.chart, audioSha: song.audioSha }));
@@ -625,8 +745,9 @@ document.addEventListener("click", (event) => {
 // ---------------------------------------------------------------- gameplay
 let game = null;
 
-export async function playChart(song, diff) {
+export async function playChart(song, diff, options = {}) {
   if (game) return;
+  stopPreview();
   const stage = document.getElementById("rrStage");
   const loading = document.getElementById("rrLoading");
   stage.hidden = false;
@@ -661,14 +782,15 @@ export async function playChart(song, diff) {
       if (!buffer) throw new Error("Choose this song's audio file first.");
     }
     let ticket = null;
-    if (song.ranked && song.chartId && context.token && !song.practice) {
+    const practice = options.practice || null;
+    if (song.ranked && song.chartId && context.token && !song.practice && !practice && !unrankedMods().length) {
       try {
         ticket = await api("/api/rhythm/runs/start", { chartId: song.chartId, difficulty: diff });
       } catch (error) {
         notice(error.status === 401 ? "Sign in to earn coins. This run is practice." : error.message + " This run is practice.");
       }
     }
-    startGame({ song, chart, diff, buffer, guitar, ticket });
+    startGame({ song, chart, diff, buffer, guitar, ticket, practice });
   } catch (error) {
     notice(error.message || "The song could not start.");
     closeStage();
@@ -683,16 +805,33 @@ function inputStyle() {
   return input.device !== "guitar";
 }
 
-function startGame({ song, chart, diff, buffer, guitar, ticket }) {
-  const session = new C.Session(chart, diff, { tapStyle: inputStyle(), noFail: settings.noFail });
+function sessionOptions() {
+  return {
+    tapStyle: !!settings.mods.allTaps || (!settings.mods.allStrum && inputStyle()),
+    allStrum: !!settings.mods.allStrum,
+    window: settings.mods.precision ? PRECISION_WINDOW : undefined,
+    noFail: settings.noFail,
+  };
+}
+function startGame({ song, chart, diff, buffer, guitar, ticket, practice = null }) {
+  const fullChart = chart;
+  if (settings.mods.mirror) chart = C.mirrorChart(chart);
+  if (practice) chart = C.sliceChart(chart, practice.fromTick, practice.toTick);
+  const session = new C.Session(chart, diff, sessionOptions());
+  if (!session.notes.length) {
+    notice("There are no notes in that part on this difficulty.");
+    return closeStage();
+  }
   const player = new Player(buffer, guitar);
+  player.rate = practice ? Math.max(0.5, Math.min(1, practice.speed || 1)) : 1;
   player.setVolume(settings.music);
   const first = session.notes[0]?.time ?? 0;
   const last = session.notes.reduce((end, n) => Math.max(end, n.end, n.time), 0);
-  const leadIn = Math.max(0, 2.6 - first);
+  // Count in about two seconds of real time before the first note.
+  const startAt = practice ? Math.max(-2.6, first - 2.2 * player.rate) : -Math.max(0, 2.6 - first);
   const canvas = document.getElementById("rrCanvas");
   game = {
-    song, chart, diff, session, player, ticket, canvas, ctx: canvas.getContext("2d"),
+    song, chart, fullChart, diff, session, player, ticket, practice, startAt, loops: [], canvas, ctx: canvas.getContext("2d"),
     tm: C.tempoMap(chart), last, paused: false, finished: false, startedAt: performance.now(),
     fx: { particles: [], rings: [], flashes: new Float32Array(6), press: new Float32Array(6), banners: [], shake: 0, spGlow: 0, beatPulse: 0, lastBeat: -1, score: 0, rockShown: 0.5, missFlash: 0 },
     stars: Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() })),
@@ -722,7 +861,7 @@ function startGame({ song, chart, diff, buffer, guitar, ticket }) {
   });
   document.getElementById("rrTouch").hidden = !matchMedia("(pointer: coarse)").matches;
   resize();
-  player.play(-leadIn, 0.05);
+  player.play(startAt, 0.05);
   game.raf = requestAnimationFrame(frame);
   parent.postMessage({ type: "omerta-arcade-session", active: true }, location.origin);
 }
@@ -758,9 +897,9 @@ function closeStage() {
 function wireStageButtons() {
   document.getElementById("rrResume").onclick = resume;
   document.getElementById("rrRestart").onclick = () => {
-    const { song, diff } = game;
+    const { song, diff, practice } = game;
     closeStage();
-    playChart(song, diff);
+    playChart(song, diff, { practice });
   };
   document.getElementById("rrQuit").onclick = () => {
     closeStage();
@@ -833,11 +972,24 @@ function frame() {
   if (!g.paused && !g.finished) {
     g.session.update(t, input.whammy);
     consumeEvents(g, t);
-    if (t > g.last + 1.6 || g.session.failed) finish();
+    if (g.practice?.loop && t > g.last + 0.9) restartLoop(g);
+    else if (t > g.last + 1.6 || g.session.failed) finish();
   }
   g.lastT = t;
   draw(g, t, dt);
   adaptQuality(g, gap);
+}
+
+// Practice loop: keep the result, start the same part again.
+function restartLoop(g) {
+  const s = g.session;
+  g.loops.push({ hits: s.hits, total: s.notes.length, streak: s.maxStreak });
+  g.session = new C.Session(g.chart, g.diff, sessionOptions());
+  g.fx.particles.length = 0;
+  g.fx.rings.length = 0;
+  g.fx.banners.push({ text: `Loop ${g.loops.length + 1} · last ${Math.round((s.hits / Math.max(1, s.notes.length)) * 100)}%`, life: 1.6, small: false });
+  input.reset();
+  g.player.play(g.startAt, 0.05);
 }
 
 function consumeEvents(g, t) {
@@ -899,7 +1051,7 @@ function geometry(g) {
   const horizon = h * 0.06;
   const bottom = Math.min(w * 0.66, h * 0.82, 760);
   const K = 2.7;
-  const look = 2.6 / (0.45 + settings.speed * 0.11);
+  const look = 2.6 / (0.45 + (settings.speed + (settings.mods.hyperspeed ? 3 : 0)) * 0.11);
   return { w, h, strikeY, horizon, bottom, K, look, cx: w / 2 };
 }
 // u = 0 at the strike line, 1 at the far end of the highway.
@@ -1404,7 +1556,7 @@ function drawHud(g, G, t, dt) {
   ctx.fillText(`${g.chart.title} · ${DIFF_LABELS[g.diff]}`, 16, 24);
   ctx.font = font(11, 600);
   ctx.fillStyle = "rgba(255,255,255,0.5)";
-  ctx.fillText(`${section ? section.name + " · " : ""}${fmtTime(t)} / ${fmtTime(g.last)}${g.ticket ? "" : " · practice"}`, 16, 42);
+  ctx.fillText(`${section ? section.name + " · " : ""}${fmtTime(t)} / ${fmtTime(g.last)}${g.practice ? ` · practice ${Math.round(g.player.rate * 100)}%${g.practice.loop ? ` · loop ${g.loops.length + 1}` : ""}` : g.ticket ? "" : " · practice"}${modsOn().length ? " · " + modsOn().map(([, label]) => label).join(", ") : ""}`, 16, 42);
   // Count-in.
   const first = s.notes[0]?.time ?? 0;
   if (t < first && first - t < 3.2 && !g.paused) {
@@ -1446,6 +1598,97 @@ function drawHud(g, G, t, dt) {
 }
 
 // ---------------------------------------------------------------- results
+// Where the run went right or wrong: hit timing, each section, and the fix.
+function breakdownHtml(g) {
+  const b = C.runBreakdown(g.session, g.chart);
+  const peak = Math.max(1, ...b.bins.map((bin) => bin.count));
+  const hits = b.early + b.late + b.onTime;
+  const drift = Math.abs(b.mean) >= 12 && hits >= 20 ? Math.round(b.mean / 5) * 5 : 0;
+  const loops = g.loops.length ? [...g.loops, { hits: g.session.hits, total: g.session.notes.length }] : [];
+  return `<section class="rr-breakdown">
+    <div class="rr-timing">
+      <h3>Timing</h3>
+      <div class="rr-hist" role="img" aria-label="Hit timing: ${b.early} early, ${b.onTime} on time, ${b.late} late">${b.bins.map((bin) => `<i style="--h:${(bin.count / peak).toFixed(3)}" class="${bin.to <= -35 ? "early" : bin.from >= 35 ? "late" : "on"}" title="${bin.from} to ${bin.to} ms: ${bin.count}"></i>`).join("")}</div>
+      <p class="rr-hist-axis"><span>Early</span><span>On time</span><span>Late</span></p>
+      <p class="rr-muted">${b.onTime} on time · ${b.early} early · ${b.late} late${hits ? ` · average ${b.mean > 0 ? "+" : ""}${b.mean} ms` : ""}</p>
+      ${drift ? `<button id="rrApplyDelay" data-delay="${drift}">You hit about ${Math.abs(drift)} ms ${drift > 0 ? "late" : "early"}: adjust audio delay</button>` : ""}
+    </div>
+    ${b.sections.length > 1 ? `<div class="rr-sections"><h3>Sections</h3><ol>${b.sections.map((sec) => {
+      const pct = Math.round((sec.hits / sec.total) * 100);
+      return `<li class="${sec === b.weakest ? "weak" : ""}"><span>${esc(sec.name)}</span><b style="--p:${pct}%"><i></i></b><em>${pct}%</em></li>`;
+    }).join("")}</ol>
+      ${b.weakest && !g.practice ? `<button id="rrPracticeWeak" data-section="${b.weakest.index}">Practice ${esc(b.weakest.name)}</button>` : ""}</div>` : ""}
+    ${loops.length ? `<div class="rr-loops"><h3>Loops</h3><p>${loops.map((l, i) => `<span>#${i + 1} ${Math.round((l.hits / Math.max(1, l.total)) * 100)}%</span>`).join(" ")}</p></div>` : ""}
+  </section>`;
+}
+function wireBreakdown(panel, g) {
+  panel.querySelector("#rrApplyDelay")?.addEventListener("click", (e) => {
+    settings.delay = Math.max(-200, Math.min(300, settings.delay + Number(e.currentTarget.dataset.delay)));
+    saveSettings();
+    e.currentTarget.textContent = `Audio delay is now ${settings.delay} ms`;
+    e.currentTarget.disabled = true;
+  });
+  panel.querySelector("#rrPracticeWeak")?.addEventListener("click", (e) => {
+    const index = Number(e.currentTarget.dataset.section);
+    const { song } = g;
+    closeStage();
+    startPractice(song, index, index);
+  });
+}
+
+// ---------------------------------------------------------------- previews
+// A short, faded clip of the selected song, like a store shelf. Built-ins are
+// synthesized (and cached), local songs use their saved audio, linked Clone
+// Hero songs preview once their stems are loaded.
+let preview = null;
+let previewTimer = null;
+function stopPreview() {
+  clearTimeout(previewTimer);
+  const p = preview;
+  preview = null;
+  if (!p) return;
+  try {
+    const c = audioContext();
+    p.gain.gain.cancelScheduledValues(c.currentTime);
+    p.gain.gain.setTargetAtTime(0, c.currentTime, 0.08);
+    setTimeout(() => {
+      try { p.source.stop(); } catch {}
+      p.gain.disconnect();
+    }, 400);
+  } catch {}
+}
+function schedulePreview(song) {
+  stopPreview();
+  if (!settings.previews || !song || game || careerLock(song)) return;
+  previewTimer = setTimeout(() => startPreview(song), 650);
+}
+async function startPreview(song) {
+  let buffer = null;
+  try {
+    if (song.chart?.audio?.builtin) buffer = (song.chart.audio.builtin === "demo" ? await renderDemo(C.demoSong()) : await renderSong(Songs.score(song.chart.audio.builtin))).main;
+    else if (song.loaded?.backing) buffer = song.loaded.backing;
+    else if (song.audioSha) buffer = await loadAudio(song.audioSha);
+  } catch {
+    return;
+  }
+  if (!buffer || selected !== song || game || view !== "play" || document.hidden) return;
+  const c = audioContext();
+  const length = Math.min(14, buffer.duration);
+  const previewStart = Number(song.loaded?.ini?.preview_start_time ?? song.entry?.previewStart) / 1000;
+  const at = Number.isFinite(previewStart) && previewStart > 0 ? Math.min(previewStart, buffer.duration - length) : Math.max(0, buffer.duration * 0.32 - 2);
+  const source = c.createBufferSource();
+  source.buffer = buffer;
+  const gain = c.createGain();
+  const level = settings.music * 0.55;
+  gain.gain.setValueAtTime(0, c.currentTime);
+  gain.gain.linearRampToValueAtTime(level, c.currentTime + 0.8);
+  gain.gain.setValueAtTime(level, c.currentTime + length - 1.5);
+  gain.gain.linearRampToValueAtTime(0, c.currentTime + length);
+  source.connect(gain).connect(c.destination);
+  source.start(c.currentTime, at, length);
+  preview = { source, gain };
+  source.onended = () => { if (preview?.source === source) preview = null; };
+}
 async function finish() {
   const g = game;
   if (!g || g.finished) return;
@@ -1458,7 +1701,10 @@ async function finish() {
   const bests = local.get("riffrush.best", {});
   const key = g.song.key;
   const prev = bests[key]?.[g.diff];
-  const isBest = !result.failed && (!prev || result.score > prev.score);
+  // Practice parts and easier modifiers never set a personal best.
+  const counts = !g.practice && !unrankedMods().length;
+  const isBest = counts && !result.failed && (!prev || result.score > prev.score);
+  const careerBefore = g.song.builtin && settings.careerLocks ? careerState() : null;
   if (isBest) {
     bests[key] = { ...(bests[key] || {}), [g.diff]: { score: result.score, stars: result.stars, accuracy: result.accuracy, fc: result.fullCombo } };
     local.set("riffrush.best", bests);
@@ -1473,6 +1719,7 @@ async function finish() {
       <div class="rr-stars-big" aria-label="${result.stars} of 5 stars">${[1, 2, 3, 4, 5].map((n) => `<span data-star="${n}">★</span>`).join("")}</div>
       <div class="rr-score-big" id="rrFinalScore">0</div>
       ${isBest && prev ? `<p class="rr-pb">New personal best!</p>` : ""}
+      ${careerBefore && careerBefore.next && careerState().stars >= careerBefore.needed ? `<p class="rr-pb">Tier ${careerBefore.next} unlocked!</p>` : ""}
       <dl class="rr-stats">
         <div><dt>Notes hit</dt><dd>${result.hits} / ${result.total}</dd></div>
         <div><dt>Accuracy</dt><dd>${(result.accuracy * 100).toFixed(1)}%</dd></div>
@@ -1481,9 +1728,11 @@ async function finish() {
         <div><dt>Overstrums</dt><dd>${result.overstrums}</dd></div>
         <div><dt>Input</dt><dd>${{ guitar: "Guitar", keyboard: "Keyboard", touch: "Touch" }[input.device]}</dd></div>
       </dl>
-      <p class="rr-reward" id="rrReward">${g.ticket ? "Saving your score…" : g.song.ranked && !context.token ? "Sign in to earn coins on ranked charts." : "Practice run · no coins"}</p>
-      <div class="rr-actions"><button class="primary" id="rrAgain">Play again</button><button id="rrBack">Song list</button></div>
+      ${breakdownHtml(g)}
+      <p class="rr-reward" id="rrReward">${g.ticket ? "Saving your score…" : g.song.ranked && !context.token && !g.practice ? "Sign in to earn coins on ranked charts." : "Practice run · no coins"}</p>
+      <div class="rr-actions"><button class="primary" id="rrAgain">${g.practice ? "Practice again" : "Play again"}</button><button id="rrBack">Song list</button></div>
     </div>`;
+  wireBreakdown(panel, g);
   const target = result.score;
   const started = performance.now();
   const tween = () => {
@@ -1501,9 +1750,9 @@ async function finish() {
     }, 500 + n * 260);
   if ((result.fullCombo || (isBest && prev)) && !reducedMotion()) setTimeout(() => window.ArcadeFX?.celebrate?.(), 500 + result.stars * 260);
   panel.querySelector("#rrAgain").onclick = () => {
-    const { song, diff } = g;
+    const { song, diff, practice } = g;
     closeStage();
-    playChart(song, diff);
+    playChart(song, diff, { practice });
   };
   panel.querySelector("#rrBack").onclick = () => {
     closeStage();
@@ -1741,6 +1990,8 @@ function renderSettings() {
         <option value="reduce" ${settings.motion === "reduce" ? "selected" : ""}>Reduced motion</option></select></label>
       <label>Effects intensity <input type="range" min="0" max="1.5" step="0.1" id="rsFx" value="${settings.fx}"><output>${Math.round(settings.fx * 100)}%</output></label>
       <label class="rr-toggle"><input type="checkbox" id="rsNoFail" ${settings.noFail ? "checked" : ""}> No fail (the rock meter can't end your song)</label>
+      <label class="rr-toggle"><input type="checkbox" id="rsPreviews" ${settings.previews ? "checked" : ""}> Play song previews in the song list</label>
+      <label class="rr-toggle"><input type="checkbox" id="rsCareer" ${settings.careerLocks ? "checked" : ""}> Career: unlock built-in tiers with stars</label>
       <p class="rr-muted">Settings stay on this device.</p>
     </section>`;
   const bindRange = (id, key, fmt = (v) => v) =>
@@ -1758,8 +2009,10 @@ function renderSettings() {
   el.querySelector("#rsMotion").addEventListener("change", (e) => ((settings.motion = e.target.value), saveSettings(), applyFxLevel()));
   el.querySelector("#rsFx").addEventListener("input", applyFxLevel);
   el.querySelector("#rsNoFail").addEventListener("change", (e) => ((settings.noFail = e.target.checked), saveSettings()));
+  el.querySelector("#rsCareer").addEventListener("change", (e) => ((settings.careerLocks = e.target.checked), saveSettings()));
+  el.querySelector("#rsPreviews").addEventListener("change", (e) => ((settings.previews = e.target.checked), saveSettings(), settings.previews || stopPreview()));
 }
 
 export { C, esc, fmtTime, local, KEY_DEFAULTS, detectPreset };
 // Read-only hook for automated browser checks.
-export const debug = { get game() { return game; } };
+export const debug = { get game() { return game; }, get preview() { return preview; } };
