@@ -452,7 +452,7 @@ function catalogPayload(now = Date.now()) {
 // already joined to inventory (missing or traded-away items are left out),
 // so anything not equipped falls back to the default.
 function gameLoadout(rows, level) {
-  const bySlot = new Map((Array.isArray(rows) ? rows : [])
+  const bySlot = new Map((Number.isSafeInteger(level) && level >= 4 && Array.isArray(rows) ? rows : [])
     .map(row => [row.slot, row])
     .filter(([slot, row]) => itemFitsSlot(getItem(row.item_id), slot)));
   const equippedItem = slot => {

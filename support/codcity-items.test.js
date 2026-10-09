@@ -179,6 +179,12 @@ test('drop and weapon notifications read like the rest of the feed', () => {
   assert.equal(items.weaponNotification(items.WEAPONS[4]).title, 'Unlocked M14');
 });
 
+test('level four is required to activate previously equipped customization', () => {
+  const rows = [{ slot: 'character', item_id: 'codcity:character:recon', instance_id: 'a' }];
+  assert.equal(items.gameLoadout(rows, 3).cosmetics.character.name, 'CIA Operative');
+  assert.equal(items.gameLoadout(rows, 4).cosmetics.character.name, 'Recon');
+});
+
 test('the public catalog lists odds, weapons and the shop without the default model', () => {
   const catalog = items.catalogPayload(DAY);
   assert.equal(catalog.items.length, items.ITEMS.length);

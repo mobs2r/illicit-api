@@ -28370,6 +28370,8 @@ app.post('/api/me/codcity/equip', requireUser, async (req, res) => {
   if (rawInstance && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   try {
     await ensureAuthSchemaReady();
+    const progress = await pool.query('SELECT xp FROM codcity_progress WHERE account_id = $1', [req.steamId]);
+    if (codcityItems.progressPayload(progress.rows[0]?.xp || 0).level < 4) return res.status(403).json({ error: 'Player customization unlocks at level 4.', required_level: 4 });
     if (!instanceId) {
       await pool.query('DELETE FROM codcity_loadout WHERE account_id = $1 AND slot = $2', [req.steamId, slot]);
     } else {
