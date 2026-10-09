@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS players (
   sar_level_sync_status text,
   sar_level_source text,
   pool_elo integer NOT NULL DEFAULT 1000,
+  gknuckle_bugz integer NOT NULL DEFAULT 0 CHECK (gknuckle_bugz BETWEEN 0 AND 999),
   chaotic_integrations jsonb NOT NULL DEFAULT '{}'::jsonb,
   is_admin boolean NOT NULL DEFAULT false,
   vanity_slug text,
@@ -854,6 +855,7 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS sar_level_synced_at timestamptz,
   ADD COLUMN IF NOT EXISTS sar_level_sync_status text,
   ADD COLUMN IF NOT EXISTS sar_level_source text,
+  ADD COLUMN IF NOT EXISTS gknuckle_bugz integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS login_username text,
   ADD COLUMN IF NOT EXISTS login_username_normalized text,
   ADD COLUMN IF NOT EXISTS email text,
@@ -896,6 +898,37 @@ ALTER TABLE players
   ADD COLUMN IF NOT EXISTS pishock_profile_url text,
   ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
   ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
+
+DO $startup$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'players_gknuckle_bugz_range'
+      AND conrelid = 'players'::regclass
+  ) THEN
+    ALTER TABLE players ADD CONSTRAINT players_gknuckle_bugz_range
+      CHECK (gknuckle_bugz BETWEEN 0 AND 999);
+  END IF;
+END
+$startup$;
+
+CREATE TABLE IF NOT EXISTS gknuckle_bugz_events (
+  event_id text PRIMARY KEY CHECK (char_length(event_id) BETWEEN 8 AND 160),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  steam_id text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('cash_in', 'save')),
+  amount integer NOT NULL DEFAULT 0,
+  bugz_before integer NOT NULL CHECK (bugz_before BETWEEN 0 AND 999),
+  bugz_after integer NOT NULL CHECK (bugz_after BETWEEN 0 AND 999),
+  coins_awarded numeric(20,3) NOT NULL DEFAULT 0,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_gknuckle_bugz_events_account_created
+  ON gknuckle_bugz_events(account_id, created_at DESC);
+
+ALTER TABLE gknuckle_bugz_events ENABLE ROW LEVEL SECURITY;
 
 WITH numbered AS (
   SELECT steam_id, ROW_NUMBER() OVER (ORDER BY created_at ASC NULLS LAST, steam_id ASC) AS next_uid

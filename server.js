@@ -64,6 +64,7 @@ const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
+const { BUGZ_CAP, boundedInteger: boundedBugzInteger, planBugzCashIn } = require('./support/gknuckle-bugz');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
 const { loadDiscordApplicationEmotes } = require('./support/discord-emotes');
 const { GAMES: LIBRARY_GAMES, createLibrary } = require('./support/game-library');
@@ -1411,6 +1412,7 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS sar_level_sync_status text,
       ADD COLUMN IF NOT EXISTS sar_level_source text,
       ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
+      ADD COLUMN IF NOT EXISTS gknuckle_bugz integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS login_username text,
@@ -1450,6 +1452,33 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS pishock_profile_url text,
       ADD COLUMN IF NOT EXISTS pishock_linked_at timestamptz,
       ADD COLUMN IF NOT EXISTS pishock_display_on_profile boolean NOT NULL DEFAULT true;
+    DO $gknuckle$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'players_gknuckle_bugz_range'
+          AND conrelid = 'players'::regclass
+      ) THEN
+        ALTER TABLE players ADD CONSTRAINT players_gknuckle_bugz_range
+          CHECK (gknuckle_bugz BETWEEN 0 AND 999);
+      END IF;
+    END
+    $gknuckle$;
+    CREATE TABLE IF NOT EXISTS gknuckle_bugz_events (
+      event_id text PRIMARY KEY CHECK (char_length(event_id) BETWEEN 8 AND 160),
+      account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+      steam_id text NOT NULL,
+      kind text NOT NULL CHECK (kind IN ('cash_in', 'save')),
+      amount integer NOT NULL DEFAULT 0,
+      bugz_before integer NOT NULL CHECK (bugz_before BETWEEN 0 AND 999),
+      bugz_after integer NOT NULL CHECK (bugz_after BETWEEN 0 AND 999),
+      coins_awarded numeric(20,3) NOT NULL DEFAULT 0,
+      metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS idx_gknuckle_bugz_events_account_created
+      ON gknuckle_bugz_events(account_id, created_at DESC);
+    ALTER TABLE gknuckle_bugz_events ENABLE ROW LEVEL SECURITY;
     WITH numbered AS (
       SELECT steam_id, ROW_NUMBER() OVER (ORDER BY created_at ASC NULLS LAST, steam_id ASC) AS next_uid
       FROM players
@@ -28011,37 +28040,237 @@ app.get('/api/private/balance/:steamId', requireApiKey, async (req, res) => {
   const steamId = String(req.params.steamId || '').trim();
   if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid account id' });
   try {
+    const accountId = isValidSteamId(steamId) ? await getAccountIdForSteamInventory(steamId) : steamId;
     const player = await pool.query(
-      `SELECT steam_id, uid, username, balance, b1_count, updated_at
+      `SELECT steam_id, uid, username, balance, b1_count, gknuckle_bugz, updated_at
        FROM players
        WHERE steam_id = $1`,
-      [steamId]
+      [accountId]
     );
     if (!player.rows.length) {
       return res.json({
         success: true,
         steam_id: steamId,
-        account_id: steamId,
+        account_id: accountId,
         exists: false,
         balance: 0,
-        b1_count: 0
+        b1_count: 0,
+        bugz: 0
       });
     }
     const row = player.rows[0];
     res.json({
       success: true,
-      steam_id: row.steam_id,
+      steam_id: steamId,
       account_id: row.steam_id,
       exists: true,
       uid: row.uid,
       username: row.username,
       balance: Number(row.balance) || 0,
       b1_count: Number(row.b1_count) || 0,
+      bugz: Number(row.gknuckle_bugz) || 0,
       updated_at: row.updated_at
     });
   } catch (err) {
     console.error('Private balance lookup failed:', err.message);
     res.status(500).json({ error: 'Failed to fetch balance' });
+  }
+});
+
+function cleanGknuckleEventId(value) {
+  const eventId = String(value || '').trim();
+  return /^[A-Za-z0-9:._-]{8,160}$/.test(eventId) ? eventId : null;
+}
+
+async function gknuckleWallet(client, steamId, { lock = false } = {}) {
+  const accountId = await getAccountIdForSteamInventory(steamId, client);
+  await ensurePlayer(client, accountId);
+  const wallet = await client.query(
+    `SELECT balance, gknuckle_bugz
+     FROM players
+     WHERE steam_id = $1${lock ? ' FOR UPDATE' : ''}`,
+    [accountId]
+  );
+  return {
+    accountId,
+    balance: Number(wallet.rows[0]?.balance) || 0,
+    bugz: Number(wallet.rows[0]?.gknuckle_bugz) || 0
+  };
+}
+
+app.get('/api/private/gknuckle/:steamId', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.params.steamId || '').trim();
+  if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const wallet = await gknuckleWallet(client, steamId);
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      steam_id: steamId,
+      account_id: wallet.accountId,
+      bugz: wallet.bugz,
+      bugz_cap: BUGZ_CAP,
+      balance: wallet.balance
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'gKnuckle wallet lookup failed');
+    res.status(500).json({ error: 'Failed to load gKnuckle wallet' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/private/gknuckle/cash-in', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.body?.steam_id || '').trim();
+  const eventId = cleanGknuckleEventId(req.body?.event_id);
+  if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  if (!eventId) return res.status(400).json({ error: 'A valid event id is required' });
+  let amount;
+  try {
+    amount = boundedBugzInteger(req.body?.amount, { minimum: 1, label: 'Cash-in amount' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [eventId]);
+    const duplicate = await client.query(
+      `SELECT account_id, amount, bugz_before, bugz_after, coins_awarded
+       FROM gknuckle_bugz_events WHERE event_id = $1 AND kind = 'cash_in'`,
+      [eventId]
+    );
+    if (duplicate.rows.length) {
+      const prior = duplicate.rows[0];
+      const current = await client.query('SELECT balance, gknuckle_bugz FROM players WHERE steam_id = $1', [prior.account_id]);
+      await client.query('COMMIT');
+      return res.json({
+        success: true,
+        duplicate: true,
+        steam_id: steamId,
+        account_id: prior.account_id,
+        deposited: Number(prior.amount) - Number(prior.coins_awarded),
+        overflow: Number(prior.coins_awarded),
+        coins_awarded: Number(prior.coins_awarded),
+        bugz: Number(current.rows[0]?.gknuckle_bugz ?? prior.bugz_after) || 0,
+        bugz_cap: BUGZ_CAP,
+        new_balance: Number(current.rows[0]?.balance) || 0
+      });
+    }
+
+    const wallet = await gknuckleWallet(client, steamId, { lock: true });
+    const plan = planBugzCashIn(wallet.bugz, amount);
+    const updated = await client.query(
+      `UPDATE players
+       SET gknuckle_bugz = $2, balance = balance + $3
+       WHERE steam_id = $1
+       RETURNING balance, gknuckle_bugz`,
+      [wallet.accountId, plan.after, plan.coinsAwarded]
+    );
+    await client.query(
+      `INSERT INTO gknuckle_bugz_events
+         (event_id, account_id, steam_id, kind, amount, bugz_before, bugz_after, coins_awarded, metadata)
+       VALUES ($1, $2, $3, 'cash_in', $4, $5, $6, $7, $8::jsonb)`,
+      [eventId, wallet.accountId, steamId, amount, plan.before, plan.after, plan.coinsAwarded,
+        JSON.stringify({ deposited: plan.deposited, overflow: plan.overflow, conversion: '1 BUGZ = 1 COiNS' })]
+    );
+    if (plan.coinsAwarded > 0) {
+      await client.query(
+        `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+         VALUES ($1, $2, 'gknuckle_bugz_overflow', $3, $4::jsonb)`,
+        [wallet.accountId, plan.coinsAwarded, eventId,
+          JSON.stringify({ steam_id: steamId, bugz_overflow: plan.overflow })]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      duplicate: false,
+      steam_id: steamId,
+      account_id: wallet.accountId,
+      deposited: plan.deposited,
+      overflow: plan.overflow,
+      coins_awarded: plan.coinsAwarded,
+      bugz: Number(updated.rows[0].gknuckle_bugz),
+      bugz_cap: BUGZ_CAP,
+      new_balance: Number(updated.rows[0].balance) || 0
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505') return res.status(409).json({ error: 'Event id already belongs to another gKnuckle update' });
+    logEndpointError(req, err, 'gKnuckle BUGZ cash-in failed');
+    res.status(500).json({ error: 'Could not cash in BUGZ' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/private/gknuckle/save', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.body?.steam_id || '').trim();
+  const eventId = cleanGknuckleEventId(req.body?.event_id);
+  if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  if (!eventId) return res.status(400).json({ error: 'A valid event id is required' });
+  let bugz;
+  try {
+    bugz = boundedBugzInteger(req.body?.bugz, { label: 'BUGZ' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [eventId]);
+    const duplicate = await client.query('SELECT account_id FROM gknuckle_bugz_events WHERE event_id = $1', [eventId]);
+    if (duplicate.rows.length) {
+      const current = await client.query('SELECT balance, gknuckle_bugz FROM players WHERE steam_id = $1', [duplicate.rows[0].account_id]);
+      await client.query('COMMIT');
+      return res.json({
+        success: true,
+        duplicate: true,
+        steam_id: steamId,
+        account_id: duplicate.rows[0].account_id,
+        bugz: Number(current.rows[0]?.gknuckle_bugz) || 0,
+        bugz_cap: BUGZ_CAP,
+        balance: Number(current.rows[0]?.balance) || 0
+      });
+    }
+    const wallet = await gknuckleWallet(client, steamId, { lock: true });
+    await client.query('UPDATE players SET gknuckle_bugz = $2 WHERE steam_id = $1', [wallet.accountId, bugz]);
+    await client.query(
+      `INSERT INTO gknuckle_bugz_events
+         (event_id, account_id, steam_id, kind, amount, bugz_before, bugz_after, metadata)
+       VALUES ($1, $2, $3, 'save', $4, $5, $6, $7::jsonb)`,
+      [eventId, wallet.accountId, steamId, bugz - wallet.bugz, wallet.bugz, bugz,
+        JSON.stringify({ source: String(req.body?.source || 'server').slice(0, 40) })]
+    );
+    await client.query('COMMIT');
+    res.json({
+      success: true,
+      duplicate: false,
+      steam_id: steamId,
+      account_id: wallet.accountId,
+      bugz,
+      bugz_cap: BUGZ_CAP,
+      balance: wallet.balance
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505') return res.status(409).json({ error: 'Event id already belongs to another gKnuckle update' });
+    logEndpointError(req, err, 'gKnuckle BUGZ save failed');
+    res.status(500).json({ error: 'Could not save BUGZ' });
+  } finally {
+    client.release();
   }
 });
 
@@ -28851,16 +29080,17 @@ app.post('/api/private/add', requireApiKey, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steam_id]);
+    const accountId = await getAccountIdForSteamInventory(steam_id, client);
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [accountId]);
     if (player.rows.length === 0) {
-      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steam_id]);
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [accountId]);
       player.rows.push({ balance: 0 });
     }
     const newBalance = parseFloat(player.rows[0].balance) + amount;
-    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steam_id]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, amount, reason]);
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, amount, reason]);
     await client.query('COMMIT');
-    res.json({ success: true, new_balance: newBalance });
+    res.json({ success: true, account_id: accountId, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
     logEndpointError(req, err, 'Private balance credit failed');
@@ -28885,17 +29115,18 @@ app.post('/api/private/deduct', requireApiKey, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steam_id]);
+    const accountId = await getAccountIdForSteamInventory(steam_id, client);
+    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [accountId]);
     if (player.rows.length === 0) {
-      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [steam_id]);
+      await client.query('INSERT INTO players (steam_id) VALUES ($1)', [accountId]);
       player.rows.push({ balance: 0 });
     }
     ensureBalanceReserve(player.rows[0].balance, amount);
     const newBalance = parseFloat(player.rows[0].balance) - amount;
-    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steam_id]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steam_id, -amount, reason]);
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, accountId]);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [accountId, -amount, reason]);
     await client.query('COMMIT');
-    res.json({ success: true, new_balance: newBalance });
+    res.json({ success: true, account_id: accountId, new_balance: newBalance });
   } catch (err) {
     await client.query('ROLLBACK');
     if (/Insufficient balance|Balance cannot/.test(err.message)) return res.status(400).json({ error: err.message });
