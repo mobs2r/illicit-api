@@ -35044,30 +35044,25 @@
       cape: '<path d="M28 12 L72 12 L90 92 Q50 80 10 92Z"/>',
       gloves: '<path d="M30 90 L30 52 Q30 46 35 46 Q40 46 40 52 L40 30 Q40 24 45 24 Q50 24 50 30 L50 26 Q50 20 55 20 Q60 20 60 26 L60 30 Q60 25 65 25 Q70 25 70 31 L70 60 L76 50 Q80 44 85 48 Q89 52 85 58 L72 82 Q68 90 60 90Z"/>'
     };
-    // Weapon silhouettes by armory class, so every gun in the catalog gets art.
-    const CODCITY_WEAPON_SHAPES = {
-      Pistol: '<path d="M14 32 L82 32 L86 38 L86 46 L46 46 L42 50 L38 76 L22 76 L27 46 L14 46Z"/>',
-      SMG: '<path d="M10 42 L64 40 L98 40 L98 47 L64 47 L58 50 L56 70 L46 70 L48 50 L30 50 L24 60 L10 60Z"/><path d="M60 50 L66 50 L64 74 L58 74Z"/>',
-      Rifle: '<path d="M2 48 L20 42 L60 40 L98 39 L98 43 L60 46 L54 48 L50 66 L42 66 L44 50 L36 51 L20 58 L2 58Z"/><path d="M56 48 L64 48 L60 70 L54 68Z"/>',
-      Shotgun: '<path d="M2 48 L26 40 L96 37 L96 45 L44 47 L38 56 L26 62 L2 62Z"/><path d="M50 45 L80 44 L80 49 L50 50Z" fill-opacity=".6"/>',
-      LMG: '<path d="M2 46 L20 40 L96 38 L96 45 L60 46 L56 50 L54 64 L46 64 L48 50 L30 50 L20 56 L2 56Z"/><rect x="40" y="48" width="14" height="14" rx="2"/><path d="M80 45 L74 66 M84 45 L90 66" stroke-width="2.5"/>',
-      Special: '<path d="M8 56 L38 50 L42 47 L45 58 L38 58 L8 62Z"/><path d="M45 47 L96 32 L48 58Z"/>',
-      Wonder: '<path d="M12 40 Q14 28 30 28 L62 28 Q72 28 76 36 L92 36 L92 46 L76 46 Q72 52 62 52 L44 52 L40 74 L24 74 L28 52 Q12 52 12 40Z"/><circle cx="46" cy="40" r="7" fill-opacity=".5"/><circle cx="62" cy="40" r="4" fill-opacity=".5"/>'
-    };
-
     function codcityWeaponKind(item) {
       return item?.weapon_kind || (codcityCatalog?.weapons || []).find(weapon => weapon.id === item?.weapon)?.kind || 'Pistol';
     }
 
+    // Weapon skins show the finish as a swatch with the gun's name; the gun
+    // itself is the original Wii model, seen in Cod.City, not redrawn here.
     function codcityArtSvg(item, { className = 'codcity-art' } = {}) {
       const art = item?.art || {};
       const paint = codcityPaint(art.pattern, art.palette, ++codcityArtSeq);
-      const skin = item?.type === 'codcity_skin';
-      const shape = skin ? (CODCITY_WEAPON_SHAPES[codcityWeaponKind(item)] || CODCITY_WEAPON_SHAPES.Pistol) : (CODCITY_SLOT_SHAPES[item?.slot] || CODCITY_SLOT_SHAPES.character);
+      if (item?.type === 'codcity_skin') {
+        const gun = escapeHtml(String(item.name || '').split(' | ')[0] || (item.weapon || '').toUpperCase());
+        const kind = escapeHtml(codcityWeaponKind(item));
+        return `<svg class="${className} is-swatch" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>${paint.defs}<linearGradient id="${paint.fill.slice(5, -1)}-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs><rect x="8" y="10" width="84" height="64" rx="7" fill="${paint.fill}" stroke="${paint.accent}" stroke-opacity=".5" stroke-width="1.2"/><rect x="8" y="10" width="84" height="64" rx="7" fill="url(#${paint.fill.slice(5, -1)}-sheen)"/><text x="50" y="86" font-size="11" font-weight="700" text-anchor="middle" fill="currentColor">${gun}</text><text x="50" y="96" font-size="7" text-anchor="middle" fill="currentColor" opacity=".6">${kind}</text></svg>`;
+      }
+      const shape = CODCITY_SLOT_SHAPES[item?.slot] || CODCITY_SLOT_SHAPES.character;
       const glyph = escapeHtml(art.glyph || '');
       const head = item?.slot === 'character'
         ? `<text x="50" y="36" font-size="40" text-anchor="middle" dominant-baseline="central">${glyph}</text>`
-        : glyph && !skin ? `<text x="92" y="92" font-size="15" text-anchor="end">${glyph}</text>` : '';
+        : glyph ? `<text x="92" y="92" font-size="15" text-anchor="end">${glyph}</text>` : '';
       return `<svg class="${className}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><defs>${paint.defs}</defs><g fill="${paint.fill}" stroke="${paint.accent}" stroke-opacity=".45" stroke-width="1.2" stroke-linejoin="round">${shape}</g>${head}</svg>`;
     }
 
