@@ -23431,6 +23431,7 @@
     .codcity-drop-chip { animation: codcity-pulse 2s ease-in-out infinite; }
     @keyframes codcity-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cc-accent, #f08372) 35%, transparent); } }
     .codcity-tabs, .codcity-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .codcity-retired-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
     .codcity-locker-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .codcity-search { flex: 0 1 220px; min-width: 140px; }
     .codcity-featured.codcity-new { left: auto; right: 8px; background: var(--cc-accent, #f08372); }
@@ -35239,7 +35240,10 @@
             ? `<button type="button" class="omerta-btn" data-codcity-unequip="${escapeHtml(entry.equipped_slot)}">Unequip</button>`
             : `<button type="button" class="omerta-btn primary" data-codcity-equip="${escapeHtml(entry.slot)}" data-codcity-instance="${escapeHtml(entry.instance_id)}">Equip</button>`
         })).join('')}</div>` : `<div class="community-empty">${codcityLockerQuery && (locker.items || []).length ? `Nothing in your locker matches “${escapeHtml(codcityLockerQuery)}”.` : (locker.items || []).length ? 'Nothing in this category yet.' : 'Your locker is empty. Every level-up drops an item, and the shop has six new pieces each day.'}</div>`}
-        <div class="item-meta">Cod.City items also show in your Arcade backpack, where you can trade, list, salvage or trade them up like any other item.</div>`;
+        <div class="item-meta">Cod.City items also show in your Arcade backpack, where you can trade, list, salvage or trade them up like any other item.</div>
+        ${(locker.retired || []).length ? `<section class="inventory-section codcity-retired"><div class="settings-section-title">Retired pieces <span class="item-meta">${Number(locker.retired.length)}</span></div>
+          <div class="item-meta">These came from Cod.City's first catalog, which was replaced with the real Wii models and camos. They are kept on your account but can't be equipped.</div>
+          <ul class="codcity-retired-list">${locker.retired.map(entry => `<li><strong>${escapeHtml(entry.name)}</strong> <span class="item-meta">${escapeHtml(entry.source === 'codcity_shop' ? 'Bought in the shop' : entry.source === 'codcity_drop' ? 'Level-up drop' : 'Cod.City')} · ${escapeHtml(codcityWhen(entry.acquired_at))}</span></li>`).join('')}</ul></section>` : ''}`;
     }
 
     function codcityCountdown(iso) {

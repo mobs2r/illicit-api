@@ -154,3 +154,17 @@ test('match notifications show the XP that counted, not the raw report', () => {
   assert.doesNotMatch(codcity.matchNotification({ ...match, result: 'abandoned' }, 0).body, /XP/);
   assert.match(codcity.matchNotification(match).body, /\+9,999 XP/);
 });
+
+test('first-catalog pieces stay visible as retired, and the refund script never runs on its own', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  assert.match(server, /retired: itemRows\.rows\.filter\(row => !codcityItems\.getItem\(row\.item_id\)\)/);
+  assert.doesNotMatch(server, /codcity-retired-items\.sql/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8'), /codcity_retired/);
+  const script = fs.readFileSync(path.join(root, 'support/codcity-retired-items.sql'), 'utf8');
+  assert.match(script.trim(), /ROLLBACK; -- change to COMMIT after review$/);
+  const items = require('./codcity-items');
+  for (const [, id] of script.matchAll(/\('(codcity:[^']+)'/g)) assert.equal(items.getItem(id), null, `${id} is still a live item`);
+});

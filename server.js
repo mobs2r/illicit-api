@@ -28165,6 +28165,17 @@ function codcityLockerItem(row, equippedSlots = new Map()) {
   };
 }
 
+function codcityRetiredItem(row) {
+  const parts = String(row.item_id || '').split(':');
+  return {
+    instance_id: row.instance_id,
+    item_id: row.item_id,
+    name: row.nickname || (parts[parts.length - 1] || 'Item').replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase()),
+    source: row.source || null,
+    acquired_at: row.acquired_at || null
+  };
+}
+
 function codcityLockerItems(itemRows, loadoutRows) {
   const equipped = new Map((loadoutRows || []).map(row => [row.instance_id, row.slot]));
   return (itemRows || []).map(row => codcityLockerItem(row, equipped)).filter(Boolean);
@@ -28200,6 +28211,9 @@ async function loadCodcityLocker(accountId, db = pool) {
   return {
     progress: progressPayload,
     items: codcityLockerItems(itemRows.rows, loadoutRows.rows),
+    // Pieces from the first Cod.City catalog, which no longer exists. They are
+    // listed (read-only) so nobody's items silently disappear.
+    retired: itemRows.rows.filter(row => !codcityItems.getItem(row.item_id)).map(codcityRetiredItem),
     loadout: codcityItems.gameLoadout(loadoutRows.rows, progressPayload.level),
     drops: drops.rows.map(codcityDropPayload),
     unseen_drops: drops.rows.filter(row => !row.seen_at).length
