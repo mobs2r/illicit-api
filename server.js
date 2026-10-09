@@ -28255,8 +28255,11 @@ async function awardCodcityMatchProgress(client, accountId, match) {
 }
 
 app.get('/api/codcity/catalog', (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=300');
-  res.json(codcityItems.catalogPayload());
+  const catalog = codcityItems.catalogPayload();
+  // Never cache past the daily shop turnover, or buyers see yesterday's shop.
+  const untilRefresh = Math.floor((new Date(catalog.shop.refreshes_at).getTime() - Date.now()) / 1000);
+  res.setHeader('Cache-Control', `public, max-age=${Math.max(0, Math.min(300, untilRefresh))}`);
+  res.json(catalog);
 });
 
 app.post('/api/me/codcity/equip', requireUser, async (req, res) => {

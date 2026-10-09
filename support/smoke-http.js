@@ -212,6 +212,15 @@ async function run() {
   assert([401, 503].includes(unauthenticatedPlayerSearch.status), `Expected recipient search to require authentication or report database readiness, received ${unauthenticatedPlayerSearch.status}`);
 
   const b1CollectorsResponse = await fetch(`${baseUrl}/api/public/b1-collectors`);
+  const codcityCatalogResponse = await fetch(`${baseUrl}/api/codcity/catalog`);
+  assert(codcityCatalogResponse.status === 200, 'Cod.City catalog should not need a database');
+  const codcityCatalog = await codcityCatalogResponse.json();
+  const codcityMaxAge = Number((codcityCatalogResponse.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1]);
+  assert(codcityCatalog.shop?.items?.length === 6, 'Cod.City shop should list six pieces');
+  assert(codcityMaxAge >= 0 && codcityMaxAge <= 300 && codcityMaxAge * 1000 <= new Date(codcityCatalog.shop.refreshes_at).getTime() - Date.now() + 1000, 'Cod.City catalog must not be cached past the shop turnover');
+  const codcityStatusResponse = await fetch(`${baseUrl}/api/codcity/status`);
+  assert(codcityStatusResponse.status === 200, 'Cod.City status should answer without a database');
+  assert((await codcityStatusResponse.json()).launch_available === false, 'Cod.City launch stays closed until it is configured');
   for (const [rewardPath, method] of [['/api/rewards','GET'],['/api/rewards/claim','POST']]) {
     const response = await fetch(`${baseUrl}${rewardPath}`, { method, headers: { Origin: 'https://allowed-smoke.example' } });
     assert([401,503].includes(response.status), `Rewards must require authentication: ${method} ${rewardPath} returned ${response.status}`);

@@ -138,3 +138,12 @@ test('a match pays XP and drops at most once, even after history is trimmed', ()
   assert.match(server, /20261009070000_codcity_match_awards\.sql/);
   assert.match(fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8'), /CREATE TABLE IF NOT EXISTS codcity_match_awards/);
 });
+
+test('the catalog is never cached past the daily shop turnover', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const route = server.slice(server.indexOf("app.get('/api/codcity/catalog'"), server.indexOf("app.post('/api/me/codcity/equip'"));
+  assert.match(route, /refreshes_at/);
+  assert.match(route, /Math\.min\(300, untilRefresh\)/);
+});
