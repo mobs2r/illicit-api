@@ -72,3 +72,18 @@ test('match history shows the XP that counted toward levels', () => {
   assert.equal(context.codcityCountedXp({ result: 'abandoned', xp: 800 }), 0);
   assert.equal(context.codcityCountedXp({ result: 'loss', xp: 1350 }), 1350);
 });
+
+test('locker search matches names, finishes and wear, and new pieces are only badged after a first visit', () => {
+  const context = vm.createContext({ Date });
+  vm.runInContext(slice('    function codcityIsNew(', '    let codcityPickerSlot'), context);
+  const skin = { name: 'AK-47 | Tiger', base_name: 'AK-47 | Tiger', rarity: 'Epic', exterior: 'Field Tested', weapon: 'ak47', acquired_at: '2026-10-09T05:00:00Z' };
+  assert.equal(context.codcityLockerMatches(skin, 'tiger'), true);
+  assert.equal(context.codcityLockerMatches(skin, 'field'), true);
+  assert.equal(context.codcityLockerMatches(skin, 'ak47'), true);
+  assert.equal(context.codcityLockerMatches(skin, 'gold'), false);
+  assert.equal(context.codcityLockerMatches(skin, '  '), true);
+  const before = Date.parse('2026-10-09T04:00:00Z'), after = Date.parse('2026-10-09T06:00:00Z');
+  assert.equal(context.codcityIsNew(skin, before), true);
+  assert.equal(context.codcityIsNew(skin, after), false);
+  assert.equal(context.codcityIsNew(skin, 0), false, 'no badges before the first visit');
+});

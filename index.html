@@ -23431,6 +23431,9 @@
     .codcity-drop-chip { animation: codcity-pulse 2s ease-in-out infinite; }
     @keyframes codcity-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cc-accent, #f08372) 35%, transparent); } }
     .codcity-tabs, .codcity-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .codcity-locker-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .codcity-search { flex: 0 1 220px; min-width: 140px; }
+    .codcity-featured.codcity-new { left: auto; right: 8px; background: var(--cc-accent, #f08372); }
     .codcity-tabs .omerta-btn, .codcity-filters .omerta-btn { width: auto; }
     .codcity-tabs .omerta-btn[aria-pressed="true"], .codcity-filters .omerta-btn[aria-pressed="true"] { background: var(--accent, #db826b); color: #120f0e; border-color: transparent; }
     .codcity-tabs .omerta-btn[data-attention="true"]:not([aria-pressed="true"]) { border-color: var(--accent, #db826b); }
@@ -34954,6 +34957,22 @@
     const codcityCatalogById = new Map();
     let codcityBackpackTab = 'loadout';
     let codcityLockerFilter = 'all';
+    let codcityLockerQuery = '';
+    let codcityLockerVisitSeenAt = null;
+    // When this player last opened their locker, so newer pieces get a badge.
+    function codcityLockerSeenKey() { return `omerta_codcity_locker_seen:${currentUser?.steamId || 'guest'}`; }
+    function codcityLockerSeenAt() {
+      try { return Number(localStorage.getItem(codcityLockerSeenKey())) || 0; } catch (err) { return 0; }
+    }
+    function codcityIsNew(entry, seenAt) {
+      const acquired = new Date(entry?.acquired_at || 0).getTime();
+      return seenAt > 0 && Number.isFinite(acquired) && acquired > seenAt;
+    }
+    function codcityLockerMatches(entry, query) {
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) return true;
+      return [entry.name, entry.base_name, entry.rarity, entry.exterior, entry.weapon].filter(Boolean).join(' ').toLowerCase().includes(q);
+    }
     let codcityPickerSlot = null;
     let codcityArtSeq = 0;
     let codcityShopBusy = false;
@@ -35204,19 +35223,22 @@
         ${picker && pickerIsWeapon ? picker : ''}`;
     }
 
-    function codcityLockerTabHtml(locker) {
+    function codcityLockerTabHtml(locker, seenAt = codcityLockerSeenAt()) {
       const filters = [['all', 'All'], ['character', 'Player models'], ['gloves', 'Gloves'], ['cape', 'Capes'], ['skins', 'Weapon camos']];
-      const items = (locker.items || []).filter(entry => codcityLockerFilter === 'all'
-        || (codcityLockerFilter === 'skins' ? entry.type === 'codcity_skin' : entry.slot === codcityLockerFilter));
+      const items = (locker.items || []).filter(entry => (codcityLockerFilter === 'all'
+        || (codcityLockerFilter === 'skins' ? entry.type === 'codcity_skin' : entry.slot === codcityLockerFilter))
+        && codcityLockerMatches(entry, codcityLockerQuery));
       const rarityOrder = ['Shiny', 'Mythical', 'Legendary', 'Epic', 'Rare', 'Uncommon', 'Common'];
-      items.sort((a, b) => rarityOrder.indexOf(a.rarity) - rarityOrder.indexOf(b.rarity) || String(a.name).localeCompare(String(b.name)));
-      return `<div class="codcity-filters" role="group" aria-label="Filter Cod.City items">${filters.map(([id, label]) => `<button type="button" class="omerta-btn" data-codcity-filter="${id}" aria-pressed="${codcityLockerFilter === id}">${label}</button>`).join('')}</div>
+      // New pieces first, then rarest first.
+      items.sort((a, b) => Number(codcityIsNew(b, seenAt)) - Number(codcityIsNew(a, seenAt)) || rarityOrder.indexOf(a.rarity) - rarityOrder.indexOf(b.rarity) || String(a.name).localeCompare(String(b.name)));
+      return `<div class="codcity-locker-tools"><div class="codcity-filters" role="group" aria-label="Filter Cod.City items">${filters.map(([id, label]) => `<button type="button" class="omerta-btn" data-codcity-filter="${id}" aria-pressed="${codcityLockerFilter === id}">${label}</button>`).join('')}</div>
+        <input type="search" class="setting-input codcity-search" data-codcity-search placeholder="Search your locker" aria-label="Search your Cod.City locker" value="${escapeHtml(codcityLockerQuery)}"></div>
         ${items.length ? `<div class="item-grid codcity-item-grid">${items.map(entry => codcityItemCardHtml(entry, {
-          extra: `<div class="item-meta">${escapeHtml(entry.source === 'codcity_drop' ? 'Level-up drop' : entry.source === 'codcity_shop' ? 'Bought in the shop' : entry.source ? codcityStatLabel(entry.source) : '')}</div>`,
+          extra: `${codcityIsNew(entry, seenAt) ? '<span class="codcity-featured codcity-new">New</span>' : ''}<div class="item-meta">${escapeHtml(entry.source === 'codcity_drop' ? 'Level-up drop' : entry.source === 'codcity_shop' ? 'Bought in the shop' : entry.source ? codcityStatLabel(entry.source) : '')}</div>`,
           action: entry.equipped_slot
             ? `<button type="button" class="omerta-btn" data-codcity-unequip="${escapeHtml(entry.equipped_slot)}">Unequip</button>`
             : `<button type="button" class="omerta-btn primary" data-codcity-equip="${escapeHtml(entry.slot)}" data-codcity-instance="${escapeHtml(entry.instance_id)}">Equip</button>`
-        })).join('')}</div>` : `<div class="community-empty">${(locker.items || []).length ? 'Nothing in this category yet.' : 'Your locker is empty. Every level-up drops an item, and the shop has six new pieces each day.'}</div>`}
+        })).join('')}</div>` : `<div class="community-empty">${codcityLockerQuery && (locker.items || []).length ? `Nothing in your locker matches “${escapeHtml(codcityLockerQuery)}”.` : (locker.items || []).length ? 'Nothing in this category yet.' : 'Your locker is empty. Every level-up drops an item, and the shop has six new pieces each day.'}</div>`}
         <div class="item-meta">Cod.City items also show in your Arcade backpack, where you can trade, list, salvage or trade them up like any other item.</div>`;
     }
 
@@ -35269,7 +35291,7 @@
 
     // Re-rendering replaces every button, so remember which control had focus
     // (keyboard, gamepad or Wii Remote users) and put focus back on its twin.
-    const CODCITY_FOCUS_ATTRS = ['data-codcity-tab', 'data-codcity-filter', 'data-codcity-pick', 'data-codcity-instance', 'data-codcity-unequip', 'data-codcity-buy', 'data-codcity-reveal', 'data-codcity-refresh'];
+    const CODCITY_FOCUS_ATTRS = ['data-codcity-search', 'data-codcity-tab', 'data-codcity-filter', 'data-codcity-pick', 'data-codcity-instance', 'data-codcity-unequip', 'data-codcity-buy', 'data-codcity-reveal', 'data-codcity-refresh'];
     function codcityFocusKey(panel) {
       const active = document.activeElement;
       if (!active || !panel.contains(active)) return null;
@@ -35280,8 +35302,9 @@
       if (!key) return;
       const same = (attr, value) => [...panel.querySelectorAll(`[${attr}]`)].find(el => el.getAttribute(attr) === value);
       // An equip choice that closed its picker hands focus back to its slot.
-      const match = same(key.attr, key.value) || (key.slot && same('data-codcity-pick', key.slot));
+      const match = same(key.attr, key.value) || (key.slot && same('data-codcity-pick', key.slot)) || (key.attr === 'data-codcity-search' && panel.querySelector('[data-codcity-search]'));
       match?.focus({ preventScroll: true });
+      if (match && key.attr === 'data-codcity-search' && typeof match.setSelectionRange === 'function') match.setSelectionRange(match.value.length, match.value.length);
     }
 
     function renderCodcityBackpack(data) {
@@ -35292,10 +35315,21 @@
       if (data.error) { panel.innerHTML = `<div class="community-empty">${escapeHtml(data.error)}</div>`; return; }
       const locker = data.locker || codcityEmptyLocker();
       const unseen = Number(locker.unseen_drops) || 0;
-      const tabs = [['loadout', 'Loadout'], ['locker', `Locker ${(locker.items || []).length}`], ['shop', 'Shop'], ['drops', unseen ? `Drops · ${unseen} new` : 'Drops'], ['records', 'Stats & matches']];
+      // Entering the locker records the visit; badges keep the time from before it.
+      if (codcityBackpackTab !== 'locker') codcityLockerVisitSeenAt = null;
+      else if (codcityLockerVisitSeenAt === null) {
+        codcityLockerVisitSeenAt = codcityLockerSeenAt();
+        try { localStorage.setItem(codcityLockerSeenKey(), String(Date.now())); } catch (err) {}
+      }
+      const seenAt = codcityBackpackTab === 'locker' ? codcityLockerVisitSeenAt : codcityLockerSeenAt();
+      if (!seenAt && codcityBackpackTab !== 'locker') {
+        try { localStorage.setItem(codcityLockerSeenKey(), String(Date.now())); } catch (err) {}
+      }
+      const fresh = (locker.items || []).filter(entry => codcityIsNew(entry, seenAt)).length;
+      const tabs = [['loadout', 'Loadout'], ['locker', `Locker ${(locker.items || []).length}${fresh && codcityBackpackTab !== 'locker' ? ` · ${fresh} new` : ''}`], ['shop', 'Shop'], ['drops', unseen ? `Drops · ${unseen} new` : 'Drops'], ['records', 'Stats & matches']];
       const body = {
         loadout: () => codcityLoadoutTabHtml(locker),
-        locker: () => codcityLockerTabHtml(locker),
+        locker: () => codcityLockerTabHtml(locker, seenAt),
         shop: () => codcityShopTabHtml(locker),
         drops: () => codcityDropsTabHtml(locker),
         records: () => codcityRecordsTabHtml(data)
@@ -35303,7 +35337,7 @@
       panel.innerHTML = `
         <div class="codcity-strip">${codcityStatusPill(data.service)}<span>${data.link?.state === 'linked' ? 'Linked' : 'Not linked'}</span><span>Synced ${escapeHtml(codcityWhen(data.profile?.updated_at))}</span><button type="button" class="omerta-btn" data-codcity-refresh aria-label="Refresh Cod.City">↻</button></div>
         ${codcityLevelHtml(locker.progress)}
-        <nav class="codcity-tabs" aria-label="Cod.City sections">${tabs.map(([id, label]) => `<button type="button" class="omerta-btn" data-codcity-tab="${id}" aria-pressed="${codcityBackpackTab === id}"${id === 'drops' && unseen ? ' data-attention="true"' : ''}>${escapeHtml(label)}</button>`).join('')}</nav>
+        <nav class="codcity-tabs" aria-label="Cod.City sections">${tabs.map(([id, label]) => `<button type="button" class="omerta-btn" data-codcity-tab="${id}" aria-pressed="${codcityBackpackTab === id}"${(id === 'drops' && unseen) || (id === 'locker' && fresh && codcityBackpackTab !== 'locker') ? ' data-attention="true"' : ''}>${escapeHtml(label)}</button>`).join('')}</nav>
         <div class="codcity-tab-body">${body()}</div>`;
       codcityRestoreFocus(panel, focusKey);
     }
@@ -35671,6 +35705,13 @@
     });
     document.addEventListener('change', event => {
       if (event.target.matches?.('[data-codcity-privacy]')) saveCodcityPrivacy(event.target);
+    });
+    let codcitySearchTimer = null;
+    document.addEventListener('input', event => {
+      if (!event.target.matches?.('[data-codcity-search]')) return;
+      codcityLockerQuery = event.target.value.slice(0, 60);
+      clearTimeout(codcitySearchTimer);
+      codcitySearchTimer = setTimeout(() => codcityHubCache && renderCodcityBackpack(codcityHubCache), 120);
     });
 
     // Lightweight notifications: a slow poll while the tab is visible, a dot on
