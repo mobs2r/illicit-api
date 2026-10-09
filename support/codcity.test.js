@@ -119,3 +119,22 @@ test('public profile section follows each privacy switch, and owners always see 
   // Owning Cod.City items is enough for the section to exist.
   assert.equal(codcity.publicProfileSection(null, [], {}, extras).cosmetics.length, 1);
 });
+
+test('a match pays XP and drops at most once, even after history is trimmed', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
+  const route = server.slice(server.indexOf("app.post('/api/integrations/codcity/matches'"), server.indexOf("app.post('/api/integrations/codcity/status'"));
+  // The award ledger is checked first and the award only runs for a new ledger row.
+  assert.ok(route.indexOf('INSERT INTO codcity_match_awards') < route.indexOf('awardCodcityMatchProgress'));
+  assert.match(route, /if \(awarded\.rows\.length\) \{[\s\S]*awardCodcityMatchProgress/);
+  // History is still trimmed; the ledger never is, and erase leaves it alone.
+  assert.match(route, /DELETE FROM codcity_matches/);
+  assert.doesNotMatch(server, /DELETE FROM codcity_match_awards/);
+  const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8');
+  assert.match(migration, /PRIMARY KEY \(account_id, match_id\)/);
+  assert.match(migration, /INSERT INTO codcity_match_awards[\s\S]*FROM codcity_matches/);
+  assert.match(server, /20261009070000_codcity_match_awards\.sql/);
+  assert.match(fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8'), /CREATE TABLE IF NOT EXISTS codcity_match_awards/);
+});

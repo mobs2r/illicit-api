@@ -2123,6 +2123,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -28644,15 +28645,23 @@ app.post('/api/integrations/codcity/matches', requireCodcityKey, async (req, res
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const inserted = await client.query(
-        `INSERT INTO codcity_matches (account_id, match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      // The award ledger, not the trimmed history, decides whether a match is new.
+      const awarded = await client.query(
+        `INSERT INTO codcity_match_awards (account_id, match_id) VALUES ($1, $2)
          ON CONFLICT (account_id, match_id) DO NOTHING
          RETURNING match_id`,
-        [link.accountId, match.match_id, match.mode, match.map, match.result, match.placement, match.score,
-          match.kills, match.deaths, match.assists, match.xp, match.duration_seconds, match.played_at]
+        [link.accountId, match.match_id]
       );
-      if (inserted.rows.length) reward = await awardCodcityMatchProgress(client, link.accountId, match);
+      if (awarded.rows.length) {
+        await client.query(
+          `INSERT INTO codcity_matches (account_id, match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+           ON CONFLICT (account_id, match_id) DO NOTHING`,
+          [link.accountId, match.match_id, match.mode, match.map, match.result, match.placement, match.score,
+            match.kills, match.deaths, match.assists, match.xp, match.duration_seconds, match.played_at]
+        );
+        reward = await awardCodcityMatchProgress(client, link.accountId, match);
+      }
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
