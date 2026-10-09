@@ -35473,13 +35473,29 @@
         });
       };
 
+      // Every remaining drop at once, rarest first, without the reel.
+      const revealAll = () => {
+        const rest = queue.slice(index);
+        const rarityOrder = ['Shiny', 'Mythical', 'Legendary', 'Epic', 'Rare', 'Uncommon', 'Common'];
+        rest.sort((a, b) => rarityOrder.indexOf(a.item?.rarity) - rarityOrder.indexOf(b.item?.rarity));
+        overlay.innerHTML = `<div class="codcity-reveal-panel">
+            <div class="codcity-reveal-head"><strong>${rest.length} drops</strong><button type="button" class="omerta-btn primary" data-reveal-done>Done</button></div>
+            <div class="item-grid codcity-item-grid" aria-live="polite">${rest.map(drop => codcityItemCardHtml({ item_id: drop.item?.id, name: drop.item?.name, rarity: drop.item?.rarity, art: drop.item?.art, exterior: drop.exterior, float: drop.float }, { extra: `<div class="item-meta">Level ${Number(drop.level)}</div>` })).join('')}</div>
+          </div>`;
+        codcityMarkDropsSeen(rest.map(drop => drop.id));
+        index = queue.length;
+        const done = overlay.querySelector('[data-reveal-done]');
+        done.addEventListener('click', close);
+        done.focus();
+      };
+
       const spin = () => {
         const drop = queue[index];
         const cards = Array.from({ length: 44 }, () => codcityWeightedFiller());
         const landing = 38;
         cards[landing] = drop.item || cards[landing];
         overlay.innerHTML = `<div class="codcity-reveal-panel">
-            <div class="codcity-reveal-head"><strong>Level ${Number(drop.level)} drop</strong><button type="button" class="omerta-btn" data-reveal-skip>${reduceMotion ? 'Close' : 'Skip'}</button></div>
+            <div class="codcity-reveal-head"><strong>Level ${Number(drop.level)} drop</strong><span class="codcity-hub-actions">${queue.length - index > 1 ? `<button type="button" class="omerta-btn" data-reveal-all>Reveal all ${queue.length - index}</button>` : ''}<button type="button" class="omerta-btn" data-reveal-skip>${reduceMotion ? 'Close' : 'Skip'}</button></span></div>
             <div class="codcity-reel-window"><div class="codcity-reel">${cards.map(item => `<div class="codcity-reel-card" style="--cc-rarity:${codcityRarityColor(item?.rarity)}">${codcityArtSvg(item || {}, { className: 'codcity-art is-small' })}<span>${escapeHtml(item?.name || '')}</span></div>`).join('')}</div><div class="codcity-reel-marker" aria-hidden="true"></div></div>
             <div class="codcity-reveal-result" hidden aria-live="polite"></div>
           </div>`;
@@ -35494,6 +35510,7 @@
           showResult(drop);
         };
         overlay.querySelector('[data-reveal-skip]').addEventListener('click', () => finished ? close() : finish());
+        overlay.querySelector('[data-reveal-all]')?.addEventListener('click', () => { finished = true; revealAll(); });
         overlay.querySelector('[data-reveal-skip]').focus();
         const card = reel.children[landing];
         const jitter = (Math.random() - 0.5) * card.offsetWidth * 0.6;

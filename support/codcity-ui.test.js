@@ -87,3 +87,11 @@ test('locker search matches names, finishes and wear, and new pieces are only ba
   assert.equal(context.codcityIsNew(skin, after), false);
   assert.equal(context.codcityIsNew(skin, 0), false, 'no badges before the first visit');
 });
+
+test('several waiting drops can be revealed at once and are all marked seen', () => {
+  const reveal = slice('    function codcityRevealDrops(', '    document.addEventListener(\'click\', event => {');
+  assert.match(reveal, /data-reveal-all/);
+  assert.match(reveal, /queue\.length - index > 1/, 'only offered when more than one drop is left');
+  assert.match(reveal, /codcityMarkDropsSeen\(rest\.map\(drop => drop\.id\)\)/);
+  assert.match(reveal, /finished = true; revealAll\(\)/, 'a running reel cannot land after Reveal all');
+});
