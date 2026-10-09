@@ -72,39 +72,70 @@ they launch again, which issues a new `link_id`.
 
 ### Cod.City inventory
 
-Cosmetics and weapon skins are ordinary omerta inventory items with
-`codcity:<slot>:<key>` and `codcity:skin:<weapon>:<key>` ids, defined in
+Every item is something the Cod.City game already renders from the Wii discs:
+player models and glove sets from its customization catalog, and weapon camos
+from its shared finish catalog, on the weapons in its armory. Items are
+ordinary omerta inventory items with `codcity:character:<key>`,
+`codcity:gloves:<key>` and `codcity:skin:<weapon>:<camo>` ids, defined in
 `support/codcity-items.js` and listed publicly at `GET /api/codcity/catalog`
-(items, art, weapons, drop odds and today's shop). They trade, auction,
+(items, camos, weapons, drop odds and today's shop). They trade, auction,
 salvage and trade up (only with other Cod.City items) like any other item.
 
-- **Default look.** Everyone starts as the Hooded Operative with stock weapons.
-  Nothing else is unlocked by default.
-- **Weapons** unlock by level and are never inventory items. Only their skins are.
+- **Default look.** Everyone starts as the CIA operative
+  (`c_usa_cia_mp_body_standard`) with stock weapons. Nothing else is unlocked
+  by default.
+- **Capes**: cloth capes the game simulates and prints the player's emblem
+  on (Family Crimson, Midnight Velvet, Neon Wings, Money, Gilded, Lava Lamp,
+  Ectoplasm, Black Budget). `game_id` is the game's cape style.
+- **Player models**: Spetsnaz (`c_rus_spet_mp_body_standard`), Recon
+  (`c_usa_cia_mp_body_camo`) and Infected (`zombie`). **Gloves**: Spetsnaz
+  tactical and Recon black, by the body they come from.
+- **Weapons** unlock by level and are never inventory items. Ids are the game's
+  canonical armory keys (`m1911`, `ak47`, `raygun`, ...); only camos are items.
+- **Camos** exist for every weapon: Black Ops (Dusty, Olive, Nevada, Sahara,
+  Woodland, Ice, Whiteout, Yukon, ERDL, Red, Tiger, Berlin, Warsaw, Siberia,
+  Flora, Gold), Reflex (Desert, Digital, Blue Tiger, Red Tiger) and Zombies
+  (Pack-a-Punch, and the drop-only World at War Pack-a-Punch), plus 22
+  cod.city Originals (Gilded, Ectoplasm, Disco Inferno, Crab Rave, the
+  drop-only Fade and Doppler Static, ...) that the game paints in engine as
+  `city-*` finishes on the same paint mask as the disc camos. Each has a
+  `finish` id for the game's finish catalog. `camo_gold`,
+  `solid_camo_woodland`, `red-tiger-pattern`, `blue-tiger-pattern`,
+  `pack-a-punch` and `waw-pack-a-punch` appear in the game code as written;
+  the rest use the camo's name stem (`od` for Olive) and fall back to the
+  stock finish if the loaded disc names them differently.
 - **Levels** come from match `xp`, capped at 2,500 XP and three levels per
   match; abandoned matches earn nothing. Each level costs 250 XP more than the
   last, up to 5,000.
 - **Drops.** Every new level grants one CS:GO-style drop rolled on omerta's
   server: Common 50%, Uncommon 25%, Rare 15%, Epic 6.5%, Legendary 2.5%,
-  Mythical 0.8%, Shiny 0.2%. Skins get a random float inside their range.
+  Mythical 0.8%, Shiny 0.2%. Camos get a random float inside their range.
   Cod.City cannot grant items itself.
-- **Shop.** Six pieces a day for coins: one Legendary or Mythical feature, two
-  Legacy and three from Fever Dream or Black Budget. Shiny pieces only drop.
+- **Shop.** Six pieces a day for coins: one Legendary or Mythical feature, one
+  player model, glove set or cape, and four camos (at least two Black Ops and one
+  Reflex). Shiny pieces only drop.
 
-`locker` looks like:
+`locker` looks like this. `customization` is the same look in the shape the
+Cod.City client's `normalizeCustomization()` takes, so it can be merged in
+directly:
 
 ```json
 {
-  "progress": { "level": 7, "xp": 11300, "xp_into_level": 1550, "xp_for_next": 2500, "next_unlock": { "weapon": "whisper_smg", "name": "Whisper SMG", "level": 9 } },
+  "progress": { "level": 14, "xp": 31000, "xp_into_level": 1200, "xp_for_next": 4250, "next_unlock": { "weapon": "galil", "name": "Galil", "level": 16 } },
   "cosmetics": {
-    "character": { "item_id": "codcity:character:hooded_operative", "instance_id": null, "name": "Hooded Operative", "rarity": "Default", "art": {}, "default": true },
-    "head": { "item_id": "codcity:head:halo_of_bullets", "instance_id": "uuid", "name": "Halo of Bullets", "rarity": "Legendary", "art": {} },
-    "face": null, "body": null, "back": null, "feet": null
+    "character": { "item_id": "codcity:character:recon", "instance_id": "uuid", "name": "Recon", "rarity": "Epic", "game_id": "c_usa_cia_mp_body_camo", "art": {} },
+    "gloves": null
   },
   "weapons": [
-    { "id": "tommy_gun", "name": "Tommy Gun", "kind": "SMG", "unlock_level": 6, "unlocked": true,
-      "skin": { "item_id": "codcity:skin:tommy_gun:gilded", "instance_id": "uuid", "name": "Tommy Gun | Gilded", "rarity": "Epic", "float": 0.0412, "exterior": "Factory New", "seed": 412, "art": {} } }
-  ]
+    { "id": "ak47", "name": "AK-47", "kind": "Rifle", "unlock_level": 14, "unlocked": true,
+      "skin": { "item_id": "codcity:skin:ak47:red_tiger", "instance_id": "uuid", "name": "AK-47 | Red Tiger", "rarity": "Epic", "finish": "red-tiger-pattern", "float": 0.0412, "exterior": "Factory New", "seed": 412, "art": {} } }
+  ],
+  "customization": {
+    "model": "c_usa_cia_mp_body_camo",
+    "gloves": "outfit",
+    "cape": { "style": "money", "emblem": true },
+    "weaponSkins": { "m1911": "standard", "ak47": "red-tiger-pattern" }
+  }
 }
 ```
 

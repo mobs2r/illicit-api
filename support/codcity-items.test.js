@@ -31,13 +31,28 @@ test('catalog ids are unique, inventory-safe, and every skin points at a real we
   for (const rarity of items.RARITIES) assert.ok(items.ITEMS.some(item => item.rarity === rarity), rarity);
 });
 
-test('legacy cosmetics stay alongside the new collections, and the default model is not an item', () => {
-  for (const id of ['codcity:head:pinstripe_fedora', 'codcity:feet:wingtips', 'codcity:body:midnight_trench', 'codcity:skin:tommy_gun:gilded']) {
-    assert.equal(items.getItem(id)?.collection, 'legacy', id);
+test('every item is a real Cod.City asset: Wii player models, gloves and camos on armory weapons', () => {
+  // Player models and gloves point at bodies the Cod.City client loads.
+  assert.deepEqual(items.ITEMS.filter(item => item.type === items.COSMETIC_TYPE && item.slot !== 'cape').map(item => item.game_id).sort(),
+    ['c_rus_spet_mp_body_standard', 'c_rus_spet_mp_body_standard', 'c_usa_cia_mp_body_camo', 'c_usa_cia_mp_body_camo', 'zombie']);
+  // Capes and cod.city finishes are the styles the game builds in engine.
+  assert.deepEqual(items.ITEMS.filter(item => item.slot === 'cape').map(item => item.game_id).sort(),
+    ['black-budget', 'crimson', 'ectoplasm', 'gilded', 'lava-lamp', 'midnight', 'money', 'neon']);
+  const city = items.CAMOS.filter(camo => camo.collection === 'city');
+  assert.equal(city.length, 22);
+  assert.ok(city.every(camo => camo.finish.startsWith('city-') && camo.confirmed));
+  assert.equal(items.getItem('codcity:skin:m1911:gilded').finish, 'city-gilded');
+  // Weapons are the game's canonical armory ids, and every camo exists for every weapon.
+  assert.ok(items.WEAPONS.some(weapon => weapon.id === 'raygun'));
+  assert.equal(items.ITEMS.filter(item => item.type === items.SKIN_TYPE).length, items.WEAPONS.length * items.CAMOS.length);
+  for (const finish of ['camo_gold', 'solid_camo_woodland', 'red-tiger-pattern', 'blue-tiger-pattern', 'pack-a-punch']) {
+    assert.ok(items.CAMOS.some(camo => camo.finish === finish && camo.confirmed), finish);
   }
-  assert.ok(items.ITEMS.some(item => item.collection === 'fever_dream'));
-  assert.ok(items.ITEMS.some(item => item.collection === 'black_budget'));
-  assert.equal(items.DEFAULT_CHARACTER.name, 'Hooded Operative');
+  assert.equal(items.getItem('codcity:skin:ak47:tiger').name, 'AK-47 | Tiger');
+  assert.equal(items.getItem('codcity:skin:raygun:pack_a_punch').finish, 'pack-a-punch');
+  assert.equal(items.getItem('codcity:head:pinstripe_fedora'), null);
+  assert.equal(items.DEFAULT_CHARACTER.name, 'CIA Operative');
+  assert.equal(items.DEFAULT_CHARACTER.game_id, 'c_usa_cia_mp_body_standard');
   assert.equal(items.ITEMS.includes(items.DEFAULT_CHARACTER), false);
   assert.equal(items.itemFitsSlot(items.DEFAULT_CHARACTER, 'character'), false);
 });
@@ -55,11 +70,11 @@ test('drop odds add up to 100% and rolls follow the weights', () => {
 test('a drop picks an item of the rolled rarity, and skins get a float inside their range', () => {
   const shiny = items.rollDrop(sequence(0.9999, 0, 0.5));
   assert.equal(shiny.item.rarity, 'Shiny');
-  const skin = items.ITEMS.find(item => item.id === 'codcity:skin:stiletto:fade');
+  const skin = items.getItem('codcity:skin:m1911:waw_pack_a_punch');
   const float = items.rollFloat(skin, () => 0.999);
   assert.ok(float >= skin.float_range[0] && float <= skin.float_range[1]);
   assert.equal(items.exteriorForFloat(float), 'Minimal Wear');
-  assert.equal(items.rollFloat(items.getItem('codcity:feet:wingtips')), null);
+  assert.equal(items.rollFloat(items.getItem('codcity:gloves:recon_black')), null);
   assert.equal(items.exteriorForFloat(0.01), 'Factory New');
   assert.equal(items.exteriorForFloat(0.5), 'Battle Scarred');
   assert.equal(items.exteriorForFloat(null), null);
@@ -98,13 +113,13 @@ test('match XP is capped, abandoned matches earn nothing, and every level reache
 });
 
 test('weapons unlock by level and the next unlock is reported', () => {
-  assert.deepEqual(items.weaponsUnlockedAt(1).map(weapon => weapon.id), ['stiletto', 'service_pistol']);
-  assert.deepEqual(items.weaponsUnlockedBetween(3, 6).map(weapon => weapon.id), ['sawed_off', 'tommy_gun']);
-  assert.equal(items.progressPayload(0).next_unlock.weapon, 'snub_38');
+  assert.deepEqual(items.weaponsUnlockedAt(1).map(weapon => weapon.id), ['m1911', 'mp5k']);
+  assert.deepEqual(items.weaponsUnlockedBetween(3, 6).map(weapon => weapon.id), ['m14', 'olympia', 'mpl']);
+  assert.equal(items.progressPayload(0).next_unlock.weapon, 'cz75');
   assert.equal(items.progressPayload(10_000_000).next_unlock, null);
 });
 
-test('the daily shop mixes one featured, two Legacy and three new pieces, never Shiny', () => {
+test('the daily shop has a featured piece, a model or gloves, and camos from both discs, never Shiny', () => {
   const today = items.shopRotation(DAY);
   assert.equal(today.day, '2026-10-08');
   assert.equal(today.refreshes_at, '2026-10-09T00:00:00.000Z');
@@ -113,48 +128,55 @@ test('the daily shop mixes one featured, two Legacy and three new pieces, never 
   const rows = today.items.map(entry => ({ ...entry, item: items.getItem(entry.item_id) }));
   assert.ok(['Legendary', 'Mythical'].includes(rows[0].item.rarity));
   assert.equal(rows[0].featured, true);
-  assert.deepEqual(rows.slice(1, 3).map(row => row.item.collection), ['legacy', 'legacy']);
-  assert.ok(rows.slice(3).every(row => row.item.collection !== 'legacy'));
+  assert.equal(rows[1].item.type, items.COSMETIC_TYPE);
+  assert.ok(rows.slice(2).every(row => row.item.type === items.SKIN_TYPE));
+  assert.ok(rows.slice(2).some(row => row.item.collection === 'black_ops'));
+  assert.ok(rows.slice(2).some(row => row.item.collection === 'reflex'));
   assert.ok(rows.every(row => row.item.rarity !== 'Shiny' && row.price === items.SHOP_PRICES[row.item.rarity]));
   // Same day, same shop; the next day rotates.
   assert.deepEqual(items.shopRotation(DAY + 60 * 60 * 1000), today);
   assert.notDeepEqual(items.shopRotation(DAY + 24 * 60 * 60 * 1000).items, today.items);
   assert.equal(items.shopPrice(rows[1].item_id, DAY), rows[1].price);
-  assert.equal(items.shopPrice('codcity:skin:stiletto:fade', DAY), null);
+  assert.equal(items.shopPrice('codcity:skin:m1911:waw_pack_a_punch', DAY), null);
 });
 
-test('loadout slots accept only matching items and fall back to defaults', () => {
-  assert.equal(items.isLoadoutSlot('head'), true);
-  assert.equal(items.isLoadoutSlot('weapon:tommy_gun'), true);
+test('loadout slots accept only matching items, fall back to defaults, and map to the game', () => {
+  assert.equal(items.isLoadoutSlot('gloves'), true);
+  assert.equal(items.isLoadoutSlot('weapon:ak47'), true);
   assert.equal(items.isLoadoutSlot('weapon:bazooka'), false);
-  assert.equal(items.isLoadoutSlot('ball'), false);
-  assert.equal(items.itemFitsSlot(items.getItem('codcity:skin:tommy_gun:gilded'), 'weapon:tommy_gun'), true);
-  assert.equal(items.itemFitsSlot(items.getItem('codcity:skin:tommy_gun:gilded'), 'weapon:lupara'), false);
+  assert.equal(items.isLoadoutSlot('head'), false);
+  assert.equal(items.itemFitsSlot(items.getItem('codcity:skin:ak47:gold'), 'weapon:ak47'), true);
+  assert.equal(items.itemFitsSlot(items.getItem('codcity:skin:ak47:gold'), 'weapon:m16'), false);
 
   const empty = items.gameLoadout([], 1);
-  assert.equal(empty.cosmetics.character.name, 'Hooded Operative');
-  assert.equal(empty.cosmetics.head, null);
-  assert.deepEqual(empty.weapons.filter(weapon => weapon.unlocked).map(weapon => weapon.id), ['stiletto', 'service_pistol']);
+  assert.equal(empty.cosmetics.character.name, 'CIA Operative');
+  assert.equal(empty.cosmetics.gloves, null);
+  assert.deepEqual(empty.weapons.filter(weapon => weapon.unlocked).map(weapon => weapon.id), ['m1911', 'mp5k']);
+  assert.deepEqual(empty.customization, { model: 'c_usa_cia_mp_body_standard', gloves: 'outfit', cape: { style: 'none', emblem: true }, weaponSkins: { m1911: 'standard', mp5k: 'standard' } });
 
   const dressed = items.gameLoadout([
-    { slot: 'head', item_id: 'codcity:head:burning_fedora', instance_id: 'a' },
-    { slot: 'feet', item_id: 'codcity:head:bowler_hat', instance_id: 'b' },
-    { slot: 'weapon:tommy_gun', item_id: 'codcity:skin:tommy_gun:gilded', instance_id: 'c', wear_float: '0.031', paint_seed: 412 }
-  ], 6);
-  assert.equal(dressed.cosmetics.head.name, 'Burning Fedora');
-  assert.equal(dressed.cosmetics.feet, null);
-  const tommy = dressed.weapons.find(weapon => weapon.id === 'tommy_gun');
-  assert.equal(tommy.unlocked, true);
-  assert.equal(tommy.skin.exterior, 'Factory New');
-  assert.equal(tommy.skin.seed, 412);
+    { slot: 'character', item_id: 'codcity:character:recon', instance_id: 'a' },
+    { slot: 'gloves', item_id: 'codcity:character:spetsnaz', instance_id: 'b' },
+    { slot: 'cape', item_id: 'codcity:cape:money', instance_id: 'd' },
+    { slot: 'weapon:ak47', item_id: 'codcity:skin:ak47:red_tiger', instance_id: 'c', wear_float: '0.031', paint_seed: 412 }
+  ], 14);
+  assert.equal(dressed.cosmetics.character.name, 'Recon');
+  assert.equal(dressed.cosmetics.gloves, null);
+  const ak = dressed.weapons.find(weapon => weapon.id === 'ak47');
+  assert.equal(ak.unlocked, true);
+  assert.equal(ak.skin.exterior, 'Factory New');
+  assert.equal(ak.skin.seed, 412);
+  assert.equal(dressed.customization.model, 'c_usa_cia_mp_body_camo');
+  assert.equal(dressed.customization.weaponSkins.ak47, 'red-tiger-pattern');
+  assert.deepEqual(dressed.customization.cape, { style: 'money', emblem: true });
 });
 
 test('drop and weapon notifications read like the rest of the feed', () => {
-  const note = items.dropNotification({ level: 7, item_id: 'codcity:skin:tommy_gun:gilded', float: 0.2 });
-  assert.equal(note.title, 'Level 7 drop: Tommy Gun | Gilded');
-  assert.equal(note.body, 'Epic · Field Tested · Legacy');
+  const note = items.dropNotification({ level: 7, item_id: 'codcity:skin:ak47:tiger', float: 0.2 });
+  assert.equal(note.title, 'Level 7 drop: AK-47 | Tiger');
+  assert.equal(note.body, 'Rare · Field Tested · Black Ops');
   assert.equal(note.ref, 'drop:7');
-  assert.equal(items.weaponNotification(items.WEAPONS[4]).title, 'Unlocked Tommy Gun');
+  assert.equal(items.weaponNotification(items.WEAPONS[4]).title, 'Unlocked M14');
 });
 
 test('the public catalog lists odds, weapons and the shop without the default model', () => {

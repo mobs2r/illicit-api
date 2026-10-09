@@ -4,11 +4,15 @@
 // `codcity:*` items, so trading, auctions, salvage and trade-ups all work on
 // them. This module owns the catalog and the rules around it:
 //
+// - Every item maps to something the Cod.City game can actually render: a
+//   player model or glove set from the Wii discs, or a weapon camo from the
+//   game's finish catalog. Nothing here is a concept item.
 // - Weapons unlock with level and are never inventory items.
-// - Weapon skins and cosmetics are inventory items, earned only from level-up
-//   drops (CS:GO-style end-of-match drops) or bought from the daily shop.
-// - Everyone starts as the Hooded Operative with stock weapons; nothing else
-//   is unlocked by default.
+// - Weapon camos and player models are inventory items, earned only from
+//   level-up drops (CS:GO-style end-of-match drops) or bought from the daily
+//   shop.
+// - Everyone starts as the CIA operative with stock weapons; nothing else is
+//   unlocked by default.
 //
 // Everything here is pure so it can be tested without a database.
 
@@ -17,10 +21,8 @@ const COSMETIC_TYPE = 'codcity_cosmetic';
 const SKIN_TYPE = 'codcity_skin';
 const ITEM_TYPES = Object.freeze([COSMETIC_TYPE, SKIN_TYPE]);
 
-const COSMETIC_SLOTS = Object.freeze(['character', 'head', 'face', 'body', 'back', 'feet']);
-const SLOT_LABELS = Object.freeze({
-  character: 'Character', head: 'Head', face: 'Face', body: 'Body', back: 'Back', feet: 'Feet'
-});
+const COSMETIC_SLOTS = Object.freeze(['character', 'gloves', 'cape']);
+const SLOT_LABELS = Object.freeze({ character: 'Player model', gloves: 'Gloves', cape: 'Cape' });
 
 // Rarities reuse omerta's own tiers so colors, trade-ups and salvage line up.
 const RARITIES = Object.freeze(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythical', 'Shiny']);
@@ -32,122 +34,140 @@ const SHOP_PRICES = Object.freeze({
   Common: 60, Uncommon: 110, Rare: 180, Epic: 300, Legendary: 520, Mythical: 850
 });
 
+// Collections name the disc an item comes from.
 const COLLECTIONS = Object.freeze({
-  legacy: { id: 'legacy', name: 'Legacy', description: 'The original Cod.City wardrobe: pinstripes, wingtips and walnut stocks.' },
-  fever_dream: { id: 'fever_dream', name: 'Fever Dream', description: 'What the city sees after three days without sleep.' },
-  black_budget: { id: 'black_budget', name: 'Black Budget', description: 'Requisitioned off the books. Officially, none of this exists.' }
+  black_ops: { id: 'black_ops', name: 'Black Ops', description: 'Camos and operators from the Black Ops Wii disc.' },
+  reflex: { id: 'reflex', name: 'Modern Warfare: Reflex', description: 'Camos from the Modern Warfare: Reflex Wii disc.' },
+  zombies: { id: 'zombies', name: 'Zombies', description: 'Pack-a-Punch finishes from the Zombies modes.' },
+  city: { id: 'city', name: 'cod.city Originals', description: 'Finishes and capes made for cod.city, rendered in engine on the original models.' }
 });
 
-// Base weapons: unlocked by level, never stored in the inventory.
+// Base weapons: unlocked by level, never stored in the inventory. Ids are the
+// game's canonical armory keys (web/game/armory-catalog.mjs in Cod.City), so
+// any variant of a weapon (_zm, _mp, upgraded, left hand) resolves to them.
 const WEAPONS = Object.freeze([
-  { id: 'stiletto', name: 'Stiletto', kind: 'Melee', level: 1 },
-  { id: 'service_pistol', name: 'Service Pistol', kind: 'Pistol', level: 1 },
-  { id: 'snub_38', name: 'Snub .38', kind: 'Pistol', level: 2 },
-  { id: 'sawed_off', name: 'Sawed-Off', kind: 'Shotgun', level: 4 },
-  { id: 'tommy_gun', name: 'Tommy Gun', kind: 'SMG', level: 6 },
-  { id: 'whisper_smg', name: 'Whisper SMG', kind: 'SMG', level: 9 },
-  { id: 'lupara', name: 'Lupara', kind: 'Shotgun', level: 12 },
-  { id: 'marksman', name: 'Marksman Rifle', kind: 'Rifle', level: 16 },
-  { id: 'hand_cannon', name: 'Hand Cannon', kind: 'Pistol', level: 20 }
+  { id: 'm1911', name: 'M1911', kind: 'Pistol', level: 1 },
+  { id: 'mp5k', name: 'MP5K', kind: 'SMG', level: 1 },
+  { id: 'cz75', name: 'CZ75', kind: 'Pistol', level: 2 },
+  { id: 'ak74u', name: 'AK74u', kind: 'SMG', level: 3 },
+  { id: 'm14', name: 'M14', kind: 'Rifle', level: 4 },
+  { id: 'olympia', name: 'Olympia', kind: 'Shotgun', level: 5 },
+  { id: 'mpl', name: 'MPL', kind: 'SMG', level: 6 },
+  { id: 'm16', name: 'M16', kind: 'Rifle', level: 7 },
+  { id: 'stakeout', name: 'Stakeout', kind: 'Shotgun', level: 8 },
+  { id: 'famas', name: 'FAMAS', kind: 'Rifle', level: 10 },
+  { id: 'pm63', name: 'PM63', kind: 'SMG', level: 11 },
+  { id: 'spas12', name: 'SPAS-12', kind: 'Shotgun', level: 12 },
+  { id: 'ak47', name: 'AK-47', kind: 'Rifle', level: 14 },
+  { id: 'galil', name: 'Galil', kind: 'Rifle', level: 16 },
+  { id: 'aug', name: 'AUG', kind: 'Rifle', level: 18 },
+  { id: 'hs10', name: 'HS10', kind: 'Shotgun', level: 20 },
+  { id: 'g11', name: 'G11', kind: 'Rifle', level: 22 },
+  { id: 'hk21', name: 'HK21', kind: 'LMG', level: 24 },
+  { id: 'commando', name: 'Commando', kind: 'Rifle', level: 26 },
+  { id: 'mp40', name: 'MP40', kind: 'SMG', level: 28 },
+  { id: 'knife_ballistic', name: 'Ballistic Knife', kind: 'Special', level: 30 },
+  { id: 'raygun', name: 'Ray Gun', kind: 'Wonder', level: 35 },
+  { id: 'thundergun', name: 'Thunder Gun', kind: 'Wonder', level: 40 }
 ].map(Object.freeze));
 const WEAPON_BY_ID = new Map(WEAPONS.map(weapon => [weapon.id, weapon]));
 
+// `game_id` is the id the Cod.City client uses for the asset: a player body
+// from its customization catalog, or a model from PLAYER_MODELS.
 const DEFAULT_CHARACTER = Object.freeze({
-  id: `${ITEM_PREFIX}character:hooded_operative`,
-  name: 'Hooded Operative',
+  id: `${ITEM_PREFIX}character:cia`,
+  name: 'CIA Operative',
   type: COSMETIC_TYPE,
   slot: 'character',
   rarity: 'Default',
-  collection: 'black_budget',
-  description: 'Standard-issue field agent. Hood up, badge off, no questions.',
-  art: Object.freeze({ palette: ['#1d2229', '#3a4350', '#9fb3c8'], pattern: 'solid', glyph: '🕵️' }),
+  collection: 'black_ops',
+  game_id: 'c_usa_cia_mp_body_standard',
+  description: 'The hooded CIA field operative everyone starts as, with field gloves.',
+  art: Object.freeze({ palette: ['#23282b', '#4a5348', '#b7c0a8'], pattern: 'solid', glyph: '🕵️' }),
   default: true
 });
 
-// [key, name, rarity, collection, palette, pattern, glyph, description]
+// [key, name, rarity, collection, game_id, palette, pattern, glyph, description]
 const COSMETIC_ROWS = {
   character: [
-    ['torpedo', 'Torpedo', 'Common', 'legacy', ['#2b2420', '#6b5644', '#d9c3a5'], 'solid', '🧔', 'Hired muscle. Cheap suit, expensive habits.'],
-    ['made_man', 'Made Man', 'Uncommon', 'legacy', ['#1e1b1b', '#5a1f1f', '#e8d9c0'], 'pinstripe', '🤵', 'Sworn in, paid up, never talks.'],
-    ['consigliere', 'The Consigliere', 'Rare', 'legacy', ['#20242c', '#5b6575', '#e0d6c2'], 'pinstripe', '🧐', 'Every family needs someone who reads the fine print.'],
-    ['dame_vittoria', 'Dame Vittoria', 'Epic', 'legacy', ['#2a0f1a', '#8c1f3f', '#f2c6a0'], 'velvet', '💃', 'Runs the casino floor and half the docks.'],
-    ['mk_mime', 'MK Mime', 'Rare', 'black_budget', ['#f4f4f4', '#151515', '#d0263b'], 'stripes', '🤡', 'Graduated from a program that does not exist. Says nothing, ever.'],
-    ['ghost_of_29', "Ghost of '29", 'Epic', 'fever_dream', ['#c9f5ff', '#6fd3ff', '#ffffff'], 'ghost', '👻', 'Still waiting by the garage on Valentine’s Day.'],
-    ['disco_don', 'Disco Don', 'Epic', 'fever_dream', ['#2b1036', '#e04fd1', '#ffe66b'], 'disco', '🪩', 'A mirrorball where his head used to be. Nobody asks.'],
-    ['agent_static', 'Agent Static', 'Legendary', 'black_budget', ['#0e0f12', '#7c8796', '#e6f0ff'], 'static', '📺', 'His face is a dead channel. His file is blank.'],
-    ['nonna_inferno', 'Nonna Inferno', 'Legendary', 'fever_dream', ['#2a0a00', '#ff5a1f', '#ffd166'], 'flames', '👵', 'You didn’t finish your plate.'],
-    ['rat_king', 'The Rat King', 'Mythical', 'fever_dream', ['#2d2a26', '#7a6a58', '#ff4d6d'], 'collage', '🐀', 'Six rats in a trench coat. All of them informants.'],
-    ['crabcoin_capo', 'Crabcoin Capo', 'Shiny', 'fever_dream', ['#3a0d0d', '#ff6b4a', '#ffd700'], 'gold', '🦀', 'Moves sideways. Pays in shells. Drop-only.']
+    ['spetsnaz', 'Spetsnaz Operative', 'Rare', 'black_ops', 'c_rus_spet_mp_body_standard', ['#2a2d2a', '#55604f', '#c9c2a8'], 'camo', '🪖', 'The Spetsnaz multiplayer body, with its own tactical gloves.'],
+    ['recon', 'Recon', 'Epic', 'black_ops', 'c_usa_cia_mp_body_camo', ['#1b2016', '#3d4a2c', '#0e0f0c'], 'camo', '🥷', 'The CIA camo body: black gloves, painted fatigues.'],
+    ['infected', 'Infected', 'Legendary', 'zombies', 'zombie', ['#1d2414', '#5f7a3a', '#c8d99a'], 'ghost', '🧟', 'Play as one of the undead from the Zombies modes.']
   ],
-  head: [
-    ['bowler_hat', 'Bowler Hat', 'Common', 'legacy', ['#1c1c1c', '#3d3d3d', '#b8a27a'], 'solid', '🎩', 'Round, reliable, rarely bulletproof.'],
-    ['flat_cap', 'Flat Cap', 'Common', 'legacy', ['#4b3b2a', '#7d6448', '#c9b18f'], 'tweed', '🧢', 'Newsboy chic for the numbers runner.'],
-    ['pinstripe_fedora', 'Pinstripe Fedora', 'Rare', 'legacy', ['#23262d', '#4a4f5a', '#e8e1d0'], 'pinstripe', '🎩', 'The hat that made the hub famous.'],
-    ['tinfoil_fedora', 'Tinfoil Fedora', 'Uncommon', 'black_budget', ['#9aa3ad', '#dfe6ee', '#ffffff'], 'foil', '🛸', 'Blocks satellites, radio, and most compliments.'],
-    ['witness_fishbowl', 'Witness Protection Fishbowl', 'Rare', 'fever_dream', ['#bfefff', '#3aa7d9', '#ff9f1c'], 'water', '🐟', 'A cod in a bowl, on your head. He saw everything.'],
-    ['spaghetti_crown', 'Spaghetti Crown', 'Rare', 'fever_dream', ['#f6d48b', '#c0392b', '#2e7d32'], 'noodle', '🍝', 'Al dente royalty.'],
-    ['burning_fedora', 'Burning Fedora', 'Epic', 'fever_dream', ['#1a0a05', '#ff6a00', '#ffd23f'], 'flames', '🔥', 'Somebody torched the hat shop. It was you.'],
-    ['halo_of_bullets', 'Halo of Bullets', 'Legendary', 'fever_dream', ['#2a2014', '#c9a227', '#fff3b0'], 'brass', '😇', 'Forty-five rounds orbiting like a saint’s crown.']
+  gloves: [
+    ['spetsnaz_tactical', 'Spetsnaz Tactical Gloves', 'Uncommon', 'black_ops', 'c_rus_spet_mp_body_standard', ['#1e1f1c', '#45473f', '#8c8e80'], 'solid', '🧤', 'Spetsnaz hands on any model.'],
+    ['recon_black', 'Recon Black Gloves', 'Rare', 'black_ops', 'c_usa_cia_mp_body_camo', ['#0b0b0b', '#262626', '#5a5a5a'], 'solid', '🧤', 'The black glove design both recon outfits share.']
   ],
-  face: [
-    ['cuban_cigar', 'Cuban Cigar', 'Common', 'legacy', ['#5b3a1e', '#a0522d', '#ff7043'], 'solid', '🚬', 'Smuggled, rolled, and never lit indoors.'],
-    ['aviator_shades', 'Aviator Shades', 'Uncommon', 'legacy', ['#2f2f2f', '#c7a35a', '#5aa9e6'], 'chrome', '🕶️', 'You can’t testify about what you didn’t see.'],
-    ['redacted_bar', 'Redacted Bar', 'Uncommon', 'black_budget', ['#000000', '#1a1a1a', '#ff3b3b'], 'redacted', '⬛', '[CLASSIFIED]'],
-    ['gold_grill', 'Solid Gold Grill', 'Rare', 'fever_dream', ['#4a3200', '#e0b000', '#fff6c2'], 'gold', '😁', 'Smile for the lineup.'],
-    ['laser_monocle', 'Laser Monocle', 'Epic', 'fever_dream', ['#1b0b0b', '#ff1744', '#ffcdd2'], 'neon', '🧐', 'Reads contracts. Burns them too.'],
-    ['third_eye_visor', 'Third Eye Visor', 'Mythical', 'black_budget', ['#0b0221', '#7c4dff', '#18ffff'], 'psychic', '👁️', 'Project Stargate’s only success story.']
-  ],
-  body: [
-    ['ghillie_tux', 'Ghillie Tuxedo', 'Uncommon', 'black_budget', ['#1f2a14', '#4b5d2a', '#a3b86c'], 'camo', '🌿', 'Black tie, blends into hedges.'],
-    ['double_breasted', 'Double-Breasted Suit', 'Rare', 'legacy', ['#1b2233', '#34405e', '#c9b37e'], 'pinstripe', '🧥', 'Twice the buttons, twice the respect.'],
-    ['casino_carpet', 'Casino Carpet Suit', 'Rare', 'fever_dream', ['#4a0d2b', '#d4a017', '#1b7a5a'], 'carpet', '🎰', 'Tailored from the floor of the Golden Cod.'],
-    ['ransom_note_suit', 'Ransom Note Suit', 'Epic', 'fever_dream', ['#f5f0e6', '#111111', '#e53935'], 'collage', '✂️', 'Every letter cut from a different magazine.'],
-    ['midnight_trench', 'Midnight Trench Coat', 'Legendary', 'legacy', ['#0b1020', '#1f2b4d', '#8fa8ff'], 'velvet', '🧥', 'Long enough to hide a Tommy. Dark enough to hide you.'],
-    ['lava_lamp_trench', 'Lava Lamp Trench', 'Legendary', 'fever_dream', ['#2b0033', '#ff2d95', '#ffb300'], 'lava', '🫠', 'Groovy, viscous, slightly radioactive.'],
-    ['molten_gold_suit', 'Molten Gold Suit', 'Mythical', 'fever_dream', ['#4a2a00', '#ffb300', '#fff3c4'], 'gold', '🏆', 'Still dripping. Leaves a trail of 24 karat footprints.']
-  ],
-  back: [
-    ['violin_case', 'Violin Case', 'Uncommon', 'legacy', ['#2b1a12', '#6d3f26', '#d6b38a'], 'solid', '🎻', 'There is no violin.'],
-    ['neon_wings', 'Neon Wings', 'Rare', 'fever_dream', ['#06121f', '#00e5ff', '#ff4ecd'], 'neon', '🪽', 'Lit up like the Uptown strip.'],
-    ['money_cape', 'Money Cape', 'Epic', 'fever_dream', ['#0f2a12', '#2e7d32', '#c8e6c9'], 'money', '💸', 'Sheds twenties when you run.'],
-    ['violin_jetpack', 'Violin Case Jetpack', 'Legendary', 'fever_dream', ['#2b1a12', '#ff7043', '#ffd54f'], 'flames', '🚀', 'There is still no violin. There is, however, thrust.'],
-    ['glowing_briefcase', 'Black Budget Briefcase', 'Mythical', 'black_budget', ['#0d0d0d', '#ffcc00', '#fff8e1'], 'glow', '💼', 'Don’t open it. Whatever you do, don’t open it.']
-  ],
-  feet: [
-    ['wingtips', 'Wingtips', 'Common', 'legacy', ['#3b2416', '#7a4a2a', '#e0c9a6'], 'brogue', '👞', 'Polished to a mirror, for counting cards off the floor.'],
-    ['spats', 'Spats', 'Uncommon', 'legacy', ['#121212', '#f0ece2', '#9e9e9e'], 'solid', '👞', 'Dapper ankles are a mob tradition.'],
-    ['glass_slippers', 'Glass Slippers', 'Uncommon', 'fever_dream', ['#d8f3ff', '#9bdcff', '#ffffff'], 'glass', '👠', 'Leave by midnight or leave in cuffs.'],
-    ['cement_shoes', 'Cement Shoes', 'Rare', 'legacy', ['#6b6b6b', '#9e9e9e', '#d6d6d6'], 'concrete', '🧱', 'A classic fitting. Pairs well with the river.'],
-    ['crab_claw_boots', 'Crab Claw Boots', 'Epic', 'fever_dream', ['#5a0f0f', '#ff5a36', '#ffd2c2'], 'shell', '🦀', 'Pinch first, ask questions never.'],
-    ['rocket_loafers', 'Rocket Loafers', 'Legendary', 'fever_dream', ['#1a1a2e', '#ff6b35', '#f7c548'], 'flames', '🔥', 'Zero to getaway in 0.4 seconds.']
+  // Cloth capes (cod.city web/player-cape.mjs); game_id is the cape style.
+  // Each one prints the player's emblem on its back.
+  cape: [
+    ['crimson', 'Family Crimson Cape', 'Uncommon', 'city', 'crimson', ['#2a0f1a', '#8c1f3f', '#f2c6a0'], 'velvet', '🧣', 'Deep red velvet with your emblem stitched on.'],
+    ['midnight', 'Midnight Velvet Cape', 'Rare', 'city', 'midnight', ['#0b1020', '#1f2b4d', '#8fa8ff'], 'velvet', '🧣', 'Long enough to hide a rifle. Dark enough to hide you.'],
+    ['neon', 'Neon Wings Cape', 'Rare', 'city', 'neon', ['#06121f', '#00e5ff', '#ff4ecd'], 'glow', '🪽', 'Lit up like the Uptown strip.'],
+    ['money', 'Money Cape', 'Epic', 'city', 'money', ['#0f2a12', '#2e7d32', '#c8e6c9'], 'money', '💸', 'Stitched from banknotes. Sheds twenties when you run.'],
+    ['gilded', 'Gilded Cape', 'Epic', 'city', 'gilded', ['#3d2b00', '#d4af37', '#fff3b0'], 'gold', '🧣', 'Cloth of gold, for the family that has everything.'],
+    ['lava_lamp', 'Lava Lamp Cape', 'Legendary', 'city', 'lava-lamp', ['#2b0033', '#ff2d95', '#ffb300'], 'lava', '🫠', 'Groovy, viscous, slightly radioactive.'],
+    ['ectoplasm', 'Ectoplasm Cape', 'Legendary', 'city', 'ectoplasm', ['#062b14', '#39ff14', '#c6ffb3'], 'ghost', '👻', 'Haunted by every round it ever saw.'],
+    ['black_budget', 'Black Budget Cape', 'Mythical', 'city', 'black-budget', ['#0d0d0d', '#5c4a00', '#ffcc00'], 'glow', '💼', 'Requisitioned off the books. Officially, it does not exist.']
   ]
 };
 
-// [weapon, key, name, rarity, collection, palette, pattern, description, floatRange]
-const SKIN_ROWS = [
-  ['stiletto', 'fade', 'Fade', 'Shiny', 'fever_dream', ['#ff4fd8', '#ffd23f', '#3ad1ff'], 'fade', 'A sunset folded into steel.', [0, 0.08]],
-  ['stiletto', 'doppler_static', 'Doppler Static', 'Shiny', 'black_budget', ['#120a2a', '#7c4dff', '#00e5ff'], 'doppler', 'Picks up a frequency only the agency can hear.', [0, 0.08]],
-  ['stiletto', 'switchblade_chrome', 'Chrome Switch', 'Rare', 'legacy', ['#2b2b2b', '#cfd8dc', '#ffffff'], 'chrome', 'Click. Gleam. Gone.'],
-  ['service_pistol', 'redacted', 'Redacted', 'Uncommon', 'black_budget', ['#000000', '#262626', '#ff3b3b'], 'redacted', 'Serial number [REMOVED].'],
-  ['service_pistol', 'pearl_grip', 'Pearl Grip', 'Rare', 'legacy', ['#2c2c2c', '#f3efe6', '#c8b99a'], 'pearl', 'Mother-of-pearl, father of many problems.'],
-  ['service_pistol', 'black_budget', 'Black Budget', 'Epic', 'black_budget', ['#0d0d0d', '#ffcc00', '#5c4a00'], 'glow', 'Paid for by a line item nobody can read.'],
-  ['snub_38', 'nickel_plate', 'Nickel Plate', 'Common', 'legacy', ['#6f7378', '#c5cad0', '#ffffff'], 'chrome', 'Fits in a garter, a glovebox, or a cake.'],
-  ['snub_38', 'rose_quartz', 'Rose Quartz', 'Rare', 'fever_dream', ['#5a2235', '#f7a8c4', '#fff0f5'], 'crystal', 'Pretty enough to forgive.'],
-  ['sawed_off', 'barnwood', 'Barnwood', 'Common', 'legacy', ['#3e2a1b', '#7b5636', '#c9a77c'], 'wood', 'Cut down in a barn, used in a bar.'],
-  ['sawed_off', 'disco_inferno', 'Disco Inferno', 'Legendary', 'fever_dream', ['#2b1036', '#ff3d00', '#ffe66b'], 'disco', 'Burn, baby, burn.'],
-  ['tommy_gun', 'walnut', 'Walnut Stock', 'Uncommon', 'legacy', ['#3a2414', '#6d4527', '#2b2b2b'], 'wood', 'Chicago typewriter, factory finish.'],
-  ['tommy_gun', 'ransom', 'Ransom', 'Rare', 'fever_dream', ['#f5f0e6', '#111111', '#e53935'], 'collage', 'WE HAVE YOUR DRUM MAG.'],
-  ['tommy_gun', 'gilded', 'Gilded', 'Epic', 'legacy', ['#3d2b00', '#d4af37', '#fff3b0'], 'gold', 'The Tommy that made the hub famous.'],
-  ['tommy_gun', 'ectoplasm', 'Ectoplasm', 'Legendary', 'fever_dream', ['#062b14', '#39ff14', '#c6ffb3'], 'ghost', 'Haunted by every drum it ever emptied.'],
-  ['whisper_smg', 'night_ops', 'Night Ops', 'Common', 'black_budget', ['#0f141a', '#26313d', '#4fc3f7'], 'solid', 'Matte black, matte everything.'],
-  ['whisper_smg', 'glitch', 'Glitch', 'Epic', 'black_budget', ['#0a0a0a', '#00ffd5', '#ff00aa'], 'static', 'The surveillance footage never loads.'],
-  ['lupara', 'olive_grove', 'Olive Grove', 'Uncommon', 'legacy', ['#2f3a1c', '#6b7f3a', '#d9cf9c'], 'wood', 'An heirloom from the old country.'],
-  ['lupara', 'nonnas_recipe', 'Nonna’s Recipe', 'Rare', 'fever_dream', ['#f6d48b', '#c0392b', '#ffffff'], 'checker', 'Red sauce, red checks, red mist.'],
-  ['marksman', 'surveillance', 'Surveillance', 'Uncommon', 'black_budget', ['#1b1f24', '#3c4652', '#7cfc00'], 'grid', 'Thermal-ready. Watching since 1961.'],
-  ['marksman', 'casino_royale', 'Casino Royale', 'Epic', 'fever_dream', ['#0b3d2e', '#d4af37', '#b71c1c'], 'carpet', 'Felt green, chip gold, all in.'],
-  ['hand_cannon', 'brass_knuckle', 'Brass Knuckle', 'Rare', 'legacy', ['#3a2a10', '#b8862b', '#ffe08a'], 'brass', 'Heavy enough to argue with.'],
-  ['hand_cannon', 'crab_rave', 'Crab Rave', 'Mythical', 'fever_dream', ['#2b0a3d', '#ff5a36', '#00e5ff'], 'shell', 'Every shot drops a beat. And a crab.']
+// Weapon camos. `finish` is the id in Cod.City's shared finish catalog; ids
+// confirmed in the game code are marked so with `confirmed`. The others use
+// the camo's name stem, which is how the game names disc finishes.
+// [key, name, rarity, collection, finish, palette, pattern, floatRange]
+const CAMO_ROWS = [
+  ['dusty', 'Dusty', 'Common', 'black_ops', 'dusty', ['#6e5f4b', '#a08c6e', '#cdbb9a'], 'camo'],
+  ['olive', 'Olive', 'Common', 'black_ops', 'od', ['#3a3f22', '#5b6236', '#7d8550'], 'solid'],
+  ['nevada', 'Nevada', 'Common', 'black_ops', 'nevada', ['#6b5a44', '#a38a68', '#d9c6a3'], 'camo'],
+  ['sahara', 'Sahara', 'Common', 'black_ops', 'sahara', ['#8a6f45', '#c4a06a', '#e8d1a0'], 'camo'],
+  ['woodland', 'Woodland', 'Common', 'black_ops', 'solid_camo_woodland', ['#24361c', '#3f5a2c', '#6a8448'], 'camo'],
+  ['desert', 'Desert', 'Common', 'reflex', 'desert', ['#a08460', '#cdb48a', '#6e5a3e'], 'camo'],
+  ['ice', 'Ice', 'Uncommon', 'black_ops', 'ice', ['#9fb6c6', '#d9e6ee', '#ffffff'], 'camo'],
+  ['whiteout', 'Whiteout', 'Uncommon', 'black_ops', 'whiteout', ['#bfc4c8', '#e8eaec', '#8a9096'], 'camo'],
+  ['yukon', 'Yukon', 'Uncommon', 'black_ops', 'yukon', ['#4d5a45', '#c9cfc6', '#7f8c75'], 'camo'],
+  ['erdl', 'ERDL', 'Uncommon', 'black_ops', 'erdl', ['#2f3a22', '#5f6b3c', '#1a1a14'], 'camo'],
+  ['digital', 'Digital', 'Uncommon', 'reflex', 'digital', ['#3f4a3a', '#6d7a62', '#9aa58c'], 'digital'],
+  ['red', 'Red', 'Rare', 'black_ops', 'red', ['#4a0c0c', '#9c1c1c', '#d44040'], 'camo'],
+  ['tiger', 'Tiger', 'Rare', 'black_ops', 'tiger', ['#6b5a2a', '#a8853a', '#141410'], 'tiger'],
+  ['berlin', 'Berlin', 'Rare', 'black_ops', 'berlin', ['#4a4d52', '#7a7e85', '#2a2c30'], 'digital'],
+  ['warsaw', 'Warsaw', 'Rare', 'black_ops', 'warsaw', ['#5a5f66', '#8d939b', '#2e3135'], 'digital'],
+  ['siberia', 'Siberia', 'Rare', 'black_ops', 'siberia', ['#d7dbe0', '#9aa2ab', '#ffffff'], 'camo'],
+  ['flora', 'Flora', 'Epic', 'black_ops', 'flora', ['#3e5a30', '#c9a94a', '#d86f8a'], 'camo'],
+  ['blue_tiger', 'Blue Tiger', 'Epic', 'reflex', 'blue-tiger-pattern', ['#0e1e3a', '#2f5fb8', '#7fb2ff'], 'tiger'],
+  ['red_tiger', 'Red Tiger', 'Epic', 'reflex', 'red-tiger-pattern', ['#2a0606', '#b8261f', '#ff7a5c'], 'tiger'],
+  ['pack_a_punch', 'Pack-a-Punch', 'Legendary', 'zombies', 'pack-a-punch', ['#1a0d33', '#7c4dff', '#18ffff'], 'doppler', [0, 0.3]],
+  ['gold', 'Gold', 'Mythical', 'black_ops', 'camo_gold', ['#4a3200', '#d4af37', '#fff3b0'], 'gold', [0, 0.3]],
+  ['waw_pack_a_punch', 'Pack-a-Punch (World at War)', 'Shiny', 'zombies', 'waw-pack-a-punch', ['#2a0a00', '#ff6a00', '#ffd23f'], 'doppler', [0, 0.1]],
+  // cod.city Originals: procedural finishes the game paints in the browser
+  // (web/procedural-finishes.mjs) through the same paint-mask shader.
+  ['night_ops', 'Night Ops', 'Common', 'city', 'city-night-ops', ['#0f141a', '#26313d', '#4fc3f7'], 'solid'],
+  ['nickel_plate', 'Nickel Plate', 'Common', 'city', 'city-nickel-plate', ['#6f7378', '#c5cad0', '#ffffff'], 'chrome'],
+  ['barnwood', 'Barnwood', 'Common', 'city', 'city-barnwood', ['#3e2a1b', '#7b5636', '#c9a77c'], 'wood'],
+  ['redacted', 'Redacted', 'Uncommon', 'city', 'city-redacted', ['#1a1a1a', '#000000', '#ff3b3b'], 'redacted'],
+  ['walnut', 'Walnut Stock', 'Uncommon', 'city', 'city-walnut', ['#2a170b', '#6d4527', '#9a6a40'], 'wood'],
+  ['olive_grove', 'Olive Grove', 'Uncommon', 'city', 'city-olive-grove', ['#2f3a1c', '#6b7f3a', '#d9cf9c'], 'wood'],
+  ['surveillance', 'Surveillance', 'Uncommon', 'city', 'city-surveillance', ['#1b1f24', '#3c4652', '#7cfc00'], 'grid'],
+  ['chrome_switch', 'Chrome Switch', 'Rare', 'city', 'city-chrome-switch', ['#2b2b2b', '#cfd8dc', '#ffffff'], 'chrome'],
+  ['pearl_grip', 'Pearl Grip', 'Rare', 'city', 'city-pearl-grip', ['#c8b99a', '#f3efe6', '#e8d6f5'], 'pearl'],
+  ['rose_quartz', 'Rose Quartz', 'Rare', 'city', 'city-rose-quartz', ['#5a2235', '#f7a8c4', '#fff0f5'], 'crystal'],
+  ['ransom', 'Ransom', 'Rare', 'city', 'city-ransom', ['#f5f0e6', '#111111', '#e53935'], 'collage'],
+  ['nonnas_recipe', 'Nonna\u2019s Recipe', 'Rare', 'city', 'city-nonnas-recipe', ['#ffffff', '#c0392b', '#f6d48b'], 'checker'],
+  ['brass_knuckle', 'Brass Knuckle', 'Rare', 'city', 'city-brass-knuckle', ['#3a2a10', '#b8862b', '#ffe08a'], 'brass'],
+  ['black_budget', 'Black Budget', 'Epic', 'city', 'city-black-budget', ['#0d0d0d', '#5c4a00', '#ffcc00'], 'glow'],
+  ['gilded', 'Gilded', 'Epic', 'city', 'city-gilded', ['#3d2b00', '#d4af37', '#fff3b0'], 'gold'],
+  ['glitch', 'Glitch', 'Epic', 'city', 'city-glitch', ['#0a0a0a', '#00ffd5', '#ff00aa'], 'static'],
+  ['casino_royale', 'Casino Royale', 'Epic', 'city', 'city-casino-royale', ['#0b3d2e', '#d4af37', '#b71c1c'], 'carpet'],
+  ['disco_inferno', 'Disco Inferno', 'Legendary', 'city', 'city-disco-inferno', ['#2b1036', '#ff3d00', '#ffe66b'], 'disco'],
+  ['ectoplasm', 'Ectoplasm', 'Legendary', 'city', 'city-ectoplasm', ['#062b14', '#39ff14', '#c6ffb3'], 'ghost'],
+  ['crab_rave', 'Crab Rave', 'Mythical', 'city', 'city-crab-rave', ['#2b0a3d', '#ff5a36', '#00e5ff'], 'shell'],
+  ['fade', 'Fade', 'Shiny', 'city', 'city-fade', ['#ff4fd8', '#ffd23f', '#3ad1ff'], 'fade', [0, 0.08]],
+  ['doppler_static', 'Doppler Static', 'Shiny', 'city', 'city-doppler-static', ['#120a2a', '#7c4dff', '#00e5ff'], 'doppler', [0, 0.08]]
 ];
+// Finish ids that appear verbatim in the Cod.City client code.
+// cod.city's own `city-*` finishes are confirmed by construction.
+const CONFIRMED_FINISHES = new Set(['solid_camo_woodland', 'camo_gold', 'red-tiger-pattern', 'blue-tiger-pattern', 'pack-a-punch', 'waw-pack-a-punch']);
+const finishConfirmed = finish => CONFIRMED_FINISHES.has(finish) || finish.startsWith('city-');
 
 function freezeItem(item) {
   item.art = Object.freeze(item.art);
@@ -156,31 +176,39 @@ function freezeItem(item) {
 }
 
 const COSMETICS = Object.freeze(Object.entries(COSMETIC_ROWS).flatMap(([slot, rows]) => rows.map(
-  ([key, name, rarity, collection, palette, pattern, glyph, description]) => freezeItem({
+  ([key, name, rarity, collection, gameId, palette, pattern, glyph, description]) => freezeItem({
     id: `${ITEM_PREFIX}${slot}:${key}`,
     name,
     type: COSMETIC_TYPE,
     slot,
     rarity,
     collection,
+    game_id: gameId,
     description,
     art: { palette, pattern, glyph }
   })
 )));
 
-const SKINS = Object.freeze(SKIN_ROWS.map(([weapon, key, name, rarity, collection, palette, pattern, description, floatRange]) => freezeItem({
-  id: `${ITEM_PREFIX}skin:${weapon}:${key}`,
-  name: `${WEAPON_BY_ID.get(weapon).name} | ${name}`,
-  skin_name: name,
-  type: SKIN_TYPE,
-  slot: `weapon:${weapon}`,
-  weapon,
-  rarity,
-  collection,
-  description,
-  float_range: floatRange || [0, 0.8],
-  art: { palette, pattern, glyph: weapon === 'stiletto' ? '🔪' : '🔫' }
+const CAMOS = Object.freeze(CAMO_ROWS.map(([key, name, rarity, collection, finish, palette, pattern, floatRange]) => Object.freeze({
+  key, name, rarity, collection, finish, palette, pattern, float_range: floatRange || [0, 0.8], confirmed: finishConfirmed(finish)
 })));
+
+// Every camo exists for every weapon, CS:GO style: "AK-47 | Tiger".
+const SKINS = Object.freeze(WEAPONS.flatMap(weapon => CAMOS.map(camo => freezeItem({
+  id: `${ITEM_PREFIX}skin:${weapon.id}:${camo.key}`,
+  name: `${weapon.name} | ${camo.name}`,
+  skin_name: camo.name,
+  type: SKIN_TYPE,
+  slot: `weapon:${weapon.id}`,
+  weapon: weapon.id,
+  weapon_kind: weapon.kind,
+  rarity: camo.rarity,
+  collection: camo.collection,
+  finish: camo.finish,
+  description: camo.collection === 'city' ? `${camo.name}, a cod.city finish painted in engine on the ${weapon.name}.` : `${COLLECTIONS[camo.collection].name} ${camo.name} camo for the ${weapon.name}.`,
+  float_range: [...camo.float_range],
+  art: { palette: camo.palette, pattern: camo.pattern, glyph: '' }
+}))));
 
 const ITEMS = Object.freeze([...COSMETICS, ...SKINS]);
 const ITEM_BY_ID = new Map([...ITEMS, DEFAULT_CHARACTER].map(item => [item.id, item]));
@@ -317,8 +345,8 @@ function exteriorForFloat(value) {
 }
 
 // ---- Shop -------------------------------------------------------------------
-// A daily rotation that mixes Legacy with the new collections: one featured
-// high-tier piece, two Legacy pieces, and three from the new collections.
+// A daily rotation: one featured Legendary or Mythical piece, one player model
+// or glove set, and four weapon camos from at least two different discs.
 function seededRandom(seedText) {
   let hash = 2166136261;
   for (const char of String(seedText)) {
@@ -352,15 +380,22 @@ function shopRotation(now = Date.now()) {
   const rng = seededRandom(`codcity-shop:${day}`);
   const buyable = ITEMS.filter(item => !DROP_ONLY_RARITIES.has(item.rarity));
   const taken = new Set();
-  const featured = pick(buyable.filter(item => ['Legendary', 'Mythical'].includes(item.rarity)), rng, taken);
-  const legacy = [pick(buyable.filter(item => item.collection === 'legacy' && !['Legendary', 'Mythical'].includes(item.rarity)), rng, taken),
-    pick(buyable.filter(item => item.collection === 'legacy' && !['Legendary', 'Mythical'].includes(item.rarity)), rng, taken)];
-  const fresh = [0, 1, 2].map(() => pick(buyable.filter(item => item.collection !== 'legacy' && !['Legendary', 'Mythical'].includes(item.rarity)), rng, taken));
+  const top = item => ['Legendary', 'Mythical'].includes(item.rarity);
+  const featured = pick(buyable.filter(top), rng, taken);
+  const wearable = pick(buyable.filter(item => item.type === COSMETIC_TYPE && !top(item)), rng, taken);
+  const skins = buyable.filter(item => item.type === SKIN_TYPE && !top(item));
+  // Two camos from Black Ops and one from Reflex, so the shop is never one disc.
+  const camos = [
+    pick(skins.filter(item => item.collection === 'black_ops'), rng, taken),
+    pick(skins.filter(item => item.collection === 'black_ops'), rng, taken),
+    pick(skins.filter(item => item.collection === 'reflex'), rng, taken),
+    pick(skins, rng, taken)
+  ];
   const end = new Date(`${day}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000;
   return {
     day,
     refreshes_at: new Date(end).toISOString(),
-    items: [featured, ...legacy, ...fresh].filter(Boolean).map((item, index) => ({
+    items: [featured, wearable, ...camos].filter(Boolean).map((item, index) => ({
       item_id: item.id,
       price: SHOP_PRICES[item.rarity],
       featured: index === 0
@@ -386,9 +421,12 @@ function publicItem(item) {
     description: item.description,
     art: item.art
   };
+  if (item.game_id) payload.game_id = item.game_id;
   if (item.weapon) {
     payload.weapon = item.weapon;
+    payload.weapon_kind = item.weapon_kind;
     payload.skin_name = item.skin_name;
+    payload.finish = item.finish;
     payload.float_range = item.float_range;
   }
   if (item.default) payload.default = true;
@@ -401,6 +439,7 @@ function catalogPayload(now = Date.now()) {
     slots: COSMETIC_SLOTS.map(id => ({ id, name: SLOT_LABELS[id] })),
     weapons: WEAPONS,
     collections: Object.values(COLLECTIONS),
+    camos: CAMOS.map(camo => ({ id: camo.key, name: camo.name, rarity: camo.rarity, collection: camo.collection, finish: camo.finish })),
     default_character: publicItem(DEFAULT_CHARACTER),
     items: ITEMS.map(publicItem),
     drop_odds: dropOdds(),
@@ -427,24 +466,35 @@ function gameLoadout(rows, level) {
       name: row.nickname || item.name,
       rarity: item.rarity,
       art: item.art,
-      ...(item.type === SKIN_TYPE ? { float, exterior: exteriorForFloat(float), seed: Number(row.paint_seed) || 0 } : {})
+      ...(item.game_id ? { game_id: item.game_id } : {}),
+      ...(item.type === SKIN_TYPE ? { finish: item.finish, float, exterior: exteriorForFloat(float), seed: Number(row.paint_seed) || 0 } : {})
     };
   };
   const cosmetics = {};
   for (const slot of COSMETIC_SLOTS) cosmetics[slot] = equippedItem(slot);
   if (!cosmetics.character) {
-    cosmetics.character = { item_id: DEFAULT_CHARACTER.id, instance_id: null, name: DEFAULT_CHARACTER.name, rarity: DEFAULT_CHARACTER.rarity, art: DEFAULT_CHARACTER.art, default: true };
+    cosmetics.character = { item_id: DEFAULT_CHARACTER.id, instance_id: null, name: DEFAULT_CHARACTER.name, rarity: DEFAULT_CHARACTER.rarity, art: DEFAULT_CHARACTER.art, game_id: DEFAULT_CHARACTER.game_id, default: true };
   }
-  return {
-    cosmetics,
-    weapons: WEAPONS.map(weapon => ({
+  const weapons = WEAPONS.map(weapon => ({
       id: weapon.id,
       name: weapon.name,
       kind: weapon.kind,
       unlock_level: weapon.level,
       unlocked: weapon.level <= level,
       skin: equippedItem(`weapon:${weapon.id}`)
-    }))
+  }));
+  return {
+    cosmetics,
+    weapons,
+    // The same look in the Cod.City client's own customization shape, ready to
+    // merge into normalizeCustomization(): model, gloves and weaponSkins keyed
+    // by canonical armory id ('standard' where nothing is equipped).
+    customization: {
+      model: cosmetics.character.game_id,
+      gloves: cosmetics.gloves?.game_id || 'outfit',
+      cape: { style: cosmetics.cape?.game_id || 'none', emblem: true },
+      weaponSkins: Object.fromEntries(weapons.filter(weapon => weapon.unlocked).map(weapon => [weapon.id, weapon.skin?.finish || 'standard']))
+    }
   };
 }
 
@@ -480,6 +530,7 @@ module.exports = {
   SHOP_PRICES,
   COLLECTIONS,
   WEAPONS,
+  CAMOS,
   DEFAULT_CHARACTER,
   ITEMS,
   XP_PER_MATCH_CAP,

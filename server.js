@@ -5741,7 +5741,7 @@ const CODCITY_CATALOG = Object.freeze(codcityItems.ITEMS.map(item => Object.free
   storeHidden: true,
   codcity: true,
   slot: item.slot,
-  properties: Object.freeze({ slot: item.slot, collection: item.collection, weapon: item.weapon || null, art: item.art })
+  properties: Object.freeze({ slot: item.slot, collection: item.collection, weapon: item.weapon || null, game_id: item.game_id || null, finish: item.finish || null, art: item.art })
 })));
 for (const item of CODCITY_CATALOG) ARCADE_CATALOG_BY_ID.set(item.id, item);
 const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', ...WEBFISHING_ITEM_TYPES, ...CODCITY_ITEM_TYPES]);
@@ -28148,6 +28148,8 @@ function codcityLockerItem(row, equippedSlots = new Map()) {
     type: item.type,
     slot: item.slot,
     weapon: item.weapon || null,
+    game_id: item.game_id || null,
+    finish: item.finish || null,
     rarity: item.rarity,
     collection: item.collection,
     art: item.art,
