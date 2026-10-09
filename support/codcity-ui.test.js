@@ -95,3 +95,12 @@ test('several waiting drops can be revealed at once and are all marked seen', ()
   assert.match(reveal, /codcityMarkDropsSeen\(rest\.map\(drop => drop\.id\)\)/);
   assert.match(reveal, /finished = true; revealAll\(\)/, 'a running reel cannot land after Reveal all');
 });
+
+test('shop cards offer Equip for pieces already owned', () => {
+  const context = vm.createContext({ escapeHtml: (v) => String(v) });
+  vm.runInContext(slice('    function codcityShopEquipButton(', '    function codcityShopTabHtml('), context);
+  const locker = { items: [{ item_id: 'codcity:gloves:a', slot: 'gloves', instance_id: 'i1', equipped_slot: null }, { item_id: 'codcity:cape:b', slot: 'cape', instance_id: 'i2', equipped_slot: 'cape' }] };
+  assert.match(context.codcityShopEquipButton(locker, 'codcity:gloves:a'), /data-codcity-equip="gloves" data-codcity-instance="i1"/);
+  assert.match(context.codcityShopEquipButton(locker, 'codcity:cape:b'), /disabled>Equipped/);
+  assert.equal(context.codcityShopEquipButton(locker, 'codcity:character:x'), '');
+});

@@ -35250,6 +35250,16 @@
       return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
     }
 
+    // Owned shop pieces can go straight on: Equip uses an unequipped copy, or
+    // says Equipped when one already is.
+    function codcityShopEquipButton(locker, itemId) {
+      const copies = (locker.items || []).filter(entry => entry.item_id === itemId);
+      if (!copies.length) return '';
+      if (copies.some(entry => entry.equipped_slot)) return '<button type="button" class="omerta-btn" disabled>Equipped</button>';
+      const copy = copies[0];
+      return `<button type="button" class="omerta-btn" data-codcity-equip="${escapeHtml(copy.slot)}" data-codcity-instance="${escapeHtml(copy.instance_id)}">Equip</button>`;
+    }
+
     function codcityShopTabHtml(locker) {
       const shop = codcityCatalog?.shop;
       if (!shop) return '<div class="community-empty">The Cod.City shop is unavailable right now.</div>';
@@ -35262,7 +35272,7 @@
           const owned = ownedCounts.get(item.id) || 0;
           return codcityItemCardHtml({ item_id: item.id, name: item.name, rarity: item.rarity, art: item.art }, {
             extra: `${entry.featured ? '<span class="codcity-featured">Featured</span>' : ''}<div class="item-meta">${escapeHtml(collections.get(item.collection) || '')}${owned ? ` · you own ${owned}` : ''}</div><div class="codcity-flavor">${escapeHtml(item.description || '')}</div>`,
-            action: `<button type="button" class="omerta-btn primary" data-codcity-buy="${escapeHtml(item.id)}" data-codcity-price="${Number(entry.price)}"${codcityShopBusy ? ' disabled' : ''}>${Number(entry.price).toLocaleString()} coins</button>`
+            action: `${codcityShopEquipButton(locker, item.id)}<button type="button" class="omerta-btn primary" data-codcity-buy="${escapeHtml(item.id)}" data-codcity-price="${Number(entry.price)}"${codcityShopBusy ? ' disabled' : ''}>${owned ? 'Buy another · ' : ''}${Number(entry.price).toLocaleString()} coins</button>`
           });
         }).join('')}</div>`;
     }
