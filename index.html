@@ -35144,6 +35144,8 @@
     function codcityPickerHtml(locker, slot, label) {
       const owned = codcityOwnedForSlot(locker, slot);
       const isWeapon = slot.startsWith('weapon:');
+      const weapon = isWeapon ? (locker.loadout?.weapons || []).find(entry => `weapon:${entry.id}` === slot) : null;
+      const lockedLevel = weapon && !weapon.unlocked ? weapon.unlock_level : 0;
       const defaultLabel = slot === 'character' ? 'CIA Operative (default)' : slot === 'gloves' ? 'Match the model' : slot === 'cape' ? 'No cape' : isWeapon ? 'Stock finish' : 'Nothing';
       return `<div class="codcity-picker" role="group" aria-label="${escapeHtml(`Choose ${label}`)}">
         <div class="codcity-picker-head"><strong>${escapeHtml(label)}</strong><button type="button" class="omerta-btn" data-codcity-pick="">Close</button></div>
@@ -35156,6 +35158,7 @@
           </button>`).join('')}
         </div>
         ${owned.length ? '' : `<div class="item-meta">You don't own anything for this slot yet. Level up for drops or check the <button type="button" class="link-button" data-codcity-tab="shop">shop</button>.</div>`}
+        ${lockedLevel ? `<div class="item-meta">This weapon unlocks at level ${Number(lockedLevel)}. A skin you pick now goes on as soon as you reach it.</div>` : ''}
       </div>`;
     }
 
@@ -35225,7 +35228,7 @@
       const ownedCounts = new Map();
       (locker.items || []).forEach(entry => ownedCounts.set(entry.item_id, (ownedCounts.get(entry.item_id) || 0) + 1));
       const collections = new Map((codcityCatalog.collections || []).map(collection => [collection.id, collection.name]));
-      return `<div class="codcity-shop-head"><span>Six pieces a day: a featured piece, a player model, gloves or cape, and camos from Black Ops, Reflex and cod.city. Refreshes in <strong>${escapeHtml(codcityCountdown(shop.refreshes_at))}</strong>.</span><span class="item-meta">Shiny pieces never sell; they only drop.</span></div>
+      return `<div class="codcity-shop-head"><span>Six pieces a day: a featured piece, a player model, gloves or cape, and camos from Black Ops, Reflex and cod.city. Refreshes in <strong data-codcity-countdown="${escapeHtml(shop.refreshes_at || '')}">${escapeHtml(codcityCountdown(shop.refreshes_at))}</strong>.</span><span class="item-meta">Shiny pieces never sell; they only drop.</span></div>
         <div class="item-grid codcity-item-grid codcity-shop-grid">${shop.items.map(entry => {
           const item = codcityItemFromId(entry.item_id);
           const owned = ownedCounts.get(item.id) || 0;
@@ -35258,9 +35261,27 @@
         <section class="inventory-section"><div class="settings-section-title">Match history</div>${codcityMatchesHtml(data.matches)}</section>`;
     }
 
+    // Re-rendering replaces every button, so remember which control had focus
+    // (keyboard, gamepad or Wii Remote users) and put focus back on its twin.
+    const CODCITY_FOCUS_ATTRS = ['data-codcity-tab', 'data-codcity-filter', 'data-codcity-pick', 'data-codcity-instance', 'data-codcity-unequip', 'data-codcity-buy', 'data-codcity-reveal', 'data-codcity-refresh'];
+    function codcityFocusKey(panel) {
+      const active = document.activeElement;
+      if (!active || !panel.contains(active)) return null;
+      const attr = CODCITY_FOCUS_ATTRS.find(name => active.hasAttribute(name));
+      return attr ? { attr, value: active.getAttribute(attr), slot: active.dataset.codcityEquip || active.dataset.codcityUnequip || '' } : null;
+    }
+    function codcityRestoreFocus(panel, key) {
+      if (!key) return;
+      const same = (attr, value) => [...panel.querySelectorAll(`[${attr}]`)].find(el => el.getAttribute(attr) === value);
+      // An equip choice that closed its picker hands focus back to its slot.
+      const match = same(key.attr, key.value) || (key.slot && same('data-codcity-pick', key.slot));
+      match?.focus({ preventScroll: true });
+    }
+
     function renderCodcityBackpack(data) {
       const panel = document.getElementById('codcityBackpackBody');
       if (!panel) return;
+      const focusKey = codcityFocusKey(panel);
       if (data.signedOut) { panel.innerHTML = '<div class="community-empty">Sign in to see your Cod.City loadout, locker, shop and drops.</div>'; return; }
       if (data.error) { panel.innerHTML = `<div class="community-empty">${escapeHtml(data.error)}</div>`; return; }
       const locker = data.locker || codcityEmptyLocker();
@@ -35278,6 +35299,7 @@
         ${codcityLevelHtml(locker.progress)}
         <nav class="codcity-tabs" aria-label="Cod.City sections">${tabs.map(([id, label]) => `<button type="button" class="omerta-btn" data-codcity-tab="${id}" aria-pressed="${codcityBackpackTab === id}"${id === 'drops' && unseen ? ' data-attention="true"' : ''}>${escapeHtml(label)}</button>`).join('')}</nav>
         <div class="codcity-tab-body">${body()}</div>`;
+      codcityRestoreFocus(panel, focusKey);
     }
 
     function codcityApplyLocker(locker) {
@@ -35375,7 +35397,18 @@
         document.removeEventListener('keydown', onKey);
         returnFocus?.focus?.();
       };
-      const onKey = event => { if (event.key === 'Escape') close(); };
+      const onKey = event => {
+        if (event.key === 'Escape') return close();
+        // Keep Tab inside the dialog while it is open.
+        if (event.key !== 'Tab') return;
+        const focusable = [...overlay.querySelectorAll('button:not([disabled])')].filter(el => el.offsetParent !== null);
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+      };
+      // A click on the dimmed backdrop closes the reveal once the item is shown.
+      overlay.addEventListener('click', event => { if (event.target === overlay && !overlay.querySelector('.codcity-reveal-result[hidden]')) close(); });
       document.addEventListener('keydown', onKey);
 
       const showResult = drop => {
@@ -35447,7 +35480,11 @@
         const slot = target.dataset.codcityPick;
         codcityPickerSlot = slot && slot !== codcityPickerSlot ? slot : null;
         if (codcityHubCache) renderCodcityBackpack(codcityHubCache);
-        document.querySelector('.codcity-picker')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const picker = document.querySelector('.codcity-picker');
+        picker?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        // Opening a slot moves focus to its current choice; closing returns to the slot.
+        if (codcityPickerSlot) (picker?.querySelector('[aria-pressed="true"]') || picker?.querySelector('[data-codcity-equip],[data-codcity-unequip]'))?.focus({ preventScroll: true });
+        else if (slot) [...document.querySelectorAll('#codcityBackpackBody [data-codcity-pick]')].find(el => el.dataset.codcityPick === slot && !el.closest('.codcity-picker'))?.focus({ preventScroll: true });
       } else if (target.hasAttribute('data-codcity-equip')) {
         codcityEquip(target.dataset.codcityEquip, target.dataset.codcityInstance);
       } else if (target.hasAttribute('data-codcity-unequip')) {
@@ -35471,6 +35508,19 @@
     }
 
     loadCodcityCatalog();
+
+    // The shop countdown ticks while it is on screen, and the shop reloads
+    // itself once the daily rotation turns over.
+    setInterval(() => {
+      const clocks = document.querySelectorAll('[data-codcity-countdown]');
+      if (!clocks.length || document.visibilityState !== 'visible') return;
+      let expired = false;
+      clocks.forEach(el => {
+        el.textContent = codcityCountdown(el.dataset.codcityCountdown);
+        if (new Date(el.dataset.codcityCountdown).getTime() <= Date.now()) expired = true;
+      });
+      if (expired && !codcityCatalogRequest) loadCodcityCatalog(true).then(() => codcityHubCache && renderCodcityBackpack(codcityHubCache));
+    }, 20000);
 
     function codcityProfileHtml(section) {
       if (!section) return '<div class="community-empty">No Cod.City records shared.</div>';
@@ -35538,7 +35588,8 @@
       if (!requireSignedIn('launching Cod.City')) return;
       // Open the tab inside the click so popup blockers allow it, then point it at the ticket URL.
       const tab = window.open('about:blank', '_blank');
-      if (button) button.disabled = true;
+      const label = button?.textContent;
+      if (button) { button.disabled = true; button.textContent = 'Launching…'; }
       try {
         const res = await fetch(`${API_BASE}/api/me/codcity/launch`, { method: 'POST', headers: { Authorization: `Bearer ${getSessionToken()}` } });
         const data = await res.json().catch(() => ({}));
@@ -35550,7 +35601,7 @@
         tab?.close();
         showToast(err.message || 'Could not start Cod.City.', 'warning');
       } finally {
-        if (button) button.disabled = false;
+        if (button?.isConnected) { button.disabled = false; button.textContent = label; }
       }
     }
 

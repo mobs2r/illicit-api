@@ -1,0 +1,66 @@
+'use strict';
+// Cod.City front-end helpers from index.html, run in isolation.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const slice = (from, to) => {
+  const start = html.indexOf(from);
+  const end = html.indexOf(to, start);
+  assert.ok(start > 0 && end > start, `${from} not found`);
+  return html.slice(start, end);
+};
+
+test('re-rendering puts focus back on the same control, or on the slot an equip came from', () => {
+  const context = vm.createContext({});
+  vm.runInContext(slice('    const CODCITY_FOCUS_ATTRS', '    function renderCodcityBackpack('), context);
+  const el = (attrs) => ({
+    attrs, dataset: Object.fromEntries(Object.entries(attrs).filter(([k]) => k.startsWith('data-codcity-')).map(([k, v]) => [k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase()), v])),
+    hasAttribute: (name) => name in attrs, getAttribute: (name) => attrs[name], focused: false, focus() { this.focused = true; }
+  });
+  const panelOf = (els) => ({ contains: (e) => els.includes(e), querySelectorAll: (sel) => els.filter((e) => e.hasAttribute(sel.slice(1, -1))) });
+  const tab = el({ 'data-codcity-tab': 'shop' });
+  context.document = { activeElement: tab };
+  const key = context.codcityFocusKey(panelOf([tab]));
+  const fresh = [el({ 'data-codcity-tab': 'loadout' }), el({ 'data-codcity-tab': 'shop' })];
+  context.codcityRestoreFocus(panelOf(fresh), key);
+  assert.equal(fresh[1].focused, true);
+
+  const choice = el({ 'data-codcity-equip': 'gloves', 'data-codcity-instance': 'abc' });
+  context.document = { activeElement: choice };
+  const equipKey = context.codcityFocusKey(panelOf([choice]));
+  const slots = [el({ 'data-codcity-pick': 'character' }), el({ 'data-codcity-pick': 'gloves' }), el({ 'data-codcity-instance': 'other' })];
+  context.codcityRestoreFocus(panelOf(slots), equipKey);
+  assert.deepEqual(slots.map((s) => s.focused), [false, true, false], 'focus returns to the gloves slot, not another item');
+
+  context.document = { activeElement: el({ id: 'outside' }) };
+  assert.equal(context.codcityFocusKey(panelOf([])), null);
+});
+
+test('the shop countdown reads hours and minutes and says soon once due', () => {
+  const context = vm.createContext({ Date });
+  vm.runInContext(slice('    function codcityCountdown(', '    function codcityShopTabHtml('), context);
+  assert.equal(context.codcityCountdown(new Date(Date.now() + (2 * 60 + 5) * 60000 + 30000).toISOString()), '2h 5m');
+  assert.equal(context.codcityCountdown(new Date(Date.now() + 9 * 60000 + 30000).toISOString()), '9m');
+  assert.equal(context.codcityCountdown(new Date(Date.now() - 1000).toISOString()), 'soon');
+  assert.equal(context.codcityCountdown('not a date'), 'soon');
+  assert.match(html, /data-codcity-countdown="\$\{escapeHtml\(shop\.refreshes_at/);
+});
+
+test('a locked weapon picker explains when the chosen skin applies', () => {
+  const context = vm.createContext({});
+  vm.runInContext(`${slice('    function codcityOwnedForSlot(', '    function codcityLoadoutTabHtml(')}
+    var escapeHtml = s => String(s); var codcityArtSvg = () => ''; var codcityItemFromId = id => ({ id }); var codcityItemMeta = () => ''; var codcityRarityColor = () => '#fff'; var codcityCatalog = null;`, context);
+  const locker = { items: [], loadout: { weapons: [{ id: 'ak47', name: 'AK-47', unlocked: false, unlock_level: 12 }, { id: 'm1911', name: 'M1911', unlocked: true, unlock_level: 1 }] } };
+  assert.match(context.codcityPickerHtml(locker, 'weapon:ak47', 'AK-47 skin'), /unlocks at level 12/);
+  assert.doesNotMatch(context.codcityPickerHtml(locker, 'weapon:m1911', 'M1911 skin'), /unlocks at level/);
+});
+
+test('the drop reveal traps Tab, closes on Escape and on the backdrop after the reveal', () => {
+  const reveal = slice('    function codcityRevealDrops(', '    document.addEventListener(\'click\', event => {');
+  assert.match(reveal, /event\.key !== 'Tab'/);
+  assert.match(reveal, /event\.target === overlay && !overlay\.querySelector\('\.codcity-reveal-result\[hidden\]'\)/);
+});
