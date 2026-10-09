@@ -185,3 +185,22 @@ test('the Cosmetics switch hides Cod.City pieces from the public backpack, and f
   const seen = server.slice(server.indexOf("app.post('/api/me/codcity/drops/seen'"), server.indexOf("app.get('/api/integrations/codcity/loadout/:linkId'"));
   assert.match(seen, /supplied\.length && !ids\.length\) return res\.status\(400\)/);
 });
+
+test('the Cod.City items reset only deletes Cod.City rows and checks Omerta inventory before committing', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const script = fs.readFileSync(path.join(__dirname, 'codcity-items-reset.sql'), 'utf8');
+  const sql = script.replace(/--.*$/gm, '');
+  // Every inventory delete is limited to codcity: ids.
+  for (const statement of sql.match(/DELETE FROM [a-z_]+[^;]*;/g)) {
+    if (/DELETE FROM (codcity_loadout|codcity_drops);/.test(statement)) continue;
+    assert.match(statement, /LIKE 'codcity:%'/, statement);
+  }
+  assert.doesNotMatch(sql, /DELETE FROM (players|transactions|items|codcity_links|codcity_profiles|codcity_matches|codcity_progress|codcity_match_awards)\b/);
+  assert.match(sql, /RAISE EXCEPTION 'Omerta inventory changed/);
+  assert.ok(sql.indexOf('RAISE EXCEPTION') < sql.lastIndexOf('COMMIT;'));
+  assert.match(sql.trim(), /^BEGIN;[\s\S]*COMMIT;$/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'server.js'), 'utf8'), /codcity-items-reset/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8'), /codcity_reset/);
+});
