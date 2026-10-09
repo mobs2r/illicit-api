@@ -153,13 +153,15 @@ function carryUnlockTimes(previous, next) {
   return (Array.isArray(next) ? next : []).map(item => known.has(item.id) ? { ...item, unlocked_at: known.get(item.id) } : item);
 }
 
-function matchNotification(match) {
+// `xpGained` is what actually counted toward levels (capped, zero when
+// abandoned); without it the reported match XP is shown.
+function matchNotification(match, xpGained = match.xp) {
   const label = { win: 'Victory', loss: 'Defeat', draw: 'Draw', abandoned: 'Match abandoned' }[match.result] || 'Match finished';
   const where = [match.mode, match.map].filter(Boolean).join(' · ');
   const line = [
     match.placement ? `#${match.placement}` : '',
     match.kills || match.deaths ? `${match.kills}/${match.deaths}/${match.assists} K/D/A` : '',
-    match.xp ? `+${match.xp.toLocaleString('en-US')} XP` : ''
+    xpGained ? `+${Number(xpGained).toLocaleString('en-US')} XP` : ''
   ].filter(Boolean).join(' · ');
   return { kind: 'match', title: `${label}${where ? ` in ${where}` : ''}`, body: line, ref: match.match_id };
 }

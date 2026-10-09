@@ -64,3 +64,11 @@ test('the drop reveal traps Tab, closes on Escape and on the backdrop after the 
   assert.match(reveal, /event\.key !== 'Tab'/);
   assert.match(reveal, /event\.target === overlay && !overlay\.querySelector\('\.codcity-reveal-result\[hidden\]'\)/);
 });
+
+test('match history shows the XP that counted toward levels', () => {
+  const context = vm.createContext({ codcityCatalog: { levels: { xp_per_match_cap: 2500 } } });
+  vm.runInContext(slice('    function codcityCountedXp(', '    function codcityMatchesHtml('), context);
+  assert.equal(context.codcityCountedXp({ result: 'win', xp: 9999 }), 2500);
+  assert.equal(context.codcityCountedXp({ result: 'abandoned', xp: 800 }), 0);
+  assert.equal(context.codcityCountedXp({ result: 'loss', xp: 1350 }), 1350);
+});

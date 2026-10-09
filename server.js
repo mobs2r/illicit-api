@@ -28675,7 +28675,7 @@ app.post('/api/integrations/codcity/matches', requireCodcityKey, async (req, res
     const duplicate = !reward;
     if (!duplicate) {
       await addCodcityNotifications(link.accountId, link.privacy, [
-        codcity.matchNotification(match),
+        codcity.matchNotification(match, reward.gained),
         ...reward.weapons_unlocked.map(codcityItems.weaponNotification),
         ...reward.drops.map(drop => codcityItems.dropNotification({ level: drop.level, item_id: drop.item?.id, float: drop.float }))
       ]);

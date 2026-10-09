@@ -147,3 +147,10 @@ test('the catalog is never cached past the daily shop turnover', () => {
   assert.match(route, /refreshes_at/);
   assert.match(route, /Math\.min\(300, untilRefresh\)/);
 });
+
+test('match notifications show the XP that counted, not the raw report', () => {
+  const match = codcity.sanitizeMatch({ match_id: 'm1', result: 'win', mode: 'TDM', map: 'Nuketown', kills: 20, deaths: 5, assists: 2, xp: 9999 });
+  assert.match(codcity.matchNotification(match, 2500).body, /\+2,500 XP/);
+  assert.doesNotMatch(codcity.matchNotification({ ...match, result: 'abandoned' }, 0).body, /XP/);
+  assert.match(codcity.matchNotification(match).body, /\+9,999 XP/);
+});

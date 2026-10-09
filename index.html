@@ -34882,6 +34882,12 @@
       }).join('')}</ul>`;
     }
 
+    // The XP a match added toward levels: capped per match, nothing when abandoned.
+    function codcityCountedXp(match) {
+      if (!match || match.result === 'abandoned') return 0;
+      return Math.min(Number(codcityCatalog?.levels?.xp_per_match_cap) || 2500, Math.max(0, Math.floor(Number(match.xp) || 0)));
+    }
+
     function codcityMatchesHtml(matches) {
       const list = Array.isArray(matches) ? matches : [];
       if (!list.length) return '<div class="community-empty">No Cod.City matches recorded yet.</div>';
@@ -34891,7 +34897,7 @@
           <span role="cell" class="codcity-result">${escapeHtml(CODCITY_RESULT_LABEL[match.result] || match.result)}${match.placement ? ` #${Number(match.placement)}` : ''}</span>
           <span role="cell">${escapeHtml([match.mode, match.map].filter(Boolean).join(' · '))}</span>
           <span role="cell">${Number(match.kills) || 0}/${Number(match.deaths) || 0}/${Number(match.assists) || 0}</span>
-          <span role="cell">${match.xp ? `+${Number(match.xp).toLocaleString()}` : '—'}</span>
+          <span role="cell">${codcityCountedXp(match) ? `+${codcityCountedXp(match).toLocaleString()}` : '—'}</span>
           <span role="cell">${escapeHtml(codcityWhen(match.played_at))}</span>
         </div>`).join('')}
       </div>`;
