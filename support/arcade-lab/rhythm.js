@@ -182,14 +182,10 @@ export function mount() {
   document.getElementById("rrImport").addEventListener("change", (event) => importCloneHero([...event.target.files]).finally(() => (event.target.value = "")));
   // Redraw the Controller tab when the set of controllers changes, not on
   // every press (that would close the raw readout and reset the selects).
-  let padSignature = "";
   input.on({
     any: (kind) => {
       if (kind !== "gamepad" || view !== "controller") return;
-      const signature = input.pads().map((p) => `${p.index}:${p.id}`).join("|");
-      if (signature === padSignature) return;
-      padSignature = signature;
-      renderController();
+      if (padSignature() !== drawnPads) renderController();
     },
   });
   setInterval(() => {
@@ -1809,10 +1805,13 @@ async function finish() {
 
 // ---------------------------------------------------------------- controller
 let bindingPad = null;
+let drawnPads = "";
+const padSignature = () => input.pads().map((p) => `${p.index}:${p.id}`).join("|");
 function renderController() {
   const el = document.getElementById("rrController");
   if (!el || input.capture) return;
   const pads = input.pads();
+  drawnPads = padSignature();
   const lefty = input.lefty;
   el.innerHTML = `
     <div class="rr-columns">
@@ -1900,7 +1899,7 @@ let controllerTimer = null;
 function updateLive() {
   if (view !== "controller") return;
   // A controller plugged in or removed since the last draw.
-  if (!input.capture && !bindingPad && document.querySelectorAll("#rrController .rr-pad").length !== input.pads().length) return renderController();
+  if (!input.capture && !bindingPad && padSignature() !== drawnPads) return renderController();
   const wii = document.getElementById("rrWii");
   const html = wii && wiiPanel();
   if (wii && wii.dataset.html !== html) {

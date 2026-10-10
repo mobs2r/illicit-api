@@ -1439,3 +1439,4 @@ body.rr-still .rr-hist i, body.rr-still .rr-sections li b i, body.rr-still .rr-p
 .rr-raw summary { cursor: pointer; font-size: 12px; color: var(--muted, #aaa); }
 .rr-raw code { display: block; margin-top: 6px; padding: 8px; border-radius: 8px; background: #0006; font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .rr-pad-ask { animation: none; } }
+.rr-wii:empty { display: none; }
