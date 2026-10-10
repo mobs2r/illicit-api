@@ -39,3 +39,37 @@ test('BUGZ values must be bounded whole numbers', () => {
   assert.throws(() => boundedInteger(1000), /whole number/);
   assert.throws(() => planBugzCashIn(0, 1.5), /whole number/);
 });
+
+test('gKnuckle wishes debit COiNS once per request and refund only pending wishes', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8');
+  const buy = server.slice(server.indexOf("app.post('/api/private/gknuckle/wishes', requireApiKey"), server.indexOf("app.post('/api/private/gknuckle/wishes/:wishId/redeem'"));
+  assert.match(buy, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)', \[requestId\]/);
+  assert.match(buy, /SELECT \* FROM gknuckle_wishes WHERE request_id = \$1/);
+  assert.match(buy, /gknuckleWallet\(client, steamId, \{ lock: true \}\)/);
+  assert.ok(buy.indexOf('wallet.balance < cost') < buy.indexOf('UPDATE players SET balance = balance - $2'), 'balance is checked before the debit');
+  assert.match(buy, /'gknuckle_wish'/);
+  const cancel = server.slice(server.indexOf("app.post('/api/private/gknuckle/wishes/:wishId/cancel'"));
+  assert.match(cancel, /FOR UPDATE/);
+  assert.ok(cancel.indexOf("status !== 'pending'") < cancel.indexOf('balance = balance + $2'), 'only pending wishes are refunded');
+  assert.match(migration, /request_id text NOT NULL UNIQUE/);
+  assert.match(migration, /status IN \('pending', 'redeemed', 'cancelled'\)/);
+  assert.match(server, /20261010170000_gknuckle_wishes\.sql/);
+});
+
+test('the MiLL grinds banked ROACHES into COiNS once per event and never below zero', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8');
+  const mill = server.slice(server.indexOf("app.post('/api/private/gknuckle/mill'"));
+  assert.match(mill, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)', \[eventId\]/);
+  assert.ok(mill.indexOf('wallet.bugz < amount') < mill.indexOf('gknuckle_bugz = gknuckle_bugz - $2'), 'the bank is checked before it is debited');
+  assert.match(mill, /'mill', \$4/);
+  assert.match(mill, /'gknuckle_mill'/);
+  assert.match(server, /\['item', 'perk', 'boost', 'curse'\]\.includes\(kind\)/);
+  assert.match(migration, /CHECK \(kind IN \('cash_in', 'save', 'mill'\)\)/);
+  assert.match(migration, /CHECK \(kind IN \('item', 'perk', 'boost', 'curse'\)\)/);
+});

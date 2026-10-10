@@ -916,7 +916,7 @@ CREATE TABLE IF NOT EXISTS gknuckle_bugz_events (
   event_id text PRIMARY KEY CHECK (char_length(event_id) BETWEEN 8 AND 160),
   account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   steam_id text NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('cash_in', 'save')),
+  kind text NOT NULL CHECK (kind IN ('cash_in', 'save', 'mill')),
   amount integer NOT NULL DEFAULT 0,
   bugz_before integer NOT NULL CHECK (bugz_before BETWEEN 0 AND 999),
   bugz_after integer NOT NULL CHECK (bugz_after BETWEEN 0 AND 999),
@@ -2570,5 +2570,29 @@ SELECT account_id, match_id, created_at FROM codcity_matches
 ON CONFLICT (account_id, match_id) DO NOTHING;
 
 ALTER TABLE codcity_match_awards ENABLE ROW LEVEL SECURITY;
+
+-- gKnuckle WiSHES: players spend COiNS on gk.style to wish for a vending
+-- machine item or a computer perk; the game server hands it over on their
+-- next run. Coins move once per request_id, and a pending wish can be
+-- cancelled for a refund.
+CREATE TABLE IF NOT EXISTS gknuckle_wishes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_id text NOT NULL UNIQUE CHECK (char_length(request_id) BETWEEN 8 AND 160),
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  steam_id text NOT NULL,
+  wish_id text NOT NULL CHECK (wish_id ~ '^[a-z0-9_-]{1,40}$'),
+  kind text NOT NULL CHECK (kind IN ('item', 'perk', 'boost', 'curse')),
+  label text NOT NULL CHECK (char_length(label) BETWEEN 1 AND 80),
+  cost numeric(20,3) NOT NULL CHECK (cost > 0 AND cost <= 100000),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'redeemed', 'cancelled')),
+  run_id text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  settled_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS idx_gknuckle_wishes_account_status
+  ON gknuckle_wishes(account_id, status, created_at DESC);
+
+ALTER TABLE gknuckle_wishes ENABLE ROW LEVEL SECURITY;
 
 COMMIT;
