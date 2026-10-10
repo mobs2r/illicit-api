@@ -1427,3 +1427,15 @@ body.rr-still .rr-backdrop i, body.rr-still .rr-backdrop b, body.rr-still .rr-eq
 .rr-song.locked .rr-song-stars { color: var(--muted); letter-spacing: 0; }
 .rr-locked { padding: 14px; border-radius: 12px; border: 1px dashed var(--accent); background: var(--panel); }
 body.rr-still .rr-hist i, body.rr-still .rr-sections li b i, body.rr-still .rr-practice { animation: none !important; }
+
+/* Riff Rush: Xbox guitar question, pad actions and raw input readout */
+.rr-pad-ask { position: sticky; top: 8px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 14px 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 16%, var(--panel, #111)); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: 0 10px 30px #0008; animation: rr-ask-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.rr-pad-ask[hidden] { display: none; }
+.rr-pad-ask p { flex: 1 1 260px; margin: 0; font-size: 13.5px; line-height: 1.45; }
+.rr-pad-ask-icon { font-size: 26px; }
+@keyframes rr-ask-in { from { opacity: 0; transform: translateY(-10px) scale(0.98); } }
+.rr-pad-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.rr-pad-actions button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rr-raw summary { cursor: pointer; font-size: 12px; color: var(--muted, #aaa); }
+.rr-raw code { display: block; margin-top: 6px; padding: 8px; border-radius: 8px; background: #0006; font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .rr-pad-ask { animation: none; } }

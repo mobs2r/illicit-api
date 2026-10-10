@@ -4,7 +4,7 @@ import { root, context, notice, api, balance } from "./app.js";
 import "./rhythm-core.js";
 import "./rhythm-songs.js";
 import { audioContext, heardClock, library, importAudioFile, loadAudio, renderDemo, renderSong, sfx, Player } from "./rhythm-audio.js";
-import { InputManager, PRESETS, FRET_NAMES, KEY_DEFAULTS, detectPreset, isDolphinBar } from "./rhythm-input.js";
+import { InputManager, PRESETS, FRET_NAMES, KEY_DEFAULTS, detectPreset, isDolphinBar, isWindowsChromium, isXinputPad } from "./rhythm-input.js";
 
 const C = globalThis.RhythmCore;
 const Songs = globalThis.RhythmSongs;
@@ -153,6 +153,7 @@ export function mount() {
       </aside>
       <article id="rrDetail" class="rr-detail"></article>
     </section>
+    <div class="rr-pad-ask" id="rrPadAsk" role="alert" hidden></div>
     <section class="rr-view" data-panel="create" hidden><div id="rrEditor" class="rr-editor-host"><p class="rr-muted">Opening the Beat Map Maker…</p></div></section>
     <section class="rr-view" data-panel="controller" hidden><div id="rrController"></div></section>
     <section class="rr-view" data-panel="settings" hidden><div id="rrSettings"></div></section>
@@ -179,8 +180,20 @@ export function mount() {
   document.getElementById("rrSearch").addEventListener("input", renderList);
   for (const id of ["rrSd", "rrOpenSd"]) document.getElementById(id).addEventListener("click", openSd);
   document.getElementById("rrImport").addEventListener("change", (event) => importCloneHero([...event.target.files]).finally(() => (event.target.value = "")));
-  input.on({ any: (kind) => kind === "gamepad" && view === "controller" && renderController() });
+  // Redraw the Controller tab when the set of controllers changes, not on
+  // every press (that would close the raw readout and reset the selects).
+  let padSignature = "";
+  input.on({
+    any: (kind) => {
+      if (kind !== "gamepad" || view !== "controller") return;
+      const signature = input.pads().map((p) => `${p.index}:${p.id}`).join("|");
+      if (signature === padSignature) return;
+      padSignature = signature;
+      renderController();
+    },
+  });
   setInterval(() => {
+    askGuitar();
     const label = { keyboard: "⌨ Keyboard", guitar: "🎸 Guitar", touch: "☝ Touch" }[input.device];
     const el = document.getElementById("rrDevice");
     if (el && el.textContent !== label) el.textContent = label;
@@ -1642,8 +1655,12 @@ function wireBreakdown(panel, g) {
 // Hero songs preview once their stems are loaded.
 let preview = null;
 let previewTimer = null;
+// Bumped by every stop, so a clip still rendering when a song starts (or the
+// selection changes) never begins playing afterwards.
+let previewSeq = 0;
 function stopPreview() {
   clearTimeout(previewTimer);
+  previewSeq++;
   const p = preview;
   preview = null;
   if (!p) return;
@@ -1663,6 +1680,7 @@ function schedulePreview(song) {
   previewTimer = setTimeout(() => startPreview(song), 650);
 }
 async function startPreview(song) {
+  const seq = previewSeq;
   let buffer = null;
   try {
     if (song.chart?.audio?.builtin) buffer = (song.chart.audio.builtin === "demo" ? await renderDemo(C.demoSong()) : await renderSong(Songs.score(song.chart.audio.builtin))).main;
@@ -1671,7 +1689,7 @@ async function startPreview(song) {
   } catch {
     return;
   }
-  if (!buffer || selected !== song || game || view !== "play" || document.hidden) return;
+  if (!buffer || seq !== previewSeq || selected !== song || game || view !== "play" || document.hidden) return;
   const c = audioContext();
   const length = Math.min(14, buffer.duration);
   const previewStart = Number(song.loaded?.ini?.preview_start_time ?? song.entry?.previewStart) / 1000;
@@ -1810,11 +1828,12 @@ function renderController() {
                     ${isDolphinBar(pad) ? `<p class="rr-hint">For a Wii guitar, switch the DolphinBar to <strong>mode 4</strong> and pair below: whammy, Overdrive tilt and every fret work with no setup. In mode 3, use <em>Bind buttons</em> once.</p>` : ""}
                     <label>Layout <select data-preset="${pad.index}">${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${preset === k ? "selected" : ""}>${esc(p.label)}</option>`).join("")}${preset === "custom" ? `<option value="custom" selected>Custom bindings</option>` : ""}</select></label>
                     <div class="rr-live" data-live="${pad.index}">${FRET_NAMES.map((n, i) => `<span style="--fret:${FRET_COLORS[i]}" data-fret="${i}">${n[0]}</span>`).join("")}<span class="rr-live-strum" data-strum>Strum</span><span class="rr-live-sp" data-star>OD</span><meter min="0" max="1" value="0" data-whammy title="Whammy"></meter></div>
-                    <button data-bind="${pad.index}">Bind buttons…</button>
+                    <div class="rr-pad-actions">${isXinputPad(pad) ? `<button data-guitar="${pad.index}" class="${preset === "xinput" ? "on" : ""}">🎸 It's a guitar</button><button data-gamepad="${pad.index}" class="${preset === "gamepad" ? "on" : ""}">🎮 It's a gamepad</button>` : ""}<button data-bind="${pad.index}">Bind buttons…</button></div>
+                    <details class="rr-raw"><summary>Raw input</summary><code data-raw="${pad.index}"></code></details>
                   </div>`;
                 })
                 .join("")
-            : `<p class="rr-muted">Plug in a guitar and press a fret. Browsers only reveal controllers after a button press.</p>`
+            : `<p class="rr-muted">Plug in a guitar and press a fret. Browsers only reveal controllers after a button press.</p>${isWindowsChromium() ? `<p class="rr-hint" id="rrXinputHint"><strong>Xbox 360 guitar not showing up?</strong> Chrome and Edge on Windows read controllers through Windows.Gaming.Input, which can leave Xbox 360 guitars out entirely. Firefox reads them directly: open this page in Firefox and the guitar works with no setup.</p>` : ""}`
         }
         <div id="rrBindWizard"></div>
         <div class="rr-wii" id="rrWii">${wiiPanel()}</div>
@@ -1822,10 +1841,10 @@ function renderController() {
         <details class="rr-help"><summary>Connecting a guitar</summary>
           <ul>
             <li><strong>Rock Band for PS3, PS4 or Wii (Harmonix):</strong> plug in the guitar's own USB dongle, then press a fret.</li>
-            <li><strong>Xbox 360 guitars:</strong> wired guitars work directly; wireless ones need an Xbox 360 wireless receiver.</li>
+            <li><strong>Xbox 360 guitars:</strong> wired guitars work directly; wireless ones need an Xbox 360 wireless receiver. Firefox on Windows sees every Xbox 360 guitar; Chrome and Edge may not list them.</li>
             <li><strong>Guitar Hero for PS3 (RedOctane):</strong> use its USB dongle.</li>
             <li><strong>Guitar Hero for Wii:</strong> plug the guitar into a Wii Remote and pair the remote here (Bluetooth, or a Mayflash DolphinBar in mode 4).</li>
-            <li><strong>Xbox 360 Guitar Hero guitars:</strong> detected from the whammy's resting position; pick the Xbox 360 layout if a button is wrong.</li>
+            <li><strong>Xbox 360 Guitar Hero guitars:</strong> browsers name them "Xbox 360 Controller". Riff Rush recognises the whammy's resting position, and otherwise asks once whether it is a guitar.</li>
             <li>Strum, frets, Overdrive (Select or tilt) and Start work in Chrome, Edge and Firefox. If a button is wrong, use <em>Bind buttons</em>.</li>
           </ul>
         </details>
@@ -1848,6 +1867,13 @@ function renderController() {
     }),
   );
   el.querySelectorAll("[data-bind]").forEach((b) => b.addEventListener("click", () => bindWizard(input.pads().find((p) => p.index === Number(b.dataset.bind)))));
+  el.querySelectorAll("[data-guitar],[data-gamepad]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const pad = input.pads().find((p) => p.index === Number(b.dataset.guitar ?? b.dataset.gamepad));
+      if (pad) input.answerGuitar(pad, b.dataset.guitar != null);
+      renderController();
+    }),
+  );
   el.querySelector("#rrLefty").addEventListener("change", (e) => input.setLefty(e.target.checked));
   el.querySelector("#rrCalibrate").addEventListener("click", calibrate);
   el.querySelector("#rrWiiPair")?.addEventListener("click", () => input.hub?.pair?.());
@@ -1860,6 +1886,9 @@ function wiiPanel() {
   const hub = input.hub;
   if (!hub?.list) return "";
   const remotes = hub.list().filter((c) => c.kind === "wiimote");
+  // Wii guitars are only offered once the site's own Wii Remote layer has a
+  // remote connected; nobody else needs a pairing button here.
+  if (!remotes.length) return "";
   const rows = remotes
     .map((c) => `<li style="--player:${["#4fc3ff", "#ff5d6c", "#6bff9a", "#ffd166"][(c.player - 1) % 4]}"><b>P${c.player}</b> ${esc(c.name)} · ${c.extension === "guitar" ? "🎸 Guitar ready" : c.extension ? esc(c.extension) + " attached" : "plug a guitar into the remote"}${c.battery != null ? ` · ${Math.round(c.battery * 100)}%` : ""}</li>`)
     .join("");
@@ -1870,6 +1899,8 @@ function wiiPanel() {
 let controllerTimer = null;
 function updateLive() {
   if (view !== "controller") return;
+  // A controller plugged in or removed since the last draw.
+  if (!input.capture && !bindingPad && document.querySelectorAll("#rrController .rr-pad").length !== input.pads().length) return renderController();
   const wii = document.getElementById("rrWii");
   const html = wii && wiiPanel();
   if (wii && wii.dataset.html !== html) {
@@ -1885,7 +1916,39 @@ function updateLive() {
     live.querySelector("[data-strum]").classList.toggle("on", !!state.strum);
     live.querySelector("[data-star]").classList.toggle("on", !!state.star);
     live.querySelector("[data-whammy]").value = input.whammy;
+    const raw = document.querySelector(`[data-raw="${pad.index}"]`);
+    if (raw?.closest("details")?.open) {
+      const pressed = pad.buttons.map((b, i) => (b.pressed || b.value > 0.5 ? i : null)).filter((i) => i != null);
+      raw.textContent = `mapping: ${pad.mapping || "none"}\nbuttons held: ${pressed.join(", ") || "none"}\naxes: ${pad.axes.map((a, i) => `${i}=${a.toFixed(2)}`).join("  ")}`;
+    }
   }
+}
+
+// One question per Xbox pad that could be a guitar or a gamepad. Asked on the
+// menus only, and the answer is remembered for that controller name.
+const askedGuitar = new Set();
+function askGuitar() {
+  const box = document.getElementById("rrPadAsk");
+  if (!box) return;
+  const pad = game && !game.paused ? null : input.pads().find((p) => input.needsGuitarAnswer(p) && !askedGuitar.has(p.id));
+  if (!pad) {
+    if (!box.hidden) box.hidden = true;
+    return;
+  }
+  if (!box.hidden && box.dataset.pad === pad.id) return;
+  box.dataset.pad = pad.id;
+  box.innerHTML = `<span class="rr-pad-ask-icon" aria-hidden="true">🎸</span><p><strong>Xbox controller connected.</strong> Is it a guitar? Browsers name Xbox 360 guitars and gamepads the same.</p><button class="primary" data-answer="guitar">Yes, a guitar</button><button data-answer="gamepad">No, a gamepad</button>`;
+  box.hidden = false;
+  box.querySelectorAll("[data-answer]").forEach((b) =>
+    b.addEventListener("click", () => {
+      askedGuitar.add(pad.id);
+      const live = input.pads().find((p) => p.id === pad.id) || pad;
+      input.answerGuitar(live, b.dataset.answer === "guitar");
+      box.hidden = true;
+      notice(b.dataset.answer === "guitar" ? "Guitar layout on: green A, red B, yellow Y, blue X, orange LB, strum on the D-pad." : "Gamepad layout on. Change it any time in the Controller tab.");
+      if (view === "controller") renderController();
+    }),
+  );
 }
 async function bindWizard(pad) {
   if (!pad) return;
@@ -2015,4 +2078,4 @@ function renderSettings() {
 
 export { C, esc, fmtTime, local, KEY_DEFAULTS, detectPreset };
 // Read-only hook for automated browser checks.
-export const debug = { get game() { return game; }, get preview() { return preview; } };
+export const debug = { get game() { return game; }, get preview() { return preview; }, get input() { return input; } };

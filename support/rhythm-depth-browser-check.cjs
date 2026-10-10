@@ -119,10 +119,46 @@ const server = http.createServer((req, res) => {
   await page.click("#rrApplyDelay");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("riffrush.settings")).delay), 25);
 
+  // An Xbox 360 guitar as Windows Chrome reports it: the same id as a gamepad
+  // and a whammy that does not rest at -1. Riff Rush asks, then plays frets
+  // in the guitar layout (A green, B red, Y yellow, X blue, LB orange).
+  await page.click("#rrBack").catch(() => {});
+  await page.evaluate(() => {
+    const pad = { id: "Xbox 360 Controller (XInput STANDARD GAMEPAD)", index: 0, mapping: "standard", connected: true, timestamp: performance.now(), buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+    window.xboxPad = pad;
+    navigator.getGamepads = () => [pad];
+    window.press = (buttons) => { pad.buttons.forEach((b, i) => { b.pressed = buttons.includes(i); b.value = b.pressed ? 1 : 0; }); pad.timestamp = performance.now(); };
+  });
+  await page.waitForSelector("#rrPadAsk:not([hidden])");
+  assert.match(await page.textContent("#rrPadAsk"), /Is it a guitar\?/);
+  await page.evaluate(() => press([0]));
+  await page.waitForTimeout(40);
+  assert.equal(await page.evaluate(() => window.__rr.input.padMask), 0b00100, "before answering, A is the gamepad layout's yellow");
+  await page.click('#rrPadAsk [data-answer="guitar"]');
+  await page.waitForSelector("#rrPadAsk", { state: "hidden" });
+  await page.evaluate(() => press([0]));
+  await page.waitForTimeout(40);
+  assert.equal(await page.evaluate(() => window.__rr.input.padMask), 0b00001, "A is green on a guitar");
+  await page.evaluate(() => press([3]));
+  await page.waitForTimeout(40);
+  assert.equal(await page.evaluate(() => window.__rr.input.padMask), 0b00100, "Y is yellow on a guitar");
+  await page.evaluate(() => press([0, 4]));
+  await page.waitForTimeout(40);
+  assert.equal(await page.evaluate(() => window.__rr.input.padMask), 0b10001, "A + LB are green + orange");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("riffrush.preset"))["Xbox 360 Controller (XInput STANDARD GAMEPAD)"]), "xinput");
+  await page.evaluate(() => press([]));
+  await page.click('.rr-nav [data-view="controller"]');
+  await page.waitForSelector('[data-guitar="0"].on');
+  assert.equal(await page.locator("#rrWiiPair").count(), 0, "no Wii pairing button unless a remote is connected");
+  await page.click(".rr-raw summary");
+  await page.evaluate(() => press([1]));
+  await page.waitForFunction(() => /buttons held: 1/.test(document.querySelector('[data-raw="0"]').textContent));
+  if (shots) await page.screenshot({ path: path.join(shots, "depth-4-controller.png") });
+
   assert.deepEqual(errors, []);
   await browser.close();
   server.close();
-  console.log("Riff Rush depth check: career locks, previews, modifiers, looping practice at 75%, results breakdown and delay fix passed");
+  console.log("Riff Rush depth check: career locks, previews, modifiers, looping practice at 75%, results breakdown, delay fix and Xbox guitar question passed");
 })().catch((error) => {
   console.error(error);
   process.exit(1);

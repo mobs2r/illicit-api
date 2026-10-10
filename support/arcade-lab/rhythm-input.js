@@ -49,6 +49,14 @@ export const PRESETS = {
 export const isDolphinBar = (pad) => /dolphin\s*bar|mayflash/i.test(String(pad?.id || "")) || /0079/i.test(String(pad?.id || "")) && /1803/i.test(String(pad?.id || ""));
 // Chromium names every XInput device "Xbox 360 Controller", guitar or not. A
 // guitar's whammy (right stick X) rests at -1 where a gamepad stick rests at 0.
+export const isXinputPad = (pad) => pad?.mapping === "standard" && /xinput|xbox|045e/i.test(String(pad?.id || ""));
+// Windows Chromium reads controllers through Windows.Gaming.Input, which
+// names every Xbox 360 device "Xbox 360 Controller (XInput STANDARD
+// GAMEPAD)" and may not list Xbox 360 guitars at all; Firefox reads XInput.
+export const isWindowsChromium = () => {
+  const ua = String(navigator.userAgent || "");
+  return /Windows/i.test(ua) && /Chrome|Chromium|Edg\//i.test(ua) && !/Firefox/i.test(ua);
+};
 export const looksLikeXinputGuitar = (pad) =>
   pad?.mapping === "standard" && /xinput|xbox|045e/i.test(String(pad.id || "")) && Number(pad.axes?.[2]) < -0.85 && Math.abs(Number(pad.axes?.[0]) || 0) < 0.3;
 export function detectPreset(pad) {
@@ -183,6 +191,15 @@ export class InputManager {
       store.set("riffrush.preset", this.choice);
     }
     return PRESETS[this.choice[pad.id] || detectPreset(pad)];
+  }
+  // An Xbox pad whose id and resting axes do not say "guitar" could be either,
+  // so the menu asks once instead of guessing a gamepad layout (which turns
+  // green into yellow on a guitar).
+  needsGuitarAnswer(pad) {
+    return isXinputPad(pad) && !this.custom[pad.id] && !this.choice[pad.id] && detectPreset(pad) === "gamepad" && !looksLikeXinputGuitar(pad);
+  }
+  answerGuitar(pad, isGuitar) {
+    this.choosePreset(pad, isGuitar ? "xinput" : "gamepad");
   }
   presetName(pad) {
     if (this.custom[pad.id]) return "custom";
