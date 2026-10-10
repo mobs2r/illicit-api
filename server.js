@@ -1413,6 +1413,9 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS sar_level_source text,
       ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
       ADD COLUMN IF NOT EXISTS gknuckle_bugz integer NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS gknuckle_roach_silver integer NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS gknuckle_roach_gold integer NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS gknuckle_roach_xenium integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS login_username text,
@@ -28043,7 +28046,8 @@ app.get('/api/private/balance/:steamId', requireApiKey, async (req, res) => {
   try {
     const accountId = isValidSteamId(steamId) ? await getAccountIdForSteamInventory(steamId) : steamId;
     const player = await pool.query(
-      `SELECT steam_id, uid, username, balance, b1_count, gknuckle_bugz, updated_at
+      `SELECT steam_id, uid, username, balance, b1_count, gknuckle_bugz,
+              gknuckle_roach_silver, gknuckle_roach_gold, gknuckle_roach_xenium, updated_at
        FROM players
        WHERE steam_id = $1`,
       [accountId]
@@ -28070,6 +28074,7 @@ app.get('/api/private/balance/:steamId', requireApiKey, async (req, res) => {
       balance: Number(row.balance) || 0,
       b1_count: Number(row.b1_count) || 0,
       bugz: Number(row.gknuckle_bugz) || 0,
+      roaches: gknuckleRoachTiers(row),
       updated_at: row.updated_at
     });
   } catch (err) {
@@ -28083,11 +28088,25 @@ function cleanGknuckleEventId(value) {
   return /^[A-Za-z0-9:._-]{8,160}$/.test(eventId) ? eventId : null;
 }
 
+// Banked roaches by tier. Plain roaches stay in gknuckle_bugz (the BUGZ bank
+// the game already saves); silver, gold and xenium roaches are kept apart
+// because the MiLL pays more for them.
+const GKNUCKLE_ROACH_TIERS = Object.freeze({
+  normal: { column: 'gknuckle_bugz', coins: 1 },
+  silver: { column: 'gknuckle_roach_silver', coins: 3 },
+  gold: { column: 'gknuckle_roach_gold', coins: 5 },
+  xenium: { column: 'gknuckle_roach_xenium', coins: 10 }
+});
+
+function gknuckleRoachTiers(row) {
+  return Object.fromEntries(Object.entries(GKNUCKLE_ROACH_TIERS).map(([tier, config]) => [tier, Number(row?.[config.column]) || 0]));
+}
+
 async function gknuckleWallet(client, steamId, { lock = false } = {}) {
   const accountId = await getAccountIdForSteamInventory(steamId, client);
   await ensurePlayer(client, accountId);
   const wallet = await client.query(
-    `SELECT balance, gknuckle_bugz
+    `SELECT balance, gknuckle_bugz, gknuckle_roach_silver, gknuckle_roach_gold, gknuckle_roach_xenium
      FROM players
      WHERE steam_id = $1${lock ? ' FOR UPDATE' : ''}`,
     [accountId]
@@ -28095,7 +28114,8 @@ async function gknuckleWallet(client, steamId, { lock = false } = {}) {
   return {
     accountId,
     balance: Number(wallet.rows[0]?.balance) || 0,
-    bugz: Number(wallet.rows[0]?.gknuckle_bugz) || 0
+    bugz: Number(wallet.rows[0]?.gknuckle_bugz) || 0,
+    roaches: gknuckleRoachTiers(wallet.rows[0])
   };
 }
 
@@ -28115,6 +28135,8 @@ app.get('/api/private/gknuckle/:steamId', requireApiKey, async (req, res) => {
       account_id: wallet.accountId,
       bugz: wallet.bugz,
       bugz_cap: BUGZ_CAP,
+      roaches: wallet.roaches,
+      mill_rates: Object.fromEntries(Object.entries(GKNUCKLE_ROACH_TIERS).map(([tier, config]) => [tier, config.coins])),
       balance: wallet.balance
     });
   } catch (err) {
@@ -28222,8 +28244,12 @@ app.post('/api/private/gknuckle/save', requireApiKey, async (req, res) => {
   if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
   if (!eventId) return res.status(400).json({ error: 'A valid event id is required' });
   let bugz;
+  const tierBanks = {};
   try {
     bugz = boundedBugzInteger(req.body?.bugz, { label: 'BUGZ' });
+    for (const tier of ['silver', 'gold', 'xenium']) {
+      if (req.body?.[tier] !== undefined) tierBanks[tier] = boundedBugzInteger(req.body[tier], { label: `${tier} roaches` });
+    }
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
@@ -28248,6 +28274,10 @@ app.post('/api/private/gknuckle/save', requireApiKey, async (req, res) => {
     }
     const wallet = await gknuckleWallet(client, steamId, { lock: true });
     await client.query('UPDATE players SET gknuckle_bugz = $2 WHERE steam_id = $1', [wallet.accountId, bugz]);
+    // Silver, gold and xenium banks are saved the same way when the game sends them.
+    for (const [tier, value] of Object.entries(tierBanks)) {
+      await client.query(`UPDATE players SET ${GKNUCKLE_ROACH_TIERS[tier].column} = $2 WHERE steam_id = $1`, [wallet.accountId, value]);
+    }
     await client.query(
       `INSERT INTO gknuckle_bugz_events
          (event_id, account_id, steam_id, kind, amount, bugz_before, bugz_after, metadata)
@@ -28446,10 +28476,9 @@ app.post('/api/private/gknuckle/wishes/:wishId/cancel', requireApiKey, async (re
   }
 });
 
-// The MiLL on gk.style grinds banked ROACHES into COiNS at the same rate as
-// bank overflow (1 ROACH = 1 COiNS). One event id mills once.
-const GKNUCKLE_MILL_COINS_PER_ROACH = 1;
-
+// The MiLL on gk.style: players drag banked roaches onto a line where they
+// are canned and paid out. Each tier pays its own rate (GKNUCKLE_ROACH_TIERS);
+// one event id mills once, and no bank can go below zero.
 app.post('/api/private/gknuckle/mill', requireApiKey, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
@@ -28457,76 +28486,85 @@ app.post('/api/private/gknuckle/mill', requireApiKey, async (req, res) => {
   const eventId = cleanGknuckleEventId(req.body?.event_id);
   if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
   if (!eventId) return res.status(400).json({ error: 'A valid event id is required' });
-  let amount;
+  const counts = {};
   try {
-    amount = boundedBugzInteger(req.body?.amount, { minimum: 1, label: 'Mill amount' });
+    const source = req.body?.roaches && typeof req.body.roaches === 'object' ? req.body.roaches : { normal: req.body?.amount };
+    for (const tier of Object.keys(GKNUCKLE_ROACH_TIERS)) {
+      counts[tier] = source[tier] === undefined ? 0 : boundedBugzInteger(source[tier], { label: `${tier} roaches` });
+    }
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  if (total < 1) return res.status(400).json({ error: 'Put at least one roach on the line' });
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [eventId]);
     const duplicate = await client.query(
-      "SELECT account_id, steam_id, amount, coins_awarded FROM gknuckle_bugz_events WHERE event_id = $1",
+      'SELECT account_id, steam_id, coins_awarded, metadata FROM gknuckle_bugz_events WHERE event_id = $1',
       [eventId]
     );
     if (duplicate.rows.length) {
       const prior = duplicate.rows[0];
-      const current = await client.query('SELECT balance, gknuckle_bugz FROM players WHERE steam_id = $1', [prior.account_id]);
+      const current = await gknuckleWallet(client, steamId);
       await client.query('COMMIT');
       if (prior.steam_id !== steamId) return res.status(409).json({ error: 'Event id already belongs to another gKnuckle update' });
       return res.json({
         success: true,
         duplicate: true,
-        milled: Math.abs(Number(prior.amount)) || 0,
+        milled: prior.metadata?.roaches || {},
         coins_awarded: Number(prior.coins_awarded) || 0,
-        bugz: Number(current.rows[0]?.gknuckle_bugz) || 0,
-        new_balance: Number(current.rows[0]?.balance) || 0
+        roaches: current.roaches,
+        new_balance: current.balance
       });
     }
     const wallet = await gknuckleWallet(client, steamId, { lock: true });
-    if (wallet.bugz < amount) {
+    const short = Object.entries(counts).find(([tier, n]) => n > wallet.roaches[tier]);
+    if (short) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ code: 'not_enough_roaches', error: `You only have ${wallet.bugz} ROACHES banked.`, bugz: wallet.bugz });
+      return res.status(409).json({ code: 'not_enough_roaches', error: `You only have ${wallet.roaches[short[0]]} ${short[0]} roaches banked.`, roaches: wallet.roaches });
     }
-    const coins = amount * GKNUCKLE_MILL_COINS_PER_ROACH;
+    const coins = Object.entries(counts).reduce((sum, [tier, n]) => sum + n * GKNUCKLE_ROACH_TIERS[tier].coins, 0);
+    const sets = Object.keys(GKNUCKLE_ROACH_TIERS).map((tier, i) => `${GKNUCKLE_ROACH_TIERS[tier].column} = ${GKNUCKLE_ROACH_TIERS[tier].column} - $${i + 3}`);
     const updated = await client.query(
-      `UPDATE players SET gknuckle_bugz = gknuckle_bugz - $2, balance = balance + $3
-       WHERE steam_id = $1 RETURNING balance, gknuckle_bugz`,
-      [wallet.accountId, amount, coins]
+      `UPDATE players SET ${sets.join(', ')}, balance = balance + $2
+       WHERE steam_id = $1
+       RETURNING balance, gknuckle_bugz, gknuckle_roach_silver, gknuckle_roach_gold, gknuckle_roach_xenium`,
+      [wallet.accountId, coins, ...Object.keys(GKNUCKLE_ROACH_TIERS).map(tier => counts[tier])]
     );
     await client.query(
       `INSERT INTO gknuckle_bugz_events
          (event_id, account_id, steam_id, kind, amount, bugz_before, bugz_after, coins_awarded, metadata)
        VALUES ($1, $2, $3, 'mill', $4, $5, $6, $7, $8::jsonb)`,
-      [eventId, wallet.accountId, steamId, -amount, wallet.bugz, Number(updated.rows[0].gknuckle_bugz), coins,
-        JSON.stringify({ rate: `1 ROACH = ${GKNUCKLE_MILL_COINS_PER_ROACH} COiNS` })]
+      [eventId, wallet.accountId, steamId, -total, wallet.bugz, Number(updated.rows[0].gknuckle_bugz), coins,
+        JSON.stringify({ roaches: counts, rates: Object.fromEntries(Object.entries(GKNUCKLE_ROACH_TIERS).map(([tier, config]) => [tier, config.coins])) })]
     );
     await client.query(
       `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
        VALUES ($1, $2, 'gknuckle_mill', $3, $4::jsonb)`,
-      [wallet.accountId, coins, eventId, JSON.stringify({ steam_id: steamId, roaches: amount })]
+      [wallet.accountId, coins, eventId, JSON.stringify({ steam_id: steamId, roaches: counts })]
     );
     await client.query('COMMIT');
     res.json({
       success: true,
       duplicate: false,
-      milled: amount,
+      milled: counts,
       coins_awarded: coins,
-      bugz: Number(updated.rows[0].gknuckle_bugz) || 0,
+      roaches: gknuckleRoachTiers(updated.rows[0]),
       new_balance: Number(updated.rows[0].balance) || 0
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     if (err.code === '23505') return res.status(409).json({ error: 'Event id already belongs to another gKnuckle update' });
     logEndpointError(req, err, 'gKnuckle mill failed');
-    res.status(500).json({ error: 'Could not mill ROACHES' });
+    res.status(500).json({ error: 'Could not mill roaches' });
   } finally {
     client.release();
   }
 });
+
 
 
 // ---------------------------------------------------------------------------

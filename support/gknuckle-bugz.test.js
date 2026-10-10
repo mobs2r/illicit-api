@@ -66,8 +66,11 @@ test('the MiLL grinds banked ROACHES into COiNS once per event and never below z
   const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8');
   const mill = server.slice(server.indexOf("app.post('/api/private/gknuckle/mill'"));
   assert.match(mill, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)', \[eventId\]/);
-  assert.ok(mill.indexOf('wallet.bugz < amount') < mill.indexOf('gknuckle_bugz = gknuckle_bugz - $2'), 'the bank is checked before it is debited');
+  assert.ok(mill.indexOf('n > wallet.roaches[tier]') < mill.indexOf('UPDATE players SET'), 'every tier bank is checked before it is debited');
   assert.match(mill, /'mill', \$4/);
+  assert.match(server, /silver: \{ column: 'gknuckle_roach_silver', coins: 3 \}/);
+  assert.match(server, /xenium: \{ column: 'gknuckle_roach_xenium', coins: 10 \}/);
+  assert.match(migration, /gknuckle_roach_gold integer NOT NULL DEFAULT 0 CHECK \(gknuckle_roach_gold BETWEEN 0 AND 999\)/);
   assert.match(mill, /'gknuckle_mill'/);
   assert.match(server, /\['item', 'perk', 'boost', 'curse'\]\.includes\(kind\)/);
   assert.match(migration, /CHECK \(kind IN \('cash_in', 'save', 'mill'\)\)/);
