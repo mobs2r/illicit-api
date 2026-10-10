@@ -2595,9 +2595,4 @@ CREATE INDEX IF NOT EXISTS idx_gknuckle_wishes_account_status
 
 ALTER TABLE gknuckle_wishes ENABLE ROW LEVEL SECURITY;
 
-ALTER TABLE players
-  ADD COLUMN IF NOT EXISTS gknuckle_roach_silver integer NOT NULL DEFAULT 0 CHECK (gknuckle_roach_silver BETWEEN 0 AND 999),
-  ADD COLUMN IF NOT EXISTS gknuckle_roach_gold integer NOT NULL DEFAULT 0 CHECK (gknuckle_roach_gold BETWEEN 0 AND 999),
-  ADD COLUMN IF NOT EXISTS gknuckle_roach_xenium integer NOT NULL DEFAULT 0 CHECK (gknuckle_roach_xenium BETWEEN 0 AND 999);
-
 COMMIT;

@@ -22,13 +22,6 @@ CREATE INDEX IF NOT EXISTS idx_gknuckle_wishes_account_status
 
 ALTER TABLE public.gknuckle_wishes ENABLE ROW LEVEL SECURITY;
 
--- Silver, gold and xenium roaches bank apart from plain ones (gknuckle_bugz)
--- because the MiLL pays more for them.
-ALTER TABLE public.players
-  ADD COLUMN IF NOT EXISTS gknuckle_roach_silver integer NOT NULL DEFAULT 0 CHECK (gknuckle_roach_silver BETWEEN 0 AND 999),
-  ADD COLUMN IF NOT EXISTS gknuckle_roach_gold integer NOT NULL DEFAULT 0 CHECK (gknuckle_roach_gold BETWEEN 0 AND 999),
-  ADD COLUMN IF NOT EXISTS gknuckle_roach_xenium integer NOT NULL DEFAULT 0 CHECK (gknuckle_roach_xenium BETWEEN 0 AND 999);
-
 -- Odds wishes (boost or curse an item) and the roach mill came after the
 -- first version; widen the checks on tables that already exist.
 DO $gkwishes$
