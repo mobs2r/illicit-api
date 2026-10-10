@@ -40,6 +40,20 @@ Button 1 re-centres the pointer for that player only. Taught layouts are stored 
 
 `window.IllicitControllers` exposes `list()`, `on(fn)` (button, input, connect, change, disconnect events with buttons, accelerometer, IR dots, battery and extension state including guitar frets and whammy), `claim()` (stops the site's default actions until the returned function is called; Home still opens the menu), `rumble(player, ms)`, `pair()` and `openMenu()`. Non-input events are also dispatched as `illicit-controller` on `window` and on same-origin arcade frames.
 
+## Other sites (cod.city, gk.style, Atlantis)
+
+The layer has no Omerta dependencies. Any site can load it from Omerta:
+
+```html
+<script src="https://omerta.chat/wiimote.js" data-pair-button defer></script>
+```
+
+`data-pair-button` adds a small floating Controllers button (pairs a Wii
+Remote, then opens the controller menu), since those sites have no Omerta
+Settings panel. Gamepads and a DolphinBar in mode 3 work without it. The page
+must allow WebHID (`Permissions-Policy: hid=(self)` or no policy) for Wii
+Remote pairing, and `gamepad` if it is embedded in another site's iframe.
+
 ## Checks
 
 ```sh

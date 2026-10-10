@@ -14,7 +14,7 @@ export async function mount() {
     <div class="map-canvas-switch" id="mapCanvasSwitch" hidden><button id="mainCanvas" class="active" aria-pressed="true">Main</button><button id="adultCanvas" aria-pressed="false">18+</button></div>
     <label class="map-color" title="Brush color"><input id="pixelColor" type="color" value="#BE0039" aria-label="Brush color"></label><input id="pixelHex" value="#BE0039" maxlength="7" aria-label="Hex color">
     <button id="drawLock" aria-pressed="false" title="Brush mode for touch and mouse">Brush</button><button id="eraseTool" aria-pressed="false" title="Erase mode; right-click also erases">Erase</button><button id="inspectTool" aria-pressed="false" title="Inspect pixel">Inspect</button>
-    <button id="placeConfirm" disabled>Paint <span aria-hidden="true">🪙</span> 0</button><button id="clearPaint">Clear</button>
+    <button id="placeConfirm" disabled>Paint <span aria-hidden="true"><img class="coin-img" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png" alt="" style="width:1.1em;height:1.1em;vertical-align:-0.2em;object-fit:contain" onerror="this.replaceWith('🪙')"></span> 0</button><button id="clearPaint">Clear</button>
     <details class="map-layers"><summary>Layers</summary><div><label>Pixels <input id="pixelOpacity" type="range" min="0" max="1" step="0.05" value="1"></label><label>Reference image <input id="overlayFile" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Reference opacity <input id="overlayOpacity" type="range" min="0" max="1" step="0.05" value="0.5"></label><button id="removeOverlay">Remove reference</button><small>Local only. Aligned to the current map view.</small></div></details>
     <button id="placeRules" aria-haspopup="dialog">Rules &amp; Controls</button><button id="mapFullscreen" aria-label="Toggle full screen">⛶</button></div>
     <div class="map-location"><span class="map-credits"><a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></span><span id="placeSelection" class="map-live-status"></span><small id="placeStatus" class="map-live-status" role="status">Loading world…</small></div><aside id="pixelInspector" hidden aria-label="Pixel details"></aside>
@@ -124,7 +124,7 @@ export async function mount() {
       busy ||
       !count ||
       ($("pixelHex").hasAttribute("aria-invalid") && tool !== "erase");
-    $("placeConfirm").innerHTML = `${placeText(context.locale, busy ? "painting" : pending.length ? "retry" : "paint")} <span aria-hidden="true">🪙</span> ${count}`;
+    $("placeConfirm").innerHTML = `${placeText(context.locale, busy ? "painting" : pending.length ? "retry" : "paint")} <span aria-hidden="true"><img class="coin-img" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png" alt="" style="width:1.1em;height:1.1em;vertical-align:-0.2em;object-fit:contain" onerror="this.replaceWith('🪙')"></span> ${count}`;
     $("placeConfirm").setAttribute("aria-label", `${busy ? "Painting" : pending.length ? "Retry painting" : "Paint"} ${count} pixel${count === 1 ? "" : "s"} for ${count} coin${count === 1 ? "" : "s"}`);
     $("clearPaint").disabled = busy || !!pending.length;
     $("pixelColor").disabled = $("pixelHex").disabled =

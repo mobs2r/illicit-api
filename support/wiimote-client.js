@@ -1309,6 +1309,28 @@ function renderOverlay() {
   if (!overlay.contains(padFocus)) setPadFocus(overlay.querySelector('button'));
 }
 
+// On other sites (cod.city, gk.style...) there is no Omerta settings panel, so
+// <script src="https://omerta.chat/wiimote.js" data-pair-button defer> adds a
+// small floating button that pairs a remote and opens the controller menu.
+const embedScript = typeof document !== 'undefined' ? document.currentScript : null;
+function mountPairButton() {
+  if (!embedScript || !('pairButton' in embedScript.dataset) || document.getElementById('ilcPairChip')) return;
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.id = 'ilcPairChip';
+  chip.className = 'ilc-pair-chip';
+  chip.setAttribute('aria-label', 'Wii Remote and controllers');
+  chip.innerHTML = '<span aria-hidden="true">🎮</span><span class="ilc-pair-chip-label">Controllers</span>';
+  chip.addEventListener('click', () => {
+    if (navigator.hid && hidAllowed() && !hub.controllers.some(c => c.kind === 'wiimote')) pair();
+    toggleOverlay(true);
+  });
+  const style = document.createElement('style');
+  style.textContent = '.ilc-pair-chip{position:fixed;left:14px;bottom:14px;z-index:2147483640;display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;border:1px solid #4fc3ff66;background:#0b1424e6;color:#eef6ff;font:600 12px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px -10px #000c;backdrop-filter:blur(8px);opacity:.8;transition:opacity .2s,transform .2s}.ilc-pair-chip:hover,.ilc-pair-chip:focus-visible{opacity:1;transform:translateY(-1px)}@media (max-width:600px){.ilc-pair-chip-label{display:none}}';
+  document.head.appendChild(style);
+  document.body.appendChild(chip);
+}
+
 let settingsSection = null;
 function mountSettings() {
   const utility = document.getElementById('lightModeSetting')?.closest('.settings-section');
@@ -1378,7 +1400,13 @@ function renderSettings() {
 function boot() {
   injectShell();
   mountSettings();
-  if (!settingsSection) new MutationObserver((_, observer) => { mountSettings(); if (settingsSection) observer.disconnect(); }).observe(document.body, { childList: true, subtree: true });
+  mountPairButton();
+  if (settingsSection) return;
+  // The Omerta settings panel renders late; stop looking after a while so a
+  // site that never has one does not pay for watching every DOM change.
+  const observer = new MutationObserver(() => { mountSettings(); if (settingsSection) observer.disconnect(); });
+  observer.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => { if (!settingsSection) observer.disconnect(); }, 20000);
 }
 if (document.body) boot(); else document.addEventListener('DOMContentLoaded', boot, { once: true });
 
