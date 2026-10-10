@@ -67,9 +67,9 @@ test('the MiLL shows the bank as the fewest roaches and pays their value once', 
   const start = server.indexOf('const GKNUCKLE_ROACH_TIERS');
   const end = server.indexOf('async function gknuckleWallet(');
   const tiers = vm.runInNewContext(server.slice(start, end) + ';gknuckleRoachTiers');
-  assert.deepEqual({ ...tiers(999) }, { xenium: 49, silver: 3, gold: 1, loose: 1 });
+  assert.deepEqual({ ...tiers(999) }, { xenium: 49, silver: 3, gold: 4, loose: 0 });
   assert.deepEqual({ ...tiers(0) }, { xenium: 0, silver: 0, gold: 0, loose: 0 });
-  assert.deepEqual({ ...tiers(28) }, { xenium: 1, silver: 1, gold: 1, loose: 0 });
+  assert.deepEqual({ ...tiers(28) }, { xenium: 1, silver: 1, gold: 3, loose: 0 });
   const mill = server.slice(server.indexOf("app.post('/api/private/gknuckle/mill'"));
   assert.match(mill, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)', \[eventId\]/);
   assert.ok(mill.indexOf('value > wallet.bugz') < mill.indexOf('gknuckle_bugz = gknuckle_bugz - $2'), 'the bank is checked before it is debited');

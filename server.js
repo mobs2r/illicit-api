@@ -28086,13 +28086,13 @@ function cleanGknuckleEventId(value) {
 
 // The roach bank (gknuckle_bugz, 0-999) is a value. The MiLL shows it as the
 // fewest roaches it can, most valuable first: 999 is 49 xenium (980),
-// 3 platinum (15) and 1 gold (3), with 1 left over that no roach shows.
+// 3 platinum (15) and 4 gold (4).
 // "silver" is the bank's id for the PLATiNUM roach. Plain roaches are worth
 // nothing and never appear.
 const GKNUCKLE_ROACH_TIERS = Object.freeze({
   xenium: { coins: 20 },
   silver: { coins: 5 },
-  gold: { coins: 3 }
+  gold: { coins: 1 }
 });
 
 function gknuckleRoachTiers(bank) {
