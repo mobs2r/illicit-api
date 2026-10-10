@@ -2174,6 +2174,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009120000_crypto_donation_chains.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
 }
 
 async function ensureAuthSchemaReady() {
@@ -28273,6 +28274,178 @@ app.post('/api/private/gknuckle/save', requireApiKey, async (req, res) => {
     client.release();
   }
 });
+
+// ---------- gKnuckle WiSHES ----------
+// gk.style sells wishes for COiNS: a vending-machine item or a computer perk
+// that the game server hands over on the player's next run. The portal owns
+// the catalog and prices; this ledger moves the coins exactly once per
+// request_id and lets a pending wish be cancelled for a refund.
+const GKNUCKLE_WISH_ID_RE = /^[a-z0-9_-]{1,40}$/;
+const GKNUCKLE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function gknuckleWishJson(row) {
+  return {
+    id: row.id,
+    wish_id: row.wish_id,
+    kind: row.kind,
+    label: row.label,
+    cost: Number(row.cost) || 0,
+    status: row.status,
+    run_id: row.run_id || null,
+    created_at: row.created_at,
+    settled_at: row.settled_at || null
+  };
+}
+
+app.get('/api/private/gknuckle/:steamId/wishes', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.params.steamId || '').trim();
+  if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  try {
+    const accountId = await getAccountIdForSteamInventory(steamId);
+    const rows = await pool.query(
+      `(SELECT * FROM gknuckle_wishes WHERE account_id = $1 AND status = 'pending' ORDER BY created_at ASC LIMIT 50)
+       UNION ALL
+       (SELECT * FROM gknuckle_wishes WHERE account_id = $1 AND status <> 'pending' ORDER BY settled_at DESC NULLS LAST LIMIT 10)`,
+      [accountId]
+    );
+    res.json({ success: true, steam_id: steamId, account_id: accountId, wishes: rows.rows.map(gknuckleWishJson) });
+  } catch (err) {
+    logEndpointError(req, err, 'gKnuckle wish list failed');
+    res.status(500).json({ error: 'Could not load wishes' });
+  }
+});
+
+app.post('/api/private/gknuckle/wishes', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const body = req.body || {};
+  const steamId = String(body.steam_id || '').trim();
+  const requestId = cleanGknuckleEventId(body.request_id);
+  const wishId = String(body.wish_id || '').trim();
+  const kind = String(body.kind || '').trim();
+  const label = String(body.label || '').trim().slice(0, 80);
+  const cost = Math.round(Number(body.cost) * 1000) / 1000;
+  const maxPending = Math.max(1, Math.min(10, Math.floor(Number(body.max_pending) || 3)));
+  if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  if (!requestId) return res.status(400).json({ error: 'A valid request id is required' });
+  if (!GKNUCKLE_WISH_ID_RE.test(wishId) || !['item', 'perk'].includes(kind) || !label) return res.status(400).json({ error: 'Invalid wish' });
+  if (!Number.isFinite(cost) || cost <= 0 || cost > 100000) return res.status(400).json({ error: 'Invalid wish cost' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [requestId]);
+    const duplicate = await client.query('SELECT * FROM gknuckle_wishes WHERE request_id = $1', [requestId]);
+    if (duplicate.rows.length) {
+      const prior = duplicate.rows[0];
+      const current = await client.query('SELECT balance FROM players WHERE steam_id = $1', [prior.account_id]);
+      await client.query('COMMIT');
+      if (prior.steam_id !== steamId) return res.status(409).json({ error: 'Request id already belongs to another wish' });
+      return res.json({ success: true, duplicate: true, wish: gknuckleWishJson(prior), new_balance: Number(current.rows[0]?.balance) || 0 });
+    }
+    const wallet = await gknuckleWallet(client, steamId, { lock: true });
+    const pending = await client.query(
+      "SELECT count(*)::int AS n FROM gknuckle_wishes WHERE account_id = $1 AND kind = $2 AND status = 'pending'",
+      [wallet.accountId, kind]
+    );
+    if (pending.rows[0].n >= maxPending) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ code: 'wish_limit', error: `You already have ${maxPending} ${kind} wish${maxPending === 1 ? '' : 'es'} waiting for your next run.` });
+    }
+    if (wallet.balance < cost) {
+      await client.query('ROLLBACK');
+      return res.status(402).json({ code: 'insufficient_coins', error: 'Not enough COiNS for this wish.', balance: wallet.balance });
+    }
+    const updated = await client.query('UPDATE players SET balance = balance - $2 WHERE steam_id = $1 RETURNING balance', [wallet.accountId, cost]);
+    const wish = await client.query(
+      `INSERT INTO gknuckle_wishes (request_id, account_id, steam_id, wish_id, kind, label, cost)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [requestId, wallet.accountId, steamId, wishId, kind, label, cost]
+    );
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, 'gknuckle_wish', $3, $4::jsonb)`,
+      [wallet.accountId, -cost, wish.rows[0].id, JSON.stringify({ steam_id: steamId, wish_id: wishId, kind, label })]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true, duplicate: false, wish: gknuckleWishJson(wish.rows[0]), new_balance: Number(updated.rows[0].balance) || 0 });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505') return res.status(409).json({ error: 'Request id already belongs to another wish' });
+    logEndpointError(req, err, 'gKnuckle wish failed');
+    res.status(500).json({ error: 'Could not make this wish' });
+  } finally {
+    client.release();
+  }
+});
+
+// The game server marks a wish delivered once the player has it in a run.
+// Redeeming twice is answered as a duplicate, never an error.
+app.post('/api/private/gknuckle/wishes/:wishId/redeem', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const wishId = String(req.params.wishId || '');
+  const steamId = String(req.body?.steam_id || '').trim();
+  const runId = String(req.body?.run_id || '').trim().slice(0, 120) || null;
+  if (!GKNUCKLE_UUID_RE.test(wishId) || !isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid wish' });
+  try {
+    const accountId = await getAccountIdForSteamInventory(steamId);
+    const updated = await pool.query(
+      `UPDATE gknuckle_wishes SET status = 'redeemed', settled_at = now(), run_id = $3
+       WHERE id = $1 AND account_id = $2 AND status = 'pending' RETURNING *`,
+      [wishId, accountId, runId]
+    );
+    if (updated.rows.length) return res.json({ success: true, duplicate: false, wish: gknuckleWishJson(updated.rows[0]) });
+    const existing = await pool.query('SELECT * FROM gknuckle_wishes WHERE id = $1 AND account_id = $2', [wishId, accountId]);
+    if (!existing.rows.length) return res.status(404).json({ error: 'Wish not found' });
+    if (existing.rows[0].status === 'redeemed') return res.json({ success: true, duplicate: true, wish: gknuckleWishJson(existing.rows[0]) });
+    res.status(409).json({ error: 'This wish was cancelled' });
+  } catch (err) {
+    logEndpointError(req, err, 'gKnuckle wish redeem failed');
+    res.status(500).json({ error: 'Could not redeem this wish' });
+  }
+});
+
+app.post('/api/private/gknuckle/wishes/:wishId/cancel', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const wishId = String(req.params.wishId || '');
+  const steamId = String(req.body?.steam_id || '').trim();
+  if (!GKNUCKLE_UUID_RE.test(wishId) || !isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid wish' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const accountId = await getAccountIdForSteamInventory(steamId, client);
+    const wish = await client.query('SELECT * FROM gknuckle_wishes WHERE id = $1 AND account_id = $2 FOR UPDATE', [wishId, accountId]);
+    if (!wish.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Wish not found' });
+    }
+    if (wish.rows[0].status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: wish.rows[0].status === 'redeemed' ? 'This wish was already delivered in a run' : 'This wish was already cancelled' });
+    }
+    const cost = Number(wish.rows[0].cost) || 0;
+    const cancelled = await client.query("UPDATE gknuckle_wishes SET status = 'cancelled', settled_at = now() WHERE id = $1 RETURNING *", [wishId]);
+    const updated = await client.query('UPDATE players SET balance = balance + $2 WHERE steam_id = $1 RETURNING balance', [accountId, cost]);
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, 'gknuckle_wish_refund', $3, $4::jsonb)`,
+      [accountId, cost, wishId, JSON.stringify({ steam_id: steamId, wish_id: wish.rows[0].wish_id })]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true, wish: gknuckleWishJson(cancelled.rows[0]), refunded: cost, new_balance: Number(updated.rows[0].balance) || 0 });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    logEndpointError(req, err, 'gKnuckle wish cancel failed');
+    res.status(500).json({ error: 'Could not cancel this wish' });
+  } finally {
+    client.release();
+  }
+});
+
 
 // ---------------------------------------------------------------------------
 // Cod.City hub
