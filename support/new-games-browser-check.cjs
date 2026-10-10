@@ -51,7 +51,7 @@ const { roomDb } = require("./chess-rooms.fixture.cjs");
       404,
     );
     assert.equal((await fetch(base + "/arcade-lab/not-a-game")).status, 404);
-    browser = await chromium.launch({ headless: true, channel: "msedge" });
+    browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge' }) });
     const page = await browser.newPage({
         viewport: { width: 1440, height: 1000 },
       }),

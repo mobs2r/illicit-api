@@ -292,7 +292,7 @@ async function runBuild(browser, name, dir) {
   } finally { await context.close(); await server.close(); }
 }
 (async () => {
-  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge' }) });
   try {
     for (const [name, dir] of [['omerta', 'omerta-i18n-forks'], ['atlantis', 'atlantis-i18n']]) {
       if (process.env.QA_BUILD && process.env.QA_BUILD !== name) continue;
