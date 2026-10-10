@@ -3590,6 +3590,99 @@
       padding: 12px;
     }
 
+    .illicit-brandmark {
+      background: radial-gradient(circle at 85% 30%, #8f302c55, transparent 55%), linear-gradient(135deg, #1c1213, #0d0b0b);
+      border: 1px solid #341311;
+      border-radius: 10px;
+      color: #F4EFEA;
+      display: grid;
+      gap: 6px;
+      margin: 0 0 14px;
+      padding: 12px;
+      text-decoration: none;
+      transition: border-color .2s ease, transform .2s ease;
+    }
+    .illicit-brandmark:hover, .illicit-brandmark:focus-visible { border-color: #FF4444; transform: translateY(-1px); }
+    .illicit-brandmark-word, .illicit-hero-word {
+      display: flex;
+      flex-direction: column;
+      font-size: 15px;
+      font-weight: 850;
+      letter-spacing: .14em;
+      line-height: 1.05;
+    }
+    .illicit-brandmark-word small, .illicit-hero-word small { color: #C9A9A2; font-size: 8.5px; font-weight: 600; letter-spacing: .3em; margin-top: 4px; }
+    .illicit-brandmark-sub { color: #9C7F79; font-size: 11px; }
+    .illicit-hero {
+      background: radial-gradient(ellipse at 80% 40%, #24324b 0%, transparent 60%), linear-gradient(120deg, #131722, #101318);
+      border: 1px solid #343b45;
+      border-radius: 14px;
+      color: #f2f0eb;
+      display: grid;
+      gap: 10px;
+      padding: 20px;
+    }
+    .illicit-hero-word { font-size: 24px; }
+    .illicit-hero p { color: #ccd2d8; line-height: 1.55; margin: 0; max-width: 560px; }
+    .illicit-hero-link { color: #88bcf0; font-weight: 700; justify-self: start; text-decoration: none; }
+    .illicit-hero-link:hover { text-decoration: underline; }
+    .illicit-worlds-title { font-size: 13px; letter-spacing: .08em; margin: 18px 0 8px; text-transform: uppercase; }
+    .illicit-worlds { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 560px) { .illicit-worlds { grid-template-columns: 1fr; } }
+    .illicit-world {
+      border: 1px solid #ffffff14;
+      border-radius: 12px;
+      color: #f2f0eb;
+      display: grid;
+      gap: 4px;
+      grid-template-columns: 46px 1fr;
+      min-height: 84px;
+      padding: 12px;
+      text-decoration: none;
+      transition: transform .2s ease, border-color .2s ease;
+    }
+    .illicit-world:hover, .illicit-world:focus-visible { border-color: currentColor; transform: translateY(-2px); }
+    .illicit-world strong { align-self: end; font-size: 15px; }
+    .illicit-world span:not(.illicit-world-sigil) { color: #aab2bc; font-size: 12px; grid-column: 2; line-height: 1.4; }
+    .illicit-world-sigil {
+      align-items: center;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      display: flex;
+      font-size: 22px;
+      grid-row: span 2;
+      height: 42px;
+      justify-content: center;
+      width: 42px;
+    }
+    .illicit-world-sigil svg { height: 22px; width: 22px; }
+    .illicit-world-g { font: 900 24px/1 Arial, sans-serif; }
+    .illicit-world.omerta { background: radial-gradient(circle at 90% 50%, #8f302c55, transparent 45%), linear-gradient(110deg, #2b1c1d, #17191e); }
+    .illicit-world.omerta .illicit-world-sigil { color: #f1857d; }
+    .illicit-world.atlantis { background: radial-gradient(circle at 90% 50%, #2e73b055, transparent 45%), linear-gradient(110deg, #1b2532, #17191e); }
+    .illicit-world.atlantis .illicit-world-sigil { color: #88bcf0; }
+    .illicit-world.codcity { background: radial-gradient(circle at 90% 50%, #a4d8bd3d, transparent 45%), linear-gradient(110deg, #102319, #07120b); }
+    .illicit-world.codcity .illicit-world-sigil { color: #a4d8bd; }
+    .illicit-world.gknuckle { background: radial-gradient(circle at 90% 50%, #c5ced74a, transparent 45%), linear-gradient(110deg, #252b31, #17191e); }
+    .illicit-world.gknuckle .illicit-world-sigil { color: #c7d0d8; }
+    .illicit-platform { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+    .illicit-platform li { border-left: 2px solid #7A2318; color: #C9A9A2; font-size: 13px; line-height: 1.5; padding-left: 10px; }
+    .illicit-platform strong { color: #F4EFEA; display: block; }
+    .directory-widget[data-theme="light"] .illicit-brandmark { background: linear-gradient(135deg, #f4fff2, #ffffff); border-color: #b7d8b4; color: #172332; }
+    .directory-widget[data-theme="light"] .illicit-brandmark-word small, .directory-widget[data-theme="light"] .illicit-brandmark-sub { color: #526173; }
+    .directory-widget[data-theme="light"] .illicit-hero { background: linear-gradient(120deg, #f5f7fa, #eef2f6); border-color: #cbd5e0; color: #172332; }
+    .directory-widget[data-theme="light"] .illicit-hero p, .directory-widget[data-theme="light"] .illicit-hero-word small { color: #526173; }
+    .directory-widget[data-theme="light"] .illicit-hero-link { color: #2167a5; }
+    .directory-widget[data-theme="light"] .illicit-world { color: #172332; border-color: #cbd5e0; }
+    .directory-widget[data-theme="light"] .illicit-world span:not(.illicit-world-sigil) { color: #526173; }
+    .directory-widget[data-theme="light"] .illicit-world.omerta { background: linear-gradient(110deg, #f4fff2, #f3f6f9); }
+    .directory-widget[data-theme="light"] .illicit-world.atlantis { background: linear-gradient(110deg, #fffaf0, #f3f6f9); }
+    .directory-widget[data-theme="light"] .illicit-world.codcity { background: linear-gradient(110deg, #edf8f1, #e5eee9); }
+    .directory-widget[data-theme="light"] .illicit-world.gknuckle { background: linear-gradient(110deg, #f1f3f5, #e9edf1); }
+    .directory-widget[data-theme="light"] .illicit-platform li { color: #526173; }
+    .directory-widget[data-theme="light"] .illicit-platform strong { color: #172332; }
+    @media (prefers-reduced-motion: reduce) { .illicit-brandmark, .illicit-world { transition: none; } }
+
     .legal-kicker {
       color: #E6A599;
       font-size: 12px;
@@ -22840,7 +22933,12 @@
         <div id="infoView" style="display: none;">
           <div class="info-disclaimer-content legal-hub" aria-label="Legal and project information">
             <aside class="legal-nav">
+              <a class="illicit-brandmark" href="https://illicit.page/" target="_blank" rel="noopener" aria-label="Illicit Corporation (opens illicit.page)">
+                <span class="illicit-brandmark-word">ILLICIT<small>CORPORATION</small></span>
+                <span class="illicit-brandmark-sub">Omerta Chat is an Illicit service</span>
+              </a>
               <div class="legal-kicker">About</div>
+              <button type="button" class="legal-nav-item" data-legal-topic="illicit"><span class="legal-nav-icon" aria-hidden="true">&#9670;</span><span>Illicit Corporation</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="integrations"><span class="legal-nav-icon" aria-hidden="true">🔌</span><span>Sites &amp; Integrations</span></button>
               <button type="button" class="legal-nav-item active" data-legal-topic="mobs2r"><span class="legal-nav-icon">&#128100;</span><span>Who is mobs2r?</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="resupply"><span class="legal-nav-icon">&#128230;</span><span>What is Resupply Locker?</span></button>
@@ -23177,6 +23275,27 @@
             </div>
           </div>
                 </div>
+              </article>
+              <article class="legal-topic" data-legal-panel="illicit">
+                <div class="illicit-hero">
+                  <span class="illicit-hero-word">ILLICIT<small>CORPORATION</small></span>
+                  <p>Illicit Corporation builds identity, community, and developer infrastructure for connected worlds. One Illicit ID, one coin and one inventory carry across every world below.</p>
+                  <a class="illicit-hero-link" href="https://illicit.page/" target="_blank" rel="noopener">Visit illicit.page ↗</a>
+                </div>
+                <h3 class="illicit-worlds-title">Worlds</h3>
+                <div class="illicit-worlds">
+                  <a class="illicit-world omerta" href="https://omerta.chat/" target="_blank" rel="noopener"><span class="illicit-world-sigil" aria-hidden="true"><svg viewBox="0 0 40 70" focusable="false"><path fill="currentColor" d="M23 0 4 39h16l-4 31 21-42H21z"/></svg></span><strong>Omerta Chat</strong><span>One coin, many worlds. You are here.</span></a>
+                  <a class="illicit-world atlantis" href="https://mobs2r.tumblr.com/" target="_blank" rel="noopener"><span class="illicit-world-sigil" aria-hidden="true">&#128305;&#xFE0E;</span><strong>Atlantis Chat</strong><span>Play, collect, connect.</span></a>
+                  <a class="illicit-world codcity" href="https://www.cod.city/" target="_blank" rel="noopener"><span class="illicit-world-sigil" aria-hidden="true"><svg viewBox="-.6 -.6 1.2 1.2" focusable="false"><path fill-rule="evenodd" fill="currentColor" d="M0-.46C.27-.46.42-.28.42-.06C.42.08.36.16.28.2V.36C.28.42.24.46.18.46H-.18C-.24.46-.28.42-.28.36V.2C-.36.16-.42.08-.42-.06C-.42-.28-.27-.46 0-.46ZM-.2-.12A.1.11 0 1 0-.2.1.1.11 0 1 0-.2-.12ZM.2-.12A.1.11 0 1 1 .2.1.1.11 0 1 1 .2-.12ZM0 .1-.06.22H.06Z"/></svg></span><strong>Cod City</strong><span>Call it what you want. Items earned there land in your locker here.</span></a>
+                  <a class="illicit-world gknuckle" href="https://www.gk.style/" target="_blank" rel="noopener"><span class="illicit-world-sigil illicit-world-g" aria-hidden="true">g</span><strong>gKnuckle</strong><span>A mix of old &amp; new, built on Garry's Mod.</span></a>
+                </div>
+                <h3 class="illicit-worlds-title">Platform</h3>
+                <ul class="illicit-platform">
+                  <li><strong>Illicit ID</strong> sign in once with Steam, Google, a wallet and more; every world knows you.</li>
+                  <li><strong>Illicit API</strong> the self-hostable spine behind Omerta Chat, Atlantis Chat and Вандам(e)баш.</li>
+                  <li><strong>Mushroom</strong> the analytics platform enabling Illicit API.</li>
+                  <li><strong>Resupply Locker</strong> prepaid server billing for community operators.</li>
+                </ul>
               </article>
               <article class="legal-topic active" data-legal-panel="mobs2r">
                 <h2>Who is mobs2r?</h2>
