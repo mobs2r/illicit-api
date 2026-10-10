@@ -28089,13 +28089,14 @@ function cleanGknuckleEventId(value) {
 }
 
 // Banked roaches by tier. Plain roaches stay in gknuckle_bugz (the BUGZ bank
-// the game already saves); silver, gold and xenium roaches are kept apart
-// because the MiLL pays more for them.
+// the game already saves) and are worth nothing at the MiLL; silver, gold
+// and xenium roaches are kept apart because the MiLL pays for them, at the
+// game's values.
 const GKNUCKLE_ROACH_TIERS = Object.freeze({
-  normal: { column: 'gknuckle_bugz', coins: 1 },
-  silver: { column: 'gknuckle_roach_silver', coins: 3 },
-  gold: { column: 'gknuckle_roach_gold', coins: 5 },
-  xenium: { column: 'gknuckle_roach_xenium', coins: 10 }
+  normal: { column: 'gknuckle_bugz', coins: 0 },
+  silver: { column: 'gknuckle_roach_silver', coins: 5 },
+  gold: { column: 'gknuckle_roach_gold', coins: 3 },
+  xenium: { column: 'gknuckle_roach_xenium', coins: 20 }
 });
 
 function gknuckleRoachTiers(row) {
@@ -28497,6 +28498,9 @@ app.post('/api/private/gknuckle/mill', requireApiKey, async (req, res) => {
   }
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   if (total < 1) return res.status(400).json({ error: 'Put at least one roach on the line' });
+  // Worthless roaches never go in: milling them would only empty the bank.
+  const worthless = Object.keys(counts).find(tier => counts[tier] > 0 && GKNUCKLE_ROACH_TIERS[tier].coins <= 0);
+  if (worthless) return res.status(400).json({ error: 'Plain roaches have no value at the MiLL' });
 
   const client = await pool.connect();
   try {

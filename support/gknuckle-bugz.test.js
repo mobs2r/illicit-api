@@ -68,8 +68,11 @@ test('the MiLL grinds banked ROACHES into COiNS once per event and never below z
   assert.match(mill, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)', \[eventId\]/);
   assert.ok(mill.indexOf('n > wallet.roaches[tier]') < mill.indexOf('UPDATE players SET'), 'every tier bank is checked before it is debited');
   assert.match(mill, /'mill', \$4/);
-  assert.match(server, /silver: \{ column: 'gknuckle_roach_silver', coins: 3 \}/);
-  assert.match(server, /xenium: \{ column: 'gknuckle_roach_xenium', coins: 10 \}/);
+  assert.match(server, /silver: \{ column: 'gknuckle_roach_silver', coins: 5 \}/);
+  assert.match(server, /gold: \{ column: 'gknuckle_roach_gold', coins: 3 \}/);
+  assert.match(server, /normal: \{ column: 'gknuckle_bugz', coins: 0 \}/);
+  assert.match(mill, /Plain roaches have no value at the MiLL/);
+  assert.match(server, /xenium: \{ column: 'gknuckle_roach_xenium', coins: 20 \}/);
   assert.match(migration, /gknuckle_roach_gold integer NOT NULL DEFAULT 0 CHECK \(gknuckle_roach_gold BETWEEN 0 AND 999\)/);
   assert.match(mill, /'gknuckle_mill'/);
   assert.match(server, /\['item', 'perk', 'boost', 'curse'\]\.includes\(kind\)/);
