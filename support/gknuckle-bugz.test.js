@@ -77,3 +77,17 @@ test('the MiLL shows the bank as the fewest roaches and pays their value once', 
   assert.match(mill, /'gknuckle_mill'/);
   assert.match(server, /\['item', 'perk', 'boost', 'curse'\]\.includes\(kind\)/);
 });
+
+test('odds votes debit COiNS once per request and are summed over a rolling window', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8');
+  const vote = server.slice(server.indexOf("app.post('/api/private/gknuckle/odds/vote'"));
+  assert.match(vote, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)', \[requestId\]/);
+  assert.ok(vote.indexOf('wallet.balance < coins') < vote.indexOf('balance = balance - $2'), 'the balance is checked before the debit');
+  assert.match(vote, /'gknuckle_odds_vote'/);
+  assert.match(server, /SUM\(direction \* coins\)::float AS net/);
+  assert.match(server, /created_at > NOW\(\) - make_interval\(days => \$1\)/);
+  assert.match(migration, /direction smallint NOT NULL CHECK \(direction IN \(-1, 1\)\)/);
+});

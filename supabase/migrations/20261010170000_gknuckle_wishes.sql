@@ -46,3 +46,21 @@ BEGIN
   END IF;
 END
 $gkwishes$;
+
+-- WiSHES odds votes: every player can spend COiNS to push an item's (or a
+-- perk's) odds up or down for everyone. The portal turns the recent net
+-- coins into a %; this table is the ledger.
+CREATE TABLE IF NOT EXISTS public.gknuckle_odds_votes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_id text NOT NULL UNIQUE CHECK (char_length(request_id) BETWEEN 8 AND 160),
+  account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  steam_id text NOT NULL,
+  pool text NOT NULL CHECK (pool ~ '^[a-z0-9_-]{1,24}$'),
+  entry_id text NOT NULL CHECK (entry_id ~ '^[a-z0-9_-]{1,40}$'),
+  direction smallint NOT NULL CHECK (direction IN (-1, 1)),
+  coins numeric(20,3) NOT NULL CHECK (coins > 0 AND coins <= 100000),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_gknuckle_odds_votes_recent ON public.gknuckle_odds_votes(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gknuckle_odds_votes_account ON public.gknuckle_odds_votes(account_id, created_at DESC);
+ALTER TABLE public.gknuckle_odds_votes ENABLE ROW LEVEL SECURITY;

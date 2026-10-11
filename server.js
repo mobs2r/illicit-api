@@ -28471,6 +28471,99 @@ app.post('/api/private/gknuckle/wishes/:wishId/cancel', requireApiKey, async (re
   }
 });
 
+// ---------- gKnuckle odds votes ----------
+// gk.style lets every player spend COiNS to push an item's (or a perk's)
+// odds up or down for everyone. This keeps the ledger and sums the recent
+// net coins per entry; the portal owns the base % and turns the sums into
+// the live odds.
+const GKNUCKLE_ODDS_WINDOW_DAYS = 7;
+const GKNUCKLE_ODDS_ID_RE = /^[a-z0-9_-]{1,40}$/;
+const GKNUCKLE_ODDS_POOL_RE = /^[a-z0-9_-]{1,24}$/;
+
+app.get('/api/private/gknuckle/odds', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const steamId = String(req.query.steam_id || '').trim();
+  try {
+    const totals = await pool.query(
+      `SELECT pool, entry_id, SUM(direction * coins)::float AS net, SUM(coins)::float AS volume, COUNT(DISTINCT account_id)::int AS voters
+         FROM gknuckle_odds_votes
+        WHERE created_at > NOW() - make_interval(days => $1)
+        GROUP BY pool, entry_id`,
+      [GKNUCKLE_ODDS_WINDOW_DAYS]
+    );
+    let mine = [];
+    if (isValidSteamId(steamId)) {
+      const accountId = await getAccountIdForSteamInventory(steamId);
+      mine = (await pool.query(
+        `SELECT pool, entry_id, SUM(direction * coins)::float AS net
+           FROM gknuckle_odds_votes
+          WHERE account_id = $1 AND created_at > NOW() - make_interval(days => $2)
+          GROUP BY pool, entry_id`,
+        [accountId, GKNUCKLE_ODDS_WINDOW_DAYS]
+      )).rows;
+    }
+    res.json({ success: true, window_days: GKNUCKLE_ODDS_WINDOW_DAYS, totals: totals.rows, mine });
+  } catch (err) {
+    logEndpointError(req, err, 'gKnuckle odds lookup failed');
+    res.status(500).json({ error: 'Could not load the odds' });
+  }
+});
+
+app.post('/api/private/gknuckle/odds/vote', requireApiKey, async (req, res) => {
+  setNoStore(res);
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const body = req.body || {};
+  const steamId = String(body.steam_id || '').trim();
+  const requestId = cleanGknuckleEventId(body.request_id);
+  const poolId = String(body.pool || '').trim();
+  const entryId = String(body.entry_id || '').trim();
+  const direction = Number(body.direction);
+  const coins = Math.round(Number(body.coins) * 1000) / 1000;
+  if (!isValidSteamId(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  if (!requestId) return res.status(400).json({ error: 'A valid request id is required' });
+  if (!GKNUCKLE_ODDS_POOL_RE.test(poolId) || !GKNUCKLE_ODDS_ID_RE.test(entryId) || ![1, -1].includes(direction)) return res.status(400).json({ error: 'Invalid vote' });
+  if (!Number.isFinite(coins) || coins <= 0 || coins > 100000) return res.status(400).json({ error: 'Invalid vote amount' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [requestId]);
+    const duplicate = await client.query('SELECT steam_id, account_id FROM gknuckle_odds_votes WHERE request_id = $1', [requestId]);
+    if (duplicate.rows.length) {
+      const current = await client.query('SELECT balance FROM players WHERE steam_id = $1', [duplicate.rows[0].account_id]);
+      await client.query('COMMIT');
+      if (duplicate.rows[0].steam_id !== steamId) return res.status(409).json({ error: 'Request id already belongs to another vote' });
+      return res.json({ success: true, duplicate: true, new_balance: Number(current.rows[0]?.balance) || 0 });
+    }
+    const wallet = await gknuckleWallet(client, steamId, { lock: true });
+    if (wallet.balance < coins) {
+      await client.query('ROLLBACK');
+      return res.status(402).json({ code: 'insufficient_coins', error: 'Not enough COiNS for this vote.', balance: wallet.balance });
+    }
+    const updated = await client.query('UPDATE players SET balance = balance - $2 WHERE steam_id = $1 RETURNING balance', [wallet.accountId, coins]);
+    const vote = await client.query(
+      `INSERT INTO gknuckle_odds_votes (request_id, account_id, steam_id, pool, entry_id, direction, coins)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [requestId, wallet.accountId, steamId, poolId, entryId, direction, coins]
+    );
+    await client.query(
+      `INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata)
+       VALUES ($1, $2, 'gknuckle_odds_vote', $3, $4::jsonb)`,
+      [wallet.accountId, -coins, vote.rows[0].id, JSON.stringify({ steam_id: steamId, pool: poolId, entry_id: entryId, direction })]
+    );
+    await client.query('COMMIT');
+    res.json({ success: true, duplicate: false, new_balance: Number(updated.rows[0].balance) || 0 });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505') return res.status(409).json({ error: 'Request id already belongs to another vote' });
+    logEndpointError(req, err, 'gKnuckle odds vote failed');
+    res.status(500).json({ error: 'Could not cast this vote' });
+  } finally {
+    client.release();
+  }
+});
+
 // The MiLL on gk.style: players drag roaches from their bank onto a line where
 // they are canned and paid out. A roach's value comes out of the bank and
 // goes into COiNS one-for-one; one event id mills once, and the bank never
