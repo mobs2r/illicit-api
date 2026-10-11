@@ -80,7 +80,7 @@ test('home profile safely renders the active balance and clears details on logou
   const element=tag=>({tag,dataset:{},children:[],listeners:{},append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},setAttribute(){},addEventListener(name,fn){this.listeners[name]=fn;}});
   const root=element('div'),calls=[];
   const user={id:'test',username:'<img onerror=bad()>',balance:123.456,b1Count:7};
-  const context={currentUser:user,userSettings:{},profileNameStyle:()=>'',getAvatarUrl:()=>'/avatar.png',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('settings'),switchTab:()=>{},openPublicProfile:()=>{}};
+  const context={COIN_ICON_URL:'/coin.png',currentUser:user,userSettings:{},profileNameStyle:()=>'',getAvatarUrl:()=>'/avatar.png',document:{getElementById:()=>root,createElement:element},openAccountSettings:()=>calls.push('settings'),switchTab:()=>{},openPublicProfile:()=>{}};
   const renderTile=helper('renderProfileTile',context),render=()=>renderTile(root);render();
   assert.equal(root.children[0].children[1].textContent,user.username);
   assert.equal(root.children[1].children[0].children[1].textContent,'123.456');

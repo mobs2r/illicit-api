@@ -2192,6 +2192,14 @@
       font-weight: 700;
     }
 
+    .coin-img {
+      display: inline-block;
+      height: 1.15em;
+      object-fit: contain;
+      vertical-align: -0.22em;
+      width: 1.15em;
+    }
+
     .status-action:hover {
       color: #F4EFEA;
       text-decoration: underline;
@@ -20145,7 +20153,7 @@
                 </div>
                 <div class="game-controls pachinko-controls">
                   <div class="game-stat">↓ <span id="pachinkoBallsDropped">0</span></div>
-                  <div class="game-stat">🪙 <span id="pachinkoScore">0</span></div>
+                  <div class="game-stat"><img class="coin-img" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png" alt="coins" draggable="false" decoding="async"> <span id="pachinkoScore">0</span></div>
                   <span id="pachinkoBalance" hidden>0</span>
                   <label class="pachinko-social-toggle pachinko-control-toggle" for="pachinkoSocialBalls">
                     <span>Social</span>
@@ -20227,7 +20235,7 @@
                   </aside>
                 </div>
                 <div class="game-controls crash-controls">
-                  <div class="game-stat">🪙 <span id="crashBalance">0</span></div>
+                  <div class="game-stat"><img class="coin-img" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png" alt="coins" draggable="false" decoding="async"> <span id="crashBalance">0</span></div>
                   <div class="game-stat">x <span id="crashMultiplier">1.00x</span></div>
                   <div class="game-stat">Last <span id="crashLast">--</span></div>
                   <label class="arcade-field">Bet amount<input type="number" id="crashBetAmount" class="setting-input" min="0.1" max="5000" step="0.1" value="25"></label>
@@ -23473,6 +23481,10 @@
       frame = requestAnimationFrame(tick);
     }
   }
+  // Flying coins are the site's coin image, spinning; a drawn coin stands in
+  // until it loads (or if the image host is unreachable).
+  const coinImage = typeof Image === 'function' ? new Image() : null;
+  if (coinImage) coinImage.src = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png';
   function drawCoin(p) {
     const face = Math.abs(Math.cos(p.spin)),
       r = p.size;
@@ -23480,6 +23492,11 @@
     ctx.translate(p.x, p.y);
     ctx.rotate(p.tilt);
     ctx.scale(Math.max(0.12, face), 1);
+    if (coinImage?.complete && coinImage.naturalWidth) {
+      ctx.drawImage(coinImage, -r * 1.25, -r * 1.25, r * 2.5, r * 2.5);
+      ctx.restore();
+      return;
+    }
     const g = ctx.createLinearGradient(-r, -r, r, r);
     g.addColorStop(0, "#fff3c4");
     g.addColorStop(0.45, "#f2c14e");
@@ -23802,6 +23819,14 @@
     // ============================================================================
     const IS_ATLANTIS = window.ATLANTIS_PROFILE?.product === 'atlantis';
     const CANONICAL_API_BASE = IS_ATLANTIS ? window.location.origin : 'https://illicit.up.railway.app';
+    // The site's coin, hosted with the B1 emote on guns.lol. Every 🪙 the site
+    // renders becomes this image; one that fails to load falls back to 🪙.
+    const COIN_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png';
+    const COIN_IMG = '<img class="coin-img" src="' + COIN_ICON_URL + '" alt="coins" draggable="false" decoding="async">';
+    const coinize = html => String(html).replace(/🪙/g, COIN_IMG);
+    document.addEventListener('error', event => {
+      if (event.target?.classList?.contains('coin-img')) event.target.replaceWith(document.createTextNode('🪙'));
+    }, true);
     const API_BASE = /^https?:$/.test(window.location.protocol) && !/\.mmm\.page$/i.test(window.location.hostname)
       ? window.location.origin
       : CANONICAL_API_BASE;
@@ -25369,7 +25394,7 @@
       const toast = document.createElement('div');
       toast.className = `toast ${type}`;
       const icon = type === 'error' ? '!' : type === 'warning' ? '!' : '⚡';
-      toast.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+      toast.innerHTML = `<span>${icon}</span><span>${coinize(escapeHtml(message))}</span>`;
       container.appendChild(toast);
       setTimeout(() => {
         toast.style.opacity = '0';
@@ -28652,7 +28677,7 @@
               <div style="margin-top:4px;">${rarityBadge(item)}</div>
               <div class="item-meta">${activeListings.length ? `Market: ${communityPrice} listed${discount ? ` - ${discount}% off` : ''}` : 'No active market listings'}</div>
             </div>
-            <div class="market-price">🪙 ${item.price}</div>
+            <div class="market-price">${COIN_IMG} ${item.price}</div>
             <button type="button" class="omerta-btn" data-buy-item="${escapeHtml(item.id)}" ${disabled} ${buyTitle}>${ownsItem(item.id) ? 'Buy Again' : 'Buy'}</button>
           </div>`;
         }).join('')
@@ -28740,7 +28765,7 @@
         const owned = getLocalInventory().find(entry => entry.id === selected.id)?.qty || 0;
         detail.innerHTML = `<div class="market-hero"><div>${renderBallPreview(selected)}</div><div><div style="color:#F4EFEA;font-size:16px;font-weight:700;">${escapeHtml(selected.name)}</div><div style="margin:4px 0;">${rarityBadge(selected)}</div><div class="item-meta">${escapeHtml(marketItemRole(selected))} · Owned: ${owned}</div><div class="item-meta">${selected.locked ? 'Default item · not marketable · not tradable' : selected.spinnerOnly ? 'Rare drop item · browse pricing only' : 'Buy from the weekly store when listed'}</div></div></div>`;
       }
-      grid.innerHTML = `<div class="market-list">${shop.map(item => `<div class="market-listing"><div>${renderBallPreview(item)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div style="margin-top:4px;">${rarityBadge(item)}</div></div><div class="market-price">🪙 ${item.price}</div><button type="button" class="omerta-btn" data-buy-item="${item.id}">${ownsItem(item.id) ? 'Buy Again' : 'Buy'}</button></div>`).join('')}</div>`;
+      grid.innerHTML = `<div class="market-list">${shop.map(item => `<div class="market-listing"><div>${renderBallPreview(item)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div style="margin-top:4px;">${rarityBadge(item)}</div></div><div class="market-price">${COIN_IMG} ${item.price}</div><button type="button" class="omerta-btn" data-buy-item="${item.id}">${ownsItem(item.id) ? 'Buy Again' : 'Buy'}</button></div>`).join('')}</div>`;
       const list = grid.querySelector('.market-list');
       if (list) {
         list.insertAdjacentHTML('afterbegin', `<div class="market-hero"><div><div class="item-name-small">${rotation.mode === 'nightly' ? 'Nightly Shop' : 'Daily Shop'}</div><div class="item-meta">Refreshes at ${rotation.mode === 'nightly' ? '8 AM' : '8 PM'} Regina time - ${formatCountdown(rotation.featuredEnd)}</div><div class="item-meta">Weekly refresh: Sunday 8 AM - ${formatCountdown(rotation.weeklyEnd)}</div></div><div class="market-price">${rotation.mode === 'nightly' ? 'Night override active' : 'Daily active'}</div></div>`);
@@ -32193,7 +32218,7 @@
               <div class="steam-user-details">
                 <div class="steam-user-name" style="${escapeHtml(profileNameStyle({ ...currentUser, ...userSettings }))}">${escapeHtml(displayName)}</div>
                 <div class="account-stat-stack" aria-label="Account balance and bonuses">
-                  <div class="account-stat-line"><span class="account-stat-icon" aria-hidden="true">🪙</span><span>${balance}</span></div>
+                  <div class="account-stat-line"><span class="account-stat-icon" aria-hidden="true">${COIN_IMG}</span><span>${balance}</span></div>
                   <div class="account-stat-line"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"><span>${Number(currentUser.b1Count || 0).toLocaleString()}</span></div>
                   <div class="account-stat-line">${sarLevelIconHtml(sarLevel)}<span>${sarLevel.toLocaleString()}</span></div>
                   <div class="account-stat-line"><span class="account-stat-icon" aria-hidden="true">🎮</span><span>+${arcadeBonus.toFixed(2)}%</span></div>
@@ -32738,7 +32763,7 @@
         if (currentUser) {
           statusRight.innerHTML = `
             <span>👤 ${escapeHtml(currentUser.username || 'Steam User')}</span>
-            <span>| 🪙 ${(currentUser.balance || 0).toFixed(3)}</span>
+            <span>| ${COIN_IMG} ${(currentUser.balance || 0).toFixed(3)}</span>
             <button type="button" class="status-action" id="statusSendBtn">✉️ Send</button>
             <button type="button" class="status-action" id="statusSpinBtn">🎡 Spin</button>
           `;
@@ -32807,7 +32832,7 @@
       statusRight.innerHTML = `
         <span class="status-user">➜] <button type="button" class="status-user-btn" id="statusProfileBtn">${escapeHtml(currentUser.username || 'Steam User')}</button></span>
          <span class="status-b1"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"> ${Number.isFinite(b1Count) ? b1Count.toLocaleString() : '0'}</span>
-         <span class="status-balance" id="statusBalance"><span class="coin-icon">🪙</span> <span class="status-balance-value">${balance.toFixed(3)}</span></span>
+         <span class="status-balance" id="statusBalance"><span class="coin-icon">${COIN_IMG}</span> <span class="status-balance-value">${balance.toFixed(3)}</span></span>
          <span class="status-chaster-timer" id="statusChasterTimer" hidden aria-live="polite"></span>
          <button type="button" class="status-action" id="statusSendBtn">Send Coins</button>
         <button type="button" class="status-action" id="statusSpinBtn">Daily Spin</button>
@@ -32933,7 +32958,7 @@
               </div>
             </div>
             <div class="balance-card">
-              <div class="balance-label">🪙 Balance</div>
+              <div class="balance-label">${COIN_IMG} Balance</div>
               <div class="balance-amount">${(currentUser.balance || 0).toFixed(3)}</div>
               <div class="balance-label" style="margin-top: 8px;"><img class="b1-emote" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png"> B1 Count</div>
               <div class="balance-amount" style="color: #FFD700; font-size: 24px;">${userB1Count}</div>
@@ -33656,7 +33681,7 @@
         </div>
         <div class="profile-typing-recent">${escapeHtml(typingLastRun)}</div>
       </section>`;
-      const statsGridHtml = `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat${label === 'Bet profit' && betsProfit < 0 ? ' is-negative' : ''}"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : escapeHtml(value)}</div>`).join('')}</div>`;
+      const statsGridHtml = `<div class="public-profile-grid">${visibleCards.map(([label, value]) => `<div class="public-profile-stat${label === 'Bet profit' && betsProfit < 0 ? ' is-negative' : ''}"><strong>${statLabelHtml(label)}</strong><br>${label === 'Links' ? value : coinize(escapeHtml(value))}</div>`).join('')}</div>`;
       return bonusHtml + typingHtml + statsGridHtml;
     }
 
@@ -41542,7 +41567,7 @@
       const el = document.getElementById('poolStatus');
       if (!el) return;
       const clock = poolShotClockText();
-      el.textContent = clock ? `${poolStatusBase} - ${clock}` : poolStatusBase;
+      el.innerHTML = coinize(escapeHtml(clock ? `${poolStatusBase} - ${clock}` : poolStatusBase));
     }
 
     function setPoolStatus(text) {
@@ -42807,7 +42832,7 @@
                   : phase === 'betting' ? 'Queued' : 'Live';
               const stateClass = status === 'cashed_out' ? ' is-cashed' : status === 'crashed' ? ' is-crashed' : '';
               const amount = (Number(player.amount) || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
-              return `<div class="roulette-terminal-row crash-feed-row${stateClass}"><span>${escapeHtml(player.player || 'Player')}</span><span>🪙 ${amount}</span><strong>${result}</strong></div>`;
+              return `<div class="roulette-terminal-row crash-feed-row${stateClass}"><span>${escapeHtml(player.player || 'Player')}</span><span>${COIN_IMG} ${amount}</span><strong>${result}</strong></div>`;
             }).join('')
           : '<div class="roulette-terminal-empty">No bets this round.</div>';
       }
@@ -47145,7 +47170,7 @@
       const stats = document.createElement('dl'); stats.className = 'home-profile-stats';
       for (const [label, value] of [['🪙 Coins', Number(currentUser.balance)], ['😎 B1', Number(currentUser.b1Count || currentUser.b1_count || 0)]]) {
         const cell = document.createElement('div'), term = document.createElement('dt'), amount = document.createElement('dd');
-        term.textContent = label; amount.textContent = Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: label.includes('Coins') ? 3 : 0 }) : '—';
+        if (label.startsWith('🪙')) { const icon = document.createElement('img'); icon.className = 'coin-img'; icon.src = COIN_ICON_URL; icon.alt = 'coins'; term.append(icon, ' Coins'); } else term.textContent = label; amount.textContent = Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: label.includes('Coins') ? 3 : 0 }) : '—';
         cell.append(term, amount); stats.append(cell);
       }
       root.append(stats);

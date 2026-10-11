@@ -79,6 +79,10 @@
       frame = requestAnimationFrame(tick);
     }
   }
+  // Flying coins are the site's coin image, spinning; a drawn coin stands in
+  // until it loads (or if the image host is unreachable).
+  const coinImage = typeof Image === 'function' ? new Image() : null;
+  if (coinImage) coinImage.src = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png';
   function drawCoin(p) {
     const face = Math.abs(Math.cos(p.spin)),
       r = p.size;
@@ -86,6 +90,11 @@
     ctx.translate(p.x, p.y);
     ctx.rotate(p.tilt);
     ctx.scale(Math.max(0.12, face), 1);
+    if (coinImage?.complete && coinImage.naturalWidth) {
+      ctx.drawImage(coinImage, -r * 1.25, -r * 1.25, r * 2.5, r * 2.5);
+      ctx.restore();
+      return;
+    }
     const g = ctx.createLinearGradient(-r, -r, r, r);
     g.addColorStop(0, "#fff3c4");
     g.addColorStop(0.45, "#f2c14e");
