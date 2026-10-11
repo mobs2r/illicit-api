@@ -59,17 +59,21 @@ test('gKnuckle wishes debit COiNS once per request and refund only pending wishe
   assert.match(server, /20261010170000_gknuckle_wishes\.sql/);
 });
 
-test('the MiLL grinds banked ROACHES into COiNS once per event and never below zero', () => {
+test('the MiLL shows the bank as the fewest roaches and pays their value once', () => {
   const fs = require('node:fs');
   const path = require('node:path');
+  const vm = require('node:vm');
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8');
+  const start = server.indexOf('const GKNUCKLE_ROACH_TIERS');
+  const end = server.indexOf('async function gknuckleWallet(');
+  const tiers = vm.runInNewContext(server.slice(start, end) + ';gknuckleRoachTiers');
+  assert.deepEqual({ ...tiers(999) }, { xenium: 49, silver: 3, gold: 4, loose: 0 });
+  assert.deepEqual({ ...tiers(0) }, { xenium: 0, silver: 0, gold: 0, loose: 0 });
+  assert.deepEqual({ ...tiers(28) }, { xenium: 1, silver: 1, gold: 3, loose: 0 });
   const mill = server.slice(server.indexOf("app.post('/api/private/gknuckle/mill'"));
   assert.match(mill, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)', \[eventId\]/);
-  assert.ok(mill.indexOf('wallet.bugz < amount') < mill.indexOf('gknuckle_bugz = gknuckle_bugz - $2'), 'the bank is checked before it is debited');
-  assert.match(mill, /'mill', \$4/);
+  assert.ok(mill.indexOf('value > wallet.bugz') < mill.indexOf('gknuckle_bugz = gknuckle_bugz - $2'), 'the bank is checked before it is debited');
+  assert.match(mill, /gknuckle_bugz = gknuckle_bugz - \$2, balance = balance \+ \$2/);
   assert.match(mill, /'gknuckle_mill'/);
   assert.match(server, /\['item', 'perk', 'boost', 'curse'\]\.includes\(kind\)/);
-  assert.match(migration, /CHECK \(kind IN \('cash_in', 'save', 'mill'\)\)/);
-  assert.match(migration, /CHECK \(kind IN \('item', 'perk', 'boost', 'curse'\)\)/);
 });
