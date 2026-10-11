@@ -51,7 +51,8 @@ const path = require('node:path');
     await page.evaluate(() => window.postMessage({ type: 'omerta-arcade-context', token: 'fixture-token', account: 'fixture', active: true, locale: 'uk' }, location.origin));
     await page.locator('#placeConfirm:enabled').waitFor();
     assert.match(await page.locator('#placeConfirm').textContent(), / 70$/);
-    assert.equal(await page.locator('#placeConfirm img.coin-img').count(), 1);
+    // The coin image, or the 🪙 it falls back to when the image host is unreachable.
+    assert.ok(await page.locator('#placeConfirm img.coin-img').count() === 1 || /🪙/.test(await page.locator('#placeConfirm').textContent()));
     assert.equal(await page.locator('#placeRules').textContent(), 'Правила й керування');
     await page.evaluate(() => window.postMessage({ type: 'omerta-arcade-context', token: 'fixture-token', account: 'fixture', active: true, locale: 'en' }, location.origin));
     await page.waitForFunction(() => document.getElementById('placeRules')?.textContent === 'Rules & Controls');
