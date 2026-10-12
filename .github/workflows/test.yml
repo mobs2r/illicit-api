@@ -14,10 +14,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The CS2 demo resolver keeps its own pnpm dependencies; its tests run in npm test.
+      - run: npx -y pnpm@11.25.0 install --frozen-lockfile --dir services/cs2-demo-resolver
       - run: npm test
