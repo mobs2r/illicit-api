@@ -512,3 +512,13 @@ test('section tools live with the HUD controls and the title bar keeps only wind
   assert.match(tabbar, /<div class="hud-controls"[\s\S]*?<div class="win-view-actions hud-action-cluster"[\s\S]*?commandPaletteBtn[\s\S]*?refreshMarketBtn[\s\S]*?refreshInventoryBtn/);
   assert.match(html, /\.directory-widget :is\(\.theme-toggle, \.audio-toggle, \.settings-toggle, \.notifications-toggle, \.hud-tool-btn\) \{[^}]*border-radius: 9px;[^}]*height: 32px;[^}]*width: 32px;/);
 });
+
+test('plain-HTTP browsers are sent to HTTPS and a security.txt is published', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /proto === 'http' && \(req\.method === 'GET' \|\| req\.method === 'HEAD'\) && HTTPS_REDIRECT_HOSTS\.has\(host\)/);
+  assert.match(server, /res\.redirect\(301, `https:\/\/\$\{host\}\$\{req\.originalUrl\}`\)/);
+  assert.match(server, /app\.get\(\['\/\.well-known\/security\.txt', '\/security\.txt'\]/);
+  assert.ok(server.indexOf('HTTPS_REDIRECT_HOSTS') < server.indexOf("res.setHeader('X-Content-Type-Options', 'nosniff');"), 'the redirect runs before anything else is served');
+});
