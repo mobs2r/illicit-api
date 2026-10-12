@@ -1,0 +1,41 @@
+# Changelog
+
+Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest first. Add a line under **Unreleased** with every change; date the section when it ships.
+
+## Unreleased
+
+- Optional Tor mirrors: `services/tor-onion` publishes a `.onion` address per site, and `ONION_URL` advertises it with `Onion-Location`.
+- MIT license, `MAINTAINING.md` handbook, and `npm test` on every push through GitHub Actions.
+
+## 2026-10-12
+
+- Plain-HTTP visits to omerta.chat and the Railway hosts redirect to HTTPS; `/.well-known/security.txt` published.
+
+## 2026-10-11
+
+- gKnuckle odds voting: players spend coins to push vending and perk odds up or down over a rolling 7-day window.
+- The new coin image shows in pool status text and flying-coin effects.
+
+## 2026-10-10
+
+- gKnuckle WiSHES ledger and the roach MiLL: bank value splits into xenium (20), platinum (5) and gold (1) roaches and mills into coins.
+- New Omerta coin image everywhere coins are shown.
+- Illicit Corporation branding in Omerta Chat's info section.
+- Riff Rush asks whether an Xbox 360 controller is a guitar, for XInput guitars on Windows Chromium.
+
+## 2026-10-09
+
+- Crypto balls are donation-only; donations get an amount slider, QR codes and wallet prompts.
+- Riff Rush: career setlist with star gates, practice loops, modifiers, song previews and a timing breakdown.
+- Cod.City: shop equips, bulk drop reveals, locker search, match XP display, once-only match pay, weapon finish swatches.
+- gKnuckle bugz persisted with overflow conversion.
+
+## 2026-10-08
+
+- Riff Rush joins the arcade, with Clone Hero libraries, an SD card disc and a public-domain setlist.
+- Wii Remote, DolphinBar and multi-cursor controls across Omerta.
+- Cod.City hub and inventory: launch, stats, level-up drops, daily shop, loadout and skins.
+
+## Earlier
+
+See `git log` for the history before this changelog started.

@@ -1,6 +1,7 @@
 {
   "name": "omerta-widget",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Omerta Chat and Illicit ID services operated by Illicit Corporation.",
   "main": "server.js",

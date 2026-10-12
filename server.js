@@ -897,11 +897,24 @@ app.use((req, res, next) => {
 // same allowed host; health checks (no header) and anything but GET/HEAD are
 // left alone so API clients and webhooks never break.
 const HTTPS_REDIRECT_HOSTS = new Set(['omerta.chat', 'www.omerta.chat', 'illicit.up.railway.app', 'ill.up.railway.app']);
+// Tor mirror (services/tor-onion). ONION_URL is this site's v3 onion origin;
+// clearnet HTTPS pages advertise it so Tor Browser offers the .onion version.
+const ONION_ORIGIN = (() => {
+  const raw = String(process.env.ONION_URL || '').trim().toLowerCase().replace(/\/+$/, '');
+  if (!raw) return '';
+  if (/^https?:\/\/[a-z2-7]{56}\.onion$/.test(raw)) return raw;
+  console.warn('ONION_URL ignored: use http://<56-character v3 address>.onion');
+  return '';
+})();
 app.use((req, res, next) => {
   const proto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim();
   const host = String(req.hostname || '').toLowerCase();
-  if (proto === 'http' && (req.method === 'GET' || req.method === 'HEAD') && HTTPS_REDIRECT_HOSTS.has(host)) {
+  const page = req.method === 'GET' || req.method === 'HEAD';
+  if (proto === 'http' && page && HTTPS_REDIRECT_HOSTS.has(host)) {
     return res.redirect(301, `https://${host}${req.originalUrl}`);
+  }
+  if (ONION_ORIGIN && proto === 'https' && page && !host.endsWith('.onion')) {
+    res.setHeader('Onion-Location', `${ONION_ORIGIN}${req.originalUrl}`);
   }
   next();
 });

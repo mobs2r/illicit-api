@@ -517,8 +517,21 @@ test('plain-HTTP browsers are sent to HTTPS and a security.txt is published', ()
   const fs = require('node:fs');
   const path = require('node:path');
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.match(server, /proto === 'http' && \(req\.method === 'GET' \|\| req\.method === 'HEAD'\) && HTTPS_REDIRECT_HOSTS\.has\(host\)/);
+  assert.match(server, /const page = req\.method === 'GET' \|\| req\.method === 'HEAD';/);
+  assert.match(server, /proto === 'http' && page && HTTPS_REDIRECT_HOSTS\.has\(host\)/);
   assert.match(server, /res\.redirect\(301, `https:\/\/\$\{host\}\$\{req\.originalUrl\}`\)/);
   assert.match(server, /app\.get\(\['\/\.well-known\/security\.txt', '\/security\.txt'\]/);
   assert.ok(server.indexOf('HTTPS_REDIRECT_HOSTS') < server.indexOf("res.setHeader('X-Content-Type-Options', 'nosniff');"), 'the redirect runs before anything else is served');
+});
+
+test('a configured Tor mirror is advertised to clearnet HTTPS pages only', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /\/\^https\?:\\\/\\\/\[a-z2-7\]\{56\}\\\.onion\$\/\.test\(raw\)/, 'ONION_URL must be a v3 onion origin');
+  assert.match(server, /ONION_ORIGIN && proto === 'https' && page && !host\.endsWith\('\.onion'\)/);
+  assert.match(server, /res\.setHeader\('Onion-Location', `\$\{ONION_ORIGIN\}\$\{req\.originalUrl\}`\)/);
+  const gateway = fs.readFileSync(path.join(__dirname, '..', 'services', 'tor-onion', 'entrypoint.sh'), 'utf8');
+  assert.match(gateway, /bind 127\.0\.0\.1/, 'the gateway proxy is reachable only through Tor');
+  assert.match(gateway, /header_up X-Forwarded-Proto https/);
 });
