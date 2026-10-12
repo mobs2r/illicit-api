@@ -4238,6 +4238,12 @@ function authConfigSnapshot() {
     },
     frontendUrl: FRONTEND_URL,
     apiOrigin: API_ORIGIN,
+    // Cod.City's Steam button starts here so the player lands back on Cod.City
+    // signed in, instead of on the Omerta frontend.
+    codcity: {
+      signIn: Boolean(CODCITY_LAUNCH_URL && STEAM_CALLBACK_URL && STEAM_REALM),
+      signInUrl: `${API_ORIGIN}/auth/codcity`
+    },
     recovery: {
       recoveryKeys: true,
       emailEnabled: EMAIL_RECOVERY_ENABLED,
@@ -29189,6 +29195,62 @@ app.get('/api/me/codcity', requireUser, async (req, res) => {
   }
 });
 
+// One-use, short-lived ticket in the fragment of CODCITY_LAUNCH_URL. Cod.City's
+// server redeems it with CODCITY_API_SECRET for the account link.
+async function mintCodcityLaunchUrl(accountId) {
+  await ensureAuthSchemaReady();
+  const ticket = crypto.randomBytes(32).toString('base64url');
+  await pool.query('DELETE FROM codcity_launch_tickets WHERE expires_at < NOW() - INTERVAL \'1 hour\'');
+  await pool.query(
+    `INSERT INTO codcity_launch_tickets (token_hash, account_id, expires_at)
+     VALUES ($1, $2, NOW() + ($3::int * INTERVAL '1 second'))`,
+    [integrationTokenHash(ticket), accountId, codcity.LAUNCH_TICKET_TTL_SECONDS]
+  );
+  await pool.query(
+    `INSERT INTO codcity_links (account_id, link_id, last_launch_at)
+     VALUES ($1, $2, NOW())
+     ON CONFLICT (account_id) DO UPDATE SET last_launch_at = NOW(), updated_at = NOW()`,
+    [accountId, crypto.randomUUID()]
+  );
+  return codcity.launchUrl(CODCITY_LAUNCH_URL, ticket);
+}
+
+// Sign in to Cod.City with Steam. Signed out, this goes through the normal
+// Steam OpenID flow with itself as the return target; signed in, it mints a
+// launch ticket and sends the player straight back to CODCITY_LAUNCH_URL.
+// Without it, Steam sign-ins started on Cod.City ended on the Omerta frontend.
+app.get('/auth/codcity', async (req, res) => {
+  setNoStore(res);
+  const step = codcity.signInStep({
+    launchConfigured: Boolean(CODCITY_LAUNCH_URL),
+    steamConfigured: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
+    query: req.query
+  });
+  const toCodcity = code => res.redirect(codcity.launchErrorUrl(CODCITY_LAUNCH_URL, code) || redirectWithParams(FRONTEND_URL, { error: code }));
+  if (step.action === 'unavailable') return res.redirect(redirectWithParams(FRONTEND_URL, { error: step.error }));
+  if (step.action === 'error') return toCodcity(step.error);
+  // Two-factor completion lives on the Omerta frontend.
+  if (step.action === 'two_factor') return res.redirect(redirectWithParams(FRONTEND_URL, { twoFactor: step.challenge, provider: 'steam' }));
+
+  const token = dbConnected ? getBearerToken(req) : '';
+  const accountId = token ? await getUserFromToken(token, req) : null;
+  if (!accountId) {
+    // Coming back from Steam without a session means the cookie did not stick; stop instead of looping.
+    if (step.action === 'returned') return toCodcity('sign_in_failed');
+    return res.redirect(`/auth/steam?returnTo=${encodeURIComponent(`${API_ORIGIN}/auth/codcity`)}`);
+  }
+  try {
+    if ((await getAccountBanStatus(accountId)).banned) return toCodcity('account_banned');
+    const service = codcityServiceStatus();
+    if (!service.launch_available) return toCodcity('codcity_unavailable');
+    if (!rateLimit(`codcity-launch:${accountId}`, 60 * 1000, 6)) return toCodcity('rate_limited');
+    return res.redirect(await mintCodcityLaunchUrl(accountId));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City sign-in failed');
+    return toCodcity('sign_in_failed');
+  }
+});
+
 app.post('/api/me/codcity/launch', requireUser, async (req, res) => {
   setNoStore(res);
   const service = codcityServiceStatus();
@@ -29196,21 +29258,7 @@ app.post('/api/me/codcity/launch', requireUser, async (req, res) => {
   if (!service.launch_available) return res.status(503).json({ error: `Cod.City is ${service.label.toLowerCase()} right now` });
   if (!rateLimit(`codcity-launch:${req.steamId}`, 60 * 1000, 6)) return res.status(429).json({ error: 'Too many launches; try again in a minute' });
   try {
-    await ensureAuthSchemaReady();
-    const ticket = crypto.randomBytes(32).toString('base64url');
-    await pool.query('DELETE FROM codcity_launch_tickets WHERE expires_at < NOW() - INTERVAL \'1 hour\'');
-    await pool.query(
-      `INSERT INTO codcity_launch_tickets (token_hash, account_id, expires_at)
-       VALUES ($1, $2, NOW() + ($3::int * INTERVAL '1 second'))`,
-      [integrationTokenHash(ticket), req.steamId, codcity.LAUNCH_TICKET_TTL_SECONDS]
-    );
-    await pool.query(
-      `INSERT INTO codcity_links (account_id, link_id, last_launch_at)
-       VALUES ($1, $2, NOW())
-       ON CONFLICT (account_id) DO UPDATE SET last_launch_at = NOW(), updated_at = NOW()`,
-      [req.steamId, crypto.randomUUID()]
-    );
-    res.json({ url: codcity.launchUrl(CODCITY_LAUNCH_URL, ticket), expires_in: codcity.LAUNCH_TICKET_TTL_SECONDS });
+    res.json({ url: await mintCodcityLaunchUrl(req.steamId), expires_in: codcity.LAUNCH_TICKET_TTL_SECONDS });
   } catch (err) {
     logEndpointError(req, err, 'Cod.City launch failed');
     res.status(500).json({ error: 'Could not start Cod.City' });

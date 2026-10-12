@@ -204,3 +204,20 @@ test('the Cod.City items reset only deletes Cod.City rows and checks Omerta inve
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'server.js'), 'utf8'), /codcity-items-reset/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8'), /codcity_reset/);
 });
+
+test('Cod.City sign-in errors return to the launch page in the fragment', () => {
+  assert.equal(codcity.launchErrorUrl('https://cod.city/', 'steam_validation_failed'), 'https://cod.city/#omerta_error=steam_validation_failed');
+  assert.equal(codcity.launchErrorUrl('https://cod.city/', '<x>'), 'https://cod.city/#omerta_error=_x_');
+  assert.equal(codcity.launchErrorUrl('http://evil.example/', 'x'), '');
+  assert.equal(codcity.launchErrorUrl('', 'x'), '');
+});
+
+test('Cod.City sign-in starts Steam, reports errors, hands off 2FA and stops after a failed return', () => {
+  const ready = { launchConfigured: true, steamConfigured: true };
+  assert.deepEqual(codcity.signInStep({ ...ready, query: {} }), { action: 'start' });
+  assert.deepEqual(codcity.signInStep({ ...ready, query: { signedIn: '1', steamId: '1' } }), { action: 'returned' });
+  assert.deepEqual(codcity.signInStep({ ...ready, query: { error: 'login_failed' } }), { action: 'error', error: 'login_failed' });
+  assert.deepEqual(codcity.signInStep({ ...ready, query: { twoFactor: 'abc' } }), { action: 'two_factor', challenge: 'abc' });
+  assert.equal(codcity.signInStep({ steamConfigured: true }).action, 'unavailable');
+  assert.deepEqual(codcity.signInStep({ launchConfigured: true }), { action: 'error', error: 'steam_not_configured' });
+});

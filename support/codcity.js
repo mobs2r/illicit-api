@@ -220,6 +220,29 @@ function statusNotification(service) {
   };
 }
 
+// Where a Cod.City sign-in error is reported: the launch page, with a short
+// error code in the fragment (the page shows it; nothing reaches server logs).
+function launchErrorUrl(base, code) {
+  let url;
+  try { url = new URL(String(base || '')); } catch (_) { return ''; }
+  const local = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !local) return '';
+  url.hash = `omerta_error=${encodeURIComponent(slug(code, 48) || 'sign_in_failed')}`;
+  return url.href;
+}
+
+// Decides what GET /auth/codcity does before the session is checked.
+function signInStep({ launchConfigured = false, steamConfigured = false, query = {} } = {}) {
+  const first = value => String(Array.isArray(value) ? value[0] ?? '' : value ?? '');
+  if (!launchConfigured) return { action: 'unavailable', error: 'codcity_not_configured' };
+  if (!steamConfigured) return { action: 'error', error: 'steam_not_configured' };
+  const error = first(query.error);
+  if (error) return { action: 'error', error };
+  const challenge = first(query.twoFactor);
+  if (challenge) return { action: 'two_factor', challenge };
+  return { action: first(query.signedIn) ? 'returned' : 'start' };
+}
+
 function launchUrl(base, ticket) {
   let url;
   try { url = new URL(String(base || '')); } catch (_) { return ''; }
@@ -268,5 +291,7 @@ module.exports = {
   serviceStatus,
   statusNotification,
   launchUrl,
+  launchErrorUrl,
+  signInStep,
   publicProfileSection
 };
