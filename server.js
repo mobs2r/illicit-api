@@ -892,6 +892,33 @@ app.use((req, res, next) => {
   next();
 });
 
+// Railway terminates TLS and reports how the visitor arrived in
+// X-Forwarded-Proto. Browsers that came in over plain HTTP go to HTTPS on the
+// same allowed host; health checks (no header) and anything but GET/HEAD are
+// left alone so API clients and webhooks never break.
+const HTTPS_REDIRECT_HOSTS = new Set(['omerta.chat', 'www.omerta.chat', 'illicit.up.railway.app', 'ill.up.railway.app']);
+app.use((req, res, next) => {
+  const proto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim();
+  const host = String(req.hostname || '').toLowerCase();
+  if (proto === 'http' && (req.method === 'GET' || req.method === 'HEAD') && HTTPS_REDIRECT_HOSTS.has(host)) {
+    return res.redirect(301, `https://${host}${req.originalUrl}`);
+  }
+  next();
+});
+
+// A security contact, so scanners and reviewers can reach us (RFC 9116).
+app.get(['/.well-known/security.txt', '/security.txt'], (req, res) => {
+  const expires = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString();
+  res.type('text/plain').set('Cache-Control', 'public, max-age=86400').send([
+    'Contact: https://github.com/mobs2r',
+    `Expires: ${expires}`,
+    'Preferred-Languages: en',
+    'Canonical: https://omerta.chat/.well-known/security.txt',
+    'Policy: https://omerta.chat/?legal',
+    ''
+  ].join('\n'));
+});
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
