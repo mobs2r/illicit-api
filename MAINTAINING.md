@@ -47,6 +47,21 @@ This is the handbook for keeping Illicit API healthy over the long run. Any cont
    - `/.well-known/security.txt` is served from code. Its `Expires` date rolls forward by itself.
    - `ONION_URL` turns on the `Onion-Location` header. See `services/tor-onion/README.md`.
 
+## Shared Illicit footer
+
+illicit.page, cod.city, gk.style and Chaster-Strike share one bottom bar:
+- the ILLICIT CORPORATION mark, with an optional partner mark after a ×
+- the same cross-site links in the same order: Illicit, Omerta Chat, Atlantis, cod.city, gKnuckle, then at most one site-specific link
+- the current site marked with `aria-current="page"`
+
+The CSS block that starts with the comment `/* Illicit footer: one bottom bar ...` is copied verbatim into:
+- `support/chasterstrike/extension.css` here
+- `web/brand.css` in cod.city
+- `public/style.css` in gknuckle-portal
+- `index.html` in illicit-corporation-site
+
+Change all four copies together. A site sets only `--illicit-footer-bg` and the `--if-*` colour tokens.
+
 ## Before every push
 
 ```sh
