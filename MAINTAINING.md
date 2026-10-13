@@ -52,6 +52,7 @@ This is the handbook for keeping Illicit API healthy over the long run. Any cont
 illicit.page, cod.city, gk.style and Chaster-Strike share one bottom bar:
 - the ILLICIT CORPORATION mark, with an optional partner mark after a ×
 - the same cross-site links in the same order: Illicit, Omerta Chat, Atlantis, cod.city, gKnuckle, then at most one site-specific link
+  - exception: Chaster-Strike lists only Platform, Omerta Chat and Chaster
 - the current site marked with `aria-current="page"`
 
 The CSS block that starts with the comment `/* Illicit footer: one bottom bar ...` is copied verbatim into:
