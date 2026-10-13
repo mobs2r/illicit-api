@@ -6913,6 +6913,17 @@
       width: 100%;
     }
 
+    .codcity-library-tile { background: radial-gradient(ellipse at 70% 15%, #244b40, #0b1916 75%); border-color: #48665a; }
+    .codcity-tile-launch { display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; border: 0; padding: 10px; background: transparent; color: #dcece2; text-align: left; cursor: pointer; font: inherit; }
+    .codcity-tile-launch:disabled { cursor: default; }
+    .codcity-tile-wordmark { font: 200 clamp(24px, 3vw, 40px)/1.1 'Segoe UI', sans-serif; letter-spacing: -.06em; background: linear-gradient(#fff, #a1c6b6 60%, #edf8f1); background-clip: text; color: transparent; padding-right: .12em; }
+    .codcity-tile-caption { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; width: 100%; }
+    .codcity-tile-caption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .codcity-tile-locker { position: absolute; right: 6px; top: 6px; padding: 4px 6px; border: 1px solid #789786; border-radius: 4px; background: #10231ef0; color: #e4f1e8; cursor: pointer; font: inherit; font-size: 10px; }
+    .codcity-library-tile:focus-within { outline: 2px solid #b6dfc9; outline-offset: 2px; }
+    .codcity-tile-launch:focus-visible, .codcity-tile-locker:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+    body.omerta-light-mode .codcity-library-tile { background: radial-gradient(ellipse at 70% 15%, #244b40, #0b1916 75%); }
+
     body.omerta-light-mode .game-library-card {
       background: #F4EFEA;
       border-color: #8AC998;
@@ -20798,7 +20809,6 @@
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
                 <div class="community-section-head"><div><small>PLAY TOGETHER</small><h1>Game Library</h1><p>Discover your next world. Find your people.</p></div><div class="library-search"><span aria-hidden="true">⌕</span><input id="librarySearch" class="setting-input" type="search" placeholder="Game, genre, or creator" aria-label="Search game library" oninput="renderGameLibraryTiles()"><button id="librarySearchClear" type="button" aria-label="Clear game search" onclick="clearLibrarySearch()" hidden>×</button></div></div>
-                <section id="codcityHub" class="codcity-hub" aria-label="Cod.City hub" aria-live="polite"></section>
                 <div class="library-browse-toolbar"><div id="libraryGenres" class="library-genres" role="group" aria-label="Filter games by genre"></div><span id="libraryResultCount" role="status" aria-live="polite"></span></div>
                 <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
               </div>
@@ -36218,31 +36228,20 @@
       return '<div><strong>Not linked yet</strong> <span class="item-meta">Launching signs you in and links this account.</span></div>';
     }
 
+    let codcityLibraryData = null;
     function renderCodcityHubCard(data) {
+      codcityLibraryData = data;
       const hub = document.getElementById('codcityHub');
       if (!hub) return;
-      if (data.error) {
-        hub.innerHTML = `<article class="codcity-hub-card"><div class="codcity-hub-brand"><span class="codcity-mark" aria-hidden="true">CC</span><div><small>OMERTA ORIGINAL</small><h2>Cod.City</h2></div></div><div class="item-meta">${escapeHtml(data.error)}</div><button type="button" class="omerta-btn" data-codcity-refresh>Try again</button></article>`;
-        return;
-      }
       const service = data.service || { state: 'unknown', label: 'No signal' };
-      const canLaunch = !data.signedOut && service.launch_available !== false;
-      const launchLabel = service.state === 'unconfigured' ? 'Launch coming soon' : service.launch_available === false ? `Launch paused` : 'Launch Cod.City';
-      hub.innerHTML = `<article class="codcity-hub-card" data-state="${escapeHtml(service.state)}">
-        <div class="codcity-hub-brand"><span class="codcity-mark" aria-hidden="true">CC</span><div><small>OMERTA ORIGINAL</small><h2>Cod.City</h2></div>${codcityStatusPill(service)}</div>
-        ${service.message ? `<p class="codcity-status-message">${escapeHtml(service.message)}</p>` : ''}
-        <div class="codcity-hub-row">
-          <div class="codcity-link-state">${codcityLinkHtml(data)}</div>
-          <div class="codcity-hub-actions">
-            ${data.signedOut
-              ? '<button type="button" class="omerta-btn primary" data-codcity-signin>Sign in to play</button>'
-              : `<button type="button" class="omerta-btn primary" data-codcity-launch${canLaunch ? '' : ' disabled'}>${escapeHtml(launchLabel)}</button>`}
-            ${data.signedOut ? '' : '<button type="button" class="omerta-btn" data-codcity-open="backpack">Loadout &amp; shop</button><button type="button" class="omerta-btn" data-codcity-open="privacy">Sharing</button>'}
-          </div>
-        </div>
-        ${data.signedOut || !data.locker ? '' : `<div class="codcity-hub-row">${codcityLevelHtml(data.locker.progress, { compact: true })}${data.locker.unseen_drops ? `<button type="button" class="omerta-btn codcity-drop-chip" data-codcity-tab="drops">📦 ${Number(data.locker.unseen_drops)} new drop${Number(data.locker.unseen_drops) === 1 ? '' : 's'}</button>` : ''}</div>`}
-        ${data.signedOut ? '' : `<div class="codcity-hub-activity"><div class="codcity-hub-subhead"><span>Recent activity</span>${data.unread ? `<span class="codcity-unread">${Number(data.unread)} new</span>` : ''}</div>${codcityActivityHtml(data)}</div>`}
-      </article>`;
+      const paused = service.launch_available === false || service.state === 'unconfigured';
+      const action = data.error ? 'data-codcity-refresh' : data.signedOut ? 'data-codcity-signin' : 'data-codcity-launch';
+      const label = data.error ? 'Retry connection' : data.loading ? 'Connecting…' : data.signedOut ? 'Sign in to play' : paused ? 'Launch paused' : 'Play';
+      const drops = Math.max(0, Math.trunc(Number(data.locker?.unseen_drops) || 0));
+      hub.innerHTML = `<button type="button" class="codcity-tile-launch" ${action}${data.loading || (!data.error && !data.signedOut && paused) ? ' disabled' : ''} aria-label="${escapeHtml(label)} — Cod.City" title="${escapeHtml(data.error || service.message || 'Launch with your Omerta account')}">
+        <span class="codcity-tile-wordmark" aria-hidden="true">cod.city</span>
+        <span class="codcity-tile-caption"><span>FPS · Illicit Interactive</span><strong>${escapeHtml(label)}</strong></span>
+      </button>${data.signedOut || data.loading || data.error ? '' : `<button type="button" class="codcity-tile-locker" data-codcity-open="backpack" aria-label="Cod.City loadout and shop${drops ? `, ${drops} new drops` : ''}">Loadout${drops ? ` · ${drops} new` : ''}</button>`}`;
     }
 
     // ---- Cod.City inventory ------------------------------------------------
@@ -47734,19 +47733,21 @@
       const root = document.getElementById('gameLibraryTiles');
       if (!root) return;
       const query = String(document.getElementById('librarySearch')?.value || '').toLowerCase().trim();
-      const catalog = gameLibraryIds.filter(id => gameDB[id]);
+      const libraryGames = { ...gameDB, codcity: { name: 'Cod.City', developer: 'Illicit Interactive', tags: ['FPS', 'Browser', 'Co-op'] } };
+      const catalog = ['codcity', ...gameLibraryIds.filter(id => libraryGames[id])];
       const genres = document.getElementById('libraryGenres');
       if (genres && !genres.childElementCount) {
-        const choices = ['', ...new Set(catalog.flatMap(id => gameDB[id].tags || []))];
+        const choices = ['', ...new Set(catalog.flatMap(id => libraryGames[id].tags || []))];
         genres.innerHTML = choices.map(genre => `<button type="button" class="library-genre" data-library-genre="${escapeHtml(genre)}" aria-pressed="false">${escapeHtml(genre || 'All games')}</button>`).join('');
         genres.querySelectorAll('button').forEach(button => button.onclick = () => { libraryGenre = button.dataset.libraryGenre; renderGameLibraryTiles(); });
       }
       genres?.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.libraryGenre === libraryGenre)));
-      const ids = catalog.filter(id => (!libraryGenre || (gameDB[id].tags || []).includes(libraryGenre)) && [gameDB[id].name, gameDB[id].developer, ...(gameDB[id].tags || [])].join(' ').toLowerCase().includes(query));
+      const ids = catalog.filter(id => (!libraryGenre || (libraryGames[id].tags || []).includes(libraryGenre)) && [libraryGames[id].name, libraryGames[id].developer, ...(libraryGames[id].tags || [])].join(' ').toLowerCase().includes(query));
       const count = document.getElementById('libraryResultCount');
       if (count) count.textContent = ids.length === catalog.length ? `${ids.length} games` : `${ids.length} of ${catalog.length} games`;
       const clear = document.getElementById('librarySearchClear'); if (clear) clear.hidden = !query;
       root.innerHTML = ids.map(gameId => {
+        if (gameId === 'codcity') return '<article id="codcityHub" class="game-library-card codcity-library-tile" data-game-tile="codcity" aria-label="Cod.City"></article>';
         const game = gameDB[gameId], art = game.headerImage || gameIcons[gameId] || '';
         return `<button type="button" class="game-library-card" data-game-tile="${escapeHtml(gameId)}" onclick="showGameDetail('${escapeHtml(gameId)}')" aria-label="Open ${escapeHtml(game.name)}">
           <img class="game-library-art" src="${escapeHtml(art)}" alt="" loading="lazy">
@@ -47754,6 +47755,7 @@
         </button>`;
       }).join('') || `<div class="community-empty library-empty"><strong>No worlds found.</strong><span>Try a different game, genre, or creator.</span><button type="button" class="library-small-action" onclick="clearLibrarySearch(true)">Reset filters</button></div>`;
       root.querySelectorAll('.game-library-art').forEach(setupSteamImage);
+      renderCodcityHubCard(codcityLibraryData || { signedOut: !currentUser, loading: true });
     }
 
     renderGameLibraryTiles();

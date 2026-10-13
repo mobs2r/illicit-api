@@ -14,6 +14,32 @@ const slice = (from, to) => {
   return html.slice(start, end);
 };
 
+test('Cod.City is a searchable library tile, not a banner above the grid', () => {
+  assert.doesNotMatch(html, /<section id="codcityHub"/);
+  const render = slice('    function renderGameLibraryTiles()', '    renderGameLibraryTiles();');
+  assert.match(render, /catalog = \['codcity'/);
+  assert.match(render, /data-game-tile="codcity"/);
+  assert.match(render, /libraryGames\[id\]\.tags/);
+  assert.match(render, /renderCodcityHubCard\(codcityLibraryData/);
+});
+
+test('compact Cod.City tile preserves authenticated launch, inventory, service failure and sign-in actions', () => {
+  const hub = { innerHTML: '' };
+  const context = vm.createContext({ document: { getElementById: () => hub }, escapeHtml: value => String(value) });
+  vm.runInContext(slice('    let codcityLibraryData', '    // ---- Cod.City inventory'), context);
+  context.renderCodcityHubCard({ service: { launch_available: true }, locker: { unseen_drops: 2 } });
+  assert.match(hub.innerHTML, /data-codcity-launch/);
+  assert.match(hub.innerHTML, /data-codcity-open="backpack"/);
+  assert.match(hub.innerHTML, /2 new/);
+  assert.doesNotMatch(hub.innerHTML, /Recent activity|codcity-hub-card/);
+  context.renderCodcityHubCard({ signedOut: true });
+  assert.match(hub.innerHTML, /data-codcity-signin/); assert.doesNotMatch(hub.innerHTML, /data-codcity-launch/);
+  context.renderCodcityHubCard({ service: { state: 'unconfigured' } });
+  assert.match(hub.innerHTML, /data-codcity-launch disabled/);
+  context.renderCodcityHubCard({ error: 'offline' });
+  assert.match(hub.innerHTML, /data-codcity-refresh/); assert.doesNotMatch(hub.innerHTML, /data-codcity-launch/);
+});
+
 test('re-rendering puts focus back on the same control, or on the slot an equip came from', () => {
   const context = vm.createContext({});
   vm.runInContext(slice('    const CODCITY_FOCUS_ATTRS', '    function renderCodcityBackpack('), context);
