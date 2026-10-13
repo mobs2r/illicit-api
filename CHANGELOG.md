@@ -4,7 +4,7 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
-- Omerta Chat accessibility: a main landmark, a valid tab bar, a keyboard-scrollable chat log, labels on economy controls, a heading per tab, and readable red status text.
+- Omerta Chat accessibility: every tab now passes an axe WCAG 2.2 AA audit (named filters and sort menus, readable red and grey text, artist-coloured art titles lifted to 4.5:1, larger art card text, a heading on every view); also a main landmark, a valid tab bar, a keyboard-scrollable chat log, labels on economy controls, a heading per tab, and readable red status text.
 - Chaster-Strike's footer uses the shared Illicit footer style (mark and type) with only Platform, Omerta Chat and Chaster links.
 - Optional Tor mirrors: `services/tor-onion` publishes a `.onion` address per site, and `ONION_URL` advertises it with `Onion-Location`.
 - MIT license, `MAINTAINING.md` handbook, and `npm test` on every push through GitHub Actions.

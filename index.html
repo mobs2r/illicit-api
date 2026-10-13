@@ -2063,8 +2063,8 @@
       padding: 0 15px;
       display: flex;
       align-items: center;
-      font-size: 10px;
-      color: #C9402E;
+      font-size: 11px;
+      color: #E85D48;
       justify-content: flex-start;
     }
 
@@ -3499,7 +3499,7 @@
       z-index: 10;
     }
 
-    .settings-header h3 {
+    .settings-header :is(h1, h3) {
       margin: 0;
       color: white;
       font-size: 16px;
@@ -4193,9 +4193,9 @@
 
     .auth-divider {
       align-items: center;
-      color: #777;
+      color: #9a9a9a;
       display: flex;
-      font-size: 9px;
+      font-size: 11px;
       gap: 8px;
       margin: 12px 0 8px;
       text-transform: uppercase;
@@ -9259,7 +9259,7 @@
       margin: 10px;
       padding: 14px;
     }
-    .crypto-donate-intro h3 { color: #F4EFEA; font-size: 16px; margin: 0 0 4px; }
+    .crypto-donate-intro :is(h2, h3) { color: #F4EFEA; font-size: 16px; margin: 0 0 4px; }
     .crypto-donate-intro p { color: #C9A9A2; font-size: 12px; line-height: 1.5; margin: 0; }
     .crypto-coin-picker {
       display: grid;
@@ -12295,7 +12295,7 @@
     .shop-quantity-control {
       align-items: stretch;
       display: grid;
-      grid-template-columns: 24px minmax(22px, 1fr) 24px;
+      grid-template-columns: 24px minmax(28px, 1fr) 24px;
       height: 32px;
       min-width: 0;
       width: 100%;
@@ -18568,13 +18568,15 @@
     #furryView .art-card-copy { display: grid; gap: 3px; min-width: 0; padding: 7px 8px 8px; }
     #furryView .art-card-title {
       color: var(--artist-color, #F4EFEA);
-      font-size: 10px;
+      /* Keep the artist's hue but lift dark picks to a readable 4.5:1 on the card. */
+      color: color-mix(in srgb, var(--artist-color, #F4EFEA) 60%, #fff);
+      font-size: 12px;
       font-weight: 800;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    #furryView .art-card-meta { color: #9B8383; display: flex; font-size: 8px; gap: 5px; justify-content: space-between; min-width: 0; }
+    #furryView .art-card-meta { color: #A99191; display: flex; font-size: 10px; gap: 5px; justify-content: space-between; min-width: 0; }
     #furryView .art-card-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #furryView .art-card-type { flex: 0 0 auto; }
 
@@ -20474,6 +20476,7 @@
 
         <!-- Music View -->
         <div id="musicView" style="display:none;">
+          <h1 class="sr-only">Music and radio</h1>
           <div class="section">
             <div class="item-content" style="display:block;">
               <div class="music-grid">
@@ -20794,7 +20797,7 @@
                 </div>
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
-                <header class="community-section-head"><div><small>PLAY TOGETHER</small><h1>Game Library</h1><p>Discover your next world. Find your people.</p></div><div class="library-search"><span aria-hidden="true">⌕</span><input id="librarySearch" class="setting-input" type="search" placeholder="Game, genre, or creator" aria-label="Search game library" oninput="renderGameLibraryTiles()"><button id="librarySearchClear" type="button" aria-label="Clear game search" onclick="clearLibrarySearch()" hidden>×</button></div></header>
+                <div class="community-section-head"><div><small>PLAY TOGETHER</small><h1>Game Library</h1><p>Discover your next world. Find your people.</p></div><div class="library-search"><span aria-hidden="true">⌕</span><input id="librarySearch" class="setting-input" type="search" placeholder="Game, genre, or creator" aria-label="Search game library" oninput="renderGameLibraryTiles()"><button id="librarySearchClear" type="button" aria-label="Clear game search" onclick="clearLibrarySearch()" hidden>×</button></div></div>
                 <section id="codcityHub" class="codcity-hub" aria-label="Cod.City hub" aria-live="polite"></section>
                 <div class="library-browse-toolbar"><div id="libraryGenres" class="library-genres" role="group" aria-label="Filter games by genre"></div><span id="libraryResultCount" role="status" aria-live="polite"></span></div>
                 <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
@@ -21082,7 +21085,7 @@
                     </div>
                   </div>
 
-                  <select id="furrySortSelect" style="background:#2A3A4A;color:#F4EFEA;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid #4C5C6D;">
+                  <select id="furrySortSelect" aria-label="Sort art" style="background:#2A3A4A;color:#F4EFEA;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid #4C5C6D;">
                     <option value="artist">Sort: Artist Bundles</option>
                     <option value="title">Sort: Title</option>
                     <option value="type">Sort: Type</option>
@@ -22516,7 +22519,7 @@
           <div class="profile-section">
             <div class="profile-content">
               <div id="standardLeaderboardPanel" class="standard-leaderboard-panel">
-                <header class="community-section-head"><div><small>THE COMMUNITY</small><h1>Profiles</h1><p>Players, collections, and personal bests.</p></div><input type="search" id="playerSearch" class="player-list-search" placeholder="Find a player" aria-label="Search profiles"></header>
+                <div class="community-section-head"><div><small>THE COMMUNITY</small><h1>Profiles</h1><p>Players, collections, and personal bests.</p></div><input type="search" id="playerSearch" class="player-list-search" placeholder="Find a player" aria-label="Search profiles"></div>
                 <section id="globalStatsInside" class="global-economy-card" aria-label="Community totals">
                   <div class="global-economy-stats">
                     <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon" aria-hidden="true">&#129689;</span><span id="globalCoinCountInside">—</span><small>Coins</small></div>
@@ -22722,12 +22725,12 @@
             <div class="tool-body">
               <div class="wiki-controls">
                 <input type="text" id="wikiSearch" class="search-input" placeholder="Search items...">
-                <select id="wikiCategoryFilter" class="filter-select">
+                <select id="wikiCategoryFilter" class="filter-select" aria-label="Item category">
                   <option value="all">All Categories</option>
                   <option value="Arcade">Arcade</option>
                   <option value="WEBFISHING">WEBFISHING</option>
                 </select>
-                <select id="wikiRarityFilter" class="filter-select">
+                <select id="wikiRarityFilter" class="filter-select" aria-label="Item rarity">
                   <option value="all">All Rarities</option>
                 </select>
                 <label class="wiki-seed-control" title="Inspect paint identity from 0 to 9999">
@@ -22930,7 +22933,7 @@
             <div class="settings-section-title" style="padding:10px 10px 0;">Crypto ball unlocks</div>
             <section class="crypto-donate" id="cryptoDonate" aria-labelledby="cryptoDonateTitle">
               <div class="crypto-donate-intro">
-                <h3 id="cryptoDonateTitle">Donate crypto, mint a ball</h3>
+                <h2 id="cryptoDonateTitle">Donate crypto, mint a ball</h2>
                 <p>Crypto balls are never sold in the shop. Pick a coin, slide to the amount you want to give and send it from your wallet. The ball lands in your inventory once the network confirms, and every separate donation mints another tradable ball.</p>
               </div>
               <div class="crypto-coin-picker" id="cryptoCoinPicker" role="radiogroup" aria-label="Coin to donate"></div>
@@ -23982,7 +23985,7 @@
   <div class="settings-modal" id="settingsModal" aria-hidden="true">
     <div class="settings-panel" role="region" aria-labelledby="settingsModalTitle">
       <div class="settings-header">
-        <h3 id="settingsModalTitle">Your account</h3>
+        <h1 id="settingsModalTitle">Your account</h1>
         <button type="button" class="settings-close" id="closeSettings" aria-label="Back to navigation">←</button>
       </div>
       <nav class="settings-navigation" aria-label="Account settings">
@@ -25226,12 +25229,12 @@
       return '';
     }
 
-    function providerFaviconImg(provider, title = '') {
+    function providerFaviconImg(provider, title = '', decorative = false) {
       const safeProvider = String(provider || 'account').toLowerCase();
       const label = title || providerName(safeProvider);
       const symbol = AUTH_PROVIDER_META[safeProvider]?.symbol;
-      if (symbol) return `<span class="social-favicon social-favicon-symbol" role="img" aria-label="${escapeHtml(label)}">${escapeHtml(symbol)}</span>`;
-      return `<img class="social-favicon" src="${escapeHtml(providerFaviconUrl(safeProvider))}" alt="${escapeHtml(label)}" loading="lazy">`;
+      if (symbol) return decorative ? `<span class="social-favicon social-favicon-symbol" aria-hidden="true">${escapeHtml(symbol)}</span>` : `<span class="social-favicon social-favicon-symbol" role="img" aria-label="${escapeHtml(label)}">${escapeHtml(symbol)}</span>`;
+      return `<img class="social-favicon" src="${escapeHtml(providerFaviconUrl(safeProvider))}" alt="${decorative ? '' : escapeHtml(label)}" loading="lazy">`;
     }
 
     function providerFaviconLink(provider, url = '', title = '', displayName = '') {
@@ -26498,7 +26501,7 @@
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
       const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
-      return `<button type="button" class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider))}<span>${escapeHtml(label)}</span></button>`;
+      return `<button type="button" class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider), true)}<span>${escapeHtml(label)}</span></button>`;
     }
 
     async function loadAuthConfig() {
@@ -47347,6 +47350,7 @@
         img.style.width = '18px';
         img.style.height = '18px';
         img.style.objectFit = 'contain';
+        img.alt = '';
         iconContainer.appendChild(img);
       } else {
         iconContainer.textContent = tabName === 'chat' ? '💬' : iconMap[tabName];
