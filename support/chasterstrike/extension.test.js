@@ -190,6 +190,6 @@ test('embedded pages omit duplicate headers and retain footer branding', () => {
     const html = fs.readFileSync(path.join(__dirname, file), 'utf8');
     assert.doesNotMatch(html, /<header|class="mark"|class="wordmark"/);
     assert.match(html, /<main class="shell" aria-label="/);
-    assert.match(html, /class="footer-brands"/);
+    assert.match(html, /class="footer-brands[ "]/);
   }
 });

@@ -4,7 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {normalizeExtensionConfiguration}=require('./extension');
 (async()=>{
-  const output=fs.mkdtempSync(path.join(os.tmpdir(),'strike-notices-')),browser=await chromium.launch({headless:true,channel:'msedge'});
+  const output=fs.mkdtempSync(path.join(os.tmpdir(),'strike-notices-')),browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:process.env.PLAYWRIGHT_CHANNEL||'msedge'})});
   try{
     const page=await browser.newPage({viewport:{width:1050,height:900},reducedMotion:'reduce'}),errors=[],requests=[];
     await page.clock.install();page.on('pageerror',e=>errors.push(e.message));

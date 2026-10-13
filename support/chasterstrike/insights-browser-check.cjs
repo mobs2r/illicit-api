@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {summarize}=require('./insights'),{period}=require('./recap-periods'),{renderRecap}=require('./recap-card');
 const {normalizeExtensionConfiguration}=require('./extension');
 (async()=>{
-  const output=fs.mkdtempSync(path.join(os.tmpdir(),'strike-insights-')),browser=await chromium.launch({headless:true,channel:'msedge'});
+  const output=fs.mkdtempSync(path.join(os.tmpdir(),'strike-insights-')),browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:process.env.PLAYWRIGHT_CHANNEL||'msedge'})});
   try{
     const page=await browser.newPage({viewport:{width:1100,height:950},reducedMotion:'reduce',acceptDownloads:true}),errors=[],requests=[];
     page.on('pageerror',e=>errors.push(e.message));

@@ -7,7 +7,7 @@ const os=require('node:os');
 const {normalizeExtensionConfiguration}=require('./extension');
 (async()=>{
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'strike-workspace-'));
-  const browser=await chromium.launch({headless:true,channel:'msedge'});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:process.env.PLAYWRIGHT_CHANNEL||'msedge'})});
   try {
     const page=await browser.newPage({viewport:{width:1280,height:850}});
     page.setDefaultTimeout(15000);

@@ -6,7 +6,7 @@ const os=require('node:os');
 const assert=require('node:assert/strict');
 
 (async()=>{
-  const browser=await chromium.launch({headless:true,channel:'msedge'});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:process.env.PLAYWRIGHT_CHANNEL||'msedge'})});
   try{
     for(const scheme of ['light','dark']){
       const page=await browser.newPage({viewport:{width:1000,height:700},colorScheme:scheme});

@@ -4,6 +4,7 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Chaster-Strike's footer is the shared Illicit footer used by illicit.page, cod.city and gk.style: the same mark, cross-site links and type.
 - Optional Tor mirrors: `services/tor-onion` publishes a `.onion` address per site, and `ONION_URL` advertises it with `Onion-Location`.
 - MIT license, `MAINTAINING.md` handbook, and `npm test` on every push through GitHub Actions.
 

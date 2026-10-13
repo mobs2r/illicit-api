@@ -8,7 +8,7 @@ const path=require('node:path');
 const {normalizeExtensionConfiguration}=require('./extension');
 (async()=>{
   const output=fs.mkdtempSync(path.join(os.tmpdir(),'strike-experience-'));
-  const browser=await chromium.launch({headless:true,channel:'msedge'});
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:process.env.PLAYWRIGHT_CHANNEL||'msedge'})});
   try{
     const page=await browser.newPage({viewport:{width:1000,height:900},reducedMotion:'reduce'});
     await page.clock.install();
