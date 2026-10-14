@@ -2040,8 +2040,8 @@
       padding: 0 15px;
       display: flex;
       align-items: center;
-      font-size: 10px;
-      color: #C9402E;
+      font-size: 11px;
+      color: #E85D48;
       justify-content: flex-start;
     }
 
@@ -2102,7 +2102,7 @@
       display: flex;
       align-items: center;
       font-size: 10px;
-      color: #C9402E;
+      color: #E85D48;
       flex-shrink: 0;
       justify-content: space-between;
       gap: 8px;
@@ -2205,11 +2205,15 @@
       text-decoration: underline;
     }
 
+    .tab-list {
+      display: contents;
+    }
+
     .status-omerta {
       display: flex;
       align-items: center;
       gap: 2px;
-      color: #C9402E;
+      color: #E85D48;
       font-weight: 600;
       letter-spacing: 1px;
       font-size: 13px;
@@ -3383,7 +3387,7 @@
       z-index: 10;
     }
 
-    .settings-header h3 {
+    .settings-header :is(h1, h3) {
       margin: 0;
       color: white;
       font-size: 16px;
@@ -3974,9 +3978,9 @@
 
     .auth-divider {
       align-items: center;
-      color: #777;
+      color: #9a9a9a;
       display: flex;
-      font-size: 9px;
+      font-size: 11px;
       gap: 8px;
       margin: 12px 0 8px;
       text-transform: uppercase;
@@ -11779,7 +11783,7 @@
     .shop-quantity-control {
       align-items: stretch;
       display: grid;
-      grid-template-columns: 24px minmax(22px, 1fr) 24px;
+      grid-template-columns: 24px minmax(28px, 1fr) 24px;
       height: 32px;
       min-width: 0;
       width: 100%;
@@ -11832,7 +11836,7 @@
       font-size: 12px;
       font-weight: 800;
       height: 32px;
-      min-width: 0;
+      min-width: 24px;
       padding: 0 2px;
       width: 100%;
       text-align: center;
@@ -18015,13 +18019,15 @@
     #furryView .art-card-copy { display: grid; gap: 3px; min-width: 0; padding: 7px 8px 8px; }
     #furryView .art-card-title {
       color: var(--artist-color, #F4EFEA);
-      font-size: 10px;
+      /* Keep the artist's hue but lift dark picks to a readable 4.5:1 on the card. */
+      color: color-mix(in srgb, var(--artist-color, #F4EFEA) 60%, #fff);
+      font-size: 12px;
       font-weight: 800;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    #furryView .art-card-meta { color: #9B8383; display: flex; font-size: 8px; gap: 5px; justify-content: space-between; min-width: 0; }
+    #furryView .art-card-meta { color: #A99191; display: flex; font-size: 10px; gap: 5px; justify-content: space-between; min-width: 0; }
     #furryView .art-card-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #furryView .art-card-type { flex: 0 0 auto; }
 
@@ -19836,7 +19842,7 @@
   <div class="connection-status" id="connectionStatus" role="status" aria-live="polite" hidden></div>
   <button class="back-to-top" id="backToTop" type="button" aria-label="Back to top" title="Back to top" hidden>↑</button>
   <div class="omerta-page-shell">
-  <div class="directory-widget">
+  <div class="directory-widget" role="main">
     <div class="win-titlebar">
       <div class="win-title">
         <span class="current-view-icon" id="currentViewIcon">🔎</span>
@@ -19849,7 +19855,8 @@
       </div>
     </div>
 
-    <div class="tab-bar" id="tabBar" role="tablist" aria-label="Primary navigation">
+    <div class="tab-bar" id="tabBar">
+      <div class="tab-list" role="tablist" aria-label="Primary navigation">
       <button type="button" class="tab active" id="tabNavigation" role="tab" aria-label="Navigation" aria-controls="dynamicContent" aria-selected="true" tabindex="0">🔎</button>
       <button type="button" class="tab" id="tabGames" role="tab" aria-label="Games" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🎮</button>
       <button type="button" class="tab" id="tabMusic" role="tab" aria-label="Music and radio" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">&#9835;</button>
@@ -19864,7 +19871,8 @@
       <button type="button" class="tab" id="tabDownloads" role="tab" aria-label="Integration Downloads" aria-controls="dynamicContent" aria-selected="false" tabindex="-1"><span class="download-tab-icon" aria-hidden="true">⇩</span></button>
       <button type="button" class="tab" id="tabDonations" role="tab" aria-label="Donations" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$</button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-label="Legal" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋</button>
-      <div class="hud-controls" aria-label="Widget controls">
+      </div>
+      <div class="hud-controls" role="group" aria-label="Widget controls">
         <div class="win-view-actions hud-action-cluster" aria-label="Section tools">
           <button type="button" class="win-context-btn hud-tool-btn" id="commandPaletteBtn" title="Quick Find (Ctrl+K)" aria-label="Open Quick Find">&#8981;</button>
           <button type="button" class="win-context-btn hud-tool-btn" id="refreshMarketBtn" data-view-action="market" title="Refresh Shop" aria-label="Refresh Shop" hidden>&#8635;</button>
@@ -19919,6 +19927,7 @@
 
         <!-- Music View -->
         <div id="musicView" style="display:none;">
+          <h1 class="sr-only">Music and radio</h1>
           <div class="section">
             <div class="item-content" style="display:block;">
               <div class="music-grid">
@@ -19960,6 +19969,7 @@
 
         <!-- Games View -->
         <div id="gamesView" style="display: none;">
+          <h1 class="sr-only">Games</h1>
           <div class="tool-section">
             <div class="tool-body">
               <div class="mini-tabs" role="tablist" aria-label="Arcade games">
@@ -20243,7 +20253,7 @@
                 </div>
               </div>
               <div id="libraryPanel" class="game-panel game-library-panel" aria-label="Game integration library">
-                <header class="community-section-head"><div><small>PLAY TOGETHER</small><h1>Game Library</h1><p>Discover your next world. Find your people.</p></div><div class="library-search"><span aria-hidden="true">⌕</span><input id="librarySearch" class="setting-input" type="search" placeholder="Game, genre, or creator" aria-label="Search game library" oninput="renderGameLibraryTiles()"><button id="librarySearchClear" type="button" aria-label="Clear game search" onclick="clearLibrarySearch()" hidden>×</button></div></header>
+                <div class="community-section-head"><div><small>PLAY TOGETHER</small><h1>Game Library</h1><p>Discover your next world. Find your people.</p></div><div class="library-search"><span aria-hidden="true">⌕</span><input id="librarySearch" class="setting-input" type="search" placeholder="Game, genre, or creator" aria-label="Search game library" oninput="renderGameLibraryTiles()"><button id="librarySearchClear" type="button" aria-label="Clear game search" onclick="clearLibrarySearch()" hidden>×</button></div></div>
                 <div class="library-browse-toolbar"><div id="libraryGenres" class="library-genres" role="group" aria-label="Filter games by genre"></div><span id="libraryResultCount" role="status" aria-live="polite"></span></div>
                 <div class="game-library-grid" id="gameLibraryTiles" aria-label="Current game integrations"></div>
               </div>
@@ -20254,6 +20264,7 @@
 
         <!-- Furry Library View -->
         <div id="furryView" style="display: none; position: relative;">
+          <h1 class="sr-only">Art</h1>
           <div class="art-gallery-shell"
             style="background:#1C1E24;width:100%;max-width:600px;margin:0 auto;font-family:'Questrial','Segoe UI',Tahoma,Verdana,Arial,sans-serif;border:1px solid #332F2B;box-shadow:2px 2px 5px rgba(0,0,0,0.8);">
             <!-- Menu Bar -->
@@ -20529,7 +20540,7 @@
                     </div>
                   </div>
 
-                  <select id="furrySortSelect" style="background:#2A3A4A;color:#F4EFEA;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid #4C5C6D;">
+                  <select id="furrySortSelect" aria-label="Sort art" style="background:#2A3A4A;color:#F4EFEA;padding:4px 12px;font-size:11px;cursor:pointer;border:1px solid #4C5C6D;">
                     <option value="artist">Sort: Artist Bundles</option>
                     <option value="title">Sort: Title</option>
                     <option value="type">Sort: Type</option>
@@ -21963,7 +21974,7 @@
           <div class="profile-section">
             <div class="profile-content">
               <div id="standardLeaderboardPanel" class="standard-leaderboard-panel">
-                <header class="community-section-head"><div><small>THE COMMUNITY</small><h1>Profiles</h1><p>Players, collections, and personal bests.</p></div><input type="search" id="playerSearch" class="player-list-search" placeholder="Find a player" aria-label="Search profiles"></header>
+                <div class="community-section-head"><div><small>THE COMMUNITY</small><h1>Profiles</h1><p>Players, collections, and personal bests.</p></div><input type="search" id="playerSearch" class="player-list-search" placeholder="Find a player" aria-label="Search profiles"></div>
                 <section id="globalStatsInside" class="global-economy-card" aria-label="Community totals">
                   <div class="global-economy-stats">
                     <div class="global-economy-stat" style="color: #44FF00;"><span class="leaderboard-icon" aria-hidden="true">&#129689;</span><span id="globalCoinCountInside">—</span><small>Coins</small></div>
@@ -22009,6 +22020,7 @@
         </div>
 
         <div id="marketView" style="display: none;">
+          <h1 class="sr-only">Shop</h1>
           <div class="tool-section">
             <div class="tool-body">
               <div id="marketGrid"></div>
@@ -22021,8 +22033,8 @@
                     <div class="item-meta">Bonded coins are hidden from inactivity tax. Coupons come only from the treasury and can default; principal is returned at maturity. Break early for a 10% haircut (7 days) or 20% (30 days), with no coupon.</div>
                     <div class="item-meta" id="bondReserveMeter"></div>
                     <div class="economy-form">
-                      <input id="bondAmount" class="setting-input" type="number" min="0.1" step="0.1" placeholder="Coins">
-                      <select id="bondTerm" class="filter-select"><option value="7">7 Days · 0.5%</option><option value="30">30 Days · 2%</option></select>
+                      <input id="bondAmount" class="setting-input" type="number" min="0.1" step="0.1" placeholder="Coins" aria-label="Coins to bond">
+                      <select id="bondTerm" class="filter-select" aria-label="Bond term"><option value="7">7 Days · 0.5%</option><option value="30">30 Days · 2%</option></select>
                       <button id="createBondBtn" class="omerta-btn" type="button">Create</button>
                     </div>
                     <div class="economy-list" id="bondList"></div>
@@ -22044,8 +22056,8 @@
                     <strong>Utility Exchange</strong>
                     <div class="item-meta">Convert stacked utilities in deterministic batches.</div>
                     <div class="economy-form">
-                      <select id="exchangeRecipe" class="filter-select wide"></select>
-                      <input id="exchangeBatches" class="setting-input" type="number" min="1" max="100" value="1">
+                      <select id="exchangeRecipe" class="filter-select wide" aria-label="Exchange recipe"></select>
+                      <input id="exchangeBatches" class="setting-input" type="number" min="1" max="100" value="1" aria-label="Batches">
                       <button id="exchangeBtn" class="omerta-btn" type="button">Exchange</button>
                     </div>
                     <div class="economy-list" id="exchangeInventory"></div>
@@ -22069,8 +22081,8 @@
                 <section class="economy-card">
                   <strong>Transaction Receipts</strong>
                   <div class="economy-form">
-                    <input id="receiptSearch" class="setting-input wide" type="search" placeholder="Search reason or reference">
-                    <select id="receiptDirection" class="filter-select"><option value="all">All</option><option value="credit">Credits</option><option value="debit">Debits</option></select>
+                    <input id="receiptSearch" class="setting-input wide" type="search" placeholder="Search reason or reference" aria-label="Search receipts">
+                    <select id="receiptDirection" class="filter-select" aria-label="Receipt direction"><option value="all">All</option><option value="credit">Credits</option><option value="debit">Debits</option></select>
                     <button id="refreshReceiptsBtn" class="omerta-btn" type="button">Refresh</button>
                   </div>
                   <div class="economy-list" id="receiptList"></div>
@@ -22087,6 +22099,7 @@
         </div>
 
         <div id="inventoryView" style="display: none;">
+          <h1 class="sr-only">Inventory</h1>
           <div class="tool-section">
             <div class="tool-body inventory-tool-body">
               <section class="inventory-onboarding inventory-summary-only" aria-label="Inventory summary">
@@ -22139,16 +22152,17 @@
         </div>
 
         <div id="wikiView" style="display: none;">
+          <h1 class="sr-only">Item Wiki</h1>
           <div class="tool-section">
             <div class="tool-body">
               <div class="wiki-controls">
                 <input type="text" id="wikiSearch" class="search-input" placeholder="Search items...">
-                <select id="wikiCategoryFilter" class="filter-select">
+                <select id="wikiCategoryFilter" class="filter-select" aria-label="Item category">
                   <option value="all">All Categories</option>
                   <option value="Arcade">Arcade</option>
                   <option value="WEBFISHING">WEBFISHING</option>
                 </select>
-                <select id="wikiRarityFilter" class="filter-select">
+                <select id="wikiRarityFilter" class="filter-select" aria-label="Item rarity">
                   <option value="all">All Rarities</option>
                 </select>
                 <label class="wiki-seed-control" title="Inspect paint identity from 0 to 9999">
@@ -22165,6 +22179,7 @@
         </div>
 
         <div id="auctionView" style="display: none;">
+          <h1 class="sr-only">Market</h1>
           <div class="tool-section">
             <div class="tool-body">
               <div class="market-workspace auction-board">
@@ -22278,6 +22293,7 @@
         </div>
 
         <div id="donationsView" style="display: none;">
+          <h1 class="sr-only">Donations</h1>
           <div class="section">
             <div class="donation-grid donation-options-grid">
               <div class="donation-card">
@@ -22407,6 +22423,7 @@
         </div>
 
         <div id="downloadsView" style="display: none;">
+          <h1 class="sr-only">Integration Downloads</h1>
           <div class="downloads-shell">
             <section class="repository-language-card" aria-labelledby="repositoryLanguageTitle">
               <div class="repository-language-head">
@@ -22441,6 +22458,7 @@
         </div>
 
         <div id="infoView" style="display: none;">
+          <h1 class="sr-only">Legal</h1>
           <div class="info-disclaimer-content legal-hub" aria-label="Legal and project information">
             <aside class="legal-nav">
               <div class="legal-kicker">About</div>
@@ -22453,7 +22471,7 @@
               <button type="button" class="legal-nav-item" data-legal-topic="terms"><span class="legal-nav-icon">&#128221;</span><span>Terms &amp; Conditions</span></button>
               <button type="button" class="legal-nav-item" data-legal-topic="credits"><span class="legal-nav-icon">&#10084;</span><span>Credits, Thanks, &amp; Licenses</span></button>
             </aside>
-            <section class="legal-panel">
+            <section class="legal-panel" tabindex="0" aria-label="Legal and site information">
               <article class="legal-topic" data-legal-panel="integrations">
                 <h2>Sites &amp; Integrations</h2>
                 <div id="integrationsDirectory">
@@ -22938,7 +22956,7 @@
             </div>
             <div class="chat-gif-results" id="communityChatGifResults" hidden></div>
           </div>
-          <div class="chat-messages" id="communityChatMessages" aria-live="polite">
+          <div class="chat-messages" id="communityChatMessages" role="log" aria-label="Community chat messages" tabindex="0">
             <div class="chat-empty">Open chat to sync messages.</div>
           </div>
           <div class="chat-composer">
@@ -23117,7 +23135,7 @@
   <div class="settings-modal" id="settingsModal" aria-hidden="true">
     <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="settings-header">
-        <h3 id="settingsModalTitle">⚙️ Settings</h3>
+        <h1 id="settingsModalTitle">⚙️ Settings</h1>
         <button type="button" class="settings-close" id="closeSettings" aria-label="Close settings">×</button>
       </div>
       <div class="settings-body">
@@ -24290,12 +24308,12 @@
       return '';
     }
 
-    function providerFaviconImg(provider, title = '') {
+    function providerFaviconImg(provider, title = '', decorative = false) {
       const safeProvider = String(provider || 'account').toLowerCase();
       const label = title || providerName(safeProvider);
       const symbol = AUTH_PROVIDER_META[safeProvider]?.symbol;
-      if (symbol) return `<span class="social-favicon social-favicon-symbol" role="img" aria-label="${escapeHtml(label)}">${escapeHtml(symbol)}</span>`;
-      return `<img class="social-favicon" src="${escapeHtml(providerFaviconUrl(safeProvider))}" alt="${escapeHtml(label)}" loading="lazy">`;
+      if (symbol) return decorative ? `<span class="social-favicon social-favicon-symbol" aria-hidden="true">${escapeHtml(symbol)}</span>` : `<span class="social-favicon social-favicon-symbol" role="img" aria-label="${escapeHtml(label)}">${escapeHtml(symbol)}</span>`;
+      return `<img class="social-favicon" src="${escapeHtml(providerFaviconUrl(safeProvider))}" alt="${decorative ? '' : escapeHtml(label)}" loading="lazy">`;
     }
 
     function providerFaviconLink(provider, url = '', title = '', displayName = '') {
@@ -25464,7 +25482,7 @@
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
       const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
-      return `<button type="button" class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider))}<span>${escapeHtml(label)}</span></button>`;
+      return `<button type="button" class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider), true)}<span>${escapeHtml(label)}</span></button>`;
     }
 
     async function loadAuthConfig() {
@@ -37611,7 +37629,6 @@
     function syncCommunityChatDockState() {
       if (!chatWrapper || !chatHeader) return;
       const expanded = !chatWrapper.classList.contains('collapsed');
-      chatHeader.setAttribute('aria-expanded', String(expanded));
       chatToggleBtn?.setAttribute('aria-expanded', String(expanded));
       if (chatDockBtn) {
         chatDockBtn.setAttribute('aria-expanded', String(expanded));
@@ -37645,7 +37662,6 @@
       applyCommunityChatHeight(localStorage.getItem('omerta_chat_panel_height') || 320);
       const chatPopoutMode = document.documentElement.classList.contains('chat-popout-mode');
       chatWrapper.classList.toggle('collapsed', !chatPopoutMode);
-      chatHeader.setAttribute('aria-expanded', String(chatPopoutMode));
       chatToggleBtn?.setAttribute('aria-expanded', String(chatPopoutMode));
 
       const loadCommunityChat = () => {
@@ -44146,7 +44162,7 @@
       document.getElementById(`${tabName}View`).style.display = 'block';
       if (tabName === 'games') {
         const chat = document.getElementById('chatWrapper');
-        const chatToggle = document.getElementById('chatHeader');
+        const chatToggle = document.getElementById('chatToggleBtn');
         chat?.classList.add('collapsed');
         chatToggle?.setAttribute('aria-expanded', 'false');
         const activePanel = document.querySelector('[data-mini-tab].active')?.getAttribute('data-mini-tab') || 'dailyPanel';
@@ -44194,6 +44210,7 @@
         img.style.width = '18px';
         img.style.height = '18px';
         img.style.objectFit = 'contain';
+        img.alt = '';
         iconContainer.appendChild(img);
       } else {
         iconContainer.textContent = tabName === 'chat' ? '💬' : iconMap[tabName];
@@ -47210,8 +47227,8 @@
     function mountHomeScroller(rail, label, compact = false) {
       if (!rail || rail._homeScroller) return;
       rail.classList.add('home-scroll-rail');
-      const shell = document.createElement('section'); shell.className = 'home-scroller' + (compact ? ' home-scroller-compact' : '');
-      shell.setAttribute('aria-label', label);
+      // The rail inside is the labelled region; the shell is only its frame.
+      const shell = document.createElement('div'); shell.className = 'home-scroller' + (compact ? ' home-scroller-compact' : '');
       rail.before(shell);
       const viewport = document.createElement('div'); viewport.className = 'home-scroller-viewport';
       shell.append(viewport); viewport.append(rail);
