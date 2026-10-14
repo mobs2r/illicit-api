@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const items = require('./codcity-items');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../server.js'), 'utf8');
-const endpoint = source.slice(source.indexOf("app.post('/api/me/codcity/equip'"), source.indexOf("app.post('/api/me/codcity/shop/buy'"));
+const endpoint = source.slice(source.indexOf('async function equipCodcityItem('), source.indexOf("app.post('/api/integrations/codcity/equip'"));
 async function equip(xp, body) {
   let handler, auth, status = 200, payload; const queries = [];
   const context = { app: { post(_path, guard, fn) { auth = guard; handler = fn; } }, requireUser() {}, setNoStore() {}, ensureAuthSchemaReady: async () => {}, codcityItems: items,
@@ -13,10 +13,10 @@ async function equip(xp, body) {
   await handler({ steamId: 'verified-account', body }, { status(code) { status = code; return this; }, json(value) { payload = value; return this; } });
   return { status, payload, queries };
 }
-test('equip rejects pre-level-four accounts before any mutation, regardless of client level', async () => {
+test('rank does not gate clearing an equipped slot', async () => {
   for (const xp of [0, 3749]) {
     const result = await equip(xp, { slot: 'character', level: 9999, xp: 999999 });
-    assert.equal(result.status, 403); assert.equal(result.payload.required_level, 4); assert.equal(result.queries.length, 1);
+    assert.equal(result.status, 200); assert.equal(result.payload.success, true); assert.ok(result.queries.every(sql => !sql.includes('DELETE FROM user_inventory')));
   }
 });
 test('level four can clear an equipped slot without losing inventory', async () => {
