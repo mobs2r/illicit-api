@@ -50,6 +50,7 @@ const { mergeCryptoProfiles } = require('./support/crypto-profile');
 const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
 const codcity = require('./support/codcity');
 const codcityItems = require('./support/codcity-items');
+const { prestigeAccount } = require('./support/codcity-prestige');
 const {
   EXCLUDED_FIELDS: WEBFISHING_CLOUD_SAVE_EXCLUDED_FIELDS,
   normalizeSaveSource: normalizeWebfishingSaveSource,
@@ -2212,6 +2213,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261014210124_codcity_cosmetic_prestige.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009120000_crypto_donation_chains.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
@@ -19153,7 +19155,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         SELECT match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at
         FROM codcity_matches WHERE account_id = $1 ORDER BY played_at DESC LIMIT 10
       `, [steamId]),
-      optionalRows('Cod.City progress', 'SELECT xp FROM codcity_progress WHERE account_id = $1', [steamId]),
+      optionalRows('Cod.City progress', 'SELECT xp, prestige, prestige_xp FROM codcity_progress WHERE account_id = $1', [steamId]),
       codcityItemRowsQuery(pool, steamId).then(result => result.rows).catch(() => []),
       codcityLoadoutRowsQuery(pool, steamId).then(result => result.rows).catch(() => [])
     ]);
@@ -19166,7 +19168,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
         isSelf: isSelfRequest,
         // Cod.City items are inventory too, so the profile-wide Collection switch also hides them.
         cosmetics: privacy.publicInventory || isSelfRequest ? codcityLockerItems(codcityItemRows, codcityLoadoutRows).slice(0, 60) : null,
-        progress: codcityProgressRows[0] ? codcityItems.progressPayload(codcityProgressRows[0].xp) : null
+        progress: codcityProgressRows[0] ? codcityItems.progressPayload(codcityProgressRows[0].xp, codcityProgressRows[0]) : null
       }
     );
     if (codcitySection) codcitySection.linked = Boolean(codcityLinkRows[0]?.linked_at && !codcityLinkRows[0]?.unlinked_at);
@@ -28932,7 +28934,7 @@ function codcityDropPayload(row) {
 
 async function loadCodcityLocker(accountId, db = pool) {
   const [progress, itemRows, loadoutRows, drops] = await Promise.all([
-    db.query('SELECT xp FROM codcity_progress WHERE account_id = $1', [accountId]),
+    db.query('SELECT xp, prestige, prestige_xp FROM codcity_progress WHERE account_id = $1', [accountId]),
     codcityItemRowsQuery(db, accountId),
     codcityLoadoutRowsQuery(db, accountId),
     db.query(
@@ -28941,7 +28943,7 @@ async function loadCodcityLocker(accountId, db = pool) {
       [accountId]
     )
   ]);
-  const progressPayload = codcityItems.progressPayload(progress.rows[0]?.xp || 0);
+  const progressPayload = codcityItems.progressPayload(progress.rows[0]?.xp || 0, progress.rows[0]);
   return {
     progress: progressPayload,
     items: codcityLockerItems(itemRows.rows, loadoutRows.rows),
@@ -28956,26 +28958,28 @@ async function loadCodcityLocker(accountId, db = pool) {
 
 // What Cod.City's game server needs to dress and arm a player.
 async function codcityGameLocker(accountId, db = pool) {
-  const [progress, loadoutRows] = await Promise.all([
-    db.query('SELECT xp FROM codcity_progress WHERE account_id = $1', [accountId]),
-    codcityLoadoutRowsQuery(db, accountId)
+  const [progress, loadoutRows, inventory] = await Promise.all([
+    db.query('SELECT xp, prestige, prestige_xp FROM codcity_progress WHERE account_id = $1', [accountId]),
+    codcityLoadoutRowsQuery(db, accountId), codcityItemRowsQuery(db, accountId)
   ]);
-  const progressPayload = codcityItems.progressPayload(progress.rows[0]?.xp || 0);
-  return { progress: progressPayload, ...codcityItems.gameLoadout(loadoutRows.rows, progressPayload.level) };
+  const progressPayload = codcityItems.progressPayload(progress.rows[0]?.xp || 0, progress.rows[0]);
+  return { progress: progressPayload, items: codcityLockerItems(inventory.rows, loadoutRows.rows), ...codcityItems.gameLoadout(loadoutRows.rows, progressPayload.level) };
 }
 
 // Runs inside the match transaction. Adds the match's XP, then rolls and
 // grants one drop for every level newly reached.
 async function awardCodcityMatchProgress(client, accountId, match) {
   await client.query('INSERT INTO codcity_progress (account_id) VALUES ($1) ON CONFLICT (account_id) DO NOTHING', [accountId]);
-  const current = await client.query('SELECT xp FROM codcity_progress WHERE account_id = $1 FOR UPDATE', [accountId]);
-  const result = codcityItems.applyMatchXp(current.rows[0]?.xp || 0, match);
+  const current = await client.query('SELECT xp, level, prestige, prestige_xp FROM codcity_progress WHERE account_id = $1 FOR UPDATE', [accountId]);
+  const prior = current.rows[0] || {}, base = Number(prior.prestige_xp) || 0;
+  const result = codcityItems.applyMatchXp(Math.max(0, (Number(prior.xp) || 0) - base), match);
   await client.query(
     'UPDATE codcity_progress SET xp = $2, level = $3, updated_at = NOW() WHERE account_id = $1',
-    [accountId, result.xp, Math.max(result.toLevel, 1)]
+    [accountId, base + result.xp, Math.max(1, Number(prior.level) || result.fromLevel) + result.levels.length]
   );
   const drops = [];
-  for (const level of result.levels) {
+  for (const cycleLevel of result.levels) {
+    const level = Math.max(1, Number(prior.level) || result.fromLevel) + cycleLevel - result.fromLevel;
     const { item, float } = codcityItems.rollDrop();
     const options = codcityGrantOptions(item.id, float);
     const claimed = await client.query(
@@ -28996,7 +29000,7 @@ async function awardCodcityMatchProgress(client, accountId, match) {
   }
   return {
     gained: result.gained,
-    progress: codcityItems.progressPayload(result.xp),
+    progress: codcityItems.progressPayload(base + result.xp, prior),
     drops,
     weapons_unlocked: codcityItems.weaponsUnlockedBetween(result.fromLevel, result.toLevel)
   };
@@ -29010,7 +29014,7 @@ app.get('/api/codcity/catalog', (req, res) => {
   res.json(catalog);
 });
 
-app.post('/api/me/codcity/equip', requireUser, async (req, res) => {
+async function equipCodcityItem(req, res) {
   setNoStore(res);
   const slot = String(req.body?.slot || '').trim().slice(0, 40);
   if (!codcityItems.isLoadoutSlot(slot)) return res.status(400).json({ error: 'Unknown Cod.City loadout slot' });
@@ -29019,8 +29023,6 @@ app.post('/api/me/codcity/equip', requireUser, async (req, res) => {
   if (rawInstance && !instanceId) return res.status(400).json({ error: 'Invalid inventory instance' });
   try {
     await ensureAuthSchemaReady();
-    const progress = await pool.query('SELECT xp FROM codcity_progress WHERE account_id = $1', [req.steamId]);
-    if (codcityItems.progressPayload(progress.rows[0]?.xp || 0).level < 4) return res.status(403).json({ error: 'Player customization unlocks at level 4.', required_level: 4 });
     if (!instanceId) {
       await pool.query('DELETE FROM codcity_loadout WHERE account_id = $1 AND slot = $2', [req.steamId, slot]);
     } else {
@@ -29046,6 +29048,26 @@ app.post('/api/me/codcity/equip', requireUser, async (req, res) => {
     logEndpointError(req, err, 'Cod.City equip failed');
     res.status(500).json({ error: 'Could not update your Cod.City loadout' });
   }
+}
+app.post('/api/me/codcity/equip', requireUser, equipCodcityItem);
+app.post('/api/integrations/codcity/equip', requireCodcityKey, async (req, res) => {
+  try {
+    await ensureAuthSchemaReady(); const link = await codcityAccountForLink(req, res); if (!link) return;
+    if (!link.privacy.shareLoadout) return res.status(403).json({ error: 'Enable Cod.City loadout sharing in Omerta first.' });
+    req.steamId = link.accountId; return equipCodcityItem(req, res);
+  } catch (error) { logEndpointError(req, error, 'Cod.City linked equip failed'); res.status(500).json({ error: 'Could not equip this item.' }); }
+});
+app.post('/api/integrations/codcity/prestige', requireCodcityKey, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady(); const link = await codcityAccountForLink(req, res); if (!link) return;
+    const result = await prestigeAccount({ pool, accountId: link.accountId, expectedPrestige: req.body?.expected_prestige,
+      grant: async (client, accountId, item, float, prestige) => {
+        const [row] = await grantInventoryItem(client, accountId, item.id, 1, 'codcity_prestige', { ...codcityGrantOptions(item.id, float), acquisitionSeason: 'Cod.City', provenance: { origin: 'codcity_prestige', prestige, firstOwner: accountId } });
+        return row?.instanceId;
+      } });
+    clearPublicProfileCache(link.accountId); invalidatePublicEconomyCache(); res.json(result);
+  } catch (error) { logEndpointError(req, error, 'Cod.City prestige failed'); res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Prestige could not complete. Your rank and items are unchanged.' }); }
 });
 
 app.post('/api/me/codcity/shop/buy', requireUser, async (req, res) => {

@@ -7,7 +7,7 @@
 // - Every item maps to something the Cod.City game can actually render: a
 //   player model or glove set from the Wii discs, or a weapon camo from the
 //   game's finish catalog. Nothing here is a concept item.
-// - Weapons unlock with level and are never inventory items.
+// - All base weapons are available immediately and are never inventory items.
 // - Weapon camos and player models are inventory items, earned only from
 //   level-up drops (CS:GO-style end-of-match drops) or bought from the daily
 //   shop.
@@ -42,7 +42,7 @@ const COLLECTIONS = Object.freeze({
   city: { id: 'city', name: 'cod.city Originals', description: 'Finishes and capes made for cod.city, rendered in engine on the original models.' }
 });
 
-// Base weapons: unlocked by level, never stored in the inventory. Ids are the
+// Base weapons: all available at rank one, never stored in the inventory. Ids are the
 // game's canonical armory keys (web/game/armory-catalog.mjs in Cod.City), so
 // any variant of a weapon (_zm, _mp, upgraded, left hand) resolves to them.
 const WEAPONS = Object.freeze([
@@ -69,7 +69,7 @@ const WEAPONS = Object.freeze([
   { id: 'knife_ballistic', name: 'Ballistic Knife', kind: 'Special', level: 30 },
   { id: 'raygun', name: 'Ray Gun', kind: 'Wonder', level: 35 },
   { id: 'thundergun', name: 'Thunder Gun', kind: 'Wonder', level: 40 }
-].map(Object.freeze));
+].map(weapon => Object.freeze({ ...weapon, level: 1 })));
 const WEAPON_BY_ID = new Map(WEAPONS.map(weapon => [weapon.id, weapon]));
 
 // `game_id` is the id the Cod.City client uses for the asset: a player body
@@ -117,6 +117,8 @@ const COSMETIC_ROWS = {
 // the camo's name stem, which is how the game names disc finishes.
 // [key, name, rarity, collection, finish, palette, pattern, floatRange]
 const CAMO_ROWS = [
+  ['mint_condition', 'Mint Condition', 'Rare', 'city', 'city-mint-condition', ['#14372f', '#9ee9cb', '#fff5ef'], 'pearl'],
+  ['bubblegum_blackout', 'Bubblegum Blackout', 'Epic', 'city', 'city-bubblegum-blackout', ['#191323', '#ff9bd0', '#efe8ff'], 'grid'],
   ['dusty', 'Dusty', 'Common', 'black_ops', 'dusty', ['#6e5f4b', '#a08c6e', '#cdbb9a'], 'camo'],
   ['olive', 'Olive', 'Common', 'black_ops', 'od', ['#3a3f22', '#5b6236', '#7d8550'], 'solid'],
   ['nevada', 'Nevada', 'Common', 'black_ops', 'nevada', ['#6b5a44', '#a38a68', '#d9c6a3'], 'camo'],
@@ -258,16 +260,21 @@ function progressXpForMatch(match) {
   return Math.min(XP_PER_MATCH_CAP, Math.max(0, Math.floor(Number(match.xp) || 0)));
 }
 
-function progressPayload(totalXp) {
-  const xp = Math.max(0, Math.floor(Number(totalXp) || 0));
-  const { level, into, next } = levelForXp(xp);
-  const nextWeapon = WEAPONS.find(weapon => weapon.level > level) || null;
+function progressPayload(totalXp, state = {}) {
+  const lifetime = Math.max(0, Math.floor(Number(totalXp) || 0));
+  const xp = Math.max(0, lifetime - (Number(state.prestige_xp) || 0));
+  const raw = levelForXp(xp), level = Math.min(40, raw.level), into = level === 40 ? 0 : raw.into, next = level === 40 ? 0 : raw.next;
   return {
     level,
     xp,
     xp_into_level: into,
     xp_for_next: next,
-    next_unlock: nextWeapon ? { weapon: nextWeapon.id, name: nextWeapon.name, level: nextWeapon.level } : null
+    lifetime_xp: lifetime,
+    prestige: Math.max(0, Math.floor(Number(state.prestige) || 0)),
+    prestige_available: level === 40,
+    next_unlock: null,
+    progression: 'cosmetics-only',
+    drops_per_level: 1
   };
 }
 
@@ -277,10 +284,11 @@ function applyMatchXp(previousXp, match) {
   const before = Math.max(0, Math.floor(Number(previousXp) || 0));
   const gained = progressXpForMatch(match);
   const fromLevel = levelForXp(before).level;
+  if (fromLevel >= 40) return { xp: before, gained: 0, fromLevel: 40, toLevel: 40, levels: [] };
   let xp = before + gained;
   let toLevel = levelForXp(xp).level;
-  if (toLevel - fromLevel > MAX_LEVELS_PER_MATCH) {
-    toLevel = fromLevel + MAX_LEVELS_PER_MATCH;
+  if (toLevel - fromLevel > MAX_LEVELS_PER_MATCH || toLevel >= 40) {
+    toLevel = Math.min(40, fromLevel + MAX_LEVELS_PER_MATCH);
     // Park the player at the start of the capped level.
     let floor = 0;
     for (let level = 1; level < toLevel; level += 1) floor += xpToNext(level);
@@ -292,11 +300,11 @@ function applyMatchXp(previousXp, match) {
 }
 
 function weaponsUnlockedAt(level) {
-  return WEAPONS.filter(weapon => weapon.level <= level);
+  return [...WEAPONS];
 }
 
 function weaponsUnlockedBetween(fromLevel, toLevel) {
-  return WEAPONS.filter(weapon => weapon.level > fromLevel && weapon.level <= toLevel);
+  return [];
 }
 
 // ---- Drops ------------------------------------------------------------------
@@ -330,6 +338,14 @@ function rollDrop(rng = Math.random) {
   const rarity = rollRarity(rng);
   const pool = ITEMS.filter(item => item.rarity === rarity);
   const item = pool[Math.min(pool.length - 1, Math.floor(Math.max(0, Number(rng()) || 0) * pool.length))];
+  return { item, float: rollFloat(item, rng) };
+}
+
+// Prestige never awards a cape or gloves instead of the promised skin/model.
+function rollPrestigeDrop(rng = Math.random) {
+  const pool = ITEMS.filter(item => RARITIES.indexOf(item.rarity) >= RARITIES.indexOf('Rare') && (item.type === SKIN_TYPE || item.slot === 'character'));
+  const roll = Math.max(0, Math.min(.999999999, Number(rng()) || 0));
+  const item = pool[Math.floor(roll * pool.length)];
   return { item, float: rollFloat(item, rng) };
 }
 
@@ -452,7 +468,7 @@ function catalogPayload(now = Date.now()) {
 // already joined to inventory (missing or traded-away items are left out),
 // so anything not equipped falls back to the default.
 function gameLoadout(rows, level) {
-  const bySlot = new Map((Number.isSafeInteger(level) && level >= 4 && Array.isArray(rows) ? rows : [])
+  const bySlot = new Map((Array.isArray(rows) ? rows : [])
     .map(row => [row.slot, row])
     .filter(([slot, row]) => itemFitsSlot(getItem(row.item_id), slot)));
   const equippedItem = slot => {
@@ -480,7 +496,7 @@ function gameLoadout(rows, level) {
       name: weapon.name,
       kind: weapon.kind,
       unlock_level: weapon.level,
-      unlocked: weapon.level <= level,
+      unlocked: true,
       skin: equippedItem(`weapon:${weapon.id}`)
   }));
   return {
@@ -550,6 +566,7 @@ module.exports = {
   rollRarity,
   rollFloat,
   rollDrop,
+  rollPrestigeDrop,
   exteriorForFloat,
   seededRandom,
   shopRotation,

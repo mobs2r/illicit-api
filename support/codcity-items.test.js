@@ -39,7 +39,7 @@ test('every item is a real Cod.City asset: Wii player models, gloves and camos o
   assert.deepEqual(items.ITEMS.filter(item => item.slot === 'cape').map(item => item.game_id).sort(),
     ['black-budget', 'crimson', 'ectoplasm', 'gilded', 'lava-lamp', 'midnight', 'money', 'neon']);
   const city = items.CAMOS.filter(camo => camo.collection === 'city');
-  assert.equal(city.length, 22);
+  assert.equal(city.length, 24);
   assert.ok(city.every(camo => camo.finish.startsWith('city-') && camo.confirmed));
   assert.equal(items.getItem('codcity:skin:m1911:gilded').finish, 'city-gilded');
   // Weapons are the game's canonical armory ids, and every camo exists for every weapon.
@@ -112,10 +112,10 @@ test('match XP is capped, abandoned matches earn nothing, and every level reache
   assert.deepEqual(items.applyMatchXp(1200, { result: 'loss', xp: 10 }).levels, []);
 });
 
-test('weapons unlock by level and the next unlock is reported', () => {
-  assert.deepEqual(items.weaponsUnlockedAt(1).map(weapon => weapon.id), ['m1911', 'mp5k']);
-  assert.deepEqual(items.weaponsUnlockedBetween(3, 6).map(weapon => weapon.id), ['m14', 'olympia', 'mpl']);
-  assert.equal(items.progressPayload(0).next_unlock.weapon, 'cz75');
+test('all weapons are available from rank one and leveling grants cosmetics only', () => {
+  assert.equal(items.weaponsUnlockedAt(1).length, items.WEAPONS.length);
+  assert.deepEqual(items.weaponsUnlockedBetween(3, 6), []);
+  assert.equal(items.progressPayload(0).next_unlock, null);
   assert.equal(items.progressPayload(10_000_000).next_unlock, null);
 });
 
@@ -151,8 +151,8 @@ test('loadout slots accept only matching items, fall back to defaults, and map t
   const empty = items.gameLoadout([], 1);
   assert.equal(empty.cosmetics.character.name, 'CIA Operative');
   assert.equal(empty.cosmetics.gloves, null);
-  assert.deepEqual(empty.weapons.filter(weapon => weapon.unlocked).map(weapon => weapon.id), ['m1911', 'mp5k']);
-  assert.deepEqual(empty.customization, { model: 'c_usa_cia_mp_body_standard', gloves: 'outfit', cape: { style: 'none', emblem: true }, weaponSkins: { m1911: 'standard', mp5k: 'standard' } });
+  assert.equal(empty.weapons.filter(weapon => weapon.unlocked).length, items.WEAPONS.length);
+  assert.deepEqual(empty.customization, { model: 'c_usa_cia_mp_body_standard', gloves: 'outfit', cape: { style: 'none', emblem: true }, weaponSkins: Object.fromEntries(items.WEAPONS.map(w => [w.id, 'standard'])) });
 
   const dressed = items.gameLoadout([
     { slot: 'character', item_id: 'codcity:character:recon', instance_id: 'a' },
@@ -179,9 +179,9 @@ test('drop and weapon notifications read like the rest of the feed', () => {
   assert.equal(items.weaponNotification(items.WEAPONS[4]).title, 'Unlocked M14');
 });
 
-test('level four is required to activate previously equipped customization', () => {
+test('prestige rank reset never unequips owned customization', () => {
   const rows = [{ slot: 'character', item_id: 'codcity:character:recon', instance_id: 'a' }];
-  assert.equal(items.gameLoadout(rows, 3).cosmetics.character.name, 'CIA Operative');
+  assert.equal(items.gameLoadout(rows, 1).cosmetics.character.name, 'Recon');
   assert.equal(items.gameLoadout(rows, 4).cosmetics.character.name, 'Recon');
 });
 
