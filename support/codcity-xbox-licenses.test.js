@@ -100,3 +100,18 @@ test('disconnect invalidates cached ownership; concurrent checks deduplicate and
   assert.ok(calls.some(call => call.url === ENDPOINTS.oauth));
   assert.equal(JSON.parse(calls.filter(c => c.url === ENDPOINTS.user).at(-1).options.body).Properties.RpsTicket, 'd=refreshed');
 });
+
+test('a late Microsoft response cannot restore a disconnected or replaced Xbox grant', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let queried;
+  const started = new Promise(resolve => { queried = resolve; });
+  const f = fixture({ request: async url => {
+    if (url === ENDPOINTS.query) { queried(); await gate; return { items: TITLES.map((_t, n) => valid(n)) }; }
+    return { Token: 'token', NotAfter: new Date(time + 3600000).toISOString(), DisplayClaims: { xui: [{ uhs: '123' }] } };
+  } });
+  const pending = f.service.check('account'); await started;
+  f.setGrant(null); release();
+  const result = await pending;
+  assert.equal(result.status, 'consent-required'); assert.equal(result.access.status, 'locked');
+});

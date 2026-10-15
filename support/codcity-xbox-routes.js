@@ -26,7 +26,7 @@ function xboxGrantStore({ pool, encrypt, decrypt }) {
   // Refresh never resurrects a credential deleted by a concurrent disconnect.
   async function refresh(accountId, grant, previous) {
     const current = await get(accountId);
-    if (!current || current.refreshToken !== previous.refreshToken) throw bad('Xbox license consent was disconnected.');
+    if (!current || current.refreshToken !== previous.refreshToken || current.accessToken !== previous.accessToken) throw bad('Xbox license consent was disconnected.');
     const result = await pool.query(
       `UPDATE oauth_tokens SET access_token_cipher = $3, expires_at = $4, updated_at = NOW()
        WHERE provider = $1 AND account_id = $2 AND access_token_cipher = $5 RETURNING account_id`,

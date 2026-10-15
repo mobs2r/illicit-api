@@ -171,7 +171,7 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
       if (!Array.isArray(result.items)) throw fail('service-unavailable');
       items.push(...result.items);
       continuationToken = result.continuationToken;
-      if (!continuationToken) return summarize(items, products, now(), Math.min(s.expiry, user.expiry, xsts.expiry, grant.expiresAt));
+      if (!continuationToken) return { result: summarize(items, products, now(), Math.min(s.expiry, user.expiry, xsts.expiry, grant.expiresAt)), grant };
       if (typeof continuationToken !== 'string' || continuationToken.length > 4096 || seen.has(continuationToken)) throw fail('service-unavailable');
       seen.add(continuationToken);
     }
@@ -188,7 +188,14 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
     const cached = checks.get(accountId);
     if (cached?.fingerprint === fingerprint && cached.until > now()) return structuredClone(cached.value);
     if (pending.has(accountId)) return structuredClone(await pending.get(accountId));
-    const promise = run(accountId, grant).catch(error => unavailable(
+    const promise = (async () => {
+      const completed = await run(accountId, grant);
+      // A disconnect or a different Xbox account selected during an in-flight
+      // check must not be overwritten by the previous account's late result.
+      const latest = await getGrant(accountId);
+      if (!latest || latest.accessToken !== completed.grant.accessToken || latest.refreshToken !== completed.grant.refreshToken) throw fail('consent-required');
+      return completed.result;
+    })().catch(error => unavailable(
       ['consent-required', 'authorization-required', 'rate-limited'].includes(error.code) ? error.code : 'service-unavailable'))
       .then(value => {
         if (checks.size >= 1000) checks.delete(checks.keys().next().value);
