@@ -61,7 +61,7 @@ function registerXboxLicenseRoutes(app, { service, store, requireCodcityKey, acc
     setNoStore(res);
     try {
       const account = await accountForLink(req, res); if (!account) return;
-      res.json(await service.check(account.accountId));
+      res.json(await service.check(account.accountId, { includeCatalog: req.query?.catalog === '1' }));
     } catch { res.status(503).json(service.unavailable('service-unavailable')); }
   });
   app.post('/api/integrations/codcity/xbox-licenses/connect', requireCodcityKey, async (req, res) => {

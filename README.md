@@ -628,11 +628,12 @@ Configure these **only on the Omerta backend**, never the Cod.City frontend:
 
 | Variable | Value |
 | --- | --- |
-| `CODCITY_XBOX_LICENSE_ENABLED` | Keep `false` until the remaining setup is approved and tested. |
+| `CODCITY_XBOX_LICENSE_ENABLED` | `true` permits checks; it does not declare Microsoft product visibility or ownership. |
 | `CODCITY_XBOX_LICENSE_SANDBOX` | `RETAIL` for real Xbox accounts. |
 | `CODCITY_XBOX_PFX_BASE64` | Base64 bytes of the password-protected Business Partner PFX, including its certificate chain. |
 | `CODCITY_XBOX_PFX_PASSWORD` | That PFX's password; enter privately in Railway. |
-| `CODCITY_XBOX_LICENSE_PRODUCTS` | Exact approved Xbox base-game Store product/SKU mappings; defaults to `{}`. |
+| `CODCITY_XBOX_LICENSE_CATALOG` | `bundled` loads the checked-in public Microsoft catalog, including CoD editions and DLC. |
+| `CODCITY_XBOX_LICENSE_PRODUCTS` | Optional exact required-game overrides; `{}` uses the bundled bindings. |
 
 `XBOX_CLIENT_ID`, `XBOX_CLIENT_SECRET`, and `XBOX_CALLBACK_URL` use the existing
 Microsoft application. Do not mix `User.Read` with Xbox scopes: the new consent
@@ -642,10 +643,27 @@ session-bound state. The ordinary Graph login retains its existing scope.
 Product configuration is an object keyed by `cod3`, `cod4`, `waw`, `black-ops`,
 and `mw3`. Each value is an array of entries with `productId` (12-character Store
 ID), `skuId` (4-character SKU), `platform: "Xbox"`, and
-`visibilityConfirmed: true`. Only set that flag after Microsoft/product-owner
-configuration confirms this service's product visibility. No title IDs or SKU
-defaults are guessed; no Game Pass subscription ID unlocks a base game, and
+`visibilityConfirmed: false`. Only set that flag true after Microsoft/product-owner
+configuration independently confirms this service's product visibility. It is
+not required to attempt a check. Unmapped/empty visibility results are unconfirmed,
+not proof of non-ownership. No title IDs or SKU defaults are guessed; no Game Pass subscription ID unlocks a base game, and
 cross-platform/content-delivery permission is not inferred from ownership.
+
+The bundled catalog is a generated snapshot of public US/CA Xbox storefront
+search results, per-game add-on channels, and Microsoft DisplayCatalog SKU data.
+Refresh with `npm run refresh:xbox-catalog` and review its coverage warnings before
+committing. It includes Microsoft PC and console editions; it is not a complete
+archive of delisted products, every region, Steam or PlayStation products.
+Trial/demo SKUs are excluded. Each product retains its authoritative public
+catalog URL. No prices, descriptions, game packages or personal data are stored.
+
+Settings provides a searchable games/DLC/currency list with individual SKU
+statuses. Catalog checks are bounded and batched; an unavailable optional batch
+does not erase a valid required-game result. Microsoft permission/rate errors
+remain unavailable, and unconfirmed visibility never becomes a missing-license
+claim. Currency checks require positive quantity, never grant permanent content,
+and never consume balances. A DLC, bundle upgrade or newer game does not replace
+one of the five code-owned required legacy base-game bindings.
 
 The service signs XSAS, Xbox user-token, XSTS and Collections requests using an
 ephemeral ES256 proof key. Only XSAS receives the client TLS certificate. Tokens

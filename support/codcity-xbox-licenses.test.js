@@ -26,15 +26,18 @@ function fixture(extra = {}) {
   return { service, calls, setGrant: value => { grant = value; } };
 }
 
-test('configuration requires certificate, retail, exact approved game SKUs; no default or subscription grants', () => {
+test('configuration requires certificate, retail and exact game SKUs; catalog visibility is not self-attested', () => {
   assert.equal(createXboxLicenseService({}).configured, false);
   for (const changed of [{ CODCITY_XBOX_PFX_PASSWORD: '' }, { CODCITY_XBOX_LICENSE_PRODUCTS: '{}' }, { CODCITY_XBOX_LICENSE_SANDBOX: 'CERT' }]) {
     assert.equal(fixture({ env: { ...env, ...changed } }).service.configured, false);
   }
-  for (const entry of [{ ...products.cod3[0], visibilityConfirmed: false }, { ...products.cod3[0], platform: 'PC' }, { ...products.cod3[0], skuId: '' }]) {
+  for (const entry of [{ ...products.cod3[0], visibilityConfirmed: 'yes' }, { ...products.cod3[0], platform: 'PC' }, { ...products.cod3[0], skuId: '' }]) {
     assert.throws(() => productMap({ cod3: [entry] }));
   }
   assert.throws(() => productMap({ cod3: products.cod3, cod4: products.cod3 }));
+  const unconfirmed = productMap({cod3:[{...products.cod3[0],visibilityConfirmed:false}]});
+  assert.equal(summarize([],unconfirmed,time,time+120000).titles.cod3.status,'unconfirmed');
+  assert.equal(summarize([valid()],unconfirmed,time,time+120000).titles.cod3.status,'verified');
 });
 
 test('proof signatures use FILETIME and raw 64-byte ES256, and cover exact transmitted body and authorization', () => {
@@ -54,7 +57,7 @@ test('fixture-backed service/user/XSTS/Collections chain checks products, not a 
   assert.deepEqual(calls.map(c => c.url), [ENDPOINTS.service, ENDPOINTS.user, ENDPOINTS.xsts, ENDPOINTS.query]);
   assert.ok(calls[0].options.pfx); assert.equal(calls[1].options.pfx, undefined);
   assert.equal(JSON.parse(calls[1].options.body).Properties.RpsTicket, 'd=private-access');
-  assert.equal(JSON.parse(calls[2].options.body).RelyingParty, 'http://licensing.xboxlive.com');
+  assert.equal(JSON.parse(calls[2].options.body).RelyingParty, 'https://licensing.xboxlive.com');
   assert.equal(JSON.parse(calls[3].options.body).productSkuIds.length, 5);
   assert.doesNotMatch(JSON.stringify(result), /private|token|must-not-persist|productId|xid|xuid|secret/);
   await service.check('account-a'); assert.equal(calls.length, 4);
