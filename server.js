@@ -67,6 +67,8 @@ const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-s
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
 const { createCodcityOnboarding } = require('./support/auth/codcity-onboarding');
+const { createXboxLicenseService } = require('./support/codcity-xbox-licenses');
+const { registerXboxLicenseRoutes, xboxGrantStore } = require('./support/codcity-xbox-routes');
 const { BUGZ_CAP, boundedInteger: boundedBugzInteger, planBugzCashIn } = require('./support/gknuckle-bugz');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
 const { loadDiscordApplicationEmotes } = require('./support/discord-emotes');
@@ -15236,6 +15238,23 @@ app.get('/auth/twitch/callback', (req, res) => completeDirectOAuth(req, res, 'tw
 app.get('/auth/kick', (req, res) => beginDirectOAuth(req, res, 'kick'));
 app.get('/auth/kick/callback', (req, res) => completeDirectOAuth(req, res, 'kick'));
 app.get('/auth/xbox', (req, res) => beginDirectOAuth(req, res, 'xbox'));
+// Xbox game-license consent is separate from Graph profile sign-in. Never
+// change existing Microsoft identity IDs, scopes or Illicit account linking.
+const codcityXboxGrantStore = xboxGrantStore({ pool, encrypt: encryptOAuthToken, decrypt: decryptOAuthToken });
+const codcityXboxLicenses = createXboxLicenseService({
+  clientId: XBOX_CLIENT_ID, clientSecret: XBOX_CLIENT_SECRET, callbackUrl: XBOX_CALLBACK_URL,
+  getGrant: codcityXboxGrantStore.get, saveGrant: codcityXboxGrantStore.refresh
+});
+registerXboxLicenseRoutes(app, {
+  service: codcityXboxLicenses, store: codcityXboxGrantStore,
+  requireCodcityKey, accountForLink: codcityAccountForLink, setNoStore, rateLimit,
+  apiOrigin: API_ORIGIN, returnUrl: CODCITY_LAUNCH_URL,
+  accountAvailable: async accountId => Boolean((await pool.query(
+    `SELECT p.steam_id FROM players p JOIN codcity_links l ON l.account_id = p.steam_id
+     WHERE p.steam_id = $1 AND p.deleted_at IS NULL AND p.banned_at IS NULL
+       AND l.linked_at IS NOT NULL AND l.unlinked_at IS NULL`, [accountId]
+  )).rows.length)
+});
 app.get('/auth/xbox/callback', (req, res) => completeDirectOAuth(req, res, 'xbox'));
 app.get('/auth/epic', (req, res) => beginDirectOAuth(req, res, 'epic'));
 app.get('/auth/epic/callback', (req, res) => completeDirectOAuth(req, res, 'epic'));
@@ -16883,7 +16902,13 @@ app.delete('/api/me/identity', requireUser, async (req, res) => {
       'SELECT 1 FROM auth_identities WHERE account_id = $1 AND provider = $2 LIMIT 1',
       [req.steamId, provider]
     );
-    if (!sameProvider.rows.length) await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, provider]);
+    if (!sameProvider.rows.length) {
+      await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, provider]);
+      if (provider === 'xbox') {
+        await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, 'codcity_xbox_licenses']);
+        codcityXboxLicenses.invalidate(req.steamId);
+      }
+    }
     await client.query('COMMIT');
     clearPublicProfileCache(req.steamId);
     invalidatePublicEconomyCache();
@@ -29437,6 +29462,8 @@ app.delete('/api/me/codcity/link', requireUser, async (req, res) => {
       [req.steamId, crypto.randomUUID()]
     );
     await client.query('UPDATE codcity_launch_tickets SET used_at = COALESCE(used_at, NOW()) WHERE account_id = $1', [req.steamId]);
+    await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, 'codcity_xbox_licenses']);
+    codcityXboxLicenses.invalidate(req.steamId);
     if (erase) {
       await client.query('DELETE FROM codcity_profiles WHERE account_id = $1', [req.steamId]);
       await client.query('DELETE FROM codcity_matches WHERE account_id = $1', [req.steamId]);

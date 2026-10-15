@@ -616,6 +616,63 @@ await fetch("https://your-app.up.railway.app/api/private/add", {
 ```
 
 
+## Cod.City Xbox game-license verification
+
+Microsoft profile login remains unchanged. Xbox license access is a separate,
+explicit consent in Cod.City Settings, bound to an already signed-in Illicit ID.
+It reuses the registered `/auth/xbox/callback`; no new callback URI is needed.
+The consenting licensing account can differ from the Microsoft profile account;
+it never replaces that profile identity or creates another Illicit ID.
+
+Configure these **only on the Omerta backend**, never the Cod.City frontend:
+
+| Variable | Value |
+| --- | --- |
+| `CODCITY_XBOX_LICENSE_ENABLED` | Keep `false` until the remaining setup is approved and tested. |
+| `CODCITY_XBOX_LICENSE_SANDBOX` | `RETAIL` for real Xbox accounts. |
+| `CODCITY_XBOX_PFX_BASE64` | Base64 bytes of the password-protected Business Partner PFX, including its certificate chain. |
+| `CODCITY_XBOX_PFX_PASSWORD` | That PFX's password; enter privately in Railway. |
+| `CODCITY_XBOX_LICENSE_PRODUCTS` | Exact approved Xbox base-game Store product/SKU mappings; defaults to `{}`. |
+
+`XBOX_CLIENT_ID`, `XBOX_CLIENT_SECRET`, and `XBOX_CALLBACK_URL` use the existing
+Microsoft application. Do not mix `User.Read` with Xbox scopes: the new consent
+requests only `xboxlive.signin xboxlive.offline_access`, with PKCE and a one-use,
+session-bound state. The ordinary Graph login retains its existing scope.
+
+Product configuration is an object keyed by `cod3`, `cod4`, `waw`, `black-ops`,
+and `mw3`. Each value is an array of entries with `productId` (12-character Store
+ID), `skuId` (4-character SKU), `platform: "Xbox"`, and
+`visibilityConfirmed: true`. Only set that flag after Microsoft/product-owner
+configuration confirms this service's product visibility. No title IDs or SKU
+defaults are guessed; no Game Pass subscription ID unlocks a base game, and
+cross-platform/content-delivery permission is not inferred from ownership.
+
+The service signs XSAS, Xbox user-token, XSTS and Collections requests using an
+ephemeral ES256 proof key. Only XSAS receives the client TLS certificate. Tokens
+are encrypted using the existing server credential encryption in `oauth_tokens`
+under `codcity_xbox_licenses`; no XUID, user hash or Microsoft response body is
+persisted. Queries are deduplicated/cached per account, never shared across users.
+Disconnect removes the token grant. No database schema change is required.
+
+The exact product and SKU must be an active, non-trial base-game entitlement
+with valid start/end dates. Purchase and subscription-derived entitlements are
+both accepted; revoked, expired, missing, DLC-only and unknown entries are not.
+Partial results never satisfy the existing all-required-titles gate. Provider
+errors/permissions failures remain distinct from an empty successful query.
+Hosted asset delivery remains independently blocked without distribution
+permission, even if game-license verification succeeds.
+
+Validation: `npm run check:xbox-licenses` uses Microsoft-response fixtures, not
+real credentials or evidence of publisher approval. After approval/configuration,
+test a permitted account, a non-entitled account, revocation/expiry, reconnect,
+and a second account before enabling the service publicly.
+
+Microsoft references:
+- [Website Xbox sign-in](https://learn.microsoft.com/en-us/gaming/gdk/docs/services/fundamentals/s2s-auth-calls/service-authentication/live-website-authentication)
+- [Signed server calls](https://learn.microsoft.com/en-us/gaming/gdk/docs/services/fundamentals/s2s-auth-calls/s2s-calls/live-title-service-calls-xbox-live)
+- [Product visibility and service authentication](https://learn.microsoft.com/en-us/gaming/gdk/docs/store/commerce/service-to-service/xstore-authenticating-your-service)
+- [Collections publisherQuery](https://learn.microsoft.com/en-us/gaming/gdk/docs/store/commerce/service-to-service/microsoft-store-apis/xstore-v9-query-for-products)
+
 <!-- alyx-guide:start -->
 ## Alyx Guide
 
