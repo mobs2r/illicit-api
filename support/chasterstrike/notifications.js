@@ -4,7 +4,7 @@ const { publicBotProfile } = require('./bot-profile');
 const { createDeliveryExperience, notificationOptions, noticeAllowed } = require('./delivery-experience');
 const fail = (code, message) => Object.assign(new Error(message), { statusCode: code });
 const DEFAULTS = Object.freeze({ enabled: true, discreet: true, performance: true, publicFeed: false });
-const BOT_URL = 'https://steamcommunity.com/id/xlsl/';
+const BOT_URL = 'https://steamcommunity.com/id/ChasterStrike/';
 const finalStates = new Set(['applied','partial','failed','skipped']);
 const number = value => Math.max(0, Math.min(100000, Math.trunc(Number(value) || 0)));
 

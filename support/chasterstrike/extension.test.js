@@ -6,6 +6,7 @@ require('./reconcile-history.test');
 require('./player-card.test');
 require('./card-links.test');
 require('./card-preview.test');
+require('./x-reports.test');
 require('./match-leaderboard.test');
 
 const test = require('node:test');

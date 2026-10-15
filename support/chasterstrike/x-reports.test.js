@@ -1,0 +1,104 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {createXClient,xRequest,SCOPES}=require('./x-client');
+const {createXReports,publicCard,caption,currentConsent}=require('./x-reports');
+const {cardSvg}=require('./player-card');
+const {registerXSetup}=require('./x-setup');
+const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+const source={role:'wearer',userId:'wearer',session:{sessionId:'session',lock:{_id:'lock',status:'locked',user:{_id:'wearer'},keyholder:{_id:'holder'}}}};
+const job={id:'job',session_id:'session',recipient_user_id:'wearer',analysis_id:'analysis',channel:'public',x_user_id:'123',revision:'1'};
+const row={...job,chaster_user_id:'wearer',wearer_id:'wearer',session_status:'active',lock_id:'lock',chaster_lock_id:'lock',dm_enabled:true,public_enabled:true,dm_since:'2026-10-15',public_since:'2026-10-15',analyzed_at:'2026-10-16',action_status:'applied',map_name:'de_mirage',player_steam_id:'76561198000000001',stats:{automation:{extensionSessionId:'session'},kills:24,deaths:12,assists:7,result:'win',roundsWon:13,roundsLost:9}};
+function clientHarness({expired=false,handle='ChasterStrike',scopes=SCOPES}={}){
+  let stored=JSON.stringify({accessToken:'secret-token',refreshToken:'secret-refresh',botId:'987',expiresAt:expired?1:9999999999999});const calls=[],writes=[];
+  const pool={query:async(sql,args)=>{writes.push([sql,args]);if(sql.startsWith('SELECT'))return {rows:stored?[{grant_cipher:stored}]:[]};if(sql.startsWith('INSERT')){stored=args[0];return {rows:[]};}if(sql.startsWith('UPDATE')){if(args[1]!==stored)return {rows:[]};stored=args[0];return {rows:[{bot:'ChasterStrike'}]};}stored=null;return {rows:[]};}};
+  const fetchImpl=async(url,options)=>{calls.push([url,options]);if(url.endsWith('/oauth2/token'))return response({access_token:'new-token',refresh_token:'new-refresh',expires_in:7200,scope:scopes});if(url.endsWith('/users/me'))return response({data:{id:'987',username:handle}});if(url.endsWith('/media/upload'))return response({data:{id:'555'}});if(url.endsWith('/tweets'))return response({data:{id:'111'}});return response({data:{dm_event_id:'222'}});};
+  const bot=createXClient({pool,encrypt:x=>x,decrypt:x=>x,clientId:'client',clientSecret:'PRIVATE',callbackUrl:'https://omerta.chat/auth/x/callback',fetchImpl});
+  return {bot,calls,writes,pool,setStored:x=>stored=x};
+}
+test('public cards contain gameplay only, even if every private field is populated',()=>{
+  const log={...row,player_name:'PRIVATE_PLAYER',lock_id:'PRIVATE_LOCK',applied_actions:[{name:'freeze'},{name:'add_time',seconds:999999}],stats:{...row.stats,rank:{mode:'premier',value:25000},playerName:'PRIVATE_PLAYER',chasterParticipants:[{username:'PRIVATE_HOLDER'}],remainingSeconds:999999,roster:[{steamId:'PRIVATE_STEAM'}]}};
+  const data=publicCard(log),text=cardSvg(data)+caption(data)+JSON.stringify(data);
+  assert.match(text,/Mirage|24|13 \/ 9/);assert.doesNotMatch(text,/PRIVATE_|999999|freeze|Self-Lock|Test Lock|RELIEF|TIME PRIVATE|25000/);assert.doesNotMatch(JSON.stringify(data)+caption(data),/https?:\/\//);assert.equal(data.selfLock,false);assert.equal(data.testLock,false);assert.equal(data.time,'CS2');assert.equal(data.holder,'');assert.equal(data.wearer,'');
+  assert.doesNotMatch(JSON.stringify(publicCard({...log,map_name:'https://private.test/token'})),/private.test/);
+  assert.equal(publicCard(log,{performance:false}).stats,'');
+});
+test('current consent rejects changed accounts, revision, session, player role, backfill and lock scope',()=>{
+  assert.equal(currentConsent(row,job),true);
+  for(const patch of [{public_enabled:false},{x_user_id:'456'},{revision:2},{deleted_at:'now'},{session_status:'deleted'},{chaster_lock_id:'other'},{stats:{}},{action_status:'pending'},{public_since:'2026-10-17'},{chaster_user_id:'holder'}])assert.equal(currentConsent({...row,...patch},job),false,JSON.stringify(patch));
+  assert.equal(currentConsent({...row,chaster_user_id:'holder'},{...job,channel:'dm'}),true);
+});
+test('X transport uses fixed HTTPS destinations, bounded replies and redacted failures',async()=>{
+  await assert.rejects(xRequest('/evil','secret',{},()=>{throw Error('called');}),/unavailable/);
+  for(const status of [401,402,403,429,500])await assert.rejects(xRequest('/tweets','secret',{},async()=>response({detail:'PRIVATE'},status)),e=>!e.message.includes('PRIVATE')&&e.reason&&e.retryable===(status>=500||status===429));
+  await assert.rejects(xRequest('/users/me','secret',undefined,async()=>new Response('x'.repeat(262145))),e=>e.reason==='invalid_response');
+  await assert.rejects(xRequest('/users/me','secret',undefined,async()=>{throw Error('PRIVATE');}),e=>e.reason==='connection_error'&&!e.message.includes('PRIVATE'));
+});
+test('bot identity is verified before upload; other accounts never send or overwrite credentials',async()=>{
+  const f=clientHarness({handle:'personal'});await assert.rejects(f.bot.prepare('public','123',Buffer.from('png'),'Report'),e=>e.reason==='wrong_bot_account');assert.equal(f.calls.length,1);
+  await assert.rejects(f.bot.connect('code','verifier'),e=>e.reason==='wrong_bot_account');assert.ok(!f.writes.some(([s])=>s.startsWith('INSERT')));
+});
+test('public and DM cards upload native media, with no capability URLs or links',async()=>{
+  for(const channel of ['public','dm']){const f=clientHarness();const send=await f.bot.prepare(channel,'123',Buffer.from('png'),'Chaster-Strike | Mirage | WIN');assert.equal(f.calls.length,2);await send();const last=f.calls.at(-1),upload=JSON.parse(f.calls[1][1].body),body=JSON.parse(last[1].body);assert.equal(upload.media_category,channel==='dm'?'dm_image':'tweet_image');assert.equal(upload.media,Buffer.from('png').toString('base64'));assert.equal(last[1].redirect,'error');assert.equal(last[1].headers.Authorization,'Bearer secret-token');assert.equal(channel==='dm'?body.attachments[0].media_id:body.media.media_ids[0],'555');assert.doesNotMatch(last[1].body,/imageUrl|https?:|secret/);}
+});
+test('disconnect after upload prevents final publication',async()=>{
+  const f=clientHarness(),send=await f.bot.prepare('public','123',Buffer.from('png'),'Report');await f.bot.disconnect();await assert.rejects(send(),e=>e.reason==='consent_changed');assert.equal(f.calls.length,2);
+});
+test('refresh rotates credentials privately using the stored ciphertext CAS',async()=>{
+  const f=clientHarness({expired:true});await f.bot.prepare('dm','123',Buffer.from('png'),'Report');const refresh=f.calls.find(([u])=>u.endsWith('/oauth2/token'))[1];assert.equal(refresh.headers.Authorization,'Basic '+Buffer.from('client:PRIVATE').toString('base64'));assert.equal(refresh.body.get('refresh_token'),'secret-refresh');assert.equal(refresh.body.has('client_secret'),false);const saved=f.writes.find(([s])=>s.startsWith('UPDATE'));assert.match(saved[0],/grant_cipher=\$2/);assert.equal(JSON.parse(saved[1][0]).accessToken,'new-token');assert.equal(JSON.parse(saved[1][1]).accessToken,'secret-token');
+});
+test('missing OAuth scopes fail closed; status never returns secrets',async()=>{
+  const f=clientHarness({scopes:'users.read'});await assert.rejects(f.bot.connect('code','verifier'),e=>e.reason==='permissions_required');assert.deepEqual(await f.bot.status(),{configured:true,connected:true,handle:'ChasterStrike'});assert.doesNotMatch(JSON.stringify(await f.bot.status()),/secret|PRIVATE/);
+});
+function deliveryHarness(patch={}){
+  const writes=[],sends=[],renders=[];let current={...row,...patch.row},linked='123';
+  const client={query:async(sql,args)=>{writes.push([sql,args]);if(sql.startsWith('SELECT p.'))return {rows:[current]};if(sql.startsWith('SELECT i.'))return {rows:[{provider_user_id:linked}]};return {rows:[]};},release(){}};
+  const pool={connect:async()=>client,query:async(sql,args)=>{writes.push([sql,args]);if(sql.startsWith('SELECT p.'))return {rows:[current]};if(sql.startsWith('SELECT i.'))return {rows:[{provider_user_id:linked}]};if(sql.includes("SET status='sending'"))return {rows:[{id:'job'}]};return {rows:[]};}};
+  const service=createXReports({pool,bot:{status:async()=>({connected:true}),prepare:async(...args)=>{if(patch.prepareError)throw patch.prepareError;patch.onPrepare?.(()=>{current={...current,public_enabled:false};});return async()=>{sends.push(args);if(patch.sendError)throw patch.sendError;return '111';};}},accountForChaster:async()=> 'account',saveSession:async()=>{},ensureSchema:async()=>{},rateLimit:()=>true,enabled:()=>true,steamIdentity:async()=> '76561198000000001',chasterApi:async()=>({lock:{...source.session.lock,...patch.lock}}),render:async data=>{renders.push(data);return Buffer.from('png');}});
+  return {service,writes,sends,renders,setLinked:x=>linked=x};
+}
+test('delivery sends public sanitized card and tracks confirmation without lock actions',async()=>{
+  const f=deliveryHarness();await f.service.deliver(job);assert.equal(f.sends.length,1);assert.equal(f.renders[0].time,'CS2');const done=f.writes.find(([s,a])=>a?.[1]==='sent');assert.equal(done[1][3],'111');assert.ok(f.writes.some(([s])=>s.includes('FOR UPDATE OF p')));assert.ok(!f.writes.some(([s])=>/UPDATE chasterstrike_demo_logs|add_time|remove_time|freeze/.test(s)));
+});
+test('current consent, membership, Steam identity and X identity are checked before transmission',async()=>{
+  for(const patch of [{row:{public_enabled:false}},{row:{revision:2}},{row:{stats:{}}},{lock:{status:'unlocked'}},{lock:{user:{_id:'other'}}}]){const f=deliveryHarness(patch);await f.service.deliver(job);assert.equal(f.sends.length,0);assert.ok(f.writes.some(([,a])=>a?.[1]==='cancelled'));}
+  const f=deliveryHarness();f.setLinked('456');await f.service.deliver(job);assert.equal(f.sends.length,0);
+});
+test('opt-out during media preparation cancels before final post',async()=>{
+  const f=deliveryHarness({onPrepare:disable=>disable()});await f.service.deliver(job);assert.equal(f.sends.length,0);assert.ok(f.writes.some(([,a])=>a?.[1]==='cancelled'));
+});
+test('ambiguous final writes are never resent; only known pre-send retryable failures queue again',async()=>{
+  const f=deliveryHarness({sendError:Error('SECRET')});await f.service.deliver(job);assert.ok(f.writes.some(([,a])=>a?.[1]==='unknown'&&a[2]==='unconfirmed'));assert.ok(!JSON.stringify(f.writes).includes('SECRET'));
+  const g=deliveryHarness({prepareError:Object.assign(Error('SECRET'),{reason:'rate_limited',retryable:true})});await g.service.deliver(job);assert.ok(g.writes.some(([,a])=>a?.[1]==='queued'&&a[2]==='rate_limited'));assert.equal(g.sends.length,0);
+});
+test('queue admits only newly opted-in final same-session matches and deduplicates both channels',async()=>{
+  const f=deliveryHarness();await f.service.scan();const sql=f.writes.map(([s])=>s).join('\n');assert.match(sql,/l.analyzed_at>=p.dm_since/);assert.match(sql,/l.analyzed_at>=p.public_since/);assert.match(sql,/p.chaster_user_id=s.chaster_user_id/);assert.match(sql,/ON CONFLICT DO NOTHING/);assert.match(sql,/status='unknown'/);assert.doesNotMatch(sql,/status='queued'.*status IN \('preparing','sending'\)/);
+});
+test('settings reject keyholder publication and invalid booleans without changing locks',async()=>{
+  const f=deliveryHarness();await assert.rejects(f.service.save({...source,role:'keyholder',userId:'holder'},{dm:true,public:true}),/Only the wearer/);await assert.rejects(f.service.save(source,{dm:'true',public:false}),/valid/);
+});
+test('X settings default off and bind recipient on the server, not user-supplied IDs',async()=>{
+  const writes=[];const pool={query:async(sql,args)=>{writes.push([sql,args]);return {rows:sql.startsWith('SELECT i.')?[{provider_user_id:'123'}]:[]};}};
+  const f=createXReports({pool,bot:{status:async()=>({connected:true})},accountForChaster:async()=> 'account'});assert.deepEqual(await f.preference(source),{linked:true,available:true,dm:false,public:false,canPublish:true,deliveries:[]});
+});
+function setupHarness(){
+  const routes={},gets={},calls=[];const bot={configured:true,status:async()=>({connected:false}),connect:async(...args)=>calls.push(args),disconnect:async()=>{}};
+  const pool={query:async()=>({rows:[{is_admin:true}]})};registerXSetup({get:(p,...h)=>gets[p]=h,post:(p,...h)=>routes[p]=h},{bot,pool,ensureSchema:async()=>{},requireUser(){},rateLimit:()=>true,clientId:'client',callbackUrl:'https://omerta.chat/auth/x/callback'});
+  const res={headers:{},set(k,v){if(typeof k==='object')Object.assign(this.headers,k);else this.headers[k]=v;return this;},json(x){this.value=x;return this;},status(n){this.code=n;return this;},type(){return this;},send(x){this.value=x;return this;},redirect(x){this.redirected=x;return this;}};return {routes,gets,calls,res};
+}
+test('bot authorization uses PKCE, exact callback, separate state and only declared scopes',async()=>{
+  const f=setupHarness(),req={steamId:'admin',session:{save:fn=>fn()}};await f.routes['/api/admin/chasterstrike/x/connect'].at(-1)(req,f.res);const url=new URL(f.res.value.url);assert.equal(url.origin,'https://x.com');assert.equal(url.searchParams.get('scope'),SCOPES);assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('redirect_uri'),'https://omerta.chat/auth/x/callback');assert.match(req.session.chasterXBot.state,/^csx_/);assert.equal(url.searchParams.get('state'),req.session.chasterXBot.state);assert.ok(!f.res.value.url.includes(req.session.chasterXBot.verifier));
+});
+test('bot callback ignores ordinary linking and rejects expired, substituted or missing state',async()=>{
+  for(const pending of [null,{state:'csx_other',createdAt:Date.now()},{state:'csx_test',createdAt:1}]){const f=setupHarness(),req={query:{state:'csx_test',code:'PRIVATE'},session:{chasterXBot:pending}};await f.gets['/auth/x/callback'][0](req,f.res,()=>assert.fail());assert.equal(f.res.code,400);assert.equal(f.calls.length,0);assert.equal(req.session.chasterXBot,undefined);assert.ok(!f.res.value.includes('PRIVATE'));}
+  const f=setupHarness();let next=false;await f.gets['/auth/x/callback'][0]({query:{state:'ordinary'}},f.res,()=>next=true);assert.equal(next,true);
+});
+test('bot callback is one-use and never creates/links an Illicit identity',async()=>{
+  const f=setupHarness(),req={query:{state:'csx_test',code:'code'},session:{chasterXBot:{state:'csx_test',verifier:'verifier',accountId:'admin',createdAt:Date.now()}}};await f.gets['/auth/x/callback'][0](req,f.res,()=>assert.fail());assert.deepEqual(f.calls,[['code','verifier']]);assert.equal(f.res.redirected,'/admin/chaster-strike/x');assert.equal(req.session.chasterXBot,undefined);
+});
+test('new tables deny public access; defaults off; tokens encrypted; public once index',()=>{
+  const sql=fs.readFileSync(require.resolve('./x-schema.sql'),'utf8');assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length,3);assert.equal((sql.match(/REVOKE ALL/g)||[]).length,3);assert.match(sql,/dm_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/public_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/grant_cipher text NOT NULL/);assert.match(sql,/UNIQUE INDEX.*analysis_id\) WHERE channel='public'/);
+});
+test('UI renders separate off-by-default controls with truthful privacy and no automatic posts',()=>{
+  const code=fs.readFileSync(require.resolve('./extension-main.js'),'utf8'),start=code.indexOf('function xReportSettings('),end=code.indexOf('function notificationSettings(',start);
+  const render=vm.runInNewContext(code.slice(start,end)+';xReportSettings',{esc:String});const html=render({notifications:{xReports:{dm:false,public:false,available:true,linked:true,canPublish:true}}});assert.match(html,/DM reports/);assert.match(html,/Public posts/);assert.doesNotMatch(html,/checked/);assert.match(html,/No names, lock details, timers or private links/);assert.doesNotMatch(render({notifications:{xReports:{canPublish:false}}}),/name="public"/);
+});

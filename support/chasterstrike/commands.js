@@ -47,7 +47,7 @@ function createCommands(deps) {
   async function answer(command, steamId, resolverReady) {
     if (!/^7656119\d{10}$/.test(steamId || '')) return 'Open the extension and reconnect Steam.';
     if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
-    if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/xlsl/';
+    if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/ChasterStrike/';
     const selection=/^match ([1-5])$/.exec(command);
     const pet=/^last ([a-z0-9_.-]{1,80})$/i.exec(command)?.[1]?.toLowerCase();
     if(pet)command='last';

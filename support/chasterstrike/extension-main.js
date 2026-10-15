@@ -318,8 +318,15 @@ function botProfileMarkup(bot = {}) {
   const level=Number.isInteger(bot.level)?bot.level:null, count=Number.isInteger(bot.friendCount)?bot.friendCount:null;
   const capacity=Number.isInteger(bot.friendCapacity)?bot.friendCapacity:null;
   const known=count!==null&&capacity!==null;
-  return `<div class="profile-heading"><a class="profile-link" href="https://steamcommunity.com/id/xlsl/" target="_blank" rel="noopener noreferrer" title="Add Chaster-Strike on Steam">${profileAvatar(bot.avatarUrl,'Chaster-Strike')}<strong>Chaster-Strike</strong></a><span class="steam-level" aria-label="Steam level ${level??'unavailable'}" title="Steam level">${level??'—'}</span></div>
+  return `<div class="profile-heading"><a class="profile-link" href="https://steamcommunity.com/id/ChasterStrike/" target="_blank" rel="noopener noreferrer" title="Add Chaster-Strike on Steam">${profileAvatar(bot.avatarUrl,'Chaster-Strike')}<strong>Chaster-Strike</strong></a><span class="steam-level" aria-label="Steam level ${level??'unavailable'}" title="Steam level">${level??'—'}</span></div>
     <div class="bot-capacity"><div><span id="botOnline" class="bot-status ${online?'relief':''}" role="status"><span class="status-dot"></span>${label}</span><strong title="Friends / capacity">${count??'—'} <span>/ ${capacity??'—'}</span><span class="sr-only"> friends</span></strong></div>${known?`<progress value="${Math.min(count,capacity)}" max="${capacity}" aria-label="Friend capacity"></progress>`:''}</div>`;
+}
+function xReportSettings(data) {
+  const x=data.notifications?.xReports;if(!x)return '';
+  const toggle=(key,label,help)=>`<label class="toggle"><input type="checkbox" name="${key}" ${x[key]?'checked':''} ${!x[key]&&(!x.available||!x.linked)?'disabled':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
+  const states={queued:'Queued',preparing:'Preparing',sending:'Sending',sent:'Sent',unknown:'Unconfirmed; not resent',cancelled:'Cancelled',rejected:'Needs attention',expired:'Expired'};
+  const status=!x.linked?'Link Xwitter in Omerta Chat.':!x.available?'Xwitter bot unavailable.':(x.deliveries||[]).map(row=>`${row.channel==='public'?'Public':'DM'} · ${states[row.status]||'Waiting'}`).join(' / ');
+  return `<form id="xReportsForm" class="contract-form"><div class="section-heading"><h3><a href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer">Xwitter</a></h3>${!x.linked?'<a href="https://omerta.chat/" target="_blank" rel="noopener noreferrer" class="button secondary">Link ↗</a>':''}</div><div class="notification-toggles">${toggle('dm','DM reports','Receive your Steam-style card from @ChasterStrike. Uses your current card privacy settings.')}${x.canPublish?toggle('public','Public posts','Allow @ChasterStrike to publish future match cards. No names, lock details, timers or private links.'):''}</div><div class="actions"><button type="submit" class="button">Save</button><span class="field-help" role="status">${esc(status)}</span></div></form>`;
 }
 function notificationSettings(data) {
   if(!data.notifications)return '';
@@ -333,7 +340,7 @@ function notificationSettings(data) {
     <div class="settings-profiles${holderCard?' has-holder':''}"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section>${connectedProfileMarkup(data)}${holderCard}</div>
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide name & rank from your card.')}
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
-    <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>`;
+    <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>${xReportSettings(data)}`;
 }
 function matchSetupMarkup(identity, compact = false){
   const paste=(field,label)=>`<button type="button" class="clipboard-button" data-clipboard-paste="${field}" aria-label="Paste ${label}" title="Paste ${label}"><span aria-hidden="true">▣</span></button>`;
@@ -492,6 +499,10 @@ function render(data) {
   document.getElementById('notificationOptionsForm')?.addEventListener('submit',event=>{
     const fields=new FormData(event.currentTarget);
     saveForm(event,'notification-options',{options:Object.fromEntries(['disputes','processing','deliveryErrors'].map(key=>[key,fields.has(key)]))});
+  });
+  document.getElementById('xReportsForm')?.addEventListener('submit',event=>{
+    const fields=new FormData(event.currentTarget);
+    saveForm(event,'x-reports',{dm:fields.has('dm'),public:fields.has('public')});
   });
   for(const form of app.querySelectorAll('.dispute-form'))form.addEventListener('submit',async event=>{event.preventDefault();const status=form.querySelector('.dispute-status'),fields=new FormData(form),scope=fields.get('scope');status.textContent='Sending…';form.querySelector('button').disabled=true;try{await api('dispute',{analysisId:form.dataset.analysisId,scope,roundNumber:fields.get('roundNumber'),eventIndex:fields.get('eventIndex'),message:fields.get('message')});status.textContent='Sent for review.';await refresh();}catch(error){status.textContent=error.message;form.querySelector('button').disabled=false;}});
   for(const select of app.querySelectorAll('.dispute-form select[name="scope"]'))select.addEventListener('change',event=>{const form=event.target.closest('form');form.querySelector('.dispute-round').hidden=event.target.value==='match';form.querySelector('.dispute-event').hidden=event.target.value!=='kill';});

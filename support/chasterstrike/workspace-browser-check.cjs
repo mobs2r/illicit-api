@@ -185,7 +185,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.equal(await page.getByText('Bot: !last',{exact:false}).count(),0);
     assert.equal(await page.locator('#botOnline').textContent(),'Online');
     assert.equal(await page.getByText('Hide name & rank from your card.',{exact:true}).count(),1);
-    assert.equal(await page.locator('.bot-links a').getAttribute('href'),'https://steamcommunity.com/id/xlsl/');
+    assert.equal(await page.locator('.bot-links a').getAttribute('href'),'https://steamcommunity.com/id/ChasterStrike/');
     for(const width of [1280,390,320]){
       await page.setViewportSize({width,height:850});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

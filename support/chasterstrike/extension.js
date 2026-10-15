@@ -198,6 +198,18 @@ function publicMainSession(value, analyses = [], context = {}) {
       identityOnly: context.notifications.identityOnly === true,
       shareConnection: context.notifications.shareConnection === true,
       publicFeed: context.notifications.publicFeed === true,
+      xReports: context.notifications.xReports ? {
+        dm: context.notifications.xReports.dm === true,
+        public: context.notifications.xReports.public === true,
+        linked: context.notifications.xReports.linked === true,
+        available: context.notifications.xReports.available === true,
+        canPublish: context.notifications.xReports.canPublish === true,
+        deliveries: (context.notifications.xReports.deliveries || []).slice(0,2).map(row => ({
+          channel: row.channel === 'public' ? 'public' : 'dm',
+          status: ['queued','preparing','sending','sent','unknown','cancelled','rejected','expired'].includes(row.status) ? row.status : 'unknown',
+          sentAt: row.sentAt || null
+        }))
+      } : null,
       bot: publicBotProfile(context.notifications.bot),
       performance: context.notifications.performance !== false,
       options: {

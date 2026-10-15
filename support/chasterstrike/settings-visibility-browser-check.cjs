@@ -69,7 +69,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.equal(await page.locator('.bot-setting .profile-avatar img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
       assert.equal(await page.locator('#checkBot').count(),0);
       assert.doesNotMatch(await page.locator('.bot-setting').textContent(),/Steam level|Check|Add ↗/);
-      assert.equal(await page.locator('.bot-setting .profile-link').getAttribute('href'),'https://steamcommunity.com/id/xlsl/');
+      assert.equal(await page.locator('.bot-setting .profile-link').getAttribute('href'),'https://steamcommunity.com/id/ChasterStrike/');
       assert.equal(await page.locator('.player-setting .profile-link strong').textContent(),role==='keyholder'?'Holder':'Wearer');
       assert.equal(await page.locator('.player-setting .settings-steam-profile').getAttribute('href'),fixture.identity.steamProfile.profileUrl);
       assert.equal(await page.locator('.player-setting .settings-steam-profile img').count(),1,'Steam avatar');

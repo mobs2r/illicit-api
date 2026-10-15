@@ -11,6 +11,7 @@
     "postinstall": "node support/build-walletconnect.js",
     "prestart": "node support/build-walletconnect.js && node support/build-frontend.js",
     "build:frontend": "node support/build-frontend.js",
+    "check:x-reports": "node --test support/chasterstrike/x-reports.test.js support/chasterstrike/extension.test.js support/x-oauth.test.js",
     "check:xbox-licenses": "node --test support/codcity-xbox-http.test.js support/codcity-xbox-licenses.test.js support/codcity-xbox-catalog.test.js support/codcity-xbox-routes.test.js support/auth/account-first.test.js support/auth/codcity-onboarding.test.js",
     "refresh:xbox-catalog": "node support/refresh-codcity-xbox-catalog.js",
     "check:account": "node --test support/account-workspace.test.js support/external-inventory.test.js support/crypto-profile.test.js support/profile-avatar.test.js support/asset-portfolio.test.js support/wallet-auth.test.js",

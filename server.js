@@ -2217,6 +2217,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260921114500_chasterstrike_extension_sessions.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261006160000_webfishing_cloud_saves.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/x-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
@@ -15267,6 +15268,14 @@ app.get('/auth/facebook', (req, res) => beginDirectOAuth(req, res, 'facebook'));
 app.get('/auth/facebook/callback', (req, res) => completeDirectOAuth(req, res, 'facebook'));
 app.get('/auth/gog', (req, res) => beginDirectOAuth(req, res, 'gog'));
 app.get('/auth/gog/callback', (req, res) => completeDirectOAuth(req, res, 'gog'));
+const strikeXBot = require('./support/chasterstrike/x-client').createXClient({
+  pool, encrypt: encryptOAuthToken, decrypt: decryptOAuthToken,
+  clientId: X_CLIENT_ID, clientSecret: X_CLIENT_SECRET, callbackUrl: DIRECT_OAUTH_PROVIDERS.x.callbackUrl
+});
+require('./support/chasterstrike/x-setup').registerXSetup(app, {
+  bot: strikeXBot, pool, ensureSchema: ensureAuthSchemaReady, requireUser, rateLimit,
+  clientId: X_CLIENT_ID, callbackUrl: DIRECT_OAUTH_PROVIDERS.x.callbackUrl
+});
 app.get('/auth/x', (req, res) => beginDirectOAuth(req, res, 'x'));
 app.get('/auth/x/callback', (req, res) => completeDirectOAuth(req, res, 'x'));
 app.get('/auth/github', (req, res) => beginDirectOAuth(req, res, 'github'));
@@ -15774,6 +15783,13 @@ const strikeNotifications = createNotifications({
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
 strikeNotifications.register(app, requireChasterExtensionMainSession);
+const strikeXReports = require('./support/chasterstrike/x-reports').createXReports({
+  pool, bot: strikeXBot, ensureSchema: ensureAuthSchemaReady, rateLimit,
+  accountForChaster: chasterAccountIdForUser, saveSession: saveChasterExtensionSession,
+  steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson,
+  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED
+});
+strikeXReports.register(app, requireChasterExtensionMainSession);
 const strikeBotOnboarding = require('./support/chasterstrike/bot-onboarding').createBotOnboarding({
   pool,ensureSchema:ensureAuthSchemaReady,steamIdentity:strikeWorkspace.steamIdentity,chasterApi:chasterExtensionApiJson,
   enabled:()=>dbConnected&&CHASTER_STRIKE_AUTOMATION_CONFIGURED,
@@ -15858,7 +15874,9 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       netTimeSeconds: recent.rows.length ? Number(recent.rows[0].lock_net_seconds) : 0,
       unconfirmedChanges: recent.rows.length ? Number(recent.rows[0].unconfirmed_changes) : 0,
       holder: {...identity.holder, profile:holderProfile},
-      notifications: await strikeNotifications.preference(source),
+      notifications: { ...await strikeNotifications.preference(source), xReports: await strikeXReports.preference(source).catch(() => ({
+        dm: false, public: false, linked: false, available: false, canPublish: source.role === 'wearer'
+      })) },
       presentation: await strikeNotifications.overview(source,recent.rows.map(row=>row.id)),
       disputes: await strikeDisputes.load(source),
       auth: {
@@ -30420,6 +30438,7 @@ if(process.env.CHASTER_PARSER_DIAGNOSTIC_ID){
 const chasterStrikeNotificationInterval = setInterval(() => {
   strikeBotOnboarding.tick().catch(() => console.warn('Steam bot onboarding deferred.'));
   strikeNotifications.tick().catch(() => console.warn('Steam notification delivery deferred.'));
+  strikeXReports.tick().catch(() => console.warn('Xwitter report delivery deferred.'));
 }, 30000);
 chasterStrikeNotificationInterval.unref?.();
 const chasterStrikeCommandsInterval = setInterval(() => {
