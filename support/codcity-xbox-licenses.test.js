@@ -91,6 +91,15 @@ test('Microsoft permissions/errors are unavailable, not evidence that an account
   }
 });
 
+test('Microsoft may omit the optional items array for an empty successful query', async () => {
+  const f = fixture({ request: async url => url === ENDPOINTS.query ? {} : {
+    Token: 'token', NotAfter: new Date(time + 3600000).toISOString(), DisplayClaims: { xui: [{ uhs: '123' }] }
+  } });
+  const result = await f.service.check('account');
+  assert.equal(result.status, 'checked'); assert.equal(result.titles.cod3.status, 'not-found');
+  assert.equal(result.access.status, 'locked');
+});
+
 test('disconnect invalidates cached ownership; concurrent checks deduplicate and refresh rotates only server-side', async () => {
   const { service, calls, setGrant } = fixture();
   await Promise.all([service.check('account'), service.check('account')]); assert.equal(calls.length, 4);

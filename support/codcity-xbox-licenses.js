@@ -168,8 +168,9 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
       const result = await signed(ENDPOINTS.query, { productSkuIds: Object.values(products).flat(),
         maxPageSize: 200, validityType: 'All', excludeDuplicates: false,
         ...(continuationToken ? { continuationToken } : {}) }, auth);
-      if (!Array.isArray(result.items)) throw fail('service-unavailable');
-      items.push(...result.items);
+      if (!result || typeof result !== 'object' || Array.isArray(result)
+          || (result.items !== undefined && !Array.isArray(result.items))) throw fail('service-unavailable');
+      items.push(...(result.items || []));
       continuationToken = result.continuationToken;
       if (!continuationToken) return { result: summarize(items, products, now(), Math.min(s.expiry, user.expiry, xsts.expiry, grant.expiresAt)), grant };
       if (typeof continuationToken !== 'string' || continuationToken.length > 4096 || seen.has(continuationToken)) throw fail('service-unavailable');
