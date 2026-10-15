@@ -18,6 +18,26 @@ const ENDPOINTS = Object.freeze({
   oauth: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token'
 });
 const fail = code => Object.assign(new Error(code), { code });
+const NETWORK_CODES = new Set(['ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','ETIMEDOUT','EHOSTUNREACH','ENETUNREACH','EPIPE','EPROTO',
+  'ERR_TLS_CERT_ALTNAME_INVALID','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT_IN_CHAIN',
+  'ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED','ERR_SSL_SSLV3_ALERT_BAD_CERTIFICATE','ERR_SSL_TLSV1_ALERT_UNKNOWN_CA','ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR',
+  'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE','ERR_SSL_WRONG_VERSION_NUMBER']);
+const FAILURE_KINDS = new Set(['http-error','invalid-json','response-too-large','timeout','network-error','tls-client-certificate-rejected','tls-client-certificate-required','invalid-token','storage-error']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function safeDiagnostic(error) {
+  const source = error?.diagnostic || {}, result = {};
+  if (Number.isInteger(source.httpStatus) && source.httpStatus >= 100 && source.httpStatus <= 599) result.httpStatus = source.httpStatus;
+  if (Number.isInteger(source.xerr) && source.xerr >= 0 && source.xerr <= 0xffffffff) result.xerr = source.xerr;
+  if (UUID.test(source.requestId || '')) result.requestId = source.requestId;
+  if (FAILURE_KINDS.has(source.reason)) result.reason = source.reason;
+  if (NETWORK_CODES.has(error?.code)) result.transportCode = error.code;
+  if (['invalid_client','invalid_grant','invalid_request','invalid_scope','unauthorized_client'].includes(source.oauthError)) result.oauthError = source.oauthError;
+  // Convert TLS messages to fixed categories; never log the original message.
+  if (/bad certificate|unknown ca|certificate unknown|certificate expired/i.test(error?.message || '')) result.reason = 'tls-client-certificate-rejected';
+  if (/certificate required/i.test(error?.message || '')) result.reason = 'tls-client-certificate-required';
+  return result;
+}
+function providerFailure(code, diagnostic) { return Object.assign(fail(code), { diagnostic:safeDiagnostic({diagnostic}) }); }
 
 function productMap(raw) {
   const source = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw;
@@ -55,31 +75,41 @@ function xboxSignature(url, body, authorization, privateKey, now, maxBodyBytes =
   return Buffer.concat([version, timestamp, signature]).toString('base64');
 }
 
-function microsoftRequest(url, { body, headers = {}, pfx, passphrase } = {}) {
+function microsoftRequest(url, { body, headers = {}, pfx, passphrase } = {}, { requestImpl = https.request } = {}) {
   if (!Object.values(ENDPOINTS).includes(url)) return Promise.reject(fail('service-unavailable'));
   return new Promise((resolve, reject) => {
-    const req = https.request(url, { method: 'POST', minVersion: 'TLSv1.2',
+    let timer;
+    const req = requestImpl(url, { method: 'POST', minVersion: 'TLSv1.2',
       ...(pfx ? { pfx, passphrase } : {}), headers: { Accept: 'application/json',
-        'Content-Type': 'application/json', 'User-Agent': 'Illicit-CodCity-License/1.0', ...headers } }, res => {
+        'Content-Type': 'application/json', 'User-Agent': 'Illicit-CodCity-License/1.0', ...headers,
+        'Content-Length': Buffer.byteLength(body || '') } }, res => {
       const chunks = []; let length = 0;
       res.on('data', part => {
         length += part.length;
-        if (length > 2 * 1024 * 1024) req.destroy(fail('service-unavailable'));
+        if (length > 2 * 1024 * 1024) req.destroy(providerFailure('service-unavailable', {reason:'response-too-large'}));
         else chunks.push(part);
       });
-      res.on('error', () => reject(fail('service-unavailable')));
+      res.on('error', error => { clearTimeout(timer); reject(Object.assign(error,{diagnostic:{reason:'network-error'}})); });
+      res.on('aborted', () => { clearTimeout(timer); reject(providerFailure('service-unavailable',{reason:'network-error'})); });
       res.on('end', () => {
-        let data; try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return reject(fail('service-unavailable')); }
+        clearTimeout(timer);
+        let data; try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch {}
         if (res.statusCode < 200 || res.statusCode >= 300) {
-          // Never expose Microsoft response bodies, XUIDs or token material.
-          return reject(fail(url === ENDPOINTS.oauth && [400, 401].includes(res.statusCode) ? 'consent-required' : res.statusCode === 429 ? 'rate-limited'
-            : [401, 403].includes(res.statusCode) ? 'authorization-required' : 'service-unavailable'));
+          // Classification must not depend on an error response being JSON.
+          return reject(providerFailure(url === ENDPOINTS.oauth && [400, 401].includes(res.statusCode) ? 'consent-required' : res.statusCode === 429 ? 'rate-limited'
+            : [401, 403].includes(res.statusCode) ? 'authorization-required' : 'service-unavailable', {
+              httpStatus:res.statusCode,reason:'http-error',xerr:data?.XErr,oauthError:data?.error,
+              requestId:res.headers?.['x-xblcorrelationid'] || res.headers?.['ms-requestid']
+            }));
         }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return reject(providerFailure('service-unavailable',{httpStatus:res.statusCode,reason:'invalid-json'}));
         resolve(data);
       });
     });
-    req.setTimeout(7000, () => req.destroy(fail('service-unavailable')));
-    req.on('error', () => reject(fail('service-unavailable')));
+    const timeout = () => req.destroy(Object.assign(providerFailure('service-unavailable',{reason:'timeout'}),{code:'ETIMEDOUT'}));
+    timer = setTimeout(timeout, 10000);
+    req.setTimeout(7000, timeout);
+    req.on('error', error => { clearTimeout(timer); reject(error); });
     req.end(body);
   });
 }
@@ -100,7 +130,7 @@ function summarize(items, products, now, tokenExpiry) {
 }
 
 function createXboxLicenseService({ env = process.env, clientId, clientSecret, callbackUrl,
-  getGrant, saveGrant, request = microsoftRequest, now = Date.now, validateCertificate = true, catalogData } = {}) {
+  getGrant, saveGrant, request = microsoftRequest, now = Date.now, validateCertificate = true, catalogData, log = () => {} } = {}) {
   let products = {}, catalog, certificate, configured = false, configurationIssue = 'credentials-missing';
   try {
     if (env.CODCITY_XBOX_LICENSE_ENABLED !== 'true' || !clientId || !clientSecret || !callbackUrl
@@ -129,14 +159,21 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
   const unavailable = status => ({ schema: 1, provider: 'xbox', configured, status,
     ...(!configured ? { configurationIssue } : {}),
     checkedAt: 0, expiresAt: 0, titles: {}, access: { status: 'locked', expiresAt: 0 } });
+  async function observe(stage, operation) {
+    const started = Date.now();
+    const emit = event => { try { log({stage,durationMs:Math.min(120000,Math.max(0,Date.now()-started)),...event}); } catch {} };
+    try { const result=await operation(); if(stage!=='grant-read') emit({outcome:'success'}); return result; }
+    catch(error) { emit({outcome:'failure',...safeDiagnostic(error)}); throw error; }
+  }
   async function signed(url, payload, authorization = '', clientCertificate = false) {
     const body = JSON.stringify(payload);
     // Our bounded product queries fit entirely within the signing policy.
     if (Buffer.byteLength(body) > 8192 && url === ENDPOINTS.query) throw fail('service-unavailable');
-    return request(url, { body, headers: { 'x-xbl-contract-version': '1',
+    const stage = url===ENDPOINTS.service?'service-auth':url===ENDPOINTS.user?'user-auth':url===ENDPOINTS.xsts?'xsts':'collections';
+    return observe(stage, () => request(url, { body, headers: { 'x-xbl-contract-version': '1',
       ...(authorization ? { Authorization: authorization } : {}),
       Signature: xboxSignature(url, body, authorization, privateKey, now()) },
-      ...(clientCertificate ? { pfx: certificate, passphrase: env.CODCITY_XBOX_PFX_PASSWORD } : {}) });
+      ...(clientCertificate ? { pfx: certificate, passphrase: env.CODCITY_XBOX_PFX_PASSWORD } : {}) }));
   }
   function token(data) {
     const expiry = Date.parse(data?.NotAfter);
@@ -153,13 +190,13 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
   async function freshGrant(accountId, grant) {
     if (grant.accessToken && grant.expiresAt > now() + 60000) return grant;
     if (!grant.refreshToken) throw fail('consent-required');
-    const result = await request(ENDPOINTS.oauth, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    const result = await observe('oauth-refresh', () => request(ENDPOINTS.oauth, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: 'refresh_token',
-        refresh_token: grant.refreshToken, scope: SCOPE }).toString() });
+        refresh_token: grant.refreshToken, scope: SCOPE }).toString() }));
     if (!result.access_token || !Number.isFinite(Number(result.expires_in)) || Number(result.expires_in) <= 0) throw fail('consent-required');
     const next = { accessToken: result.access_token, refreshToken: result.refresh_token || grant.refreshToken,
       expiresAt: now() + Number(result.expires_in) * 1000, scopes: result.scope || SCOPE };
-    await saveGrant(accountId, next, grant);
+    await observe('grant-refresh-store',()=>saveGrant(accountId, next, grant));
     return next;
   }
   async function run(accountId, original, includeCatalog) {
@@ -220,7 +257,7 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
     if (typeof accountId !== 'string' || !accountId) return unavailable('consent-required');
     // Always re-read credentials before using cached grants (unlink/revoke).
     let grant;
-    try { grant = await getGrant(accountId); } catch { return unavailable('service-unavailable'); }
+    try { grant = await observe('grant-read',()=>getGrant(accountId)); } catch { return unavailable('service-unavailable'); }
     const checkKey = `${accountId}:${includeCatalog ? 'catalog' : 'required'}`;
     if (!grant) { checks.delete(checkKey); return unavailable('consent-required'); }
     const fingerprint = crypto.createHash('sha256').update(JSON.stringify(grant)).digest('hex');
@@ -251,4 +288,4 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
 }
 
 module.exports = { createXboxLicenseService, productMap, summarize, xboxSignature, microsoftRequest,
-  TITLES, SCOPE, TOKEN_PROVIDER, ENDPOINTS };
+  safeDiagnostic, TITLES, SCOPE, TOKEN_PROVIDER, ENDPOINTS };

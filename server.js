@@ -15243,7 +15243,8 @@ app.get('/auth/xbox', (req, res) => beginDirectOAuth(req, res, 'xbox'));
 const codcityXboxGrantStore = xboxGrantStore({ pool, encrypt: encryptOAuthToken, decrypt: decryptOAuthToken });
 const codcityXboxLicenses = createXboxLicenseService({
   clientId: XBOX_CLIENT_ID, clientSecret: XBOX_CLIENT_SECRET, callbackUrl: XBOX_CALLBACK_URL,
-  getGrant: codcityXboxGrantStore.get, saveGrant: codcityXboxGrantStore.refresh
+  getGrant: codcityXboxGrantStore.get, saveGrant: codcityXboxGrantStore.refresh,
+  log: event => console.info(`Cod.City Xbox request ${JSON.stringify(event)}`)
 });
 // Safe readiness signal only; never log certificate/token/password material.
 console.info(`Cod.City Xbox licensing: ${codcityXboxLicenses.configured ? 'ready' : codcityXboxLicenses.configurationIssue}`);

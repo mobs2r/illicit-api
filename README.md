@@ -672,6 +672,12 @@ under `codcity_xbox_licenses`; no XUID, user hash or Microsoft response body is
 persisted. Queries are deduplicated/cached per account, never shared across users.
 Disconnect removes the token grant. No database schema change is required.
 
+Runtime diagnostics use `Cod.City Xbox request` with fixed stage/outcome labels,
+elapsed time, HTTP status, numeric Xbox error codes and UUID request IDs only.
+TLS errors are reduced to fixed categories. Never add raw responses, headers,
+tokens, XUIDs, account identifiers, certificates or passwords to those logs.
+Ordinary successful grant reads are not logged.
+
 The exact product and SKU must be an active, non-trial base-game entitlement
 with valid start/end dates. Purchase and subscription-derived entitlements are
 both accepted; revoked, expired, missing, DLC-only and unknown entries are not.

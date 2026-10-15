@@ -4,6 +4,7 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Cod.City Xbox checks report safe authentication-stage, HTTP and TLS diagnostics without logging account identities or credential material; non-JSON Microsoft errors retain their correct status.
 - Cod.City Xbox checks use a sourced Microsoft catalog of CoD editions and DLC, with searchable per-SKU results, bounded batches, and unconfirmed visibility distinguished from missing ownership. Existing game-access requirements are unchanged.
 - Omerta Chat accessibility: every tab now passes an axe WCAG 2.2 AA audit (named filters and sort menus, readable red and grey text, artist-coloured art titles lifted to 4.5:1, larger art card text, a heading on every view); also a main landmark, a valid tab bar, a keyboard-scrollable chat log, labels on economy controls, a heading per tab, and readable red status text.
 - Chaster-Strike's footer uses the shared Illicit footer style (mark and type) with only Platform, Omerta Chat and Chaster links.
