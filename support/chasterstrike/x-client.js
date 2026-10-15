@@ -30,9 +30,10 @@ function createXClient({pool, encrypt, decrypt, clientId, clientSecret, callback
   async function save(grant){await pool.query("INSERT INTO chasterstrike_x_bot(bot,grant_cipher) VALUES('ChasterStrike',$1) ON CONFLICT(bot) DO UPDATE SET grant_cipher=EXCLUDED.grant_cipher,updated_at=NOW()",[encrypt(JSON.stringify(grant))]);}
   async function identity(accessToken){const data=(await xRequest('/users/me',accessToken,undefined,fetchImpl)).data;if(!id(data?.id)||data.username?.toLowerCase()!==BOT.toLowerCase())throw problem('wrong_bot_account');return data.id;}
   function grantFor(data,previous){
-    const scopes=String(data.scope||'').split(/\s+/);
-    if(!SCOPES.split(' ').every(s=>scopes.includes(s))||!data.access_token||!data.refresh_token&&!previous?.refreshToken||!Number.isFinite(Number(data.expires_in))||Number(data.expires_in)<=0)throw problem('permissions_required');
-    return {accessToken:data.access_token,refreshToken:data.refresh_token||previous.refreshToken,expiresAt:now()+Math.min(Number(data.expires_in),86400)*1000,botId:previous?.botId};
+    const scopes=String(data.scope||previous?.scopes||'').split(/\s+/);
+    const refreshToken=data.refresh_token||previous?.refreshToken;
+    if(!SCOPES.split(' ').every(s=>scopes.includes(s))||typeof data.access_token!=='string'||!data.access_token||data.access_token.length>16384||typeof refreshToken!=='string'||!refreshToken||refreshToken.length>16384||!Number.isFinite(Number(data.expires_in))||Number(data.expires_in)<=0)throw problem('permissions_required');
+    return {accessToken:data.access_token,refreshToken,scopes:scopes.join(' '),expiresAt:now()+Math.min(Number(data.expires_in),86400)*1000,botId:previous?.botId};
   }
   async function exchange(parameters){
     let response;

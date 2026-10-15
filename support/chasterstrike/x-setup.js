@@ -33,7 +33,10 @@ function registerXSetup(app,{bot,pool,ensureSchema,requireUser,rateLimit,clientI
       if(!pending||pending.state!==req.query.state||Date.now()-pending.createdAt>600000||req.query.error||typeof req.query.code!=='string'||req.query.code.length>4096)throw Error();
       const row=(await pool.query('SELECT is_admin FROM players WHERE steam_id=$1 AND banned_at IS NULL AND deleted_at IS NULL',[pending.accountId])).rows[0];if(!row?.is_admin)throw Error();
       await bot.connect(req.query.code,pending.verifier);res.redirect(root);
-    }catch{res.status(400).type('html').send('Could not connect @ChasterStrike. Use that exact X account and authorize all requested permissions. <a href="'+root+'">Try again</a>');}
+    }catch(error){
+      const message={wrong_bot_account:'Sign into @ChasterStrike on X, then reconnect.',permissions_required:'X did not grant all required bot permissions.',api_access_required:'X API access or credits are required in the X Developer Console.',permission_denied:'X denied profile API access. Check the app permissions in the Developer Console.',authorization_required:'X rejected the authorization exchange. Check the app credentials and exact callback URL.',connection_error:'X is temporarily unavailable. Try again shortly.'}[error.reason]||'Authorization expired or was cancelled. Start again below.';
+      res.status(400).type('html').send(message+' <a href="'+root+'">Try again</a>');
+    }
   });
 }
 module.exports={registerXSetup};
