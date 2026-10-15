@@ -232,10 +232,10 @@ function launchErrorUrl(base, code) {
 }
 
 // Decides what GET /auth/codcity does before the session is checked.
-function signInStep({ launchConfigured = false, steamConfigured = false, query = {} } = {}) {
+function signInStep({ launchConfigured = false, steamConfigured = false, query = {}, provider = 'steam' } = {}) {
   const first = value => String(Array.isArray(value) ? value[0] ?? '' : value ?? '');
   if (!launchConfigured) return { action: 'unavailable', error: 'codcity_not_configured' };
-  if (!steamConfigured) return { action: 'error', error: 'steam_not_configured' };
+  if (!steamConfigured) return { action: 'error', error: provider === 'xbox' ? 'xbox_not_configured' : 'steam_not_configured' };
   const error = first(query.error);
   if (error) return { action: 'error', error };
   const challenge = first(query.twoFactor);

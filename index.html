@@ -4190,6 +4190,12 @@
       padding: 9px 0 0;
       text-align: center;
     }
+    .recovery-email-manager { margin: 12px 0; padding-top: 10px; border-top: 1px solid #332F2B; }
+    .recovery-email-manager [data-recovery-email] { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+    .recovery-email-manager [data-remove-email] { width: 30px !important; min-width: 30px; flex: 0 0 30px !important; padding: 5px; }
+    .recovery-email-manager [data-recovery-code] { width: 150px; min-width: 0; }
+    .recovery-email-manager [data-add-recovery-email] { display: flex; gap: 8px; flex-wrap: wrap; }
+    .recovery-email-manager [data-add-recovery-email] input { min-width: 0; flex: 1 1 180px; }
 
     .auth-divider {
       align-items: center;
@@ -26537,6 +26543,7 @@
     function describeAuthError(errorCode) {
       const code = String(errorCode || 'login_failed');
       const messages = {
+        account_required: 'Create an Illicit account with email and password, then link this service in Settings.',
         account_id_schema_too_short: 'this account cannot be opened right now.',
         account_deleted: 'this account was deleted. Its UID is retained as a tombstone and cannot be used for sign-in.',
         auth_failed: 'the OAuth provider did not return a usable account.',
@@ -33652,6 +33659,7 @@
       try {
         const res = await fetch(`${API_BASE}/api/auth/local`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ login, password })
         });
@@ -33678,6 +33686,7 @@
       try {
         const res = await fetch(`${API_BASE}/api/auth/register`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, email, password })
         });
@@ -33943,6 +33952,56 @@
       }
     }
 
+    async function loadRecoveryEmailManagers() {
+      const accountId = currentUser?.steamId;
+      if (!accountId || !document.querySelector('.recovery-email-manager')) return;
+      try {
+        const response = await fetch(`${API_BASE}/api/me/recovery`, { credentials: 'include', headers: getSessionAuthHeaders(), cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not load recovery emails.');
+        if (currentUser?.steamId !== accountId) return;
+        document.querySelectorAll('.recovery-email-manager').forEach(manager => {
+          manager.innerHTML = `<div class="profile-label">Recovery Emails</div>
+            <div class="item-meta">Sign-in email: ${escapeHtml(data.email || 'Not set')}</div>
+            ${(data.emails || []).map(email => `<div class="recovery-actions" data-recovery-email="${escapeHtml(email.id)}">
+              <span style="overflow-wrap:anywhere;">${escapeHtml(email.email)}</span>
+              <span class="item-meta">${email.verified ? '✓ Verified' : 'Pending'}</span>
+              ${email.verified ? '' : '<input class="setting-input" data-recovery-code inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Six-digit code" aria-label="Email verification code"><button class="omerta-btn" type="button" data-verify-email>Verify</button>'}
+              <button class="omerta-btn" type="button" data-remove-email aria-label="Remove recovery email" title="Remove">×</button>
+            </div>`).join('')}
+            <form class="recovery-actions" data-add-recovery-email>
+              <input class="setting-input" type="email" name="email" autocomplete="email" required aria-label="Recovery email" placeholder="Add recovery email">
+              <button class="omerta-btn" type="submit">Send Code</button>
+            </form>
+            ${data.emailEnabled ? '' : '<div class="item-meta">Email delivery is not configured yet.</div>'}`;
+          manager.querySelector('[data-add-recovery-email]').addEventListener('submit', event => {
+            event.preventDefault();
+            const email = event.currentTarget.elements.email.value.trim();
+            updateRecoveryEmail(manager, '/api/me/recovery-emails', 'POST', { email });
+          });
+          manager.querySelectorAll('[data-recovery-email]').forEach(row => {
+            const id = row.dataset.recoveryEmail;
+            row.querySelector('[data-verify-email]')?.addEventListener('click', () => updateRecoveryEmail(manager, `/api/me/recovery-emails/${id}/verify`, 'POST', { code: row.querySelector('[data-recovery-code]').value.trim() }));
+            row.querySelector('[data-remove-email]').addEventListener('click', () => updateRecoveryEmail(manager, `/api/me/recovery-emails/${id}`, 'DELETE'));
+          });
+          manager.querySelector('[type="submit"]').disabled = !data.emailEnabled || (data.emails || []).length >= data.maxEmails;
+        });
+      } catch (err) { showToast(err.message || 'Could not load recovery emails.', 'warning'); }
+    }
+
+    async function updateRecoveryEmail(manager, path, method, body = {}) {
+      if (manager.dataset.pending) return;
+      manager.dataset.pending = 'true';
+      manager.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      try {
+        const response = await fetch(`${API_BASE}${path}`, { method, credentials: 'include', headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() }, body: JSON.stringify(body) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not update recovery email.');
+        showToast(path.endsWith('/verify') ? 'Recovery email verified.' : method === 'DELETE' ? 'Recovery email removed.' : 'Verification code sent.', 'success');
+      } catch (err) { showToast(err.message || 'Could not update recovery email.', 'warning'); }
+      finally { delete manager.dataset.pending; await loadRecoveryEmailManagers(); }
+    }
+
     async function loadProfileRecovery() {
       const card = document.getElementById('profileRecoveryCard');
       if (!card || !currentUser) return;
@@ -33966,6 +34025,7 @@
             <button type="button" class="omerta-btn" id="generateRecoveryKeysBtn">${data.unusedCodes ? 'Regenerate Recovery Keys' : 'Generate Recovery Keys'}</button>
           </div>
           <div id="generatedRecoveryKeys"></div>
+          <div class="recovery-email-manager"></div>
           ${data.smsEnabled ? `<div class="recovery-phone-grid">
             <input id="recoveryPhoneInput" class="setting-input" type="tel" autocomplete="tel" placeholder="Phone (+13065550123)">
             <button type="button" class="omerta-btn" id="sendPhoneVerifyBtn">Send Code</button>
@@ -33976,6 +34036,7 @@
         document.getElementById('generateRecoveryKeysBtn')?.addEventListener('click', generateRecoveryKeys);
         document.getElementById('sendPhoneVerifyBtn')?.addEventListener('click', requestRecoveryPhoneVerification);
         document.getElementById('verifyRecoveryPhoneBtn')?.addEventListener('click', verifyRecoveryPhone);
+        loadRecoveryEmailManagers();
       } catch (err) {
         card.innerHTML = `<div class="profile-label">Account Recovery</div><div class="item-meta">${escapeHtml(err.message || 'Recovery settings unavailable.')}</div>`;
       }
@@ -34175,6 +34236,7 @@
               <input id="accountNewPassword" class="cbox-input" type="password" placeholder="${currentUser.hasPassword ? 'New password (optional)' : 'Set a password (optional)'}" autocomplete="new-password">
               <button type="button" class="link-cbox-btn" id="saveAccountCredentialsBtn" style="grid-column:1/-1;">Save Login & Recovery</button>
             </div>
+            <div class="recovery-email-manager"></div>
             </div>
             <div id="accountLinkedAccountsSection"></div>
           </div>
@@ -34184,6 +34246,7 @@
         if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
         document.getElementById('openAddAccountTopBtn')?.addEventListener('click', openAddAccountModal);
         document.getElementById('saveAccountCredentialsBtn')?.addEventListener('click', saveAccountCredentials);
+        loadRecoveryEmailManagers();
         hardenAutocomplete(container);
         container.querySelectorAll('[data-link-provider]').forEach(btn => {
           btn.addEventListener('click', () => linkAuthProvider(btn.getAttribute('data-link-provider')));
@@ -34197,11 +34260,6 @@
           <div class="steam-setting-item ${pendingTwoFactorChallenge ? 'two-factor-pending-hide' : ''}">
             <div class="steam-setting-header">
               <span>Sign in</span>
-            </div>
-            <div class="auth-more-panel">
-              <div class="auth-provider-row connection-button-cloud">
-                ${configuredAuthProviders().map(provider => authProviderButton(provider, `data-auth-provider="${provider}"`, providerName(provider))).join('')}
-              </div>
             </div>
             <div class="auth-divider"><span>Illicit account</span></div>
             <div class="local-auth-fields">
@@ -34218,6 +34276,13 @@
                 <input id="localRegisterPassword" class="cbox-input" type="password" placeholder="Password" aria-label="New password" autocomplete="new-password">
                 <button type="button" class="link-cbox-btn" id="localRegisterBtn">Create Account</button>
               </div>
+            </details>
+            <details class="auth-more-panel">
+              <summary>Sign in with a linked account</summary>
+              <div class="auth-provider-row connection-button-cloud">
+                ${configuredAuthProviders().map(provider => authProviderButton(provider, `data-auth-provider="${provider}"`, providerName(provider))).join('')}
+              </div>
+              <div class="item-meta">New here? Create an account above, then link your services in Settings.</div>
             </details>
           </div>
         `;
@@ -34263,7 +34328,7 @@
 
     function authProviderUrl(provider, options = {}) {
       const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'tumblr', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
-      const params = new URLSearchParams({ returnTo: steamAuthReturnTo() });
+      const params = new URLSearchParams({ returnTo: options.returnTo || steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
     }
@@ -34332,7 +34397,7 @@
         showToast(authProviderDisabledReason(provider), 'warning');
         return;
       }
-      const linkRequested = options.link === true || provider === 'chaster';
+      const linkRequested = options.link === true || provider === 'chaster' || Boolean(currentUser);
       let linkTicket = '';
       if (linkRequested) {
         try {
@@ -34442,6 +34507,8 @@
 
     async function handleSteamCallback() {
       const params = authCallbackParams();
+      const continuation = new URL(window.location.href).searchParams.get('codcityProvider');
+      if (['steam', 'xbox'].includes(continuation)) sessionStorage.setItem('omerta_codcity_provider', continuation);
       const token = params.get('token');
       const signedIn = params.get('signedIn') === '1';
       const twoFactor = params.get('twoFactor');
@@ -34470,6 +34537,7 @@
         const detail = describeAuthError(params.get('detail') || error);
         window.history.replaceState({}, document.title, cleanSteamCallbackUrl());
         if (!notifyEmbeddedAuthOpener({ error: detail })) showToast(`Sign-in failed: ${detail}`, 'warning');
+        if (error === 'account_required') openAccountSettings('connections');
       } else {
         if (localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();
@@ -34630,6 +34698,17 @@
           token: getSessionToken(),
           adultSession: hasCurrentAdultServerProof() ? sessionStorage.getItem(ADULT_SESSION_PROOF_KEY) || '' : ''
         }));
+      }
+      if (currentUser) {
+        const continuationUrl = new URL(window.location.href);
+        const continuation = continuationUrl.searchParams.get('codcityProvider') || sessionStorage.getItem('omerta_codcity_provider');
+        if (['steam', 'xbox'].includes(continuation)) {
+          continuationUrl.searchParams.delete('codcityProvider');
+          window.history.replaceState({}, document.title, continuationUrl);
+          sessionStorage.removeItem('omerta_codcity_provider');
+          await beginAuthProvider(continuation, { link: true, returnTo: `${API_BASE}/auth/codcity?provider=${continuation}` });
+          return;
+        }
       }
       renderChasterIntegration();
       if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ token: getSessionToken(), apiBase: API_BASE });
@@ -34798,14 +34877,11 @@
               <div style="font-size: 48px; margin-bottom: 16px;">🔒</div>
               <h2 style="color: #C9402E; margin: 0 0 12px 0;">Not Logged In</h2>
               <p style="color: #AAA; margin: 0 0 20px 0;">Sign in to view your profile and balance</p>
-              <div class="auth-provider-row">
-                <button onclick="loginWithSteam()" class="steam-login-large auth-login-btn" style="margin-top: 0;">${providerFaviconImg('steam', 'Steam')}<span>Steam</span></button>
-                <button onclick="loginWithDiscord()" class="steam-login-large auth-login-btn discord" style="margin-top: 0;">${providerFaviconImg('discord', 'Discord')}<span>Discord</span></button>
-                <button onclick="loginWithGoogle()" class="steam-login-large auth-login-btn google" style="margin-top: 0;">${providerFaviconImg('google', 'Google')}<span>Google</span></button>
-              </div>
+              <button type="button" id="profileSignInBtn" class="steam-login-large auth-login-btn">Sign In / Create Account</button>
             </div>
           </div>
         `;
+        document.getElementById('profileSignInBtn')?.addEventListener('click', () => openAccountSettings('connections'));
         return;
       }
 

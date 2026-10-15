@@ -180,6 +180,23 @@ The Illicit Corporation commerce audit, boundary map, API contract, and staged a
 
 ### OAuth dashboard callback URLs
 
+New Illicit accounts are created through email/password registration. Social and
+wallet authentication can sign into an already linked account, or link to the
+signed-in account using a short-lived link ticket. An unknown identity never
+creates a player or UID, and a link owned by another account returns a conflict.
+Existing social accounts keep their current IDs and can add a local password
+from Settings → Security.
+
+Settings → Security supports up to ten additional recovery emails. Each requires
+a six-digit verification code before it can receive password resets. Delivery
+uses `RESEND_API_KEY` and `PASSWORD_RESET_FROM_EMAIL`; unavailable delivery keeps
+new email verification disabled. Recovery emails are private, owned by one
+account, and cascade with account deletion.
+
+Cod.City Steam and Xbox sign-in both go through `/auth/codcity` (Xbox adds
+`?provider=xbox`). The bridge returns a one-use launch ticket to Cod.City;
+Microsoft's registered callback remains `/auth/xbox/callback`.
+
 For the current Railway deployment, register these exact redirect/callback URLs with the providers. They must match byte-for-byte, with no trailing slash:
 
 | Provider | Dashboard field | Exact value |

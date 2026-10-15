@@ -65,6 +65,7 @@ const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
+const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
 const { BUGZ_CAP, boundedInteger: boundedBugzInteger, planBugzCashIn } = require('./support/gknuckle-bugz');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
 const { loadDiscordApplicationEmotes } = require('./support/discord-emotes');
@@ -1302,6 +1303,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['oauth_tokens', 'account_id'],
   ['external_api_connections', 'account_id'],
   ['account_recovery_codes', 'account_id'],
+  ['account_recovery_emails', 'account_id'],
   ['account_recovery_challenges', 'account_id'],
   ['auth_totp_setups', 'account_id'],
   ['auth_two_factor_challenges', 'account_id'],
@@ -2211,6 +2213,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20260921114500_chasterstrike_extension_sessions.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261006160000_webfishing_cloud_saves.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261014210124_codcity_cosmetic_prestige.sql'), 'utf8'));
@@ -4257,8 +4260,11 @@ function authConfigSnapshot() {
     // signed in, instead of on the Omerta frontend.
     codcity: {
       signIn: Boolean(CODCITY_LAUNCH_URL && STEAM_CALLBACK_URL && STEAM_REALM),
-      signInUrl: `${API_ORIGIN}/auth/codcity`
+      signInUrl: `${API_ORIGIN}/auth/codcity`,
+      xboxSignIn: Boolean(CODCITY_LAUNCH_URL && XBOX_CLIENT_ID && XBOX_CLIENT_SECRET),
+      xboxSignInUrl: `${API_ORIGIN}/auth/codcity?provider=xbox`
     },
+    registration: { method: 'email_password', socialCreatesAccount: false },
     recovery: {
       recoveryKeys: true,
       emailEnabled: EMAIL_RECOVERY_ENABLED,
@@ -6580,7 +6586,7 @@ function escapeEmailHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-async function sendRecoveryEmail(to, resetUrl) {
+async function sendRecoveryEmail(to, resetUrl, { verificationCode = '' } = {}) {
   if (!EMAIL_RECOVERY_ENABLED) throw new Error('Email recovery is not configured');
   const safeUrl = escapeEmailHtml(resetUrl);
   const response = await fetch('https://api.resend.com/emails', {
@@ -6592,9 +6598,9 @@ async function sendRecoveryEmail(to, resetUrl) {
     body: JSON.stringify({
       from: PASSWORD_RESET_FROM_EMAIL,
       to: [to],
-      subject: 'Reset your OMERTA password',
-      text: `A password reset was requested for your OMERTA account. Open this link within ${RECOVERY_CHALLENGE_MINUTES} minutes: ${resetUrl}\n\nIf you did not request this, ignore this email.`,
-      html: `<p>A password reset was requested for your OMERTA account.</p><p><a href="${safeUrl}">Reset your password</a> within ${RECOVERY_CHALLENGE_MINUTES} minutes.</p><p>If you did not request this, ignore this email.</p>`
+      subject: verificationCode ? 'Verify your OMERTA recovery email' : 'Reset your OMERTA password',
+      text: verificationCode ? `Your OMERTA recovery email verification code is ${verificationCode}. It expires in 15 minutes. If you did not request this, ignore this email.` : `A password reset was requested for your OMERTA account. Open this link within ${RECOVERY_CHALLENGE_MINUTES} minutes: ${resetUrl}\n\nIf you did not request this, ignore this email.`,
+      html: verificationCode ? `<p>Your OMERTA recovery email verification code:</p><p><strong>${verificationCode}</strong></p><p>Expires in 15 minutes. If you did not request this, ignore this email.</p>` : `<p>A password reset was requested for your OMERTA account.</p><p><a href="${safeUrl}">Reset your password</a> within ${RECOVERY_CHALLENGE_MINUTES} minutes.</p><p>If you did not request this, ignore this email.</p>`
     }),
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
@@ -9871,6 +9877,7 @@ function redirectWithParams(base, params) {
 
 function classifyAuthError(error) {
   if (!error) return 'login_failed';
+  if (error.code === 'ACCOUNT_REQUIRED') return 'account_required';
   if (error.code === 'IDENTITY_ALREADY_LINKED') return 'identity_already_linked';
   if (['x_api_forbidden', 'x_api_unauthorized', 'x_api_rate_limited', 'x_api_payment_required', 'x_api_unavailable'].includes(error.code)) return error.code;
   if (error.code === '23514' && error.constraint === 'auth_identities_provider_check') return 'auth_provider_schema_outdated';
@@ -10676,6 +10683,8 @@ async function findAccountByNormalizedEmail(client, emailNormalized, rawEmail = 
     [emailNormalized, raw]
   );
   if (player.rows[0]?.steam_id) return player.rows[0].steam_id;
+  const recoveryAccount = await recoveryEmailAccount(client, emailNormalized, raw);
+  if (recoveryAccount) return recoveryAccount;
 
   const identity = await client.query(
     `SELECT account_id
@@ -10702,18 +10711,15 @@ async function resolveOAuthAccountId(client, user, options = {}) {
     [provider, providerUserId]
   );
   if (existingIdentity.rows[0]?.existing_deleted_at) throw accountDeletedError();
-  if (provider === 'wallet' && options.linkAccountId
+  if (options.linkAccountId
     && existingIdentity.rows[0]?.account_id
     && existingIdentity.rows[0].account_id !== options.linkAccountId) {
-    const error = new Error('This wallet is already linked to another Illicit ID.');
+    const error = new Error('This identity is already linked to another Illicit ID.');
     error.code = 'IDENTITY_ALREADY_LINKED';
     error.statusCode = 409;
     throw error;
   }
   if (existingIdentity.rows[0]?.existing_player_id) {
-    if (options.linkAccountId && existingIdentity.rows[0].account_id !== options.linkAccountId) {
-      console.warn(`${provider} identity ${providerUserId} already belongs to ${existingIdentity.rows[0].account_id}; signing into that account instead of relinking to ${options.linkAccountId}.`);
-    }
     return existingIdentity.rows[0].account_id;
   }
   if (provider === 'steam' && isValidSteamId(providerUserId)) {
@@ -10723,34 +10729,25 @@ async function resolveOAuthAccountId(client, user, options = {}) {
       if (existingIdentity.rows[0]?.account_id && existingIdentity.rows[0].account_id !== providerUserId) {
         console.warn(`Repairing orphaned Steam identity ${providerUserId}; missing account ${existingIdentity.rows[0].account_id}`);
       } else if (options.linkAccountId && options.linkAccountId !== providerUserId) {
-        console.warn(`Steam ${providerUserId} has a legacy player row; signing into the Steam account instead of relinking to ${options.linkAccountId}.`);
+        throw Object.assign(new Error('This Steam identity is already linked to another Illicit ID.'), {
+          code: 'IDENTITY_ALREADY_LINKED', statusCode: 409
+        });
       }
       return providerUserId;
     }
   }
   if (existingIdentity.rows[0]?.account_id && provider === 'steam' && isValidSteamId(providerUserId)) {
-    console.warn(`Repairing orphaned Steam identity ${providerUserId}; missing account ${existingIdentity.rows[0].account_id}`);
-    return providerUserId;
+    throw Object.assign(new Error('Sign in to your Illicit account before linking this identity.'), { code: 'ACCOUNT_REQUIRED', statusCode: 409 });
   }
-  if (existingIdentity.rows[0]?.account_id) return existingIdentity.rows[0].account_id;
 
   if (options.linkAccountId) {
     const linkedAccount = await client.query('SELECT steam_id FROM players WHERE steam_id = $1 AND deleted_at IS NULL LIMIT 1', [options.linkAccountId]);
     if (linkedAccount.rows.length > 0) return options.linkAccountId;
   }
 
-  // An unverified email claim must never silently sign a visitor into someone
-  // else's existing account (account takeover) - only trust it when the
-  // provider itself asserts the email is verified.
-  if (user.emailVerified) {
-    const emailAccount = await findAccountByNormalizedEmail(client, normalizeEmail(user.email), user.email);
-    if (emailAccount) return emailAccount;
-  }
-
-  const candidateAccountId = user.accountId || cleanAccountId(provider, providerUserId);
-  const candidate = await client.query('SELECT deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [candidateAccountId]);
-  if (candidate.rows[0]?.deleted_at) throw accountDeletedError();
-  return candidateAccountId;
+  throw Object.assign(new Error('Create an Illicit account with email and password, then link this identity from Settings.'), {
+    code: 'ACCOUNT_REQUIRED', statusCode: 409
+  });
 }
 
 async function issueSessionToken(accountId, client = pool, req = null) {
@@ -10834,12 +10831,12 @@ async function saveIdentity(client, accountId, user) {
          display_on_profile = CASE WHEN EXCLUDED.provider = 'google' THEN false ELSE auth_identities.display_on_profile END,
          metadata = CASE WHEN EXCLUDED.provider IN ('google', 'wallet') THEN EXCLUDED.metadata ELSE auth_identities.metadata END,
          last_login_at = NOW()
-     WHERE EXCLUDED.provider <> 'wallet' OR auth_identities.account_id = EXCLUDED.account_id
+     WHERE auth_identities.account_id = EXCLUDED.account_id
      RETURNING account_id`,
     [provider, providerUserId, accountId, identityUsername, user.avatar, email, emailNormalized, displayOnProfile, JSON.stringify(identityMetadata)]
   );
-  if (provider === 'wallet' && saved.rowCount !== 1) {
-    const error = new Error('This wallet is already linked to another Illicit ID.');
+  if (saved.rowCount !== 1) {
+    const error = new Error('This identity is already linked to another Illicit ID.');
     error.code = 'IDENTITY_ALREADY_LINKED';
     error.statusCode = 409;
     throw error;
@@ -12132,35 +12129,21 @@ async function applyChasterStrikeAction(accountId, lockId, action, extensionSess
 }
 
 async function upsertPlayerFromIdentity(client, accountId, user, options = {}) {
-  const email = cleanEmail(user.email);
-  const emailNormalized = normalizeEmail(email);
-  try {
-    if (!options.deferInactivityTax) {
-      await applyInactivityTaxWithoutBlockingAuth(client, accountId, options.req || null, `${user.provider} sign-in`);
-    }
-    await withSavepoint(client, 'sp_oauth_player_profile', () => client.query(
-      `INSERT INTO players (steam_id, username, avatar, email, email_normalized, last_login_at)
-       VALUES ($1, $2, $3, $4, $5, NOW())
-       ON CONFLICT (steam_id) DO UPDATE
-       SET username = COALESCE(NULLIF(players.username, ''), EXCLUDED.username),
-           avatar = CASE WHEN $6::boolean THEN players.avatar ELSE COALESCE(EXCLUDED.avatar, players.avatar) END,
-           email = COALESCE(players.email, EXCLUDED.email),
-           email_normalized = COALESCE(players.email_normalized, EXCLUDED.email_normalized),
-           last_login_at = CASE WHEN $7::boolean THEN players.last_login_at ELSE NOW() END`,
-      [accountId, user.username, user.avatar, email, emailNormalized, options.preserveProfile === true, options.deferInactivityTax === true]
-    ));
-  } catch (err) {
-    if (err.code !== '23505') throw err;
-    console.warn(`OAuth profile fields skipped for ${accountId}: ${err.message}`, err.constraint ? `(${err.constraint})` : '');
-    await client.query(
-      `INSERT INTO players (steam_id, avatar, last_login_at)
-       VALUES ($1, $2, NOW())
-       ON CONFLICT (steam_id) DO UPDATE
-       SET avatar = CASE WHEN $3::boolean THEN players.avatar ELSE COALESCE(EXCLUDED.avatar, players.avatar) END,
-           last_login_at = CASE WHEN $4::boolean THEN players.last_login_at ELSE NOW() END`,
-      [accountId, user.avatar || null, options.preserveProfile === true, options.deferInactivityTax === true]
-    );
+  if (!options.deferInactivityTax) {
+    await applyInactivityTaxWithoutBlockingAuth(client, accountId, options.req || null, `${user.provider} sign-in`);
   }
+  // Social authentication only updates an existing account. UPDATE also avoids
+  // consuming a permanent UID sequence value on every ON CONFLICT attempt.
+  const result = await client.query(
+    `UPDATE players
+     SET username = COALESCE(NULLIF(username, ''), $2),
+         avatar = CASE WHEN $4::boolean THEN avatar ELSE COALESCE($3, avatar) END,
+         last_login_at = CASE WHEN $5::boolean THEN last_login_at ELSE NOW() END
+     WHERE steam_id = $1 AND deleted_at IS NULL
+     RETURNING steam_id`,
+    [accountId, user.username, user.avatar || null, options.preserveProfile === true, options.deferInactivityTax === true]
+  );
+  if (!result.rows.length) throw Object.assign(new Error('Create an Illicit account first.'), { code: 'ACCOUNT_REQUIRED', statusCode: 409 });
 }
 
 function beginAuth(provider, options = {}) {
@@ -12770,6 +12753,7 @@ async function saveAuthenticatedUser(user, options = {}) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`identity:${user.provider}:${user.providerUserId}`]);
     const accountId = await resolveOAuthAccountId(client, user, options);
     const existingTwoFactor = options.linkAccountId
       ? { enabled: false }
@@ -14310,6 +14294,7 @@ app.post('/api/auth/register', async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`recovery-email:${emailNormalized}`]);
     const emailAccount = await findAccountByNormalizedEmail(client, emailNormalized, email);
     if (emailAccount) {
       await client.query('ROLLBACK');
@@ -14521,7 +14506,7 @@ app.post('/api/auth/recovery/request', async (req, res) => {
     if (method === 'email') {
       const email = cleanEmail(identifier);
       if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
-      accountId = await findAccountByNormalizedEmail(pool, normalizeEmail(email), email);
+      accountId = await recoveryEmailAccount(pool, normalizeEmail(email), email);
       target = email;
     } else {
       const phone = cleanPhoneE164(identifier);
@@ -14843,6 +14828,12 @@ app.delete('/api/me/2fa', requireUser, async (req, res) => {
   }
 });
 
+registerRecoveryEmailRoutes(app, {
+  pool, requireUser, ensureSchema: ensureAuthSchemaReady, setNoStore, rateLimit,
+  enabled: EMAIL_RECOVERY_ENABLED, cleanEmail, normalizeEmail, hash: recoverySecretHash,
+  crypto, sendEmail: sendRecoveryEmail, logEndpointError
+});
+
 app.get('/api/me/recovery', requireUser, async (req, res) => {
   setNoStore(res);
   try {
@@ -14855,12 +14846,15 @@ app.get('/api/me/recovery', requireUser, async (req, res) => {
       [req.steamId]
     );
     const row = result.rows[0] || {};
+    const emails = await pool.query('SELECT id, email, verified_at FROM account_recovery_emails WHERE account_id = $1 ORDER BY created_at', [req.steamId]);
     res.json({
       recoveryKeys: true,
       unusedCodes: Number(row.unused_codes) || 0,
       codesCreatedAt: row.codes_created_at || null,
       emailEnabled: EMAIL_RECOVERY_ENABLED,
       email: maskEmail(row.email),
+      emails: emails.rows.map(entry => ({ id: entry.id, email: entry.email, verified: Boolean(entry.verified_at) })),
+      maxEmails: MAX_RECOVERY_EMAILS,
       smsEnabled: SMS_RECOVERY_ENABLED,
       phone: row.phone_verified_at ? maskPhone(row.phone_e164) : '',
       phoneVerified: Boolean(row.phone_verified_at)
@@ -15072,9 +15066,13 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
   }
   values.push(req.steamId);
 
+  const client = await pool.connect();
+  let committed = false;
   try {
+    await client.query('BEGIN');
+    if (updates.email) await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`recovery-email:${updates.emailNormalized}`]);
     if (updates.loginUsername || updates.email || updates.passwordHash) {
-      const authRow = await pool.query('SELECT password_hash FROM players WHERE steam_id = $1 LIMIT 1', [req.steamId]);
+      const authRow = await client.query('SELECT password_hash FROM players WHERE steam_id = $1 LIMIT 1 FOR UPDATE', [req.steamId]);
       const existingPasswordHash = authRow.rows[0]?.password_hash || null;
       if (existingPasswordHash) {
         const currentPassword = String(req.body.currentPassword || '');
@@ -15085,14 +15083,14 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
       }
     }
     if (updates.email) {
-      const emailAccount = await findAccountByNormalizedEmail(pool, updates.emailNormalized, updates.email);
+      const emailAccount = await findAccountByNormalizedEmail(client, updates.emailNormalized, updates.email);
       if (emailAccount && emailAccount !== req.steamId) {
         return res.status(409).json({ error: 'That email is already tied to another account' });
       }
     }
-    await pool.query(`UPDATE players SET ${assignments.join(', ')} WHERE steam_id = $${values.length}`, values);
+    await client.query(`UPDATE players SET ${assignments.join(', ')} WHERE steam_id = $${values.length}`, values);
     if ((updates.loginUsername || updates.email || updates.passwordHash)) {
-      await pool.query(
+      await client.query(
         `INSERT INTO auth_identities (provider, provider_user_id, account_id, username, email, email_normalized, display_on_profile, linked_at, last_login_at)
          VALUES ('local', $1, $2, $3, $4, $5, true, NOW(), NOW())
          ON CONFLICT (provider, provider_user_id) DO UPDATE
@@ -15111,7 +15109,7 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
       );
     }
     if (updates.loginUsername || updates.email) {
-      await pool.query(
+      await client.query(
         `UPDATE auth_identities
          SET username = COALESCE($1, username),
              email = COALESCE($2, email),
@@ -15120,12 +15118,18 @@ app.post('/api/me/credentials', requireUser, async (req, res) => {
         [updates.loginUsername || null, updates.email || null, updates.emailNormalized || null, req.steamId]
       );
     }
+    if (updates.email) await client.query("UPDATE account_recovery_challenges SET used_at = NOW() WHERE account_id = $1 AND method = 'email' AND used_at IS NULL", [req.steamId]);
+    await client.query('COMMIT');
+    committed = true;
     clearPublicProfileCache(req.steamId);
     res.json({ success: true });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'That username is already taken' });
     console.error('/api/me/credentials failed:', err.message, err.code ? `(${err.code})` : '');
     res.status(500).json({ error: 'Could not update account', code: classifyAuthError(err) });
+  } finally {
+    if (!committed) await client.query('ROLLBACK').catch(() => {});
+    client.release();
   }
 });
 
@@ -29250,32 +29254,42 @@ async function mintCodcityLaunchUrl(accountId) {
   return codcity.launchUrl(CODCITY_LAUNCH_URL, ticket);
 }
 
-// Sign in to Cod.City with Steam. Signed out, this goes through the normal
-// Steam OpenID flow with itself as the return target; signed in, it mints a
-// launch ticket and sends the player straight back to CODCITY_LAUNCH_URL.
-// Without it, Steam sign-ins started on Cod.City ended on the Omerta frontend.
+// Steam and Xbox return through this bridge to exchange a Cod.City launch
+// ticket. New identities first create an Illicit account, then link to it.
 app.get('/auth/codcity', async (req, res) => {
   setNoStore(res);
+  const provider = req.query.provider === 'xbox' ? 'xbox' : 'steam';
+  const resume = `${API_ORIGIN}/auth/codcity?provider=${provider}`;
+  const accountPage = params => res.redirect(redirectWithParams(FRONTEND_URL, { codcityProvider: provider, ...params }));
   const step = codcity.signInStep({
+    provider,
     launchConfigured: Boolean(CODCITY_LAUNCH_URL),
-    steamConfigured: Boolean(STEAM_CALLBACK_URL && STEAM_REALM),
+    steamConfigured: provider === 'steam' ? Boolean(STEAM_CALLBACK_URL && STEAM_REALM) : Boolean(directOAuthConfig('xbox')),
     query: req.query
   });
   const toCodcity = code => res.redirect(codcity.launchErrorUrl(CODCITY_LAUNCH_URL, code) || redirectWithParams(FRONTEND_URL, { error: code }));
-  if (step.action === 'unavailable') return res.redirect(redirectWithParams(FRONTEND_URL, { error: step.error }));
-  if (step.action === 'error') return toCodcity(step.error);
-  // Two-factor completion lives on the Omerta frontend.
-  if (step.action === 'two_factor') return res.redirect(redirectWithParams(FRONTEND_URL, { twoFactor: step.challenge, provider: 'steam' }));
-
-  const token = dbConnected ? getBearerToken(req) : '';
-  const accountId = token ? await getUserFromToken(token, req) : null;
-  if (!accountId) {
-    // Coming back from Steam without a session means the cookie did not stick; stop instead of looping.
-    if (step.action === 'returned') return toCodcity('sign_in_failed');
-    return res.redirect(`/auth/steam?returnTo=${encodeURIComponent(`${API_ORIGIN}/auth/codcity`)}`);
+  if (step.action === 'unavailable') return accountPage({ error: step.error });
+  if (step.action === 'error') {
+    if (step.error === 'account_required') return accountPage({ error: 'account_required' });
+    return toCodcity(step.error);
   }
+  if (step.action === 'two_factor') return accountPage({ twoFactor: step.challenge, provider });
+
   try {
+    const token = dbConnected ? getBearerToken(req) : '';
+    const accountId = token ? await getUserFromToken(token, req) : null;
+    if (!accountId) {
+      if (step.action === 'returned') return toCodcity('sign_in_failed');
+      return res.redirect(`/auth/${provider}?returnTo=${encodeURIComponent(resume)}`);
+    }
     if ((await getAccountBanStatus(accountId)).banned) return toCodcity('account_banned');
+    const identities = await getAccountIdentities(accountId);
+    const linked = identities.some(identity => identity.provider === provider)
+      || provider === 'steam' && isValidSteamId(accountId);
+    if (!linked) {
+      const ticket = issueAuthLinkTicket(accountId, provider);
+      return res.redirect(`/auth/${provider}?linkTicket=${encodeURIComponent(ticket)}&returnTo=${encodeURIComponent(resume)}`);
+    }
     const service = codcityServiceStatus();
     if (!service.launch_available) return toCodcity('codcity_unavailable');
     if (!rateLimit(`codcity-launch:${accountId}`, 60 * 1000, 6)) return toCodcity('rate_limited');

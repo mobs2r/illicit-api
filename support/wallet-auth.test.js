@@ -21,9 +21,9 @@ test('wallet sign-in challenges are one-use and require an Ethereum ownership pr
 });
 
 test('a signed wallet cannot be silently moved to a different account', () => {
-  assert.match(server, /provider === 'wallet' && options\.linkAccountId[\s\S]*?existingIdentity\.rows\[0\]\.account_id !== options\.linkAccountId/);
-  assert.match(server, /WHERE EXCLUDED\.provider <> 'wallet' OR auth_identities\.account_id = EXCLUDED\.account_id\s+RETURNING account_id/);
-  assert.match(server, /provider === 'wallet' && saved\.rowCount !== 1/);
+  assert.match(server, /if \(options\.linkAccountId[\s\S]*?existingIdentity\.rows\[0\]\.account_id !== options\.linkAccountId/);
+  assert.match(server, /WHERE auth_identities\.account_id = EXCLUDED\.account_id\s+RETURNING account_id/);
+  assert.match(server, /if \(saved\.rowCount !== 1\)/);
   assert.match(server, /error\.code === 'IDENTITY_ALREADY_LINKED'/);
   assert.match(server, /options\.linkAccountId \|\| user\.provider === 'wallet'/);
 });
