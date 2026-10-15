@@ -57,7 +57,8 @@ test('fixture-backed service/user/XSTS/Collections chain checks products, not a 
   assert.deepEqual(calls.map(c => c.url), [ENDPOINTS.service, ENDPOINTS.user, ENDPOINTS.xsts, ENDPOINTS.query]);
   assert.ok(calls[0].options.pfx); assert.equal(calls[1].options.pfx, undefined);
   assert.equal(JSON.parse(calls[1].options.body).Properties.RpsTicket, 'd=private-access');
-  assert.equal(JSON.parse(calls[2].options.body).RelyingParty, 'https://licensing.xboxlive.com');
+  assert.equal(JSON.parse(calls[2].options.body).RelyingParty, 'http://licensing.xboxlive.com');
+  assert.ok(calls.every(c=>new URL(c.url).protocol==='https:'),'audience identifiers must not change transport security');
   assert.equal(JSON.parse(calls[3].options.body).productSkuIds.length, 5);
   assert.doesNotMatch(JSON.stringify(result), /private|token|must-not-persist|productId|xid|xuid|secret/);
   await service.check('account-a'); assert.equal(calls.length, 4);

@@ -203,7 +203,10 @@ function createXboxLicenseService({ env = process.env, clientId, clientSecret, c
     const grant = await freshGrant(accountId, original), s = await service();
     const user = token(await signed(ENDPOINTS.user, { RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT',
       Properties: { AuthMethod: 'RPS', SiteName: 'user.auth.xboxlive.com', RpsTicket: 'd=' + grant.accessToken, ProofKey: proof } }));
-    const data = await signed(ENDPOINTS.xsts, { RelyingParty: 'https://licensing.xboxlive.com', TokenType: 'JWT',
+    // Collections' registered audience is an identifier, not a transport URL.
+    // The service-specific Xbox routing table specifies this exact http value;
+    // every outbound endpoint remains HTTPS with certificate validation.
+    const data = await signed(ENDPOINTS.xsts, { RelyingParty: 'http://licensing.xboxlive.com', TokenType: 'JWT',
       Properties: { SandboxId: 'RETAIL', ServiceToken: s.value, UserTokens: [user.value] } });
     const xsts = token(data), hash = data?.DisplayClaims?.xui?.[0]?.uhs;
     if (typeof hash !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(hash)) throw fail('authorization-required');
