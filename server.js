@@ -29266,7 +29266,8 @@ const codcityOnboarding = createCodcityOnboarding({
   resolveAccount: resolveOAuthAccountId, cleanEmail, normalizeEmail, hashPassword, verifyPassword,
   emailAccount: findAccountByNormalizedEmail, saveIdentity, saveTokens: saveOAuthTokenSet,
   mintLaunch: mintCodcityLaunchUrl, twoFactorState: accountTwoFactorState,
-  decryptTotp: decryptTotpSecret, verifyTotp: verifyTotpCode, consumeRecoveryKey: consumeRecoveryKeyForAccount, rateLimit
+  decryptTotp: decryptTotpSecret, verifyTotp: verifyTotpCode, consumeRecoveryKey: consumeRecoveryKeyForAccount, rateLimit,
+  recordLogin: upsertPlayerFromIdentity
 });
 
 for (const action of ['claim', 'status', 'complete']) {

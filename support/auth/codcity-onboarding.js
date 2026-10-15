@@ -5,7 +5,8 @@ const PURPOSE = 'codcity-pending-identity-v1';
 
 function createCodcityOnboarding({ pool, crypto, hash, encrypt, decrypt, resolveAccount,
   cleanEmail, normalizeEmail, hashPassword, verifyPassword, emailAccount, saveIdentity,
-  saveTokens, mintLaunch, twoFactorState, decryptTotp, verifyTotp, consumeRecoveryKey, rateLimit = () => true }) {
+  saveTokens, mintLaunch, twoFactorState, decryptTotp, verifyTotp, consumeRecoveryKey, rateLimit = () => true,
+  recordLogin = (client, id) => client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [id]) }) {
   async function existing(db, user) {
     try { return await resolveAccount(db, user); }
     catch (err) { if (err.code === 'ACCOUNT_REQUIRED') return null; throw err; }
@@ -142,7 +143,9 @@ function createCodcityOnboarding({ pool, crypto, hash, encrypt, decrypt, resolve
       if (!knownIdentity) await resolveAccount(client, user, { linkAccountId: accountId });
       await saveIdentity(client, accountId, user);
       await saveTokens(client, accountId, user.provider, tokenSet);
-      await client.query('UPDATE players SET last_login_at = NOW() WHERE steam_id = $1', [accountId]);
+      // Use the established account sign-in path before advancing last_login_at
+      // so this new entry point cannot bypass normal inactivity processing.
+      await recordLogin(client, accountId, user, { preserveProfile: !knownIdentity });
       const url = await mintLaunch(accountId, client);
       await client.query('UPDATE codcity_identity_intents SET used_at = NOW(), identity_cipher = NULL, session_hash = NULL WHERE id = $1', [intent.id]);
       await client.query('COMMIT'); committed = true;

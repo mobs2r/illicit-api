@@ -48,6 +48,7 @@ function fixture(options = {}) {
     decryptTotp: value => value,
     verifyTotp: (_, code, config) => { assert.equal(config.lastCounter, 41); return code === '123456' ? 42 : null; },
     consumeRecoveryKey: async (_, id, code) => code === 'recovery-key',
+    ...(options.recordLogin ? { recordLogin: options.recordLogin } : {}),
   });
   return { api, user, calls, row, saved, minted };
 }
@@ -139,4 +140,17 @@ test('onboarding opt-in requires the exact bridge origin, path, provider and non
   assert.equal(check(`https://api.test/auth/codcity?provider=xbox&clientState=${nonce}`, 'xbox'), nonce);
   for (const url of [`https://evil.test/auth/codcity?provider=xbox&clientState=${nonce}`, `https://api.test/auth/xbox?clientState=${nonce}`, 'https://api.test/auth/codcity?provider=xbox', `https://api.test/auth/codcity?provider=steam&clientState=${nonce}`]) assert.equal(check(url, 'xbox'), null);
   assert.match(source, /codcityReturnTo: returnTo/g);
+  assert.match(source, /recordLogin: upsertPlayerFromIdentity/);
+});
+
+test('normal sign-in processing is deferred until verification succeeds, then runs on the same transaction', async () => {
+  const recorded = [];
+  const f = fixture({ known: 'local:existing', factor: true, recordLogin: async (db, id, user, options) => {
+    recorded.push({ id, user, options });
+    assert.ok(f.calls.some(c => c.sql === 'BEGIN')); assert.equal(f.minted.length, 0);
+  } });
+  await f.api.complete(token, { mode: 'continue' }); assert.equal(recorded.length, 0);
+  await f.api.complete(token, { mode: 'continue', code: '123456' });
+  assert.equal(recorded.length, 1); assert.equal(recorded[0].id, 'local:existing');
+  assert.equal(recorded[0].options.preserveProfile, false);
 });
