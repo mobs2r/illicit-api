@@ -66,6 +66,7 @@ const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderatio
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
+const { createCodcityOnboarding } = require('./support/auth/codcity-onboarding');
 const { BUGZ_CAP, boundedInteger: boundedBugzInteger, planBugzCashIn } = require('./support/gknuckle-bugz');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
 const { loadDiscordApplicationEmotes } = require('./support/discord-emotes');
@@ -1355,6 +1356,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['webfishing_profiles', 'account_id'],
   ['webfishing_profiles', 'provider_user_id'],
   ['codcity_links', 'account_id'],
+  ['codcity_identity_intents', 'account_id'],
   ['codcity_launch_tickets', 'account_id'],
   ['codcity_profiles', 'account_id'],
   ['codcity_matches', 'account_id'],
@@ -2214,6 +2216,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261006160000_webfishing_cloud_saves.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261014210124_codcity_cosmetic_prestige.sql'), 'utf8'));
@@ -12261,10 +12264,11 @@ async function completeSteamOpenId(req, res) {
       username: profile.username || 'Steam User',
       avatar: profile.avatar || null,
       email: null
-    }, { linkAccountId: req.session.authLinkAccountId || null, req });
+    }, { linkAccountId: req.session.authLinkAccountId || null, codcityReturnTo: returnTo, req });
     req.session.authReturnTo = null;
     req.session.authLinkAccountId = null;
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    if (completion.onboardingTicket) return res.redirect(codcityOnboardingUrl(completion.onboardingTicket));
     if (completion.requiresTwoFactor) {
       return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'steam' }));
     }
@@ -12733,9 +12737,11 @@ async function completeDirectOAuth(req, res, provider) {
     const completion = await saveAuthenticatedUser(user, {
       linkAccountId: savedState.linkAccountId || null,
       tokenSet,
+      codcityReturnTo: returnTo,
       req
     });
     res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    if (completion.onboardingTicket) return res.redirect(codcityOnboardingUrl(completion.onboardingTicket));
     if (completion.requiresTwoFactor) {
       return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: config.provider }));
     }
@@ -12750,6 +12756,10 @@ async function completeDirectOAuth(req, res, provider) {
 
 async function saveAuthenticatedUser(user, options = {}) {
   await ensureAuthSchemaReady();
+  const signupState = codcitySignupState(options.codcityReturnTo, user.provider);
+  if (signupState && !options.linkAccountId) {
+    return { onboardingTicket: await codcityOnboarding.stage(user, options.tokenSet, signupState) };
+  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -12818,10 +12828,11 @@ function completeAuth(provider) {
       }
       try {
         const linkAccountId = req.session.authLinkAccountId || null;
-        const completion = await saveAuthenticatedUser(user, { linkAccountId, req });
+        const completion = await saveAuthenticatedUser(user, { linkAccountId, codcityReturnTo: returnTo, req });
         req.session.authReturnTo = null;
         req.session.authLinkAccountId = null;
         res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+        if (completion.onboardingTicket) return res.redirect(codcityOnboardingUrl(completion.onboardingTicket));
         if (completion.requiresTwoFactor) {
           return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider }));
         }
@@ -29234,18 +29245,89 @@ app.get('/api/me/codcity', requireUser, async (req, res) => {
   }
 });
 
+function codcitySignupState(returnTo, provider) {
+  try {
+    const url = new URL(returnTo);
+    const selected = url.searchParams.get('provider') || 'steam';
+    const state = url.searchParams.get('clientState') || '';
+    return url.origin === API_ORIGIN && url.pathname === '/auth/codcity'
+      && selected === provider && /^[A-Za-z0-9_-]{32,128}$/.test(state) ? state : null;
+  } catch { return null; }
+}
+
+function codcityOnboardingUrl(ticket) {
+  const url = new URL(codcity.launchUrl(CODCITY_LAUNCH_URL, ticket));
+  url.hash = `illicit_signup=${encodeURIComponent(ticket)}`;
+  return url.href;
+}
+
+const codcityOnboarding = createCodcityOnboarding({
+  pool, crypto, hash: integrationTokenHash, encrypt: encryptSensitiveValue, decrypt: decryptSensitiveValue,
+  resolveAccount: resolveOAuthAccountId, cleanEmail, normalizeEmail, hashPassword, verifyPassword,
+  emailAccount: findAccountByNormalizedEmail, saveIdentity, saveTokens: saveOAuthTokenSet,
+  mintLaunch: mintCodcityLaunchUrl, twoFactorState: accountTwoFactorState,
+  decryptTotp: decryptTotpSecret, verifyTotp: verifyTotpCode, consumeRecoveryKey: consumeRecoveryKeyForAccount, rateLimit
+});
+
+for (const action of ['claim', 'status', 'complete']) {
+  app.post(`/api/integrations/codcity/onboarding/${action}`, requireCodcityKey, async (req, res) => {
+    setNoStore(res);
+    try {
+      await ensureAuthSchemaReady();
+      const token = String(req.body?.token || '');
+      if (!rateLimit(`codcity-onboarding:${integrationTokenHash(token)}`, 15 * 60 * 1000, 30)) return res.status(429).json({ error: 'Try sign-in again later.' });
+      const result = action === 'claim' ? await codcityOnboarding.claim(token, req.body?.clientState)
+        : action === 'status' ? await codcityOnboarding.status(token)
+          : await codcityOnboarding.complete(token, req.body || {});
+      res.json(result);
+    } catch (err) {
+      if (!err.statusCode) logEndpointError(req, err, 'Cod.City onboarding failed');
+      res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'Could not finish Illicit ID setup. Please try again.' });
+    }
+  });
+}
+
+app.get('/api/integrations/codcity/connections/:linkId', requireCodcityKey, async (req, res) => {
+  setNoStore(res);
+  try {
+    const link = await codcityAccountForLink(req, res);
+    if (!link) return;
+    const identities = await getAccountIdentities(link.accountId);
+    const config = publicAuthConfigSnapshot();
+    res.json({ providers: ['steam', 'xbox', 'psn'].map(provider => ({ provider,
+      available: config.providers[provider]?.enabled === true && !config.providers[provider]?.manualOnly,
+      linked: identities.some(identity => identity.provider === provider),
+      name: identities.find(identity => identity.provider === provider)?.username || ''
+    })) });
+  } catch (err) { res.status(502).json({ error: 'Connections are unavailable. Try again later.' }); }
+});
+
+app.post('/api/integrations/codcity/connections', requireCodcityKey, async (req, res) => {
+  setNoStore(res);
+  try {
+    const link = await codcityAccountForLink(req, res);
+    if (!link) return;
+    const provider = String(req.body?.provider || '');
+    const config = publicAuthConfigSnapshot().providers[provider];
+    if (!['steam', 'xbox', 'psn'].includes(provider) || !config?.enabled || config.manualOnly) return res.status(400).json({ error: 'This provider is not available for linking yet.' });
+    if (!rateLimit(`codcity-connections:${link.accountId}`, 60 * 1000, 8)) return res.status(429).json({ error: 'Try again shortly.' });
+    const ticket = issueAuthLinkTicket(link.accountId, provider);
+    res.json({ url: `${API_ORIGIN}/auth/${provider}?linkTicket=${encodeURIComponent(ticket)}&returnTo=${encodeURIComponent(`${API_ORIGIN}/auth/codcity?provider=${provider}`)}` });
+  } catch (err) { res.status(502).json({ error: 'Could not start account linking.' }); }
+});
+
 // One-use, short-lived ticket in the fragment of CODCITY_LAUNCH_URL. Cod.City's
 // server redeems it with CODCITY_API_SECRET for the account link.
-async function mintCodcityLaunchUrl(accountId) {
+async function mintCodcityLaunchUrl(accountId, db = pool) {
   await ensureAuthSchemaReady();
   const ticket = crypto.randomBytes(32).toString('base64url');
-  await pool.query('DELETE FROM codcity_launch_tickets WHERE expires_at < NOW() - INTERVAL \'1 hour\'');
-  await pool.query(
+  await db.query('DELETE FROM codcity_launch_tickets WHERE expires_at < NOW() - INTERVAL \'1 hour\'');
+  await db.query(
     `INSERT INTO codcity_launch_tickets (token_hash, account_id, expires_at)
      VALUES ($1, $2, NOW() + ($3::int * INTERVAL '1 second'))`,
     [integrationTokenHash(ticket), accountId, codcity.LAUNCH_TICKET_TTL_SECONDS]
   );
-  await pool.query(
+  await db.query(
     `INSERT INTO codcity_links (account_id, link_id, last_launch_at)
      VALUES ($1, $2, NOW())
      ON CONFLICT (account_id) DO UPDATE SET last_launch_at = NOW(), updated_at = NOW()`,
@@ -29259,7 +29341,8 @@ async function mintCodcityLaunchUrl(accountId) {
 app.get('/auth/codcity', async (req, res) => {
   setNoStore(res);
   const provider = req.query.provider === 'xbox' ? 'xbox' : 'steam';
-  const resume = `${API_ORIGIN}/auth/codcity?provider=${provider}`;
+  const clientState = /^[A-Za-z0-9_-]{32,128}$/.test(String(req.query.clientState || '')) ? req.query.clientState : '';
+  const resume = `${API_ORIGIN}/auth/codcity?provider=${provider}${clientState ? `&clientState=${encodeURIComponent(clientState)}` : ''}`;
   const accountPage = params => res.redirect(redirectWithParams(FRONTEND_URL, { codcityProvider: provider, ...params }));
   const step = codcity.signInStep({
     provider,
@@ -29276,6 +29359,9 @@ app.get('/auth/codcity', async (req, res) => {
   if (step.action === 'two_factor') return accountPage({ twoFactor: step.challenge, provider });
 
   try {
+    // A Cod.City-initiated login verifies the selected provider even if another
+    // Omerta account is already signed in in this browser. Linking uses tickets.
+    if (clientState && step.action !== 'returned') return res.redirect(`/auth/${provider}?returnTo=${encodeURIComponent(resume)}`);
     const token = dbConnected ? getBearerToken(req) : '';
     const accountId = token ? await getUserFromToken(token, req) : null;
     if (!accountId) {
