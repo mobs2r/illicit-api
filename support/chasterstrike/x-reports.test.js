@@ -18,7 +18,7 @@ function clientHarness({expired=false,handle='ChasterStrike',scopes=SCOPES}={}){
 test('public cards contain gameplay only, even if every private field is populated',()=>{
   const log={...row,player_name:'PRIVATE_PLAYER',lock_id:'PRIVATE_LOCK',applied_actions:[{name:'freeze'},{name:'add_time',seconds:999999}],stats:{...row.stats,rank:{mode:'premier',value:25000},playerName:'PRIVATE_PLAYER',chasterParticipants:[{username:'PRIVATE_HOLDER'}],remainingSeconds:999999,roster:[{steamId:'PRIVATE_STEAM'}]}};
   const data=publicCard(log),text=cardSvg(data)+caption(data)+JSON.stringify(data);
-  assert.match(text,/Mirage|24|13 \/ 9/);assert.doesNotMatch(text,/PRIVATE_|999999|freeze|Self-Lock|Test Lock|RELIEF|TIME PRIVATE|25000/);assert.doesNotMatch(JSON.stringify(data)+caption(data),/https?:\/\//);assert.equal(data.selfLock,false);assert.equal(data.testLock,false);assert.equal(data.time,'CS2');assert.equal(data.holder,'');assert.equal(data.wearer,'');
+  assert.match(text,/Mirage|24|13 \/ 9/);assert.doesNotMatch(text,/PRIVATE_|999999|freeze|Self-Lock|Test Lock|RELIEF|TIME PRIVATE|25000/);assert.doesNotMatch(JSON.stringify(data)+caption(data),/https?:\/\//);assert.equal(data.selfLock,false);assert.equal(data.testLock,false);assert.equal(data.time,'2.00');assert.equal(data.holder,'');assert.equal(data.wearer,'');
   assert.doesNotMatch(JSON.stringify(publicCard({...log,map_name:'https://private.test/token'})),/private.test/);
   assert.equal(publicCard(log,{performance:false}).stats,'');
 });
@@ -57,7 +57,7 @@ function deliveryHarness(patch={}){
   return {service,writes,sends,renders,setLinked:x=>linked=x};
 }
 test('delivery sends public sanitized card and tracks confirmation without lock actions',async()=>{
-  const f=deliveryHarness();await f.service.deliver(job);assert.equal(f.sends.length,1);assert.equal(f.renders[0].time,'CS2');const done=f.writes.find(([s,a])=>a?.[1]==='sent');assert.equal(done[1][3],'111');assert.ok(f.writes.some(([s])=>s.includes('FOR UPDATE OF p')));assert.ok(!f.writes.some(([s])=>/UPDATE chasterstrike_demo_logs|add_time|remove_time|freeze/.test(s)));
+  const f=deliveryHarness();await f.service.deliver(job);assert.equal(f.sends.length,1);assert.equal(f.renders[0].time,'2.00');const done=f.writes.find(([s,a])=>a?.[1]==='sent');assert.equal(done[1][3],'111');assert.ok(f.writes.some(([s])=>s.includes('FOR UPDATE OF p')));assert.ok(!f.writes.some(([s])=>/UPDATE chasterstrike_demo_logs|add_time|remove_time|freeze/.test(s)));
 });
 test('current consent, membership, Steam identity and X identity are checked before transmission',async()=>{
   for(const patch of [{row:{public_enabled:false}},{row:{revision:2}},{row:{stats:{}}},{lock:{status:'unlocked'}},{lock:{user:{_id:'other'}}}]){const f=deliveryHarness(patch);await f.service.deliver(job);assert.equal(f.sends.length,0);assert.ok(f.writes.some(([,a])=>a?.[1]==='cancelled'));}

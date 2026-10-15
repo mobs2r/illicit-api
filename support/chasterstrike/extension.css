@@ -262,6 +262,10 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .contract-form {display:grid;gap:20px;border-top:1px solid var(--line-soft);padding-top:18px}
 .settings-toggles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .notification-toggles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#xReportsForm .section-heading {margin:0;gap:12px;flex-wrap:wrap}
+#xReportsForm .section-heading h3 {margin:0;font-size:16px}
+#xReportsForm .section-heading h3 a {color:var(--ink);text-decoration:none}
+#xReportsForm .section-heading h3 a:hover {color:var(--red)}
 .settings-profiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .settings-profiles.has-holder {grid-template-columns:repeat(3,minmax(0,1fr))}
 .settings-steam-profile {display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line-soft);border-radius:8px;background:#1e1c29;color:var(--ink);font-size:12px;text-decoration:none;min-width:0}

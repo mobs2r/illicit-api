@@ -14,7 +14,8 @@ function publicCard(log,prefs={}){
   safe.stats.result=['win','loss','tie'].includes(stats.result)?stats.result:'unknown';
   // No names, rank identifiers, links, action outcomes, or participant roster.
   const data=cardData(safe,{discreet:true,identity_only:true,performance:prefs.performance!==false},{hideTimeLogs:true});
-  return {...data,selfLock:false,testLock:false,time:'CS2',timeLabel:'MATCH REPORT',tone:'neutral',date:''};
+  const kd=prefs.performance!==false&&safe.stats.deaths>0?(Math.min(1000,safe.stats.kills||0)/Math.min(1000,safe.stats.deaths)).toFixed(2):'—';
+  return {...data,selfLock:false,testLock:false,time:kd,timeLabel:'K / D',tone:'neutral',date:''};
 }
 function caption(data){return `Chaster-Strike | ${data.mapName} | ${data.outcome||'MATCH'}${data.stats?'\n'+data.stats:''}`.slice(0,260);}
 function currentConsent(row,job){
