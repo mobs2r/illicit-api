@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Cod.City exposes an account-wide PiLLS Popped count from confirmed swallows; buying, collecting and retrying a pill never inflate it.
+
 - Closing a Cod.City cosmetic picker no longer shows a focus error when its previous control disappears.
 
 - Cod.City's loadout preview holds the selected weapon with its equipped finish, retains the selection while inspecting cosmetics, and defaults to the hooded CIA operative without granting inventory items.

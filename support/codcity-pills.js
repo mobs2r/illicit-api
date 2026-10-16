@@ -44,7 +44,8 @@ function createPillService({ pool, grant, reserve, treasury = async () => {}, ch
     // One snapshot prevents a simultaneous swallow from displaying stale stock.
     return transaction(accountId, async (db, player) => {
       const quantities = new Map((await stock(db, accountId)).map(row => [row.item_id, row.quantity]));
-      return { price: PRICE, balance: Number(player.balance), catalog: PILLS.map(p => ({ ...p, quantity: quantities.get(PREFIX + p.id) || 0, odds: 1 / PILLS.length })), slots: await loadout(db, accountId) };
+      const popped = (await db.query('SELECT COUNT(*)::text AS total FROM codcity_pill_offers WHERE account_id = $1 AND consumed_at IS NOT NULL', [accountId])).rows[0];
+      return { pills_popped: Number(popped.total), price: PRICE, balance: Number(player.balance), catalog: PILLS.map(p => ({ ...p, quantity: quantities.get(PREFIX + p.id) || 0, odds: 1 / PILLS.length })), slots: await loadout(db, accountId) };
     });
   }
   async function roll(accountId, requestId) {

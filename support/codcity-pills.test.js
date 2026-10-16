@@ -14,6 +14,7 @@ function fixture({balance=5000,failGrant=false,failDebit=false}={}){
    else if(q.startsWith('INSERT INTO codcity_pill_rolls'))data.rolls[a[1]]=JSON.parse(a[2]);
    else if(q.startsWith('SELECT item_id, SUM'))rows=Object.entries(data.stock).filter(([,n])=>n>0).map(([item_id,quantity])=>({item_id,quantity}));
    else if(q.startsWith('SELECT slots'))rows=[{slots:data.slots}];
+   else if(q.startsWith('SELECT COUNT(*)::text AS total'))rows=[{total:String(Object.values(data.offers).filter(o=>o.account_id===a[0]&&o.consumed_at).length)}];
    else if(q.startsWith('INSERT INTO codcity_pill_loadouts'))data.slots=JSON.parse(a[1]);
    else if(q.startsWith('SELECT id, pill_id'))rows=Object.values(data.offers).filter(o=>!o.consumed_at&&o.match_id===a[1]&&o.valid);
    else if(q.startsWith('SELECT 1 FROM codcity_pill_offers'))rows=[];
@@ -50,12 +51,14 @@ test('equip validates ownership; draw does not consume, retries return the same 
  const f=fixture(),match=randomUUID();await assert.rejects(f.service.equip('owner',[PILLS[0].id,null,null,null,null]),/collection/);
  await f.service.roll('owner',randomUUID());await f.service.equip('owner',[PILLS[0].id,null,null,null,null]);
  const a=await f.service.draw('owner',match),b=await f.service.draw('owner',match);assert.deepEqual(a,b);assert.equal(f.data.stock[PREFIX+PILLS[0].id],1);assert.equal(f.data.balance,4000);
- const state=await f.service.state('owner');assert.equal(state.catalog[0].quantity,1);assert.equal(state.slots[0],PILLS[0].id);
+ const state=await f.service.state('owner');assert.equal(state.catalog[0].quantity,1);assert.equal(state.slots[0],PILLS[0].id);assert.equal(state.pills_popped,0);
 });
 test('only swallowing consumes; concurrent retry consumes exactly once, never charges again',async()=>{
  const f=fixture(),match=randomUUID();await f.service.roll('owner',randomUUID());await f.service.equip('owner',[PILLS[0].id,null,null,null,null]);const offer=await f.service.draw('owner',match);
  const [a,b]=await Promise.all([f.service.swallow('owner',offer.offer_id,match),f.service.swallow('owner',offer.offer_id,match)]);
  assert.deepEqual(a,b);assert.equal(f.data.stock[PREFIX+PILLS[0].id],0);assert.equal(f.data.balance,4000);assert.equal(f.data.events,1);
+ assert.equal((await f.service.state('owner')).pills_popped,1);assert.equal((await f.service.state('other')).pills_popped,0);
+ await f.service.roll('owner',randomUUID());assert.equal((await f.service.state('owner')).pills_popped,1);
  await f.service.equip('owner',[PILLS[0].id,null,null,null,null]);await f.service.equip('owner',[null,null,null,null,null]);assert.deepEqual(f.data.slots,[null,null,null,null,null]);
 });
 test('wrong account, wrong match, expired offer and depleted stock fail closed',async()=>{
