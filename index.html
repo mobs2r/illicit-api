@@ -22761,6 +22761,7 @@
                   <option value="all">All Categories</option>
                   <option value="Arcade">Arcade</option>
                   <option value="WEBFISHING">WEBFISHING</option>
+                  <option value="Cod.City">Cod.City</option>
                 </select>
                 <select id="wikiRarityFilter" class="filter-select" aria-label="Item rarity">
                   <option value="all">All Rarities</option>
@@ -29426,6 +29427,25 @@
       }
     })();
     let openWikiItemId = '';
+    let wikiPage = 0;
+    const WIKI_PAGE_SIZE = 96;
+
+    function codcityWikiCardHtml(item) {
+      return `<button type="button" class="item-card wiki-card inventory-card" data-wiki-item="${escapeHtml(item.id)}">
+        <div class="inventory-card-button">${codcityArtSvg(item)}<span class="inventory-skin-name" style="color:${codcityRarityColor(item.rarity)}">${escapeHtml(item.name)}</span>
+        <span class="inventory-grid-line">Cod.City</span><span class="inventory-class-name">${escapeHtml(item.developer_only ? 'Developer exclusive' : item.slot?.startsWith('weapon:') ? 'Weapon finish' : codcityStatLabel(item.slot || 'cosmetic'))}</span>
+        <span class="inventory-condition">${escapeHtml(item.rarity)}</span></div></button>`;
+    }
+
+    function codcityWikiDetails(item) {
+      const params = new URLSearchParams({weapon:item.weapon || 'mp5k'});
+      if(item.finish) params.set('finish',item.finish);
+      if(item.game_id && ['character','gloves','cape'].includes(item.slot)) params.set({character:'model',gloves:'gloves',cape:'cape'}[item.slot],item.game_id);
+      const preview = codcityPreviewOrigin ? `<iframe src="${escapeHtml(codcityPreviewOrigin + '/web/backpack-preview.html#' + params)}" title="${escapeHtml(item.name)} · 3D preview" style="width:100%;height:340px;border:0" loading="lazy" referrerpolicy="no-referrer"></iframe>` : codcityArtSvg(item);
+      return `<section class="item-action-panel"><div class="item-action-head"><div><h2>${escapeHtml(item.name)}</h2>${rarityBadge(item)}<p class="item-meta">${escapeHtml(item.description || '')}</p>
+        <p class="item-meta">${item.developer_only ? 'Developer exclusive · Account-bound · Not sold or dropped.' : 'Equip owned items in your Cod.City loadout. Earn cosmetics through verified level-up drops or the daily shop.'}</p>
+        <a class="omerta-btn" href="https://www.cod.city/" target="_blank" rel="noopener">Cod.City ↗</a>${item.developer_only?'':'<button type="button" class="omerta-btn" data-codcity-wiki-market>Market</button>'}</div></div>${preview}</section>`;
+    }
 
     function wikiPaintStateForItem(item = {}) {
       if (item.locked) return { paintIndex: 0, paintSeed: 0 };
@@ -29485,28 +29505,31 @@
         });
       }
 
-      const wikiItems = ALL_ITEMS.filter(isWikiVisibleItem);
+      const wikiItems = [...ALL_ITEMS.filter(isWikiVisibleItem), ...(codcityCatalog?.items || []).map(item => ({...item, category:'Cod.City',codcity:true}))];
       const filtered = wikiItems.filter(item => {
         const category = itemCategory(item);
-        const haystack = `${item.name} ${item.id} ${item.type} ${category} ${displayRarity(item)}`.toLowerCase();
+        const haystack = `${item.name} ${item.id} ${item.type} ${category} ${displayRarity(item)} ${item.collection || ''} ${item.finish || ''} ${item.developer_only ? 'developer exclusive' : ''}`.toLowerCase();
         if (search && !haystack.includes(search)) return false;
         if (categoryFilter !== 'all' && category !== categoryFilter) return false;
         if (rarityFilter !== 'all' && displayRarity(item) !== rarityFilter) return false;
         return true;
       });
 
-      const categoryOrder = ['Arcade', 'WEBFISHING'];
+      wikiPage = Math.max(0,Math.min(wikiPage,Math.ceil(filtered.length/WIKI_PAGE_SIZE)-1));
+      const visible = filtered.slice(wikiPage*WIKI_PAGE_SIZE,(wikiPage+1)*WIKI_PAGE_SIZE);
+      const categoryOrder = ['Arcade', 'WEBFISHING', 'Cod.City'];
       const grouped = categoryOrder.map(category => ({
         category,
-        items: filtered.filter(item => itemCategory(item) === category)
+        items: visible.filter(item => itemCategory(item) === category)
       })).filter(group => group.items.length);
 
-      document.getElementById('wikiCount').textContent = `${filtered.length} items`;
+      document.getElementById('wikiCount').textContent = `${filtered.length} ${filtered.length===1?'item':'items'}`;
       root.innerHTML = grouped.map(group => `
         <div class="wiki-category">
           <div class="wiki-category-title">${escapeHtml(group.category)}</div>
           <div class="item-grid">
             ${group.items.map(item => {
+              if (item.codcity) return codcityWikiCardHtml(item);
               if (item.webfishing || String(item.id || '').startsWith('webfishing:')) return webfishingWikiCardHtml(item);
               const state = wikiPreviewStateForItem(item);
               const condition = item.locked ? 'Default' : 'Factory New';
@@ -29523,6 +29546,10 @@
           </div>
         </div>
       `).join('') || '<div class="coming-soon" style="padding:20px;">No items found.</div>';
+      if(filtered.length>WIKI_PAGE_SIZE){
+        root.insertAdjacentHTML('beforeend',`<nav class="wiki-controls" aria-label="Wiki pages"><button type="button" class="omerta-btn" aria-label="Previous wiki page" data-wiki-page="-1" ${wikiPage===0?'disabled':''}>‹</button><span>${wikiPage+1} / ${Math.ceil(filtered.length/WIKI_PAGE_SIZE)}</span><button type="button" class="omerta-btn" aria-label="Next wiki page" data-wiki-page="1" ${(wikiPage+1)*WIKI_PAGE_SIZE>=filtered.length?'disabled':''}>›</button></nav>`);
+        root.querySelectorAll('[data-wiki-page]').forEach(button=>button.onclick=()=>{wikiPage+=Number(button.dataset.wikiPage);renderItemWiki();document.getElementById('wikiSearch')?.focus({preventScroll:true});});
+      }
       root.querySelectorAll('[data-wiki-item]').forEach(card => card.addEventListener('click', () => openItemTradingPanel(card.getAttribute('data-wiki-item'))));
       installInventoryInspector();
     }
@@ -29566,6 +29593,7 @@
       panel.innerHTML = `<div class="item-action-panel"><div class="item-action-head"><div>${renderBallPreview(item, wikiState)}</div><div><div class="item-name-small">${escapeHtml(item.name)}</div><div class="item-meta">Loading item market data...</div></div></div></div>`;
       if (options.switchToWiki) switchTab('wiki');
       if (options.updateRoute !== false) replaceQueryRoute('wiki', item.id);
+      if(String(item.id).startsWith('codcity:')){panel.innerHTML=codcityWikiDetails({...codcityItemFromId(item.id),...item});panel.querySelector('[data-codcity-wiki-market]')?.addEventListener('click',()=>openAuctionItem(item.id));panel.scrollIntoView({block:'nearest'});return;}
       const data = await loadPublicItemData(item.id);
       const activeListings = Array.isArray(data.activeListings) ? data.activeListings : [];
       const activeOrders = Array.isArray(data.activeOrders) ? data.activeOrders : [];
@@ -29621,9 +29649,11 @@
     }
 
     function setupItemWikiControls() {
-      document.getElementById('wikiSearch')?.addEventListener('input', renderItemWiki);
-      document.getElementById('wikiCategoryFilter')?.addEventListener('change', renderItemWiki);
-      document.getElementById('wikiRarityFilter')?.addEventListener('change', renderItemWiki);
+      let searchTimer;
+      const refreshWiki=()=>{wikiPage=0;renderItemWiki();};
+      document.getElementById('wikiSearch')?.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(refreshWiki,120);});
+      document.getElementById('wikiCategoryFilter')?.addEventListener('change', refreshWiki);
+      document.getElementById('wikiRarityFilter')?.addEventListener('change', refreshWiki);
       const range = document.getElementById('wikiSeedRange');
       const input = document.getElementById('wikiSeedInput');
       const applySeed = value => {
@@ -36405,6 +36435,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           }
           codcityCatalogById.clear();
           [...(data.items || []), data.default_character].filter(Boolean).forEach(item => codcityCatalogById.set(item.id, item));
+          if(document.getElementById('wikiView')?.style.display!=='none') renderItemWiki();
           return data;
         })
         .catch(() => codcityCatalog)

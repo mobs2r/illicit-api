@@ -455,7 +455,7 @@ function publicItem(item) {
   }
   if (item.default) payload.default = true;
   if (item.developer_only) Object.assign(payload, { developer_only: true, tradable: false, marketable: false });
-  if (DROP_ONLY_RARITIES.has(item.rarity)) payload.drop_only = true;
+  if (DROP_ONLY_RARITIES.has(item.rarity) && !item.developer_only) payload.drop_only = true;
   return payload;
 }
 
