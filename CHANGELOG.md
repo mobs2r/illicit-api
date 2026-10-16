@@ -4,6 +4,7 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Cod.City chat gets the same emote library as Omerta chat (Steam plus linked Twitch, Kick, Discord and Telegram), and the lookup no longer waits on a Steam backpack refresh, which was timing out Cod.City's request and dropping every emote.
 - Chaster-Strike's X link opens Omerta Connections at the X provider and recognizes the exact Steam identity verified in both services; opted-in public reports use the full Steam-style identity/rank/stats card without capability links or credentials, full cards restore a readable rank label, and Steam card status now explains whether privacy hid identity details.
 
 - Chaster-Strike settings and toolbar controls stay fully reachable inside Chaster: long menus scroll by wheel or keyboard instead of being clipped, and action buttons wrap on narrower embeds.
