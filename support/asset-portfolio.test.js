@@ -74,6 +74,16 @@ test('NFT media includes safe backup URLs, IPFS and Alchemy v2 CDN without openi
 test('NFT apps are exact contract editorial mappings, not name-based access grants', () => {
   const { nftApps } = require('./nft-apps');
   assert.deepEqual(nftApps('eth-mainnet', '0x4fb7363cf6d0a546cc0ed8cc0a6c99069170a623').map(app => app.name), ['Otherside', 'SuperTripLand']);
+  const [spectrum] = nftApps('eth-mainnet', '0x48fbfdf6e6d361339e575e6a4efa2ff8cbbec107');
+  assert.equal(spectrum.name, 'SuperTripLand');
+  assert.equal(spectrum.url, 'https://supertrip.land/');
+  assert.equal(spectrum.iconUrl, 'https://supertrip.land/favicon.ico');
+  const [marsCat] = nftApps('apechain-mainnet', '0xca76944acbc4675f566d062d658bfadf6f469ca7');
+  assert.equal(marsCat.name, 'Otherside');
+  assert.equal(marsCat.url, 'https://www.otherside.xyz/');
+  assert.equal(marsCat.iconUrl, 'https://www.otherside.xyz/favicon.ico');
+  assert.deepEqual(nftApps('eth-mainnet', '0xca76944acbc4675f566d062d658bfadf6f469ca7'), []);
+  assert.deepEqual(nftApps('apechain-mainnet', '0x48fbfdf6e6d361339e575e6a4efa2ff8cbbec107'), []);
   const [spoof] = sanitizeNftRows({ ownedNfts: [{ contractAddress: address, tokenId: '1', name: 'TokenGators', contract: { address, name: 'TokenGators' } }] });
   assert.deepEqual(spoof.apps, []);
   assert.equal(nftApps('robinhood-mainnet', '0x0351566c7e98780a591c08000576a01801241b31')[0].url, 'https://chainlensnft.info/');

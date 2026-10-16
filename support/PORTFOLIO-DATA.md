@@ -35,9 +35,10 @@ inside the server. Versioned profile query URLs bypass pre-fix edge entries.
 The visible timestamp is the snapshot fetch time, not a claim of onchain finality.
 
 `nft-apps.js` holds exact network/contract editorial links, not access grants.
-TokenGators → Otherside/SuperTripLand and REDACTED → ChainLens were supplied by
-the operator. Sappy Seals' Meme Machine and SuperTrip64's creator page were
-checked against their own sites. Unknown collections get no invented integration.
+TokenGators → Otherside/SuperTripLand, 64 BIT SPECTRUM → SuperTripLand,
+MarsCatVoyage Shadows (ApeChain) → Otherside and REDACTED → ChainLens were supplied
+by the operator. Sappy Seals' Meme Machine was checked against its own site.
+Unknown collections get no invented integration.
 Emonad's exact Monad contract and icon were checked at https://emonad.lol/emo.html.
 
 API references checked 2026-10-15:
