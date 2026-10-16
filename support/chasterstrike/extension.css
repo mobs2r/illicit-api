@@ -411,12 +411,13 @@ select option {background:#1f1d2b;color:white}
 .event-action small {display:block;color:var(--muted)}
 .killfeed li>strong {white-space:nowrap;font-variant-numeric:tabular-nums}
 .settings-heading {padding:18px 16px 0}
-.hero-tools {display:inline-flex;flex-wrap:nowrap;gap:8px}
+.hero-tools {display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;min-width:0;max-width:100%}
 fieldset {border:0;padding:0;margin:0;min-width:0}
 legend {padding:0;margin-bottom:12px;font-size:17px}
 .mode-settings .field-help {margin-top:10px}
 .unavailable {opacity:.65}
 .settings-open #app {min-height:calc(100vh - 32px);align-content:start}
+.main-extension.settings-open #connectionSection {min-height:max-content}
 .settings-open #app>:not(.hero-row):not(#connectionSection):not(#setupResult):not(#refreshState) {display:none}
 .community-open #app > :not(#communitySection) {display:none!important}
 .community-open #communitySection {display:block;margin:0;min-height:360px}
@@ -484,6 +485,7 @@ input:focus-visible {outline:2px solid var(--red);outline-offset:2px}
 .main-extension {height:100dvh;overflow:hidden}
 .main-extension .shell {height:100%;display:flex;flex-direction:column;min-height:0;padding:12px}
 .main-extension #app {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1;align-content:start;gap:12px;padding:8px 16px;scrollbar-width:thin}
+.main-extension #app:focus-visible {outline:2px solid var(--red);outline-offset:-3px}
 .main-extension .site-footer {flex:none;margin-top:10px;padding-top:10px;gap:8px}
 .main-extension .overview>div {padding:10px;gap:4px}
 .main-extension .overview strong {font-size:22px}

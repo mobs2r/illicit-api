@@ -20,7 +20,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
         {id:'competitive',mapName:'de_mirage',actionStatus:'applied',stats:{rank:{mode:'competitive',value:12}}},
         {id:'unknown',mapName:'de_dust2',actionStatus:'applied',stats:{}}],
       readiness:{matchHistoryConnected:true,resolverOnline:true,automationEnabled:true},
-      notifications:{enabled:true,discreet:false,performance:true,available:true,bot:{online:true,autoAccept:true,level:13,friendCount:27,friendCapacity:315,avatarUrl:'https://strike.test/bot-avatar.png'}}};
+      notifications:{enabled:true,discreet:false,performance:true,available:true,xReports:{dm:false,public:false,available:true,linked:false,canPublish:true,deliveries:[]},bot:{online:true,autoAccept:true,level:13,friendCount:27,friendCapacity:315,avatarUrl:'https://strike.test/bot-avatar.png'}}};
     await page.route('**/*',route=>{
       const url=new URL(route.request().url()),part=url.pathname.split('/').pop();
       if(url.hostname!=='strike.test')return route.abort();
@@ -134,6 +134,15 @@ const {normalizeExtensionConfiguration}=require('./extension');
       assert.deepEqual(layout,{above:true,equal:true,overflow:false});
       const pair=await page.locator('.settings-profiles').evaluate(el=>{const [bot,player]=[...el.children].map(n=>n.getBoundingClientRect());return {equal:Math.abs(bot.width-player.width)<1,sideBySide:Math.abs(bot.top-player.top)<1};});
       assert.deepEqual(pair,{equal:true,sideBySide:width>700});
+      const settingsScroll=await page.locator('#app').evaluate(app=>{
+        const section=app.querySelector('#connectionSection');
+        return {scrollable:app.scrollHeight>app.clientHeight,overflow:getComputedStyle(app).overflowY,contentFits:section.scrollHeight<=section.clientHeight+1,horizontalOverflow:app.scrollWidth>app.clientWidth};
+      });
+      assert.deepEqual(settingsScroll,{scrollable:true,overflow:'auto',contentFits:true,horizontalOverflow:false},'The full settings menu uses the keyboard-scrollable app surface without clipping its content');
+      await page.locator('#app').press('PageDown');
+      await page.waitForTimeout(100);
+      assert.ok(await page.locator('#app').evaluate(app=>app.scrollTop>0),'Page Down scrolls the focused settings menu');
+      assert.equal(await page.locator('#xReportsForm').count(),1,'Xwitter settings are part of the reachable menu');
       await page.screenshot({path:path.join(os.tmpdir(),`strike-bot-settings-${width}.png`),animations:'disabled'});
       await page.locator('#closeSettings').click();
       await page.locator('#openCommunity').click();
@@ -173,6 +182,6 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.doesNotMatch(await page.locator('.scoring-preview').textContent(),/Bomb Plant|Bomb Defuse/);
     assert.equal(await page.locator('.footer-credit a').getAttribute('href'),'https://chaster.app/user/mobs2r');
     assert.deepEqual(errors,[]);
-    console.log('Browser checks passed: role visibility, icon-only ranks, Rush removed, in-app leaderboard pagination, escaped names, centered footer and mobile layout.');
+    console.log('Browser checks passed: role visibility, unclipped keyboard-scrollable settings, icon-only ranks, Rush removed, in-app leaderboard pagination, escaped names, centered footer and mobile layout.');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
