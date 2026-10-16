@@ -20,6 +20,9 @@ Each recipient links their own X account in Omerta Chat and opts into
 **Public posts**. A keyholder cannot publish a wearer's match.
 The extension's Link button opens the Omerta Connections page and focuses the
 X provider; it does not start authorization without another deliberate click.
+An extension-only Chaster account may resolve that X identity through the exact
+Steam account verified in both Chaster-Strike and Omerta; usernames are never
+used as ownership evidence.
 
 The bot requests `users.read tweet.read tweet.write dm.read dm.write
 media.write offline.access`. These are OAuth 2.0 user tokens, not the OAuth 1.0a

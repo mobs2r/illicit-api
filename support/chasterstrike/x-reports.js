@@ -20,7 +20,14 @@ function currentConsent(row,job){
 function createXReports(deps){
   const {pool,bot}=deps;let running=false;
   async function linked(chasterId,lockId,client=pool){
-    const account=await deps.accountForChaster(client,chasterId,lockId);if(!account)return null;
+    let account=await deps.accountForChaster(client,chasterId,lockId);
+    // Standalone extension users can still bind to their existing Omerta
+    // account through the exact Steam identity they verified in both places.
+    if(!account&&deps.steamIdentity){
+      const steamId=await deps.steamIdentity(chasterId,lockId);
+      if(/^7656119\d{10}$/.test(steamId||''))account=steamId;
+    }
+    if(!account)return null;
     const rows=(await client.query("SELECT i.provider_user_id FROM auth_identities i JOIN players p ON p.steam_id=i.account_id WHERE i.account_id=$1 AND i.provider='x' AND p.deleted_at IS NULL AND p.banned_at IS NULL LIMIT 2",[account])).rows;
     return rows.length===1&&id(rows[0].provider_user_id)?rows[0].provider_user_id:null;
   }

@@ -82,6 +82,14 @@ test('X settings default off and bind recipient on the server, not user-supplied
   const writes=[];const pool={query:async(sql,args)=>{writes.push([sql,args]);return {rows:sql.startsWith('SELECT i.')?[{provider_user_id:'123'}]:[]};}};
   const f=createXReports({pool,bot:{status:async()=>({connected:true})},accountForChaster:async()=> 'account'});assert.deepEqual(await f.preference(source),{linked:true,available:true,dm:false,public:false,canPublish:true,deliveries:[]});
 });
+test('standalone Chaster users resolve X through the exact Steam identity verified on both services',async()=>{
+  const queries=[];const pool={query:async(sql,args)=>{queries.push([sql,args]);if(sql.startsWith('SELECT i.'))return {rows:args[0]==='76561198000000001'?[{provider_user_id:'123'}]:[]};return {rows:[]};}};
+  const f=createXReports({pool,bot:{status:async()=>({connected:true})},accountForChaster:async()=>null,steamIdentity:async(id,lock)=>id==='wearer'&&lock==='lock'?'76561198000000001':null});
+  assert.equal((await f.preference(source)).linked,true);
+  assert.ok(queries.some(([sql,args])=>sql.startsWith('SELECT i.')&&args[0]==='76561198000000001'));
+  const unverified=createXReports({pool,bot:{status:async()=>({connected:true})},accountForChaster:async()=>null,steamIdentity:async()=>null});
+  assert.equal((await unverified.preference(source)).linked,false);
+});
 function setupHarness(){
   const routes={},gets={},calls=[];const bot={configured:true,status:async()=>({connected:false}),connect:async(...args)=>calls.push(args),disconnect:async()=>{}};
   const pool={query:async()=>({rows:[{is_admin:true}]})};registerXSetup({get:(p,...h)=>gets[p]=h,post:(p,...h)=>routes[p]=h},{bot,pool,ensureSchema:async()=>{},requireUser(){},rateLimit:()=>true,clientId:'client',callbackUrl:'https://omerta.chat/auth/x/callback'});
