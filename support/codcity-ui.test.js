@@ -81,6 +81,7 @@ test('re-rendering puts focus back on the same control, or on the slot an equip 
   const slots = [el({ 'data-codcity-pick': 'character' }), el({ 'data-codcity-pick': 'gloves' }), el({ 'data-codcity-instance': 'other' })];
   context.codcityRestoreFocus(panelOf(slots), equipKey);
   assert.deepEqual(slots.map((s) => s.focused), [false, true, false], 'focus returns to the gloves slot, not another item');
+  assert.doesNotThrow(() => context.codcityRestoreFocus(panelOf([]), { attr:'data-codcity-pick', value:'', slot:'' }), 'closing a picker may remove the previously focused control');
 
   context.document = { activeElement: el({ id: 'outside' }) };
   assert.equal(context.codcityFocusKey(panelOf([])), null);

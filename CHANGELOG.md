@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Closing a Cod.City cosmetic picker no longer shows a focus error when its previous control disappears.
+
 - Cod.City's loadout preview holds the selected weapon with its equipped finish, retains the selection while inspecting cosmetics, and defaults to the hooded CIA operative without granting inventory items.
 
 - Cod.City's 3D backpack preview is allowed by both the page and server embed policies, fixing the blocked frame inside Omerta.

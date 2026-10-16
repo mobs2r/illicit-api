@@ -36741,7 +36741,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       if (!key) return;
       const same = (attr, value) => [...panel.querySelectorAll(`[${attr}]`)].find(el => el.getAttribute(attr) === value);
       // An equip choice that closed its picker hands focus back to its slot.
-      const match = same(key.attr, key.value) || (key.slot && same('data-codcity-pick', key.slot)) || (key.attr === 'data-codcity-search' && panel.querySelector('[data-codcity-search]'));
+      const match = same(key.attr, key.value) || (key.slot && same('data-codcity-pick', key.slot)) || (key.attr === 'data-codcity-search' && panel.querySelector('[data-codcity-search]')) || null;
       match?.focus({ preventScroll: true });
       if (match && key.attr === 'data-codcity-search' && typeof match.setSelectionRange === 'function') match.setSelectionRange(match.value.length, match.value.length);
     }
