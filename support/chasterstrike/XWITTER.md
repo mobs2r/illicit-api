@@ -1,8 +1,9 @@
 # Xwitter reports
 
-Steam delivery and all lock/scoring behavior are unchanged. X DM reports and
-public posts are independent opt-ins, both disabled by default. Enabling a
-channel only admits future analyzed matches; no history is backfilled.
+Lock/scoring behavior is unchanged. Steam delivery and X DMs continue to honor
+the current card privacy setting. X DM reports and public posts are independent
+opt-ins, both disabled by default. Enabling a channel only admits future
+analyzed matches; no history is backfilled.
 
 ## Bot setup is closed
 
@@ -17,6 +18,8 @@ Normal Steam/X account linking for users remains available and read-only.
 Each recipient links their own X account in Omerta Chat and opts into
 **DM reports** in the extension. The wearer may separately opt into
 **Public posts**. A keyholder cannot publish a wearer's match.
+The extension's Link button opens the Omerta Connections page and focuses the
+X provider; it does not start authorization without another deliberate click.
 
 The bot requests `users.read tweet.read tweet.write dm.read dm.write
 media.write offline.access`. These are OAuth 2.0 user tokens, not the OAuth 1.0a
@@ -29,11 +32,12 @@ delete or revoke it unless a disconnect is explicitly requested.
 ## Privacy and delivery
 
 DM images use the existing Steam card renderer and current card privacy / live
-Chaster visibility. Public images use the same renderer with a separately
-allowlisted gameplay-only model: map, result, round score, K/D/A. They never
-contain names, rank identifiers, lock actions, timers, freeze state, keyholder
-information, roster, private links or session IDs. No private card capability
-URL is sent to X; the server uploads PNG bytes directly.
+Chaster visibility. Public images are a separate, explicit wearer opt-in and
+always use the full Steam-style card: live Chaster wearer and keyholder names,
+rank, map, result, round score, K/D/A and confirmed relief. The renderer reads
+only its bounded display fields, so demo rosters, Steam IDs, session IDs,
+credentials and arbitrary payload fields are not included. No private card
+capability URL is sent to X; the server uploads PNG bytes directly.
 
 Preferences bind to the exact current X ID and Chaster actor. Unlinking/replacing
 that X identity invalidates delivery. Live session membership and wearer Steam

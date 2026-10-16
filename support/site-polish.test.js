@@ -323,6 +323,16 @@ function helper(name, context = {}) {
   const end = html.indexOf('\n    function ', start + 1);
   return vm.runInNewContext(html.slice(start, end) + ';' + name, context);
 }
+test('account settings deep links open the requested page and identify the requested provider', () => {
+  const context={URL,window:{location:{href:'https://omerta.chat/?settings=connections&provider=x'}},AUTH_PROVIDER_META:{x:{}}};
+  assert.equal(helper('requestedSettingsPage',context)(),'connections');
+  assert.equal(helper('requestedSettingsProvider',context)(),'x');
+  context.window.location.href='https://omerta.chat/?settings=not-a-page&provider=unknown';
+  assert.equal(helper('requestedSettingsPage',context)(),undefined);
+  assert.equal(helper('requestedSettingsProvider',context)(),'');
+  assert.match(html,/openAccountSettings\(requestedSettingsPage\(\)\)/);
+  assert.match(html,/providerButton\.scrollIntoView\(\{ block: 'center' \}\)/);
+});
 test('configured identity tags never consolidate even when the utility is stackable', () => {
   const isSetIdentityTag = helper('isSetIdentityTag');
   const consolidate = helper('consolidateCachedInventoryStacks', { isSetIdentityTag, isStackableBrowserInventoryItem: () => true });

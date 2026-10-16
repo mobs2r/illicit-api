@@ -3,19 +3,11 @@ const {participants}=require('./workspace');
 const {cardData,renderCard}=require('./player-card');
 const {id}=require('./x-client');
 const finalStates=['applied','partial','failed','skipped'];
-const publicMaps=new Set('de_mirage de_dust2 de_inferno de_nuke de_overpass de_train de_vertigo de_cache de_cbble de_anubis de_ancient cs_office cs_italy'.split(' '));
 const fail=(statusCode,message)=>Object.assign(new Error(message),{statusCode});
-function publicCard(log,prefs={}){
-  // Construct from an allowlist, never redact the original private card.
-  const stats=log.stats||{},safe={map_name:publicMaps.has(log.map_name)?log.map_name:null,analyzed_at:log.analyzed_at,action_status:'skipped',stats:{}};
-  for(const key of ['kills','deaths','assists','roundsWon','roundsLost','matchTime']){
-    const value=stats[key];if(typeof value==='number'&&Number.isFinite(value)&&value>=0)safe.stats[key]=value;
-  }
-  safe.stats.result=['win','loss','tie'].includes(stats.result)?stats.result:'unknown';
-  // No names, rank identifiers, links, action outcomes, or participant roster.
-  const data=cardData(safe,{discreet:true,identity_only:true,performance:prefs.performance!==false},{hideTimeLogs:true});
-  const kd=prefs.performance!==false&&safe.stats.deaths>0?(Math.min(1000,safe.stats.kills||0)/Math.min(1000,safe.stats.deaths)).toFixed(2):'—';
-  return {...data,selfLock:false,testLock:false,time:kd,timeLabel:'K / D',tone:'neutral',date:''};
+function publicCard(log,lock){
+  // Public publication is a separate explicit opt-in. It uses the complete
+  // Steam-style card, while cardData still allowlists every rendered field.
+  return cardData(log,{discreet:false,identity_only:false,performance:true},lock);
 }
 function caption(data){return `Chaster-Strike | ${data.mapName} | ${data.outcome||'MATCH'}${data.stats?'\n'+data.stats:''}`.slice(0,260);}
 function currentConsent(row,job){
@@ -103,7 +95,7 @@ function createXReports(deps){
       if(lock?._id!==row.lock_id||lock.status!=='locked'||lock.user?._id!==row.wearer_id||![lock.user?._id,lock.keyholder?._id].includes(job.recipient_user_id))return finish('cancelled','inactive');
       if(await linked(job.recipient_user_id,row.lock_id)!==job.x_user_id||await deps.steamIdentity(row.wearer_id,row.lock_id)!==row.player_steam_id)return finish('cancelled','identity_changed');
       const prefs={discreet:row.discreet!==false,performance:row.performance!==false,identity_only:row.identity_only===true};
-      const data=job.channel==='public'?publicCard(row,prefs):cardData(row,prefs,lock);
+      const data=job.channel==='public'?publicCard(row,lock):cardData(row,prefs,lock);
       const image=await (deps.render||renderCard)(data);
       const send=await bot.prepare(job.channel,job.x_user_id,image,caption(data));
       const client=await pool.connect();

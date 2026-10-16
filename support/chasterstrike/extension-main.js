@@ -326,19 +326,21 @@ function xReportSettings(data) {
   const toggle=(key,label,help)=>`<label class="toggle"><input type="checkbox" name="${key}" ${x[key]?'checked':''} ${!x[key]&&(!x.available||!x.linked)?'disabled':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
   const states={queued:'Queued',preparing:'Preparing',sending:'Sending',sent:'Sent',unknown:'Unconfirmed; not resent',cancelled:'Cancelled',rejected:'Needs attention',expired:'Expired'};
   const status=!x.linked?'Link Xwitter in Omerta Chat.':!x.available?'Xwitter bot unavailable.':(x.deliveries||[]).map(row=>`${row.channel==='public'?'Public':'DM'} · ${states[row.status]||'Waiting'}`).join(' / ');
-  return `<form id="xReportsForm" class="contract-form"><div class="section-heading"><h3><a href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer">Xwitter</a></h3>${!x.linked?'<a href="https://omerta.chat/" target="_blank" rel="noopener noreferrer" class="button secondary">Link ↗</a>':''}</div><div class="notification-toggles">${toggle('dm','DM reports','Receive your Steam-style card from @ChasterStrike. Uses your current card privacy settings.')}${x.canPublish?toggle('public','Public posts','Allow @ChasterStrike to publish future match cards. No names, lock details, timers or private links.'):''}</div><div class="actions"><button type="submit" class="button">Save</button><span class="field-help" role="status">${esc(status)}</span></div></form>`;
+  return `<form id="xReportsForm" class="contract-form"><div class="section-heading"><h3><a href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer">Xwitter</a></h3>${!x.linked?'<a href="https://omerta.chat/?settings=connections&amp;provider=x" target="_blank" rel="noopener noreferrer" class="button secondary">Link ↗</a>':''}</div><div class="notification-toggles">${toggle('dm','DM reports','Receive your Steam-style card from @ChasterStrike. Uses your current card privacy settings.')}${x.canPublish?toggle('public','Public posts','Publish the full Steam-style card: Chaster username, keyholder, rank, stats, result and relief. Private links and credentials are never included.'):''}</div><div class="actions"><button type="submit" class="button">Save</button><span class="field-help" role="status">${esc(status)}</span></div></form>`;
 }
 function notificationSettings(data) {
   if(!data.notifications)return '';
   const n=data.notifications;
   const toggle=(key,label,help)=>`<label class="toggle"><input type="checkbox" name="${key}" ${n[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
   const states={queued:'Queued',sending:'Sending',sent:'Sent',unknown:'Delivery unconfirmed; not resent',cancelled:'Cancelled',expired:'Expired',rejected:'Not delivered'};
-  const status=n.delivery?.reason==='add_friend'?'Add the bot to receive cards.':states[n.delivery?.status]||'';
+  const deliveryStatus=n.delivery?.reason==='add_friend'?'Add the bot to receive cards.':n.delivery?`Latest card · ${states[n.delivery.status]||'Waiting'}`:'No card sent yet.';
+  const cardMode=n.discreet?'Private card · wearer, keyholder and rank hidden.':'Full card · names, rank and stats shown.';
+  const status=`${deliveryStatus} ${cardMode}`;
   const bot=n.bot||{};
   const holderCard=keyholderCardMarkup(data);
   return `<form id="notificationsForm" class="contract-form">
     <div class="settings-profiles${holderCard?' has-holder':''}"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section>${connectedProfileMarkup(data)}${holderCard}</div>
-    <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide name & rank from your card.')}
+    <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide the wearer, keyholder and rank on Steam and X DMs. Public X posts stay full when separately enabled.')}
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>${xReportSettings(data)}`;
 }

@@ -31,13 +31,13 @@ test('cards show confirmed signed time, Chaster identities, demo rank and self/t
   assert.equal(cardData({...log,action_status:'partial'},prefs,lock).timeLabel,'RELIEF');
   assert.equal(cardData({...log,action_status:'pending'},prefs,lock).time,'Pending');
 });
-test('playercards show colored results with icon-only ranks',()=>{
+test('playercards show colored results with readable icon-and-text ranks',()=>{
   const data=cardData({...log,stats:{...log.stats,result:'win',roundsWon:13,roundsLost:9,rank:{source:'demo',mode:'competitive',map:'de_mirage',value:0}}},prefs,lock);
   const svg=cardSvg(data,null,null,Buffer.from('rank-icon'));
   assert.equal(data.timeLabel,'RELIEF');
   assert.equal(data.outcome,'WIN');assert.equal(data.outcomeScore,'13 / 9');
   assert.match(svg,/>RESULT<.*>WIN<.*>13 \/ 9</s);
-  assert.doesNotMatch(svg,/>COMPETITIVE<|>Unranked<|>RANK</);
+  assert.match(svg,/>COMPETITIVE<|>Unranked</);
   assert.match(svg,/data:image\/png;base64,cmFuay1pY29u/);
 });
 test('private cards omit identifying information and hidden time never leaks',()=>{

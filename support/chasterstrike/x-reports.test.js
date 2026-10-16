@@ -5,9 +5,9 @@ const {createXReports,publicCard,caption,currentConsent}=require('./x-reports');
 const {cardSvg}=require('./player-card');
 const {registerXSetup}=require('./x-setup');
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
-const source={role:'wearer',userId:'wearer',session:{sessionId:'session',lock:{_id:'lock',status:'locked',user:{_id:'wearer'},keyholder:{_id:'holder'}}}};
+const source={role:'wearer',userId:'wearer',session:{sessionId:'session',lock:{_id:'lock',status:'locked',user:{_id:'wearer',username:'WearerName'},keyholder:{_id:'holder',username:'HolderName'},isTestLock:true,displayRemainingTime:true,hideTimeLogs:false}}};
 const job={id:'job',session_id:'session',recipient_user_id:'wearer',analysis_id:'analysis',channel:'public',x_user_id:'123',revision:'1'};
-const row={...job,chaster_user_id:'wearer',wearer_id:'wearer',session_status:'active',lock_id:'lock',chaster_lock_id:'lock',dm_enabled:true,public_enabled:true,dm_since:'2026-10-15',public_since:'2026-10-15',analyzed_at:'2026-10-16',action_status:'applied',map_name:'de_mirage',player_steam_id:'76561198000000001',stats:{automation:{extensionSessionId:'session'},kills:24,deaths:12,assists:7,result:'win',roundsWon:13,roundsLost:9}};
+const row={...job,chaster_user_id:'wearer',wearer_id:'wearer',session_status:'active',lock_id:'lock',chaster_lock_id:'lock',dm_enabled:true,public_enabled:true,dm_since:'2026-10-15',public_since:'2026-10-15',analyzed_at:'2026-10-16',action_status:'applied',applied_actions:[{name:'remove_time',seconds:600}],map_name:'de_mirage',player_steam_id:'76561198000000001',stats:{automation:{extensionSessionId:'session'},kills:24,deaths:12,assists:7,result:'win',roundsWon:13,roundsLost:9,rank:{source:'demo',mode:'premier',map:'de_mirage',value:18452}}};
 function clientHarness({expired=false,handle='ChasterStrike',scopes=SCOPES}={}){
   let stored=JSON.stringify({accessToken:'secret-token',refreshToken:'secret-refresh',botId:'987',expiresAt:expired?1:9999999999999});const calls=[],writes=[];
   const pool={query:async(sql,args)=>{writes.push([sql,args]);if(sql.startsWith('SELECT'))return {rows:stored?[{grant_cipher:stored}]:[]};if(sql.startsWith('INSERT')){stored=args[0];return {rows:[]};}if(sql.startsWith('UPDATE')){if(args[1]!==stored)return {rows:[]};stored=args[0];return {rows:[{bot:'ChasterStrike'}]};}stored=null;return {rows:[]};}};
@@ -15,12 +15,14 @@ function clientHarness({expired=false,handle='ChasterStrike',scopes=SCOPES}={}){
   const bot=createXClient({pool,encrypt:x=>x,decrypt:x=>x,clientId:'client',clientSecret:'PRIVATE',callbackUrl:'https://omerta.chat/auth/x/callback',fetchImpl});
   return {bot,calls,writes,pool,setStored:x=>stored=x};
 }
-test('public cards contain gameplay only, even if every private field is populated',()=>{
-  const log={...row,player_name:'PRIVATE_PLAYER',lock_id:'PRIVATE_LOCK',applied_actions:[{name:'freeze'},{name:'add_time',seconds:999999}],stats:{...row.stats,rank:{mode:'premier',value:25000},playerName:'PRIVATE_PLAYER',chasterParticipants:[{username:'PRIVATE_HOLDER'}],remainingSeconds:999999,roster:[{steamId:'PRIVATE_STEAM'}]}};
-  const data=publicCard(log),text=cardSvg(data)+caption(data)+JSON.stringify(data);
-  assert.match(text,/Mirage|24|13 \/ 9/);assert.doesNotMatch(text,/PRIVATE_|999999|freeze|Self-Lock|Test Lock|RELIEF|TIME PRIVATE|25000/);assert.doesNotMatch(JSON.stringify(data)+caption(data),/https?:\/\//);assert.equal(data.selfLock,false);assert.equal(data.testLock,false);assert.equal(data.time,'2.00');assert.equal(data.holder,'');assert.equal(data.wearer,'');
-  assert.doesNotMatch(JSON.stringify(publicCard({...log,map_name:'https://private.test/token'})),/private.test/);
-  assert.equal(publicCard(log,{performance:false}).stats,'');
+test('public cards use the full Steam-style card without leaking unrendered private fields or links',()=>{
+  const log={...row,player_name:'PRIVATE_PLAYER',lock_id:'PRIVATE_LOCK',stats:{...row.stats,playerName:'PRIVATE_PLAYER',chasterParticipants:[{username:'PRIVATE_PARTICIPANT'}],remainingSeconds:999999,roster:[{steamId:'PRIVATE_STEAM'}]}};
+  const data=publicCard(log,source.session.lock),text=cardSvg(data)+caption(data)+JSON.stringify(data);
+  assert.match(text,/Mirage|WearerName|HolderName|18,452|24|13 \/ 9|10m|Test Lock/);
+  assert.doesNotMatch(text,/PRIVATE_|999999|PRIVATE_STEAM/);
+  assert.doesNotMatch(JSON.stringify(data)+caption(data),/https?:\/\//);
+  assert.equal(data.selfLock,false);assert.equal(data.testLock,true);assert.equal(data.time,'−10m');assert.equal(data.holder,'HolderName');assert.equal(data.wearer,'WearerName');assert.match(data.rank,/18,452/);
+  assert.doesNotMatch(JSON.stringify(publicCard({...log,map_name:'https://private.test/token'},source.session.lock)),/private.test/);
 });
 test('current consent rejects changed accounts, revision, session, player role, backfill and lock scope',()=>{
   assert.equal(currentConsent(row,job),true);
@@ -56,8 +58,8 @@ function deliveryHarness(patch={}){
   const service=createXReports({pool,bot:{status:async()=>({connected:true}),prepare:async(...args)=>{if(patch.prepareError)throw patch.prepareError;patch.onPrepare?.(()=>{current={...current,public_enabled:false};});return async()=>{sends.push(args);if(patch.sendError)throw patch.sendError;return '111';};}},accountForChaster:async()=> 'account',saveSession:async()=>{},ensureSchema:async()=>{},rateLimit:()=>true,enabled:()=>true,steamIdentity:async()=> '76561198000000001',chasterApi:async()=>({lock:{...source.session.lock,...patch.lock}}),render:async data=>{renders.push(data);return Buffer.from('png');}});
   return {service,writes,sends,renders,setLinked:x=>linked=x};
 }
-test('delivery sends public sanitized card and tracks confirmation without lock actions',async()=>{
-  const f=deliveryHarness();await f.service.deliver(job);assert.equal(f.sends.length,1);assert.equal(f.renders[0].time,'2.00');const done=f.writes.find(([s,a])=>a?.[1]==='sent');assert.equal(done[1][3],'111');assert.ok(f.writes.some(([s])=>s.includes('FOR UPDATE OF p')));assert.ok(!f.writes.some(([s])=>/UPDATE chasterstrike_demo_logs|add_time|remove_time|freeze/.test(s)));
+test('delivery sends the full public card and tracks confirmation without lock actions',async()=>{
+  const f=deliveryHarness();await f.service.deliver(job);assert.equal(f.sends.length,1);assert.equal(f.renders[0].time,'−10m');assert.equal(f.renders[0].wearer,'WearerName');assert.equal(f.renders[0].holder,'HolderName');assert.match(f.renders[0].rank,/18,452/);assert.match(f.renders[0].stats,/24 K/);const done=f.writes.find(([s,a])=>a?.[1]==='sent');assert.equal(done[1][3],'111');assert.ok(f.writes.some(([s])=>s.includes('FOR UPDATE OF p')));assert.ok(!f.writes.some(([s])=>/UPDATE chasterstrike_demo_logs|add_time|remove_time|freeze/.test(s)));
 });
 test('current consent, membership, Steam identity and X identity are checked before transmission',async()=>{
   for(const patch of [{row:{public_enabled:false}},{row:{revision:2}},{row:{stats:{}}},{lock:{status:'unlocked'}},{lock:{user:{_id:'other'}}}]){const f=deliveryHarness(patch);await f.service.deliver(job);assert.equal(f.sends.length,0);assert.ok(f.writes.some(([,a])=>a?.[1]==='cancelled'));}
@@ -114,7 +116,8 @@ test('retired bot callbacks discard pending setup state without exchanging token
 test('new tables deny public access; defaults off; tokens encrypted; public once index',()=>{
   const sql=fs.readFileSync(require.resolve('./x-schema.sql'),'utf8');assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length,3);assert.equal((sql.match(/REVOKE ALL/g)||[]).length,3);assert.match(sql,/dm_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/public_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/grant_cipher text NOT NULL/);assert.match(sql,/UNIQUE INDEX.*analysis_id\) WHERE channel='public'/);
 });
-test('UI renders separate off-by-default controls with truthful privacy and no automatic posts',()=>{
+test('UI renders separate off-by-default controls with truthful full-card publication and no automatic posts',()=>{
   const code=fs.readFileSync(require.resolve('./extension-main.js'),'utf8'),start=code.indexOf('function xReportSettings('),end=code.indexOf('function notificationSettings(',start);
-  const render=vm.runInNewContext(code.slice(start,end)+';xReportSettings',{esc:String});const html=render({notifications:{xReports:{dm:false,public:false,available:true,linked:true,canPublish:true}}});assert.match(html,/DM reports/);assert.match(html,/Public posts/);assert.doesNotMatch(html,/checked/);assert.match(html,/No names, lock details, timers or private links/);assert.doesNotMatch(render({notifications:{xReports:{canPublish:false}}}),/name="public"/);
+  const render=vm.runInNewContext(code.slice(start,end)+';xReportSettings',{esc:String});const html=render({notifications:{xReports:{dm:false,public:false,available:true,linked:true,canPublish:true}}});assert.match(html,/DM reports/);assert.match(html,/Public posts/);assert.doesNotMatch(html,/checked/);assert.match(html,/full Steam-style card: Chaster username, keyholder, rank, stats, result and relief/);assert.match(html,/Private links and credentials are never included/);assert.doesNotMatch(render({notifications:{xReports:{canPublish:false}}}),/name="public"/);
+  const unlinked=render({notifications:{xReports:{dm:false,public:false,available:true,linked:false,canPublish:true}}});assert.match(unlinked,/https:\/\/omerta\.chat\/\?settings=connections&amp;provider=x/);
 });

@@ -25426,7 +25426,12 @@
       const modal = document.getElementById('settingsModal');
       modal?.classList.add('active');
       modal?.setAttribute('aria-hidden', 'false');
-      document.getElementById('closeSettings')?.focus({ preventScroll: true });
+      const requestedProvider = requestedSettingsProvider();
+      const providerButton = [...modal.querySelectorAll('[data-link-provider]')].find(button => button.dataset.linkProvider === requestedProvider);
+      if (providerButton) {
+        providerButton.scrollIntoView({ block: 'center' });
+        providerButton.focus({ preventScroll: true });
+      } else document.getElementById('closeSettings')?.focus({ preventScroll: true });
     }
 
     function openProfileSettingsSection(sectionId = 'profileIdentitySettings', focusId = '') {
@@ -50403,6 +50408,24 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       return routeAlias(window.location.hash);
     }
 
+    function requestedSettingsPage() {
+      try {
+        const page = new URL(window.location.href).searchParams.get('settings');
+        return ['profile', 'connections', 'privacy', 'preferences', 'security', 'upcoming'].includes(page) ? page : undefined;
+      } catch (e) {
+        return undefined;
+      }
+    }
+
+    function requestedSettingsProvider() {
+      try {
+        const provider = new URL(window.location.href).searchParams.get('provider');
+        return provider && Object.hasOwn(AUTH_PROVIDER_META, provider) ? provider : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     function syncWidgetRouteFromLocation() {
       if (requestedB1CollectorRoute()) {
         openB1CollectorsLeaderboard({ updateRoute: false });
@@ -50421,7 +50444,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         activateArcadePanel(requestedArcadePanel, { updateRoute: false });
         return;
       }
-      if (requestedTab === 'settings') openAccountSettings();
+      if (requestedTab === 'settings') openAccountSettings(requestedSettingsPage());
       else if (requestedTab) switchTab(requestedTab, { updateRoute: false });
     }
 
@@ -51684,7 +51707,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const allowedInitialTabs = ['navigation', 'games', 'music', 'furry', 'profiles', 'market', 'inventory', 'wiki', 'auction', 'donations', 'billing', 'downloads', 'info'];
       safeStartupStep('initial tab', () => {
         if (requestedB1Collectors) return openB1CollectorsLeaderboard({ updateRoute: false });
-        if (requestedTab === 'settings') return openAccountSettings();
+        if (requestedTab === 'settings') return openAccountSettings(requestedSettingsPage());
         return switchTab(requestedProfile || requestedLeaderboardSort ? 'profiles' : requestedGame || requestedArcadePanel ? 'games' : allowedInitialTabs.includes(requestedTab) ? requestedTab : 'navigation', { updateRoute: false });
       });
       safeStartupStep('route history', () => {

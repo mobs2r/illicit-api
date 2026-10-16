@@ -143,6 +143,7 @@ const {normalizeExtensionConfiguration}=require('./extension');
       await page.waitForTimeout(100);
       assert.ok(await page.locator('#app').evaluate(app=>app.scrollTop>0),'Page Down scrolls the focused settings menu');
       assert.equal(await page.locator('#xReportsForm').count(),1,'Xwitter settings are part of the reachable menu');
+      assert.equal(await page.locator('#xReportsForm a.button.secondary').getAttribute('href'),'https://omerta.chat/?settings=connections&provider=x','Xwitter link opens the exact Omerta Connections destination');
       await page.screenshot({path:path.join(os.tmpdir(),`strike-bot-settings-${width}.png`),animations:'disabled'});
       await page.locator('#closeSettings').click();
       await page.locator('#openCommunity').click();
@@ -182,6 +183,6 @@ const {normalizeExtensionConfiguration}=require('./extension');
     assert.doesNotMatch(await page.locator('.scoring-preview').textContent(),/Bomb Plant|Bomb Defuse/);
     assert.equal(await page.locator('.footer-credit a').getAttribute('href'),'https://chaster.app/user/mobs2r');
     assert.deepEqual(errors,[]);
-    console.log('Browser checks passed: role visibility, unclipped keyboard-scrollable settings, icon-only ranks, Rush removed, in-app leaderboard pagination, escaped names, centered footer and mobile layout.');
+    console.log('Browser checks passed: role visibility, unclipped keyboard-scrollable settings, readable ranks, X Connections link, Rush removed, in-app leaderboard pagination, escaped names, centered footer and mobile layout.');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

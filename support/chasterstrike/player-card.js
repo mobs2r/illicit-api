@@ -13,7 +13,7 @@ function cardData(log, prefs, lock) {
   const hideIdentity = prefs.discreet !== false;
   const privateCard = hideIdentity && prefs.identityOnly !== true && prefs.identity_only !== true;
   const hidden = privateCard || lock.hideTimeLogs !== false;
-  const stats = log.stats || {}, rank = normalizeRank(stats.rank, log.map_name);
+  const knownMap = Object.hasOwn(names,log.map_name), stats = log.stats || {}, rank = normalizeRank(stats.rank, knownMap ? log.map_name : null);
   const roundsWon = Number.isInteger(Number(stats.roundsWon)) ? Math.max(0, Number(stats.roundsWon)) : null;
   const roundsLost = Number.isInteger(Number(stats.roundsLost)) ? Math.max(0, Number(stats.roundsLost)) : null;
   const confirmed = ['applied','partial'].includes(log.action_status);
@@ -21,8 +21,8 @@ function cardData(log, prefs, lock) {
   const playedAt = Number.isFinite(stats.matchTime) && stats.matchTime > 0 && stats.matchTime < 4102444800 ? stats.matchTime * 1000 : log.analyzed_at;
   const date = new Date(playedAt);
   return {
-    private: privateCard, map: privateCard ? null : Object.hasOwn(names,log.map_name) ? log.map_name : null,
-    mapName: privateCard ? 'Match ready' : names[log.map_name] || clean(log.map_name) || 'Counter-Strike 2',
+    private: privateCard, map: privateCard || !knownMap ? null : log.map_name,
+    mapName: privateCard ? 'Match ready' : knownMap ? names[log.map_name] : 'Counter-Strike 2',
     hideIdentity,
     wearer: hideIdentity ? '' : clean(lock.user?.username) || 'Player', holder: hideIdentity ? '' : clean(lock.keyholder?.username),
     selfLock: !privateCard && !lock.keyholder?._id, testLock: !privateCard && lock.isTestLock === true,
@@ -101,8 +101,11 @@ function cardSvg(data, image, icon, rankIcon) {
     return result;
   };
   const mapX = icon && !data.private ? 170 : 48;
-  const rating = !data.private && data.rankInfo?.mode === 'premier' ? premierBadge(data.rankInfo.value,48,478,120,48) : '';
   const bitmap = (buffer,x,y,w,h) => '<image x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" xlink:href="data:image/png;base64,' + buffer.toString('base64') + '"/>';
+  const rating = !data.private && data.rankInfo?.mode === 'premier' ? premierBadge(data.rankInfo.value,48,478,120,48) : '';
+  const rankLabel = data.rankMode === 'premier' ? 'PREMIER' : data.rankMode === 'wingman' ? 'WINGMAN' : data.rankMode === 'competitive' ? 'COMPETITIVE' : data.rank ? 'RANK' : '';
+  const rankDisplay = data.hideIdentity ? '' : '<text x="48" y="470" class="label">' + escape(rankLabel) + '</text>' +
+    (rating || (rankIcon&&!data.private?bitmap(rankIcon,48,480,108,42):'') + '<text x="' + (rankIcon&&!data.private?172:48) + '" y="511" font-size="23"' + fit(data.rankValue ?? data.rank,45,23) + '>' + escape(data.rankValue ?? data.rank) + '</text>');
   const identities = data.private || data.hideIdentity ? '' : '<g aria-label="Wearer" color="#b5abd8">' + lock(48,322,24) + '</g><text x="84" y="345" font-size="26" clip-path="url(#wearer)">' + escape(nameLabel(data.wearer)) + '</text>' +
     (data.holder ? '<g aria-label="Keyholder" color="#b5abd8">' + key(48,367,24) + '</g><text x="84" y="390" font-size="26" clip-path="url(#holder)">' + escape(nameLabel(data.holder)) + '</text>' : '');
   return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">' +
@@ -128,7 +131,7 @@ function cardSvg(data, image, icon, rankIcon) {
     '<rect x="868" y="200" width="4" height="16" rx="2" fill="' + color + '"/><text x="885" y="214" font-size="14" letter-spacing="1.5" fill="#c7bfd8">' + escape(data.timeLabel) + '</text>' +
     '<text x="995" y="318" text-anchor="middle" font-size="' + (data.time.length>10?35:data.time.length>7?53:76) + '" fill="' + color + '">' + escape(data.time) + '</text>' +
     '<path d="M48 437H1152" stroke="#51495f"/>' +
-    (data.hideIdentity ? '' : rating || (rankIcon&&!data.private?bitmap(rankIcon,48,478,108,42):'')) +
+    rankDisplay +
     '<text x="1152" y="473" text-anchor="end" class="label">' + (data.stats ? 'K / D / A' : '') + '</text><text x="1152" y="509" text-anchor="end" font-size="25">' + escape(data.stats.replace(/ K| D| A/g,'')) + '</text>' +
     cardFooter() +
     '<rect x="1" y="1" width="1198" height="628" rx="27" fill="none" stroke="#5b526c"/></g></svg>';
