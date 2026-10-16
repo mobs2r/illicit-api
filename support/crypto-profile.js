@@ -1,6 +1,6 @@
 'use strict';
 const { assetLabel, collectionMetadata, nftSpamReasons, reviewedCollection, safeAssetLink } = require('./asset-safety');
-const { nftApps, EMO } = require('./nft-apps');
+const { nftApps, nftWebsite, EMO } = require('./nft-apps');
 
 const DEFAULT_NETWORKS = Object.freeze([
   'eth-mainnet',
@@ -204,7 +204,7 @@ function sanitizeNftRows(payload, { preferOriginal = false } = {}) {
       metadataUpdatedAt: Number.isFinite(Date.parse(row.timeLastUpdated)) ? new Date(row.timeLastUpdated).toISOString() : null,
       apps: nftApps(network, contractAddress),
       collectionVerified,
-      websiteUrl: collectionVerified && !spamReasons.length ? safeAssetLink(collectionMetadata(row).externalUrl) : null,
+      websiteUrl: collectionVerified && !spamReasons.length ? nftWebsite(network, contractAddress) || safeAssetLink(collectionMetadata(row).externalUrl) : null,
       xUrl: collectionVerified && !spamReasons.length && /^[A-Za-z0-9_]{1,15}$/.test(collectionMetadata(row).twitterUsername || '') ? `https://x.com/${collectionMetadata(row).twitterUsername}` : null
     }];
   }).slice(0, 100);

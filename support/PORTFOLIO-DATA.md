@@ -39,6 +39,7 @@ TokenGators → Otherside/SuperTripLand, 64 BIT SPECTRUM → SuperTripLand,
 MarsCatVoyage Shadows (ApeChain) → Otherside and REDACTED → ChainLens were supplied
 by the operator. Sappy Seals' Meme Machine was checked against its own site.
 Unknown collections get no invented integration.
+Spectrum's website also overrides the provider's old Linktree URL with SuperTripLand.
 Emonad's exact Monad contract and icon were checked at https://emonad.lol/emo.html.
 
 API references checked 2026-10-15:

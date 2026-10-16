@@ -84,6 +84,11 @@ test('NFT apps are exact contract editorial mappings, not name-based access gran
   assert.equal(marsCat.iconUrl, 'https://www.otherside.xyz/favicon.ico');
   assert.deepEqual(nftApps('eth-mainnet', '0xca76944acbc4675f566d062d658bfadf6f469ca7'), []);
   assert.deepEqual(nftApps('apechain-mainnet', '0x48fbfdf6e6d361339e575e6a4efa2ff8cbbec107'), []);
+  const [spectrumNft] = sanitizeNftRows({ ownedNfts: [{ network: 'eth-mainnet', tokenId: '1', contract: {
+    address: '0x48fbfdf6e6d361339e575e6a4efa2ff8cbbec107',
+    openSeaMetadata: { safelistRequestStatus: 'verified', externalUrl: 'https://linktr.ee/supertrip64' }
+  } }] });
+  assert.equal(spectrumNft.websiteUrl, 'https://supertrip.land/');
   const [spoof] = sanitizeNftRows({ ownedNfts: [{ contractAddress: address, tokenId: '1', name: 'TokenGators', contract: { address, name: 'TokenGators' } }] });
   assert.deepEqual(spoof.apps, []);
   assert.equal(nftApps('robinhood-mainnet', '0x0351566c7e98780a591c08000576a01801241b31')[0].url, 'https://chainlensnft.info/');

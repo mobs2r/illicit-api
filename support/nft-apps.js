@@ -23,4 +23,8 @@ const REGISTRY = Object.freeze({
   ]
 });
 function nftApps(network, contract) { return (REGISTRY[`${network}:${contract}`] || []).map(app => ({ ...app, iconUrl: app.iconUrl || new URL('/favicon.ico', app.url).href })); }
-module.exports = { nftApps, EMO };
+// Explicit operator correction takes precedence over stale provider website data.
+function nftWebsite(network, contract) {
+  return network === 'eth-mainnet' && contract === '0x48fbfdf6e6d361339e575e6a4efa2ff8cbbec107' ? 'https://supertrip.land/' : null;
+}
+module.exports = { nftApps, nftWebsite, EMO };
