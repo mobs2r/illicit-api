@@ -148,6 +148,7 @@ test('all NFT networks paginate within provider limits and balance batches conta
   const client = createCryptoProfileClient({ alchemyApiKey: 'test', fetchImpl: async (url, options) => {
     const body = JSON.parse(options.body);
     if (body.method === 'eth_getBalance') return { ok: true, json: async () => ({ result: '0x0' }) };
+    if (body.method === 'eth_call') return { ok: true, json: async () => ({ result: '0x' + '0'.repeat(64) }) };
     const networks = body.addresses[0].networks;
     if (url.includes('/nfts/')) {
       assert.ok(networks.length <= 15);

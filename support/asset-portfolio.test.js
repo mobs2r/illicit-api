@@ -31,11 +31,90 @@ test('native metadata fallback uses chain identity, never an ERC20 symbol', () =
   ] } });
   assert.equal(rows[0].balance, '1');
   assert.equal(rows[0].symbol, 'ETH');
-  assert.match(rows[0].imageUrl, /1027\.png$/);
+  assert.match(rows[0].imageUrl, /ethereum\/info\/logo\.png$/);
   assert.equal(rows[1].balance, '2');
   assert.equal(rows[1].symbol, 'MON');
   assert.equal(rows[2].imageUrl, null);
   assert.equal(rows[3].imageUrl, 'https://static.alchemyapi.com/icon.png');
+});
+
+test('null and zero native decimals cannot inflate wei balances; unknown ERC20 units never enter totals', () => {
+  for (const decimals of [null, undefined, '', 0, '0', 6, 18]) {
+    const [eth, mon, erc] = sanitizeTokenRows({ data: { tokens: [
+      { network: 'eth-mainnet', tokenBalance: '96051101219072', tokenMetadata: { decimals }, tokenPrices: [{ currency: 'usd', value: '2440.75' }] },
+      { network: 'monad-mainnet', tokenBalance: '10000000000000000000', tokenMetadata: { decimals, symbol: 'ETH' } },
+      { network: 'eth-mainnet', tokenAddress: address, tokenBalance: '1000000', tokenMetadata: { decimals: null, symbol: 'FAKE' }, tokenPrices: [{ currency: 'usd', value: '1' }] }
+    ] } });
+    assert.equal(eth.balance, '0.000096051101219072'); assert.equal(eth.usdValue, .23);
+    assert.equal(mon.balance, '10'); assert.equal(mon.symbol, 'MON'); assert.match(mon.imageUrl, /monad\/info\/logo/);
+    assert.equal(erc.balance, null); assert.equal(erc.usdValue, null); assert.equal(erc.defaultHidden, true);
+  }
+  assert.equal(require('./crypto-profile').formatAtomic('1', 18), '0.000000000000000001');
+});
+
+test('EMO is visible without a price only for its exact Monad contract, not a namesake', () => {
+  const { EMO } = require('./nft-apps');
+  const rows = sanitizeTokenRows({ data: { tokens: [EMO.contract, address].map(tokenAddress => ({ network: EMO.network, tokenAddress, tokenBalance: '1000000000000000000', tokenMetadata: { symbol: 'EMO', decimals: 18 } })) } });
+  assert.equal(rows[0].tokenAddress, EMO.contract); assert.equal(rows[0].balance, '1');
+  assert.equal(rows[0].defaultHidden, false); assert.equal(rows[0].usdValue, null); assert.equal(rows[0].imageUrl, EMO.imageUrl);
+  assert.equal(rows[1].defaultHidden, true);
+});
+
+test('NFT media includes safe backup URLs, IPFS and Alchemy v2 CDN without opening arbitrary hosts', () => {
+  const { trustedMediaUrl } = require('./crypto-profile');
+  assert.equal(trustedMediaUrl('https://nft2-cdn.alchemy.com/art.png'), 'https://nft2-cdn.alchemy.com/art.png');
+  assert.equal(trustedMediaUrl('ipfs://Qm' + 'a'.repeat(44) + '/1.png'), 'https://ipfs.io/ipfs/Qm' + 'a'.repeat(44) + '/1.png');
+  assert.equal(trustedMediaUrl('https://127.0.0.1/art.png'), null);
+  assert.equal(trustedMediaUrl('https://evil.example/art.png'), null);
+  const [nft] = sanitizeNftRows({ ownedNfts: [{ contractAddress: address, tokenId: '1', image: { thumbnailUrl: 'https://res.cloudinary.com/missing.png', originalUrl: 'https://nft2-cdn.alchemy.com/art.png' } }] });
+  assert.deepEqual(nft.imageFallbacks, ['https://nft2-cdn.alchemy.com/art.png']);
+});
+
+test('NFT apps are exact contract editorial mappings, not name-based access grants', () => {
+  const { nftApps } = require('./nft-apps');
+  assert.deepEqual(nftApps('eth-mainnet', '0x4fb7363cf6d0a546cc0ed8cc0a6c99069170a623').map(app => app.name), ['Otherside', 'SuperTripLand']);
+  const [spoof] = sanitizeNftRows({ ownedNfts: [{ contractAddress: address, tokenId: '1', name: 'TokenGators', contract: { address, name: 'TokenGators' } }] });
+  assert.deepEqual(spoof.apps, []);
+  assert.equal(nftApps('robinhood-mainnet', '0x0351566c7e98780a591c08000576a01801241b31')[0].url, 'https://chainlensnft.info/');
+});
+
+test('NFT artwork repair is bounded, cached and cannot add ownership or change hidden policy', async () => {
+  const { createCryptoProfileClient } = require('./crypto-profile'); let repairs = 0;
+  const client = createCryptoProfileClient({ alchemyApiKey: 'private-key', networks: ['eth-mainnet'], fetchImpl: async (url, options) => {
+    if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: [{ contractAddress: address, tokenId: '1' }] } }) };
+    repairs++; return { ok: true, json: async () => ({ contract: { address, tokenType: 'ERC721' }, tokenId: '1', name: 'Fresh art', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/art.png' } }) };
+  } });
+  const page = await client.loadNfts(address); await client.loadNfts(address);
+  assert.equal(repairs, 1); assert.equal(page.items.length, 1); assert.equal(page.items[0].defaultHidden, true);
+  assert.equal(page.items[0].imageUrl, 'https://nft2-cdn.alchemy.com/art.png'); assert.ok(page.updatedAt);
+  await client.loadNfts(address, '', '', { refresh: true }); assert.equal(repairs, 2);
+});
+
+test('OpenSea fallback is server-only, identity-checked and not an ownership source', async () => {
+  const { createCryptoProfileClient } = require('./crypto-profile');
+  for (const mismatch of [false, true]) {
+    const client = createCryptoProfileClient({ alchemyApiKey: 'alchemy-secret', openSeaApiKey: 'opensea-secret', networks: ['eth-mainnet'], fetchImpl: async (url, options) => {
+      if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: [{ contractAddress: address, tokenId: '1' }] } }) };
+      if (!url.includes('api.opensea.io')) return { ok: false, status: 503 };
+      assert.equal(options.headers['X-API-KEY'], 'opensea-secret'); assert.ok(!url.includes('secret'));
+      return { ok: true, json: async () => ({ nft: { contract: address, identifier: mismatch ? '2' : '1', display_image_url: 'https://i.seadn.io/art.png' } }) };
+    } });
+    const page = await client.loadNfts(address); assert.equal(page.items.length, 1);
+    assert.equal(page.items[0].imageUrl, mismatch ? null : 'https://i.seadn.io/art.png');
+    assert.equal(page.items[0].defaultHidden, true);
+    assert.ok(!JSON.stringify(page).includes('secret'));
+  }
+});
+
+test('CoinGecko fallback uses known native IDs, rejects stale data and caches per batch', async () => {
+  let calls = 0;
+  const market = createTokenMarket({ coinGeckoApiKey: 'secret', now: () => now, fetchImpl: async (url, options) => {
+    calls++; assert.ok(url.includes('ids=ethereum,monad,')); assert.equal(options.headers['x-cg-demo-api-key'], 'secret');
+    return { ok: true, json: async () => ({ monad: { usd: .02, usd_24h_change: -2, last_updated_at: now / 1000 }, ethereum: { usd: 2000, last_updated_at: now / 1000 - 7200 } }) };
+  } });
+  const rows = await market.enrich([{ native: true, symbol: 'MON', balance: '10', priceUsd: null }, { native: true, symbol: 'ETH', balance: '1', priceUsd: null }, { native: false, symbol: 'MON', priceUsd: null }]);
+  assert.equal(rows[0].usdValue, .2); assert.equal(rows[0].change24h, -2); assert.equal(rows[1].priceUsd, null); assert.equal(rows[2].priceUsd, null);
+  await market.enrich([{ native: true, symbol: 'MON', balance: '10' }]); assert.equal(calls, 1);
 });
 
 test('new-chain failures do not discard other portfolios; Monad has an RPC balance fallback', async () => {

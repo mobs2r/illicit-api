@@ -477,6 +477,8 @@ const cryptoDonationVerifier = createCryptoDonationVerifier({
 const cryptoCommerceProvider = createCryptoTransferProvider({ verifier: cryptoDonationVerifier, addresses: COMMERCE_PAYMENT_ADDRESSES });
 const cryptoProfileClient = createCryptoProfileClient({
   alchemyApiKey: process.env.ALCHEMY_DATA_API_KEY,
+  openSeaApiKey: process.env.OPENSEA_API_KEY,
+  coinGeckoApiKey: process.env.COINGECKO_DEMO_API_KEY,
   ethereumRpcUrl: process.env.CRYPTO_ETH_RPC_URL,
   tripCoin: {
     contractAddress: process.env.TRIPCOIN_CONTRACT_ADDRESS,
@@ -6988,7 +6990,7 @@ async function loadCachedCryptoProfile(address) {
   const cached = getCachedValue(cacheKey);
   if (cached) return cached;
   const profile = await cryptoProfileClient.load(normalized);
-  return setCachedValue(cacheKey, profile, 2 * 60 * 1000);
+  return setCachedValue(cacheKey, profile, profile.partial ? 15000 : 60000);
 }
 
 function invalidatePublicEconomyCache() {
@@ -21903,10 +21905,16 @@ app.get('/api/me/backpack/nfts', requireUser, async (req, res) => {
     const cursor = String(req.query.cursor || '');
     if (cursor.length > 8192) return res.status(400).json({ error: 'Invalid inventory cursor.' });
     const key = `nft-page:${address}:${network}:${crypto.createHash('sha256').update(cursor).digest('hex')}`;
+    const refresh = req.query.refresh === '1' && !cursor && rateLimit(`nft-refresh:${req.steamId}`, 60 * 1000, 3);
+    if (refresh) {
+      publicCache.delete(key);
+      publicCache.delete(`crypto-profile:${address}`);
+      clearPublicProfileCache(req.steamId);
+    }
     let page = getCachedValue(key);
     if (!page) {
       if (!rateLimit(`nft-page:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Please wait before loading more collections.' });
-      page = await cryptoProfileClient.loadNfts(address, cursor, network);
+      page = await cryptoProfileClient.loadNfts(address, cursor, network, { refresh });
       if (!page.partial) setCachedValue(key, page, 60 * 1000);
     }
     const preferences = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1', [req.steamId]);

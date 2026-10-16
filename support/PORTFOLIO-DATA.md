@@ -1,0 +1,39 @@
+# Portfolio data
+
+Alchemy (`ALCHEMY_DATA_API_KEY`) remains the wallet discovery/ownership source.
+Missing native decimals always mean 18 for the supported EVM chains; missing
+ERC20 decimals mean unknown units and no portfolio valuation, never zero decimals.
+Atomic balances retain full fractional precision. Unpriced is not the same as zero.
+
+Optional server-only variables:
+
+- `OPENSEA_API_KEY`: metadata/artwork fallback for already indexed NFTs only.
+  Obtain a production key at https://opensea.io/settings/developer.
+- `COINGECKO_DEMO_API_KEY`: known native-coin prices/24h movements by CoinGecko
+  ID, never ERC20 symbol matches. Obtain at https://www.coingecko.com/en/developers/dashboard.
+
+No key reaches the browser. No OpenSea response grants ownership or clears spam
+flags. Artwork hosts remain allowlisted, with IPFS/Arweave normalization and
+up to five browser-side fallback URLs. Metadata repair is bounded and cached.
+Inventory refresh can request provider metadata refresh, at most three times per
+minute/account. This is not a guarantee of immediate upstream reindexing.
+Profiles cache complete snapshots for 60 seconds and partial ones for 15 seconds.
+The visible timestamp is the snapshot fetch time, not a claim of onchain finality.
+
+`nft-apps.js` holds exact network/contract editorial links, not access grants.
+TokenGators → Otherside/SuperTripLand and REDACTED → ChainLens were supplied by
+the operator. Sappy Seals' Meme Machine and SuperTrip64's creator page were
+checked against their own sites. Unknown collections get no invented integration.
+Emonad's exact Monad contract and icon were checked at https://emonad.lol/emo.html.
+
+API references checked 2026-10-15:
+
+- https://www.alchemy.com/docs/data/portfolio-apis/portfolio-api-endpoints/portfolio-api-endpoints/get-tokens-by-address
+- https://www.alchemy.com/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-metadata-endpoints/refresh-nft-metadata-v-3
+- https://docs.opensea.io/reference/get_nft
+- https://docs.opensea.io/reference/api-keys
+- https://docs.coingecko.com/docs/setting-up-your-api-key
+
+Abstract is not removed based on an unconfirmed shutdown date. Existing holdings
+remain accessible. This pass does not modify wallet linking, privacy preferences,
+ownership checks, NFTs, trades, or any Chaster-Strike behavior.
