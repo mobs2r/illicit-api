@@ -25,3 +25,13 @@ test('namespaced Cod.City wiki links survive query and path routing',()=>{
   assert.equal(context.requestedItemRoute().itemId,'codcity:cape:developer_spectrum');
   href='https://omerta.chat/wiki/codcity%3Askin%3Amp5k%3Agold';assert.equal(context.requestedItemRoute().itemId,'codcity:skin:mp5k:gold');
 });
+test('catalog identity is ready before optional preview artwork finishes loading',async()=>{
+  const byId=new Map();let releaseArtwork;
+  const context=vm.createContext({URL,codcityCatalog:null,codcityCatalogRequest:null,codcityCatalogById:byId,codcityPreviewOrigin:'',codcityPreviewCatalog:null,API_BASE:'https://api.test',AbortSignal,
+    document:{getElementById:()=>({style:{display:'none'}})},fetch:async url=>url.startsWith('https://api.test')?{ok:true,json:async()=>({items:[{id:'codcity:cape:developer_spectrum',name:'Developer Spectrum Cape',developer_only:true}],preview_origin:'https://www.cod.city'})}:new Promise(resolve=>{releaseArtwork=resolve;})});
+  vm.runInContext(html.slice(html.indexOf('function loadCodcityCatalog('),html.indexOf('function codcityItemFromId(')),context);
+  const loading=context.loadCodcityCatalog();
+  for(let i=0;i<8&&!releaseArtwork;i++)await Promise.resolve();
+  await context.loadCodcityCatalog();assert.equal(byId.get('codcity:cape:developer_spectrum').developer_only,true);
+  releaseArtwork({ok:false});await loading;
+});

@@ -36424,6 +36424,8 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         .then(async data => {
           if (!data) return codcityCatalog;
           codcityCatalog = data;
+          codcityCatalogById.clear();
+          [...(data.items || []), data.default_character].filter(Boolean).forEach(item => codcityCatalogById.set(item.id, item));
           if (data.preview_origin) {
             try {
               const origin = new URL(data.preview_origin);
@@ -36434,8 +36436,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
               }
             } catch (error) { /* Existing cards remain usable if the preview host is unavailable. */ }
           }
-          codcityCatalogById.clear();
-          [...(data.items || []), data.default_character].filter(Boolean).forEach(item => codcityCatalogById.set(item.id, item));
           if(document.getElementById('wikiView')?.style.display!=='none') renderItemWiki();
           return data;
         })
