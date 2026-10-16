@@ -87,8 +87,10 @@ function trustedMediaUrl(value) {
   }
 }
 
-function mediaUrls(nft = {}) {
+function mediaUrls(nft = {}, preferOriginal = false) {
+  const originals = [nft.raw?.metadata?.image, nft.metadata?.image, nft.image?.originalUrl];
   const candidates = [
+    ...(preferOriginal ? originals : []),
     nft.image?.thumbnailUrl,
     nft.image?.cachedUrl,
     nft.image?.pngUrl,
@@ -156,7 +158,7 @@ function sanitizeTokenRows(payload, options = {}) {
   }).sort((left, right) => Number(left.defaultHidden) - Number(right.defaultHidden) || Number(right.usdValue || 0) - Number(left.usdValue || 0)).slice(0, 500);
 }
 
-function sanitizeNftRows(payload) {
+function sanitizeNftRows(payload, { preferOriginal = false } = {}) {
   const rows = Array.isArray(payload?.data?.ownedNfts)
     ? payload.data.ownedNfts
     : Array.isArray(payload?.ownedNfts) ? payload.ownedNfts : [];
@@ -195,9 +197,11 @@ function sanitizeNftRows(payload) {
       cosmetic: key === NEXUS_COMPANION_KEY ? 'nexus-companion' : null,
       tokenType: String(row?.tokenType || row?.contract?.tokenType || '').slice(0, 20),
       collection: assetLabel(row?.contract?.name || collectionMetadata(row).collectionName),
-      name: assetLabel(row?.name, `Token #${tokenId}`),
-      imageUrl: mediaUrls(row)[0] || null,
-      imageFallbacks: mediaUrls(row).slice(1),
+      name: assetLabel((preferOriginal && (row.raw?.metadata?.name || row.metadata?.name)) || row?.name, `Token #${tokenId}`),
+      metadataHasName: Boolean(row.raw?.metadata?.name || row.metadata?.name || row.name),
+      imageUrl: mediaUrls(row, preferOriginal)[0] || null,
+      imageFallbacks: mediaUrls(row, preferOriginal).slice(1),
+      metadataUpdatedAt: Number.isFinite(Date.parse(row.timeLastUpdated)) ? new Date(row.timeLastUpdated).toISOString() : null,
       apps: nftApps(network, contractAddress),
       collectionVerified,
       websiteUrl: collectionVerified && !spamReasons.length ? safeAssetLink(collectionMetadata(row).externalUrl) : null,
@@ -245,6 +249,8 @@ function createCryptoProfileClient(options = {}) {
   const apiKey = String(options.alchemyApiKey || '').trim();
   const openSeaKey = String(options.openSeaApiKey || '').trim();
   const metadataCache = new Map();
+  const now = options.now || Date.now;
+  const metadataError = (network, code) => { if (typeof options.onMetadataError === 'function') options.onMetadataError({ network, code }); };
   const rpcUrl = String(options.ethereumRpcUrl || '').trim();
   const market = require('./token-market').createTokenMarket({apiKey,coinGeckoApiKey:options.coinGeckoApiKey,fetchImpl,now:options.now || Date.now});
   const tokenNetworks = [...new Set((Array.isArray(options.networks) ? options.networks : DEFAULT_DISCOVERY_NETWORKS).map(normalizeNetwork).filter(Boolean))];
@@ -278,40 +284,85 @@ function createCryptoProfileClient(options = {}) {
   }
 
   async function enrichNfts(items, refresh = false) {
-    // Metadata-only repair: never add assets or claim ownership from a metadata
-    // provider. Bound calls and cache promises to avoid fan-out on profile reads.
+    // Refresh metadata even when a valid image is already present: a reveal can
+    // change both the name and artwork. Group by chain instead of truncating the
+    // first 20 NFTs, which starved items later in a portfolio.
     const output = items.map(item => ({ ...item }));
-    const candidates = output.filter(item => (refresh || !item.imageUrl) && item.spamReasons.every(reason => reason === 'unverified')).slice(0, 20);
+    const eligible = output.filter(item => item.spamReasons.every(reason => reason === 'unverified'));
+    const groups = new Map();
+    for (const item of eligible) {
+      const cached = metadataCache.get(item.key);
+      if (!refresh && cached && cached.expires > now()) continue;
+      if (!groups.has(item.network)) groups.set(item.network, []);
+      groups.get(item.network).push(item);
+    }
+    const batches = [];
+    for (const group of groups.values()) for (let i = 0; i < group.length; i += 100) batches.push(group.slice(i, i + 100));
+    async function openSeaFallback(item) {
+      const chain = OPENSEA_CHAINS[item.network];
+      if (!openSeaKey || !chain) return null;
+      try {
+        const r = await fetchImpl(`https://api.opensea.io/api/v2/chain/${chain}/contract/${item.contractAddress}/nfts/${item.tokenId}`, { headers: { Accept: 'application/json', 'X-API-KEY': openSeaKey }, signal: AbortSignal.timeout(2500) });
+        if (!r.ok) return null;
+        const n = (await r.json()).nft;
+        if (!n || n.contract?.toLowerCase() !== item.contractAddress || String(n.identifier) !== item.tokenId || n.is_suspicious || n.is_disabled || n.is_nsfw) return null;
+        const imageUrl = trustedMediaUrl(n.original_image_url) || trustedMediaUrl(n.display_image_url) || trustedMediaUrl(n.image_url);
+        return imageUrl ? { ...item, name: assetLabel(n.name, item.name), imageUrl, imageFallbacks: [trustedMediaUrl(n.display_image_url), trustedMediaUrl(n.image_url)].filter(Boolean) } : null;
+      } catch { return null; }
+    }
+    async function fetchBatch(batch) {
+      const found = new Map(), network = batch[0].network, requested = new Set(batch.map(item => item.key));
+      try {
+        const r = await fetchImpl(`https://${network}.g.alchemy.com/nft/v3/${encodeURIComponent(apiKey)}/getNFTMetadataBatch`, {
+          method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(6000),
+          body: JSON.stringify({ tokens: batch.map(item => ({ contractAddress: item.contractAddress, tokenId: item.tokenId, ...(['ERC721', 'ERC1155'].includes(item.tokenType) ? { tokenType: item.tokenType } : {}) })), tokenUriTimeoutInMs: 4000, refreshCache: true })
+        });
+        if (r.ok) {
+          const body = await r.json(), rows = Array.isArray(body) ? body : Array.isArray(body.nfts) ? body.nfts : [];
+          for (const raw of rows) {
+            if (raw.raw?.error) continue;
+            const fresh = sanitizeNftRows({ ownedNfts: [{ ...raw, network }] }, { preferOriginal: true })[0];
+            if (fresh && requested.has(fresh.key) && !fresh.spamReasons.some(reason => reason !== 'unverified')) found.set(fresh.key, fresh);
+          }
+          if (!found.size) metadataError(network, 'empty_or_unusable');
+        } else metadataError(network, Number.isInteger(r.status) ? `http_${r.status}` : 'http_error');
+      } catch { metadataError(network, 'request_failed'); }
+      // Optional fallback remains metadata-only and bounded; it cannot mint an
+      // inventory entry or alter the existing account's hidden-item preferences.
+      for (const item of batch.filter(item => !found.get(item.key)?.imageUrl).slice(0, 4)) {
+        const fallback = await openSeaFallback(item);
+        if (fallback) found.set(item.key, fallback);
+      }
+      return found;
+    }
     let index = 0;
-    await Promise.all(Array.from({ length: Math.min(4, candidates.length) }, async () => {
-      while (index < candidates.length) {
-        const item = candidates[index++];
-        let cached = metadataCache.get(item.key);
-        if (refresh || !cached || cached.expires < Date.now()) {
-          const promise = (async () => {
-            const query = new URLSearchParams({ contractAddress: item.contractAddress, tokenId: item.tokenId, tokenUriTimeoutInMs: '1000' });
-            if (refresh) query.set('refreshCache', 'true');
-            try {
-              const r = await fetchImpl(`https://${item.network}.g.alchemy.com/nft/v3/${encodeURIComponent(apiKey)}/getNFTMetadata?${query}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(2500) });
-              if (r.ok) { const fresh = sanitizeNftRows({ ownedNfts: [{ ...await r.json(), network: item.network }] })[0]; if (fresh?.key === item.key && fresh.imageUrl && !fresh.spamReasons.some(reason => reason !== 'unverified')) return fresh; }
-            } catch {}
-            const chain = OPENSEA_CHAINS[item.network];
-            if (!openSeaKey || !chain) return null;
-            try {
-              const r = await fetchImpl(`https://api.opensea.io/api/v2/chain/${chain}/contract/${item.contractAddress}/nfts/${item.tokenId}`, { headers: { Accept: 'application/json', 'X-API-KEY': openSeaKey }, signal: AbortSignal.timeout(2500) });
-              if (!r.ok) return null;
-              const n = (await r.json()).nft;
-              if (!n || n.contract?.toLowerCase() !== item.contractAddress || String(n.identifier) !== item.tokenId || n.is_suspicious || n.is_disabled || n.is_nsfw) return null;
-              return { imageUrl: trustedMediaUrl(n.display_image_url) || trustedMediaUrl(n.image_url), imageFallbacks: [trustedMediaUrl(n.original_image_url)].filter(Boolean) };
-            } catch { return null; }
-          })();
-          if (metadataCache.size >= 500) metadataCache.delete(metadataCache.keys().next().value);
-          cached = { promise, expires: Date.now() + 5 * 60 * 1000 }; metadataCache.set(item.key, cached);
-        }
-        const fresh = await cached.promise;
-        if (fresh?.imageUrl) Object.assign(item, { imageUrl: fresh.imageUrl, imageFallbacks: fresh.imageFallbacks || [], name: fresh.name || item.name });
+    await Promise.all(Array.from({ length: Math.min(3, batches.length) }, async () => {
+      while (index < batches.length) {
+        const batch = batches[index++], checkedAt = new Date(now()).toISOString();
+        const pending = fetchBatch(batch);
+        const records = batch.map(item => {
+          if (metadataCache.size >= 1000) metadataCache.delete(metadataCache.keys().next().value);
+          const record = { expires: now() + 5 * 60 * 1000, checkedAt, promise: pending.then(found => found.get(item.key) || null) };
+          metadataCache.set(item.key, record);
+          return record;
+        });
+        await pending;
+        for (const record of records) if (!await record.promise) record.expires = now() + 30000;
       }
     }));
+    for (const item of eligible) {
+      const cached = metadataCache.get(item.key);
+      const fresh = cached ? await cached.promise : null;
+      if (!fresh) { item.metadataStatus = 'unavailable'; continue; }
+      item.name = fresh.metadataHasName === false ? item.name : fresh.name || item.name;
+      item.metadataUpdatedAt = fresh.metadataUpdatedAt || null;
+      item.metadataCheckedAt = cached.checkedAt;
+      item.metadataStatus = 'checked';
+      if (fresh.imageUrl) {
+        item.imageUrl = fresh.imageUrl;
+        item.imageFallbacks = fresh.imageFallbacks || [];
+      }
+    }
     return output;
   }
 
@@ -344,11 +395,17 @@ function createCryptoProfileClient(options = {}) {
     if (!apiKey || !address || extra.length || !supportedNftNetworks.includes(network) || !normalizeEvmAddress(contract)
       || !/^\d{1,78}$/.test(token || '') || BigInt(token) >= 2n ** 256n) return null;
     const host = `https://${network}.g.alchemy.com`;
-    const query = new URLSearchParams({ contractAddress: contract, tokenId: token, tokenUriTimeoutInMs: '1000' });
-    const response = await fetchImpl(`${host}/nft/v3/${encodeURIComponent(apiKey)}/getNFTMetadata?${query}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
-    if (!response.ok) throw new Error('NFT metadata lookup is unavailable.');
-    const metadata = await response.json();
-    const nft = sanitizeNftRows({ ownedNfts: [{ ...metadata, network }] }).find(item => item.key === key);
+    const cached = metadataCache.get(key);
+    let nft = cached && cached.expires > now() ? await cached.promise : null;
+    if (!nft || !['ERC721', 'ERC1155'].includes(nft.tokenType)) {
+      const query = new URLSearchParams({ contractAddress: contract, tokenId: token, tokenUriTimeoutInMs: '4000', refreshCache: 'true' });
+      const response = await fetchImpl(`${host}/nft/v3/${encodeURIComponent(apiKey)}/getNFTMetadata?${query}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
+      if (!response.ok) throw new Error('NFT metadata lookup is unavailable.');
+      const metadata = await response.json();
+      if (metadata.raw?.error) throw new Error('NFT metadata lookup is unavailable.');
+      nft = sanitizeNftRows({ ownedNfts: [{ ...metadata, network }] }, { preferOriginal: true }).find(item => item.key === key);
+      if (nft) metadataCache.set(key, { promise: Promise.resolve(nft), expires: now() + 5 * 60 * 1000, checkedAt: new Date(now()).toISOString() });
+    }
     if (!nft || !['ERC721', 'ERC1155'].includes(nft.tokenType)) return null;
     const tokenWord = BigInt(token).toString(16).padStart(64, '0');
     const callData = nft.tokenType === 'ERC721' ? `0x6352211e${tokenWord}` : `0x00fdd58e${address.slice(2).padStart(64, '0')}${tokenWord}`;

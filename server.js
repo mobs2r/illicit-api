@@ -479,6 +479,7 @@ const cryptoProfileClient = createCryptoProfileClient({
   alchemyApiKey: process.env.ALCHEMY_DATA_API_KEY,
   openSeaApiKey: process.env.OPENSEA_API_KEY,
   coinGeckoApiKey: process.env.COINGECKO_DEMO_API_KEY,
+  onMetadataError: ({ network, code }) => console.warn('[NFT metadata]', network, code),
   ethereumRpcUrl: process.env.CRYPTO_ETH_RPC_URL,
   tripCoin: {
     contractAddress: process.env.TRIPCOIN_CONTRACT_ADDRESS,
@@ -21921,6 +21922,11 @@ app.get('/api/me/backpack/nfts', requireUser, async (req, res) => {
       if (!rateLimit(`nft-page:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Please wait before loading more collections.' });
       page = await cryptoProfileClient.loadNfts(address, cursor, network, { refresh });
       if (!page.partial) setCachedValue(key, page, 60 * 1000);
+      if (refresh) {
+        publicCache.delete(`crypto-profile:${address}`);
+        for (const item of page.items) publicCache.delete(`owned-nft:${address}:${item.key}`);
+        clearPublicProfileCache(req.steamId);
+      }
     }
     const preferences = await pool.query('SELECT settings FROM user_settings WHERE steam_id = $1', [req.steamId]);
     res.json({ ...withItemVisibility(page, preferences.rows[0]?.settings), address, wallets, networks });

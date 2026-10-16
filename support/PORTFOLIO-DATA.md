@@ -14,9 +14,20 @@ Optional server-only variables:
 
 No key reaches the browser. No OpenSea response grants ownership or clears spam
 flags. Artwork hosts remain allowlisted, with IPFS/Arweave normalization and
-up to five browser-side fallback URLs. Metadata repair is bounded and cached.
-Inventory refresh can request provider metadata refresh, at most three times per
-minute/account. This is not a guarantee of immediate upstream reindexing.
+up to five browser-side fallback URLs. Metadata checks include NFTs that already
+have artwork, not just missing images. They use per-chain Alchemy metadata batches
+of up to 100 indexed assets, at most three batches concurrently, with five-minute
+per-asset promise caching. Failed checks retain the existing artwork and retry
+after a short cache. A batch can update only exact network/contract/token keys
+already returned by ownership discovery. Refreshed raw names and original artwork
+take priority over the provider's stale thumbnail. Missing names cannot overwrite
+a legitimate existing title. Avatar reads reuse refreshed metadata while still
+performing their separate onchain ownership proof.
+
+Inventory refresh requests provider metadata refresh for every safe item on that
+page, including items after the former 20-item cutoff, at most three times per
+minute/account. Profile/avatar caches are invalidated after the refresh finishes.
+This is not a guarantee of immediate upstream reindexing or a publisher reveal.
 Profiles cache complete snapshots for 60 seconds and partial ones for 15 seconds.
 Profile HTTP responses and lookup redirects are no-store: authenticated owner
 data must never enter an edge/browser cache. Public-only payload caching stays

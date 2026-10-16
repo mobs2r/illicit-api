@@ -136,7 +136,8 @@ test('NFT pages retain cursors, supported networks and HTTP-200 partial failure 
   } });
   const result = await client.loadNfts(address, 'previous');
   assert.equal(sent.pageKey, 'previous');
-  for (const network of ['shape-mainnet', 'apechain-mainnet', 'abstract-mainnet', 'base-mainnet']) assert.ok(sent.addresses[0].networks.includes(network));
+  for (const network of ['shape-mainnet', 'apechain-mainnet', 'base-mainnet']) assert.ok(sent.addresses[0].networks.includes(network));
+  assert.equal(sent.addresses[0].networks.includes('abstract-mainnet'), false);
   assert.equal(result.partial, true);
   assert.equal(result.nextCursor, 'batch:0:next');
   await assert.rejects(client.loadNfts('invalid'));

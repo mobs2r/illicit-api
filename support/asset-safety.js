@@ -22,7 +22,7 @@ function nftSpamReasons(row = {}) {
   const reasons = [];
   if (String(row.isSpam) === 'true' || String(row.contract?.isSpam) === 'true'
     || row.contract?.spamClassifications?.length || row.spamInfo?.classifications?.length) reasons.push('provider');
-  const title = [row.name, row.symbol, row.tokenMetadata?.name, row.tokenMetadata?.symbol, row.contract?.name, collectionMetadata(row).collectionName, row.collection?.collection_name, row.content?.metadata?.name, row.data?.name].filter(Boolean).join(' ');
+  const title = [row.name, row.raw?.metadata?.name, row.metadata?.name, row.symbol, row.tokenMetadata?.name, row.tokenMetadata?.symbol, row.contract?.name, collectionMetadata(row).collectionName, row.collection?.collection_name, row.content?.metadata?.name, row.data?.name].filter(Boolean).join(' ');
   const description = String(row.description || row.raw?.metadata?.description || row.metadata?.description || row.content?.metadata?.description || row.data?.description || '');
   const text = `${title} ${description}`.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 12000);
   const link = /https?:\/\/|www\.|\b[a-z0-9-]+\.[a-z]{2,24}(?:\b|\/)/i;

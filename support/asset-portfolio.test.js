@@ -95,12 +95,55 @@ test('NFT artwork repair is bounded, cached and cannot add ownership or change h
   const { createCryptoProfileClient } = require('./crypto-profile'); let repairs = 0;
   const client = createCryptoProfileClient({ alchemyApiKey: 'private-key', networks: ['eth-mainnet'], fetchImpl: async (url, options) => {
     if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: [{ contractAddress: address, tokenId: '1' }] } }) };
-    repairs++; return { ok: true, json: async () => ({ contract: { address, tokenType: 'ERC721' }, tokenId: '1', name: 'Fresh art', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/art.png' } }) };
+    repairs++; return { ok: true, json: async () => [{ contract: { address, tokenType: 'ERC721' }, tokenId: '1', name: 'Fresh art', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/art.png' } }] };
   } });
   const page = await client.loadNfts(address); await client.loadNfts(address);
   assert.equal(repairs, 1); assert.equal(page.items.length, 1); assert.equal(page.items[0].defaultHidden, true);
   assert.equal(page.items[0].imageUrl, 'https://nft2-cdn.alchemy.com/art.png'); assert.ok(page.updatedAt);
   await client.loadNfts(address, '', '', { refresh: true }); assert.equal(repairs, 2);
+});
+
+test('reveal refresh covers existing images and NFTs beyond the old twenty-item cap in one chain batch', async () => {
+  const { createCryptoProfileClient } = require('./crypto-profile'); let calls = 0;
+  const original = Array.from({ length: 30 }, (_, i) => ({ network: 'eth-mainnet', contract: { address, tokenType: 'ERC721' }, tokenId: String(i + 1), name: 'Incubating', image: { thumbnailUrl: 'https://nft2-cdn.alchemy.com/old.png' } }));
+  const client = createCryptoProfileClient({ alchemyApiKey: 'fixture', networks: ['eth-mainnet'], fetchImpl: async (url, options) => {
+    if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: original } }) };
+    calls++; assert.ok(url.endsWith('getNFTMetadataBatch'));
+    const body = JSON.parse(options.body); assert.equal(body.tokens.length, 30); assert.equal(body.refreshCache, true); assert.equal(body.tokenUriTimeoutInMs, 4000);
+    return { ok: true, json: async () => ({ nfts: [...original.map(row => ({ ...row, name: 'Old indexed title', raw: { metadata: { name: 'Revealed #' + row.tokenId, image: 'https://nft2-cdn.alchemy.com/new-' + row.tokenId + '.png' } }, image: { thumbnailUrl: 'https://nft2-cdn.alchemy.com/old.png' } })), { ...original[0], tokenId: '999', name: 'Not owned' }] }) };
+  } });
+  const page = await client.loadNfts(address); assert.equal(page.items.length, 30);
+  assert.equal(page.items[29].name, 'Revealed #30'); assert.equal(page.items[29].imageUrl, 'https://nft2-cdn.alchemy.com/new-30.png');
+  assert.equal(page.items[29].metadataStatus, 'checked'); assert.equal(page.items[29].defaultHidden, true);
+  const repeat = await client.loadNfts(address); assert.equal(calls, 1); assert.equal(repeat.items[29].name, 'Revealed #30');
+  await client.loadNfts(address, '', '', { refresh: true }); assert.equal(calls, 2);
+});
+
+test('refreshed metadata does not replace legitimate names with missing fields or admit unsafe raw titles', async () => {
+  const { createCryptoProfileClient } = require('./crypto-profile'); let checks = 0, time = now;
+  const client = createCryptoProfileClient({ alchemyApiKey: 'fixture', networks: ['eth-mainnet'], now: () => time, fetchImpl: async url => {
+    if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: [{ contractAddress: address, tokenId: '1', name: 'Keep this title', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/old.png' } }] } }) };
+    checks++; return { ok: true, json: async () => [{ contractAddress: address, tokenId: '1', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/new.png' }, ...(checks > 1 ? { raw: { metadata: { name: 'claim-now.evil.example' } } } : {}) }] };
+  } });
+  const page = await client.loadNfts(address); assert.equal(page.items[0].name, 'Keep this title'); assert.equal(page.items[0].imageUrl, 'https://nft2-cdn.alchemy.com/new.png');
+  time += 6 * 60 * 1000;
+  const unsafe = await client.loadNfts(address); assert.equal(unsafe.items[0].name, 'Keep this title'); assert.equal(unsafe.items[0].metadataStatus, 'unavailable');
+  assert.equal(unsafe.items[0].imageUrl, 'https://nft2-cdn.alchemy.com/old.png');
+});
+
+test('refreshed artwork is reused for avatars while ownership is still proved on every lookup', async () => {
+  const { createCryptoProfileClient } = require('./crypto-profile'); let proofs = 0, staleMetadataReads = 0;
+  const client = createCryptoProfileClient({ alchemyApiKey: 'fixture', networks: ['eth-mainnet'], fetchImpl: async (url, options) => {
+    if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: [{ contractAddress: address, tokenId: '1', name: 'Incubating', tokenType: 'ERC721', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/old.png' } }] } }) };
+    if (url.includes('getNFTMetadataBatch')) return { ok: true, json: async () => [{ contract: { address, tokenType: 'ERC721' }, tokenId: '1', name: 'Revealed', raw: { metadata: { image: 'https://nft2-cdn.alchemy.com/new.png' } } }] };
+    if (url.includes('getNFTMetadata?')) { staleMetadataReads++; throw Error('Must reuse refreshed metadata'); }
+    proofs++; assert.equal(JSON.parse(options.body).method, 'eth_call');
+    return { ok: true, json: async () => ({ result: '0x' + (proofs === 1 ? address.slice(2).padStart(64, '0') : '0'.repeat(64)) }) };
+  } });
+  await client.loadNfts(address);
+  assert.equal((await client.loadOwnedNft(address, `eth-mainnet:${address}:1`)).imageUrl, 'https://nft2-cdn.alchemy.com/new.png');
+  assert.equal(await client.loadOwnedNft(address, `eth-mainnet:${address}:1`), null);
+  assert.equal(proofs, 2); assert.equal(staleMetadataReads, 0);
 });
 
 test('OpenSea fallback is server-only, identity-checked and not an ownership source', async () => {
