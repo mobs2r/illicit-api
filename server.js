@@ -29205,13 +29205,12 @@ app.get('/api/integrations/codcity/pills/:linkId', requireCodcityKey, async (req
 });
 app.post('/api/integrations/codcity/pills/:action', requireCodcityKey, async (req, res) => {
   setNoStore(res);
-  if (!['roll', 'equip', 'draw', 'swallow'].includes(req.params.action)) return res.status(404).json({ error: 'Unknown pill action.' });
+  if (!['roll', 'draw', 'swallow'].includes(req.params.action)) return res.status(404).json({ error: 'Unknown pill action.' });
   try {
     await ensureAuthSchemaReady(); const link = await codcityAccountForLink(req, res); if (!link) return;
     if (!rateLimit(`codcity-pills:${link.accountId}`, 60000, 40)) return res.status(429).json({ error: 'Please wait before trying PiLLS again.' });
     const { action } = req.params, body = req.body || {};
     const result = action === 'roll' ? await codcityPillService.roll(link.accountId, body.request_id)
-      : action === 'equip' ? await codcityPillService.equip(link.accountId, body.slots)
       : action === 'draw' ? await codcityPillService.draw(link.accountId, body.match_id)
       : await codcityPillService.swallow(link.accountId, body.offer_id, body.match_id);
     clearPublicProfileCache(link.accountId); if (action === 'roll') invalidatePublicEconomyCache();
