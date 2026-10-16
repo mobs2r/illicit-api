@@ -29584,6 +29584,7 @@
     }
 
     async function openItemTradingPanel(itemId, options = {}) {
+      if(String(itemId || '').startsWith('codcity:')) await loadCodcityCatalog();
       const item = getCatalogItem(itemId);
       if (!item?.id) return;
       openWikiItemId = item.id;
@@ -50306,12 +50307,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         for (const [key, section] of queryRoutes) {
           if (!url.searchParams.has(key)) continue;
           const raw = url.searchParams.get(key) || '';
-          const itemId = raw.replace(/[^a-zA-Z0-9_-]/g, '').trim();
+          const itemId = raw.replace(/[^a-zA-Z0-9_:-]/g, '').trim().slice(0,160);
           if (itemId) return { itemId, section };
         }
         const match = url.pathname.match(/\/(?:wiki|item|shop|market|auction)\/([^/?#]+)/i);
         if (match) {
-          const itemId = decodeURIComponent(match[1]).replace(/[^a-zA-Z0-9_-]/g, '').trim();
+          const itemId = decodeURIComponent(match[1]).replace(/[^a-zA-Z0-9_:-]/g, '').trim().slice(0,160);
           const rawSection = url.pathname.split('/').filter(Boolean)[0]?.toLowerCase() || 'wiki';
           const section = rawSection === 'market' || rawSection === 'auction'
             ? 'auction'

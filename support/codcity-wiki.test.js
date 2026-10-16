@@ -18,3 +18,10 @@ test('wiki inspects actual loadout assets and distinguishes developer-exclusive 
   assert.match(result,/cape=developer-spectrum/);assert.match(result,/Developer exclusive/);assert.match(result,/Account-bound/);assert.doesNotMatch(result,/data-item-action="(auction|shop)"/);
   assert.match(html,/option value="Cod.City"/);
 });
+test('namespaced Cod.City wiki links survive query and path routing',()=>{
+  let href='https://omerta.chat/?wiki=codcity%3Acape%3Adeveloper_spectrum';
+  const context=vm.createContext({URL,window:{location:{get href(){return href;}}}});
+  vm.runInContext(html.slice(html.indexOf('function requestedItemRoute()'),html.indexOf('function requestedChasterStrikeRoute()')),context);
+  assert.equal(context.requestedItemRoute().itemId,'codcity:cape:developer_spectrum');
+  href='https://omerta.chat/wiki/codcity%3Askin%3Amp5k%3Agold';assert.equal(context.requestedItemRoute().itemId,'codcity:skin:mp5k:gold');
+});
