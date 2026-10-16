@@ -24,6 +24,16 @@ take priority over the provider's stale thumbnail. Missing names cannot overwrit
 a legitimate existing title. Avatar reads reuse refreshed metadata while still
 performing their separate onchain ownership proof.
 
+Four revealed collections (Beleaf, Nekoadz, Zorpians on Robinhood and Raticals on
+Ethereum) additionally resolve their live `tokenURI`/`uri` with read-only RPC.
+Their indexer can retain an old token URI even with `refreshCache=true`.
+Exact RPC response IDs are matched to already-discovered items. Only IPFS URIs
+are fetched through a fixed Pinata gateway: no arbitrary HTTPS origins, redirects,
+path traversal or response bodies over 128 KiB. Reads use three workers per chain,
+ten-second timeouts and the same five-minute metadata cache. Unsafe or failed
+reads preserve the existing fallback; metadata never grants ownership or unhides
+an item. Live metadata has a check time, not a fabricated publisher-update time.
+
 Inventory refresh requests provider metadata refresh for every safe item on that
 page, including items after the former 20-item cutoff, at most three times per
 minute/account. Profile/avatar caches are invalidated after the refresh finishes.

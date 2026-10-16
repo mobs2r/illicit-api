@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Beleaf, Nekoadz, Zorpians and Raticals artwork now follows their live contract metadata instead of stale indexer token URIs, with bounded IPFS reads and unchanged ownership and visibility checks.
+
 - Cod.City requests the registered Xbox Collections token audience exactly as listed in Microsoft's service-specific routing table; HTTPS transport and entitlement requirements are unchanged.
 - Cod.City Xbox checks report safe authentication-stage, HTTP and TLS diagnostics without logging account identities or credential material; non-JSON Microsoft errors retain their correct status.
 - Cod.City Xbox checks use a sourced Microsoft catalog of CoD editions and DLC, with searchable per-SKU results, bounded batches, and unconfirmed visibility distinguished from missing ownership. Existing game-access requirements are unchanged.

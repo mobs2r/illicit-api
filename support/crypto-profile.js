@@ -1,6 +1,7 @@
 'use strict';
 const { assetLabel, collectionMetadata, nftSpamReasons, reviewedCollection, safeAssetLink } = require('./asset-safety');
 const { nftApps, nftWebsite, EMO } = require('./nft-apps');
+const { readLiveMetadata } = require('./nft-live-metadata');
 
 const DEFAULT_NETWORKS = Object.freeze([
   'eth-mainnet',
@@ -75,7 +76,7 @@ function hexToAtomic(value) {
 
 function trustedMediaUrl(value) {
   let raw = String(value || '').trim();
-  if (/^ipfs:\/\/(?:ipfs\/)?[a-zA-Z0-9]{32,}(?:\/[^?#]*)?$/i.test(raw)) raw = 'https://ipfs.io/ipfs/' + raw.replace(/^ipfs:\/\/(?:ipfs\/)?/i, '');
+  if (/^ipfs:\/\/(?:ipfs\/)?[a-zA-Z0-9]{32,}(?:\/[^?#]*)?$/i.test(raw)) raw = 'https://gateway.pinata.cloud/ipfs/' + raw.replace(/^ipfs:\/\/(?:ipfs\/)?/i, '');
   if (/^ar:\/\/[a-zA-Z0-9_-]{43}(?:\/[^?#]*)?$/.test(raw)) raw = 'https://arweave.net/' + raw.slice(5);
   if (!raw) return null;
   try {
@@ -327,6 +328,8 @@ function createCryptoProfileClient(options = {}) {
           if (!found.size) metadataError(network, 'empty_or_unusable');
         } else metadataError(network, Number.isInteger(r.status) ? `http_${r.status}` : 'http_error');
       } catch { metadataError(network, 'request_failed'); }
+      const live = await readLiveMetadata(batch, { fetchImpl, rpcUrl: `https://${network}.g.alchemy.com/v2/${encodeURIComponent(apiKey)}`, trustedMediaUrl, onError: metadataError });
+      for (const item of batch) if (live.has(item.key)) found.set(item.key, { ...(found.get(item.key) || item), ...live.get(item.key) });
       // Optional fallback remains metadata-only and bounded; it cannot mint an
       // inventory entry or alter the existing account's hidden-item preferences.
       for (const item of batch.filter(item => !found.get(item.key)?.imageUrl).slice(0, 4)) {
@@ -358,6 +361,7 @@ function createCryptoProfileClient(options = {}) {
       item.metadataUpdatedAt = fresh.metadataUpdatedAt || null;
       item.metadataCheckedAt = cached.checkedAt;
       item.metadataStatus = 'checked';
+      if (fresh.metadataSource) item.metadataSource = fresh.metadataSource;
       if (fresh.imageUrl) {
         item.imageUrl = fresh.imageUrl;
         item.imageFallbacks = fresh.imageFallbacks || [];
@@ -404,6 +408,10 @@ function createCryptoProfileClient(options = {}) {
       const metadata = await response.json();
       if (metadata.raw?.error) throw new Error('NFT metadata lookup is unavailable.');
       nft = sanitizeNftRows({ ownedNfts: [{ ...metadata, network }] }, { preferOriginal: true }).find(item => item.key === key);
+      if (nft && nft.spamReasons.every(reason => reason === 'unverified')) {
+        const live = await readLiveMetadata([nft], { fetchImpl, rpcUrl: `${host}/v2/${encodeURIComponent(apiKey)}`, trustedMediaUrl, onError: metadataError });
+        if (live.has(key)) nft = { ...nft, ...live.get(key) };
+      }
       if (nft) metadataCache.set(key, { promise: Promise.resolve(nft), expires: now() + 5 * 60 * 1000, checkedAt: new Date(now()).toISOString() });
     }
     if (!nft || !['ERC721', 'ERC1155'].includes(nft.tokenType)) return null;

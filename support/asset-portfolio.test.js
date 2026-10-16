@@ -64,7 +64,7 @@ test('EMO is visible without a price only for its exact Monad contract, not a na
 test('NFT media includes safe backup URLs, IPFS and Alchemy v2 CDN without opening arbitrary hosts', () => {
   const { trustedMediaUrl } = require('./crypto-profile');
   assert.equal(trustedMediaUrl('https://nft2-cdn.alchemy.com/art.png'), 'https://nft2-cdn.alchemy.com/art.png');
-  assert.equal(trustedMediaUrl('ipfs://Qm' + 'a'.repeat(44) + '/1.png'), 'https://ipfs.io/ipfs/Qm' + 'a'.repeat(44) + '/1.png');
+  assert.equal(trustedMediaUrl('ipfs://Qm' + 'a'.repeat(44) + '/1.png'), 'https://gateway.pinata.cloud/ipfs/Qm' + 'a'.repeat(44) + '/1.png');
   assert.equal(trustedMediaUrl('https://127.0.0.1/art.png'), null);
   assert.equal(trustedMediaUrl('https://evil.example/art.png'), null);
   const [nft] = sanitizeNftRows({ ownedNfts: [{ contractAddress: address, tokenId: '1', image: { thumbnailUrl: 'https://res.cloudinary.com/missing.png', originalUrl: 'https://nft2-cdn.alchemy.com/art.png' } }] });
@@ -116,6 +116,56 @@ test('NFT artwork repair is bounded, cached and cannot add ownership or change h
   assert.equal(repairs, 1); assert.equal(page.items.length, 1); assert.equal(page.items[0].defaultHidden, true);
   assert.equal(page.items[0].imageUrl, 'https://nft2-cdn.alchemy.com/art.png'); assert.ok(page.updatedAt);
   await client.loadNfts(address, '', '', { refresh: true }); assert.equal(repairs, 2);
+});
+
+test('revealed collections read live contract URIs, correlate batch IDs and preserve ownership and hidden state', async () => {
+  const { createCryptoProfileClient } = require('./crypto-profile');
+  const { encodeAbiParameters } = require('viem');
+  const contracts = ['0xf560ae80ba2c121b18de114c3ab0fb5663ab0190', '0x2c921bdec09d1cf3a94a1c442eff442d47e9e9af', '0xfc02048498b65040a4e21a2eba54cfc48846e2ad'];
+  const original = contracts.map((contractAddress, i) => ({ network: 'robinhood-mainnet', contractAddress, tokenId: String(i + 1), tokenType: 'ERC721', name: 'Incubating', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/old.png' } }));
+  let rpcCalls = 0, reads = 0, proofs = 0;
+  const cid = 'bafybeia5yjtx6ik6buywrw6ejagyi57w5nls2o5nxszauajpgnmn4czlim';
+  const client = createCryptoProfileClient({ alchemyApiKey: 'private', networks: ['robinhood-mainnet'], fetchImpl: async (url, options) => {
+    if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: original } }) };
+    if (url.endsWith('getNFTMetadataBatch')) return { ok: true, json: async () => original };
+    if (url.includes('/v2/')) {
+      const calls = JSON.parse(options.body);
+      if (!Array.isArray(calls)) { proofs++; return { ok: true, json: async () => ({ result: '0x' + (proofs === 1 ? address.slice(2).padStart(64, '0') : '0'.repeat(64)) }) }; }
+      rpcCalls++; assert.equal(calls.length, 3); assert.ok(calls.every(call => call.method === 'eth_call' && call.params[1] === 'latest' && call.params[0].data.startsWith('0xc87b56dd')));
+      return { ok: true, json: async () => calls.map(call => ({ id: call.id, result: encodeAbiParameters([{ type: 'string' }], [`ipfs://${cid}/${call.id}`]) })).reverse() };
+    }
+    reads++; assert.equal(options.redirect, 'error'); assert.ok(url.startsWith('https://gateway.pinata.cloud/ipfs/'));
+    const id = url.split('/').at(-1);
+    return new Response(JSON.stringify({ name: 'Revealed #' + id, image: `ipfs://${cid}/art-${id}.png` }));
+  } });
+  const page = await client.loadNfts(address); assert.equal(page.items.length, 3);
+  for (const [i, item] of page.items.entries()) {
+    assert.equal(item.name, 'Revealed #' + (i + 1)); assert.equal(item.defaultHidden, true);
+    assert.equal(item.metadataSource, 'onchain-ipfs'); assert.match(item.imageUrl, /gateway\.pinata\.cloud\/ipfs\//);
+    assert.equal(item.contractAddress, contracts[i]); assert.equal(item.metadataUpdatedAt, null);
+  }
+  await client.loadNfts(address); assert.equal(rpcCalls, 1); assert.equal(reads, 3);
+  assert.equal((await client.loadOwnedNft(address, page.items[0].key)).name, 'Revealed #1');
+  assert.equal(await client.loadOwnedNft(address, page.items[0].key), null); assert.equal(proofs, 2);
+});
+
+test('live metadata only uses fixed IPFS gateways, rejects redirects, oversized bodies and phishing metadata', async () => {
+  const { ipfsMetadataUrl, boundedJson, readLiveMetadata } = require('./nft-live-metadata');
+  const { encodeAbiParameters } = require('viem');
+  const { trustedMediaUrl } = require('./crypto-profile');
+  const cid = 'QmRUdcuHyR5bfC7AmS9tBJXH3LTJecEF6NfwrznZmoL9qa';
+  for (const uri of ['http://127.0.0.1/', 'https://evil.example/meta', `ipfs://${cid}/../secret`, `ipfs://${cid}/%2e%2e/secret`, `ipfs://${cid}/%252e%252e/secret`, `ipfs://${cid}/x?redirect=evil`]) assert.equal(ipfsMetadataUrl(uri, '1'), null);
+  assert.ok(ipfsMetadataUrl(`ipfs://${cid}/{id}`, '1').endsWith('0'.repeat(63) + '1'));
+  await assert.rejects(boundedJson(new Response('redirect', { status: 302, headers: { Location: 'https://evil.example' } })));
+  await assert.rejects(boundedJson(new Response('x'.repeat(128 * 1024 + 1))));
+  await assert.rejects(boundedJson(new Response('[]')));
+  const item = { network: 'eth-mainnet', contractAddress: '0xaebbeaf2dc377a5646e47e2b8dee46bd164a9e46', tokenId: '2112', key: 'exact', tokenType: 'ERC721' };
+  const result = await readLiveMetadata([item], { rpcUrl: 'https://eth-mainnet.g.alchemy.com/v2/fixture', trustedMediaUrl, fetchImpl: async (url, options) => {
+    if (url.includes('/v2/')) return { ok: true, json: async () => [{ id: 1, result: encodeAbiParameters([{ type: 'string' }], [`ipfs://${cid}/2112`]) }] };
+    assert.equal(options.redirect, 'error');
+    return new Response(JSON.stringify({ name: 'claim-now.evil.example', image: `ipfs://${cid}/art.png` }));
+  } });
+  assert.equal(result.size, 0);
 });
 
 test('reveal refresh covers existing images and NFTs beyond the old twenty-item cap in one chain batch', async () => {
