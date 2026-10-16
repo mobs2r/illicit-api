@@ -21899,7 +21899,7 @@ app.get('/api/me/backpack/nfts', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Account storage is unavailable.' });
   try {
-    const networks = NFT_NETWORKS.map(id => ({ id, name: NFT_NETWORK_LABELS[id] }));
+    const networks = NFT_NETWORKS.map(id => ({ id, name: id === 'abstract-mainnet' ? 'Abstract · manual only' : NFT_NETWORK_LABELS[id] }));
     const network = String(req.query.network || '');
     if (network && !NFT_NETWORKS.includes(network)) return res.status(400).json({ error: 'Unsupported NFT network.' });
     const result = await pool.query("SELECT provider_user_id, metadata FROM auth_identities WHERE account_id = $1 AND provider = 'wallet' ORDER BY linked_at", [req.steamId]);

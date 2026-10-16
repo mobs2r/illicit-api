@@ -15,6 +15,8 @@ const DEFAULT_NETWORKS = Object.freeze([
   'scroll-mainnet', 'lens-mainnet', 'rootstock-mainnet', 'linea-mainnet', 'robinhood-mainnet'
 ]);
 const TOKEN_NETWORKS = Object.freeze([...DEFAULT_NETWORKS, 'monad-mainnet']);
+// Supported for explicit lookup, but excluded from automatic discovery.
+const DEFAULT_DISCOVERY_NETWORKS = Object.freeze(TOKEN_NETWORKS.filter(network => network !== 'abstract-mainnet'));
 
 const NETWORK_LABELS = Object.freeze({
   'eth-mainnet': 'Ethereum',
@@ -245,8 +247,9 @@ function createCryptoProfileClient(options = {}) {
   const metadataCache = new Map();
   const rpcUrl = String(options.ethereumRpcUrl || '').trim();
   const market = require('./token-market').createTokenMarket({apiKey,coinGeckoApiKey:options.coinGeckoApiKey,fetchImpl,now:options.now || Date.now});
-  const tokenNetworks = [...new Set((Array.isArray(options.networks) ? options.networks : TOKEN_NETWORKS).map(normalizeNetwork).filter(Boolean))];
+  const tokenNetworks = [...new Set((Array.isArray(options.networks) ? options.networks : DEFAULT_DISCOVERY_NETWORKS).map(normalizeNetwork).filter(Boolean))];
   const networks = tokenNetworks.filter(network => DEFAULT_NETWORKS.includes(network));
+  const supportedNftNetworks = Array.isArray(options.networks) ? networks : DEFAULT_NETWORKS;
   const tripCoin = {
     contractAddress: normalizeEvmAddress(options.tripCoin?.contractAddress),
     network: normalizeNetwork(options.tripCoin?.network) || 'eth-mainnet',
@@ -317,7 +320,7 @@ function createCryptoProfileClient(options = {}) {
     if (!address) throw new Error('A verified EVM wallet is required.');
     if (!apiKey) return { items: [], nextCursor: null, partial: true, configured: false };
     if (typeof pageKey !== 'string' || pageKey.length > 8192) throw new Error('Invalid inventory cursor.');
-    if (networkFilter && !networks.includes(networkFilter)) throw new Error('Unsupported NFT network.');
+    if (networkFilter && !supportedNftNetworks.includes(networkFilter)) throw new Error('Unsupported NFT network.');
     const selectedNetworks = networkFilter ? [networkFilter] : networks;
     let batch = 0;
     if (pageKey.startsWith('batch:')) {
@@ -338,7 +341,7 @@ function createCryptoProfileClient(options = {}) {
   async function loadOwnedNft(addressValue, key) {
     const address = normalizeEvmAddress(addressValue);
     const [network, contract, token, ...extra] = String(key || '').split(':');
-    if (!apiKey || !address || extra.length || !networks.includes(network) || !normalizeEvmAddress(contract)
+    if (!apiKey || !address || extra.length || !supportedNftNetworks.includes(network) || !normalizeEvmAddress(contract)
       || !/^\d{1,78}$/.test(token || '') || BigInt(token) >= 2n ** 256n) return null;
     const host = `https://${network}.g.alchemy.com`;
     const query = new URLSearchParams({ contractAddress: contract, tokenId: token, tokenUriTimeoutInMs: '1000' });
@@ -427,6 +430,7 @@ function createCryptoProfileClient(options = {}) {
 
 module.exports = {
   DEFAULT_NETWORKS,
+  DEFAULT_DISCOVERY_NETWORKS,
   TOKEN_NETWORKS,
   NETWORK_LABELS,
   NEXUS_COMPANION_KEY,

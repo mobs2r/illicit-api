@@ -163,16 +163,17 @@ test('all NFT networks paginate within provider limits and balance batches conta
   assert.equal(first.nextCursor, 'batch:1:');
   const last = await client.loadNfts(address, first.nextCursor);
   assert.equal(last.nextCursor, null);
-  assert.equal(first.items.length + last.items.length, DEFAULT_NETWORKS.length);
+  const discoveryNetworks = DEFAULT_NETWORKS.filter(network => network !== 'abstract-mainnet');
+  assert.equal(first.items.length + last.items.length, discoveryNetworks.length);
   assert.equal((await client.loadNfts(address, '', 'linea-mainnet')).items[0].network, 'linea-mainnet');
   await assert.rejects(client.loadNfts(address, 'batch:2:'));
   await assert.rejects(client.loadNfts(address, 'batch:-1:'));
   await assert.rejects(client.loadNfts(address, '', 'unregistered-mainnet'));
   const profile = await client.load(address);
-  assert.equal(profile.nfts.length, DEFAULT_NETWORKS.length);
+  assert.equal(profile.nfts.length, discoveryNetworks.length);
   assert.equal(profile.partial, false);
-  assert.deepEqual(tokenBatches.flat(), require('./crypto-profile').TOKEN_NETWORKS);
-  assert.equal(new Set(nftBatches.flat()).size, DEFAULT_NETWORKS.length);
+  assert.deepEqual(tokenBatches.flat(), require('./crypto-profile').DEFAULT_DISCOVERY_NETWORKS);
+  assert.equal(new Set(nftBatches.flat()).size, discoveryNetworks.length);
 });
 
 test('item visibility is bounded, private to each account and cannot poison shared inventory caches', () => {

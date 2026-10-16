@@ -37,6 +37,9 @@ API references checked 2026-10-15:
 - https://docs.opensea.io/reference/api-keys
 - https://docs.coingecko.com/docs/setting-up-your-api-key
 
-Abstract is not removed based on an unconfirmed shutdown date. Existing holdings
-remain accessible. This pass does not modify wallet linking, privacy preferences,
+Abstract is excluded from automatic token/profile discovery and the all-networks
+NFT scan at the operator's request, without asserting a shutdown date. It remains
+in the manual NFT network selector and exact NFT ownership/avatar lookups. Explicit
+server-side network configuration may still opt into it. No onchain assets or
+user visibility preferences are deleted. This pass does not modify wallet linking, privacy preferences,
 ownership checks, NFTs, trades, or any Chaster-Strike behavior.

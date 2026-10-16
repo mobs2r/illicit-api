@@ -155,6 +155,28 @@ test('new-chain failures do not discard other portfolios; Monad has an RPC balan
   assert.ok(requests.some(body => body.method === 'eth_getBalance'));
 });
 
+test('Abstract is excluded from automatic discovery but manual inventory and ownership lookups remain supported', async () => {
+  const { createCryptoProfileClient, DEFAULT_DISCOVERY_NETWORKS, TOKEN_NETWORKS } = require('./crypto-profile');
+  assert.equal(DEFAULT_DISCOVERY_NETWORKS.includes('abstract-mainnet'), false);
+  assert.equal(TOKEN_NETWORKS.includes('abstract-mainnet'), true);
+  const queried = [];
+  const nft = { network: 'abstract-mainnet', contract: { address, tokenType: 'ERC721' }, tokenId: '1', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/art.png' } };
+  const client = createCryptoProfileClient({ alchemyApiKey: 'fixture', fetchImpl: async (url, options) => {
+    const body = options.body ? JSON.parse(options.body) : {};
+    if (body.addresses) queried.push(...body.addresses[0].networks);
+    if (url.includes('/assets/nfts/')) return { ok: true, json: async () => ({ data: { ownedNfts: body.addresses[0].networks.includes('abstract-mainnet') ? [nft] : [] } }) };
+    if (url.includes('/assets/tokens/')) return { ok: true, json: async () => ({ data: { tokens: [] } }) };
+    if (url.includes('getNFTMetadata')) return { ok: true, json: async () => nft };
+    return { ok: true, json: async () => ({ result: body.method === 'eth_getBalance' ? '0x0' : url.includes('abstract-mainnet') ? '0x' + address.slice(2).padStart(64, '0') : '0x' + '0'.repeat(64) }) };
+  } });
+  await client.load(address); await client.loadNfts(address);
+  assert.equal(queried.includes('abstract-mainnet'), false);
+  assert.equal((await client.loadNfts(address, '', 'abstract-mainnet')).items[0].network, 'abstract-mainnet');
+  assert.equal((await client.loadOwnedNft(address, `abstract-mainnet:${address}:1`)).key, `abstract-mainnet:${address}:1`);
+  const restricted = createCryptoProfileClient({ alchemyApiKey: 'fixture', networks: ['eth-mainnet'] });
+  await assert.rejects(restricted.loadNfts(address, '', 'abstract-mainnet'), /Unsupported NFT network/);
+});
+
 test('screenshot spam examples are quarantined, not permanently deleted', () => {
   for (const name of ['NeonGames.fun', 'www.ratemis.topc', 'Seed phrase [copy]', 'USDT VOUCHER', 'e v m e n t r y . c o m', 'www.\u200bratemis.topc']) assert.ok(nftSpamReasons({ name }).length, name);
   const rows = sanitizeNftRows({ ownedNfts: [
