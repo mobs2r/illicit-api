@@ -23,6 +23,26 @@ test('Cod.City is a searchable library tile, not a banner above the grid', () =>
   assert.match(render, /renderCodcityHubCard\(codcityLibraryData/);
 });
 
+test('3D loadout carries the selected canonical weapon and all equipped cosmetics without inventory writes', () => {
+  const context = vm.createContext({ URLSearchParams, escapeHtml: value => String(value), codcityCatalog:null, codcityPickerSlot:null, codcityPreviewWeapon:'g11', codcityPreviewOrigin:'https://www.cod.city', codcityOwnedForSlot:()=>[], codcityArtSvg:()=>'', codcityItemFromId:()=>({}), codcityRarityColor:()=>'', codcityStatLabel:x=>x, codcityPickerHtml:()=>'' });
+  vm.runInContext(slice('    function codcityLoadoutTabHtml(', '    function codcityLockerTabHtml('), context);
+  const locker = {loadout:{cosmetics:{character:{name:'CIA',game_id:'c_usa_cia_mp_body_camo'},gloves:{game_id:'c_rus_spet_mp_body_standard'},cape:{game_id:'crimson'}},weapons:[{id:'m1911',name:'M1911',unlocked:true},{id:'g11',name:'G11',unlocked:true,skin:{name:'G11 | Gold',finish:'camo_gold'}}]}};
+  const before = JSON.stringify(locker);
+  const params = html => new URLSearchParams(html.match(/backpack-preview\.html#([^"]+)/)[1]);
+  const p = params(context.codcityLoadoutTabHtml(locker));
+  assert.equal(p.get('weapon'),'g11'); assert.equal(p.get('finish'),'camo_gold');
+  assert.equal(p.get('gloves'),'c_rus_spet_mp_body_standard'); assert.equal(p.get('cape'),'crimson');
+  context.codcityPickerSlot = 'gloves';
+  assert.equal(params(context.codcityLoadoutTabHtml(locker)).get('weapon'),'g11');
+  context.codcityPreviewWeapon = 'm1911';
+  assert.equal(params(context.codcityLoadoutTabHtml(locker)).get('finish'),'standard');
+  locker.loadout.cosmetics = {};
+  assert.equal(params(context.codcityLoadoutTabHtml(locker)).get('model'),'c_usa_cia_mp_body_camo');
+  locker.loadout.cosmetics = JSON.parse(before).loadout.cosmetics;
+  assert.equal(JSON.stringify(locker),before);
+  assert.match(html, /codcityPreviewWeapon = slot\.slice\(7\)/);
+});
+
 test('compact Cod.City tile preserves authenticated launch, inventory, service failure and sign-in actions', () => {
   const hub = { innerHTML: '' };
   const context = vm.createContext({ document: { getElementById: () => hub }, escapeHtml: value => String(value) });

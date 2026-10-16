@@ -81,8 +81,8 @@ const DEFAULT_CHARACTER = Object.freeze({
   slot: 'character',
   rarity: 'Default',
   collection: 'black_ops',
-  game_id: 'c_usa_cia_mp_body_standard',
-  description: 'The hooded CIA field operative everyone starts as, with field gloves.',
+  game_id: 'c_usa_cia_mp_body_camo',
+  description: 'The hooded CIA field operative everyone starts as, with their original gloves.',
   art: Object.freeze({ palette: ['#23282b', '#4a5348', '#b7c0a8'], pattern: 'solid', glyph: '🕵️' }),
   default: true
 });

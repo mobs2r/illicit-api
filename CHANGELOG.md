@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Cod.City's loadout preview holds the selected weapon with its equipped finish, retains the selection while inspecting cosmetics, and defaults to the hooded CIA operative without granting inventory items.
+
 - Cod.City's 3D backpack preview is allowed by both the page and server embed policies, fixing the blocked frame inside Omerta.
 
 - Cod.City backpack uses the game's Bunny-backed preview catalog for original camo artwork and an interactive 3D loadout preview; no cosmetic ownership or game-access rules change.

@@ -52,7 +52,7 @@ test('every item is a real Cod.City asset: Wii player models, gloves and camos o
   assert.equal(items.getItem('codcity:skin:raygun:pack_a_punch').finish, 'pack-a-punch');
   assert.equal(items.getItem('codcity:head:pinstripe_fedora'), null);
   assert.equal(items.DEFAULT_CHARACTER.name, 'CIA Operative');
-  assert.equal(items.DEFAULT_CHARACTER.game_id, 'c_usa_cia_mp_body_standard');
+  assert.equal(items.DEFAULT_CHARACTER.game_id, 'c_usa_cia_mp_body_camo');
   assert.equal(items.ITEMS.includes(items.DEFAULT_CHARACTER), false);
   assert.equal(items.itemFitsSlot(items.DEFAULT_CHARACTER, 'character'), false);
 });
@@ -152,7 +152,7 @@ test('loadout slots accept only matching items, fall back to defaults, and map t
   assert.equal(empty.cosmetics.character.name, 'CIA Operative');
   assert.equal(empty.cosmetics.gloves, null);
   assert.equal(empty.weapons.filter(weapon => weapon.unlocked).length, items.WEAPONS.length);
-  assert.deepEqual(empty.customization, { model: 'c_usa_cia_mp_body_standard', gloves: 'outfit', cape: { style: 'none', emblem: true }, weaponSkins: Object.fromEntries(items.WEAPONS.map(w => [w.id, 'standard'])) });
+  assert.deepEqual(empty.customization, { model: 'c_usa_cia_mp_body_camo', gloves: 'outfit', cape: { style: 'none', emblem: true }, weaponSkins: Object.fromEntries(items.WEAPONS.map(w => [w.id, 'standard'])) });
 
   const dressed = items.gameLoadout([
     { slot: 'character', item_id: 'codcity:character:recon', instance_id: 'a' },
