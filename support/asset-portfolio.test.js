@@ -122,7 +122,7 @@ test('revealed collections read live contract URIs, correlate batch IDs and pres
   const { createCryptoProfileClient } = require('./crypto-profile');
   const { encodeAbiParameters } = require('viem');
   const contracts = ['0xf560ae80ba2c121b18de114c3ab0fb5663ab0190', '0x2c921bdec09d1cf3a94a1c442eff442d47e9e9af', '0xfc02048498b65040a4e21a2eba54cfc48846e2ad'];
-  const original = contracts.map((contractAddress, i) => ({ network: 'robinhood-mainnet', contractAddress, tokenId: String(i + 1), tokenType: 'ERC721', name: 'Incubating', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/old.png' } }));
+  const original = contracts.map((contractAddress, i) => ({ network: 'robinhood-mainnet', contractAddress, tokenId: String(i + 1), tokenType: 'ERC721', isSpam: i === 0, name: 'Incubating', image: { cachedUrl: 'https://nft2-cdn.alchemy.com/old.png' } }));
   let rpcCalls = 0, reads = 0, proofs = 0;
   const cid = 'bafybeia5yjtx6ik6buywrw6ejagyi57w5nls2o5nxszauajpgnmn4czlim';
   const client = createCryptoProfileClient({ alchemyApiKey: 'private', networks: ['robinhood-mainnet'], fetchImpl: async (url, options) => {
@@ -145,6 +145,7 @@ test('revealed collections read live contract URIs, correlate batch IDs and pres
     assert.equal(item.contractAddress, contracts[i]); assert.equal(item.metadataUpdatedAt, null);
   }
   await client.loadNfts(address); assert.equal(rpcCalls, 1); assert.equal(reads, 3);
+  assert.ok(page.items[0].spamReasons.includes('provider'), 'updating artwork must not clear provider warnings or unhide the item');
   assert.equal((await client.loadOwnedNft(address, page.items[0].key)).name, 'Revealed #1');
   assert.equal(await client.loadOwnedNft(address, page.items[0].key), null); assert.equal(proofs, 2);
 });

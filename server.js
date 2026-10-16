@@ -951,7 +951,7 @@ app.use((req, res, next) => {
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org",
+    "frame-src 'self' https://cod.city https://www.cod.city https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org",
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -29091,6 +29091,7 @@ async function awardCodcityMatchProgress(client, accountId, match) {
 
 app.get('/api/codcity/catalog', (req, res) => {
   const catalog = codcityItems.catalogPayload();
+  try { const origin = new URL(CODCITY_LAUNCH_URL); if (origin.protocol === 'https:') catalog.preview_origin = origin.origin; } catch { /* Keep the local artwork fallback. */ }
   // Never cache past the daily shop turnover, or buyers see yesterday's shop.
   const untilRefresh = Math.floor((new Date(catalog.shop.refreshes_at).getTime() - Date.now()) / 1000);
   res.setHeader('Cache-Control', `public, max-age=${Math.max(0, Math.min(300, untilRefresh))}`);

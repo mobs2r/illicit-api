@@ -23925,6 +23925,7 @@
     .codcity-loadout { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
     .codcity-doll { margin: 0; display: grid; gap: 6px; padding: 10px; border: 1px solid #76645b50; border-radius: 12px; background: radial-gradient(circle at 50% 30%, #ffffff10, transparent 70%), #8881; text-align: center; }
     .codcity-doll-art { width: 100%; height: auto; max-height: 340px; }
+    .codcity-doll-3d { display: block; width: 100%; height: 340px; border: 0; background: radial-gradient(ellipse at 50% 70%, #8882, transparent 70%); border-radius: 8px; }
     .codcity-doll figcaption { display: grid; gap: 2px; }
     .codcity-slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
     .codcity-weapon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -36379,6 +36380,8 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     }
     let codcityPickerSlot = null;
     let codcityArtSeq = 0;
+    let codcityPreviewCatalog = null;
+    let codcityPreviewOrigin = '';
     let codcityShopBusy = false;
 
     function loadCodcityCatalog(force = false) {
@@ -36386,9 +36389,19 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       if (codcityCatalogRequest) return codcityCatalogRequest;
       codcityCatalogRequest = fetch(`${API_BASE}/api/codcity/catalog`)
         .then(res => res.ok ? res.json() : null)
-        .then(data => {
+        .then(async data => {
           if (!data) return codcityCatalog;
           codcityCatalog = data;
+          if (data.preview_origin) {
+            try {
+              const origin = new URL(data.preview_origin);
+              if (origin.protocol === 'https:' && !origin.username && !origin.password && ['cod.city', 'www.cod.city'].includes(origin.hostname)) {
+                codcityPreviewOrigin = origin.origin;
+                const response = await fetch(`${origin.origin}/api/backpack-preview/catalog`, { credentials: 'omit', signal: AbortSignal.timeout(15000) });
+                if (response.ok) codcityPreviewCatalog = await response.json();
+              }
+            } catch (error) { /* Existing cards remain usable if the preview host is unavailable. */ }
+          }
           codcityCatalogById.clear();
           [...(data.items || []), data.default_character].filter(Boolean).forEach(item => codcityCatalogById.set(item.id, item));
           return data;
@@ -36480,6 +36493,11 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     // Weapon skins show the finish as a swatch with the gun's name; the gun
     // itself is the original Wii model, seen in Cod.City, not redrawn here.
     function codcityArtSvg(item, { className = 'codcity-art' } = {}) {
+      const finish = codcityPreviewCatalog?.finishes?.find(f => f.id === item?.finish);
+      if (finish?.route && /^\/api\/customization\/files\/[a-z0-9_-]{1,140}$/i.test(finish.route)) {
+        const image = `${codcityPreviewOrigin}/api/backpack-preview/file?route=${encodeURIComponent(finish.route)}&v=${encodeURIComponent(finish.sha256 || '')}`;
+        return `<img class="${className}" src="${escapeHtml(image)}" alt="${escapeHtml(item?.skin_name || item?.name || 'Weapon finish')}" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="object-fit:contain">`;
+      }
       const art = item?.art || {};
       const paint = codcityPaint(art.pattern, art.palette, ++codcityArtSeq);
       if (item?.type === 'codcity_skin') {
@@ -36618,8 +36636,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         : '';
       const picker = codcityPickerSlot ? codcityPickerHtml(locker, codcityPickerSlot, pickerLabel) : '';
       const pickerIsWeapon = codcityPickerSlot?.startsWith('weapon:');
+      const selectedGun = (locker.loadout?.weapons || []).find(w => codcityPickerSlot === `weapon:${w.id}`) || (locker.loadout?.weapons || []).find(w => w.skin) || (locker.loadout?.weapons || [])[0];
+      const gun = codcityPreviewCatalog?.weapons?.find(w => w.id === selectedGun?.id || w.id.replace(/_(zm|mp|sp)$/, '') === selectedGun?.id);
+      const previewParams = new URLSearchParams({ model: cosmetics.character?.game_id || codcityCatalog?.default_character?.game_id || 'c_usa_cia_mp_body_standard', gloves: cosmetics.gloves?.game_id || '', cape: cosmetics.cape?.game_id || '', weapon: gun?.id || '', finish: selectedGun?.skin?.finish || 'standard' });
+      const preview = codcityPreviewOrigin ? `<iframe class="codcity-doll-3d" src="${escapeHtml(codcityPreviewOrigin + '/web/backpack-preview.html#' + previewParams)}" title="3D Cod.City loadout: drag to rotate, scroll to zoom" loading="lazy" referrerpolicy="no-referrer"></iframe>` : '<div class="item-meta">3D preview unavailable.</div>';
       return `<div class="codcity-loadout">
-          <figure class="codcity-doll">${codcityDollSvg(cosmetics)}<figcaption><strong>${escapeHtml(cosmetics.character?.name || 'CIA Operative')}</strong><span class="item-meta">This is how Cod.City dresses you on your next launch.</span></figcaption></figure>
+          <figure class="codcity-doll">${preview}<figcaption><strong>${escapeHtml(cosmetics.character?.name || 'CIA Operative')}</strong><span class="item-meta">Drag to rotate · Scroll to zoom</span></figcaption></figure>
           <div class="codcity-slot-list" role="group" aria-label="Cosmetic slots">${slotRows}</div>
         </div>
         ${picker && !pickerIsWeapon ? picker : ''}

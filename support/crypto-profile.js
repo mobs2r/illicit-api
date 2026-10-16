@@ -1,7 +1,7 @@
 'use strict';
 const { assetLabel, collectionMetadata, nftSpamReasons, reviewedCollection, safeAssetLink } = require('./asset-safety');
 const { nftApps, nftWebsite, EMO } = require('./nft-apps');
-const { readLiveMetadata } = require('./nft-live-metadata');
+const { readLiveMetadata, liveMetadataCollection } = require('./nft-live-metadata');
 
 const DEFAULT_NETWORKS = Object.freeze([
   'eth-mainnet',
@@ -289,7 +289,7 @@ function createCryptoProfileClient(options = {}) {
     // change both the name and artwork. Group by chain instead of truncating the
     // first 20 NFTs, which starved items later in a portfolio.
     const output = items.map(item => ({ ...item }));
-    const eligible = output.filter(item => item.spamReasons.every(reason => reason === 'unverified'));
+    const eligible = output.filter(item => item.spamReasons.every(reason => reason === 'unverified') || liveMetadataCollection(item));
     const groups = new Map();
     for (const item of eligible) {
       const cached = metadataCache.get(item.key);
@@ -408,7 +408,7 @@ function createCryptoProfileClient(options = {}) {
       const metadata = await response.json();
       if (metadata.raw?.error) throw new Error('NFT metadata lookup is unavailable.');
       nft = sanitizeNftRows({ ownedNfts: [{ ...metadata, network }] }, { preferOriginal: true }).find(item => item.key === key);
-      if (nft && nft.spamReasons.every(reason => reason === 'unverified')) {
+      if (nft && (nft.spamReasons.every(reason => reason === 'unverified') || liveMetadataCollection(nft))) {
         const live = await readLiveMetadata([nft], { fetchImpl, rpcUrl: `${host}/v2/${encodeURIComponent(apiKey)}`, trustedMediaUrl, onError: metadataError });
         if (live.has(key)) nft = { ...nft, ...live.get(key) };
       }
