@@ -18909,11 +18909,11 @@ app.get('/api/public/pachinko-leaderboard', async (req, res) => {
 });
 
 app.get('/api/public/profile/username/:username', async (req, res) => {
-  setPublicCache(res, 45);
+  setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const steamId = await resolvePublicPlayerIdByUsername(req.params.username);
-    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true' : '';
+    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true&profile_cache=2' : '?profile_cache=2';
     return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}${suffix}`);
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
@@ -18921,11 +18921,11 @@ app.get('/api/public/profile/username/:username', async (req, res) => {
 });
 
 app.get('/api/public/profile/id/:id', async (req, res) => {
-  setPublicCache(res, 45);
+  setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const steamId = await resolvePublicPlayerIdByUsername(req.params.id);
-    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true' : '';
+    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true&profile_cache=2' : '?profile_cache=2';
     return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}${suffix}`);
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
@@ -18933,11 +18933,11 @@ app.get('/api/public/profile/id/:id', async (req, res) => {
 });
 
 app.get('/api/public/profile/uid/:uid', async (req, res) => {
-  setPublicCache(res, 45);
+  setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
     const steamId = await resolvePublicPlayerIdByUid(req.params.uid);
-    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true' : '';
+    const suffix = await allowsAdultPublicConnections(req) ? '?adult=true&profile_cache=2' : '?profile_cache=2';
     return res.redirect(302, `/api/public/profile/${encodeURIComponent(steamId)}${suffix}`);
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.message || 'Failed to resolve profile' });
@@ -18945,7 +18945,12 @@ app.get('/api/public/profile/uid/:uid', async (req, res) => {
 });
 
 app.get('/api/public/profile/:steamId', async (req, res) => {
-  setPublicCache(res, 45);
+  // This URL can contain owner-only balances, hidden assets and connections.
+  // Only the filtered public payload is cached internally; never cache HTTP
+  // responses at a CDN or browser across authenticated/anonymous viewers.
+  setNoStore(res);
+  res.vary('Authorization');
+  res.vary('Cookie');
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const steamId = String(req.params.steamId || '').slice(0, 180);
   if (!isValidPlayerId(steamId)) return res.status(400).json({ error: 'Invalid profile id' });

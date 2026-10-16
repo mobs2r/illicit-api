@@ -35547,9 +35547,13 @@
       });
     }
 
+    function profileDataQuerySuffix() {
+      const suffix = publicAdultQuerySuffix();
+      return suffix + (suffix ? '&' : '?') + 'profile_cache=2';
+    }
     async function fetchPublicProfileData(steamId) {
       if (!steamId) throw new Error('Missing profile id');
-      const res = await fetch(`${API_BASE}/api/public/profile/${encodeURIComponent(steamId)}${publicAdultQuerySuffix()}`, {
+      const res = await fetch(`${API_BASE}/api/public/profile/${encodeURIComponent(steamId)}${profileDataQuerySuffix()}`, {
         credentials: 'include',
         headers: getSessionAuthHeaders()
       });
@@ -35560,7 +35564,7 @@
 
     async function fetchPublicProfileByUsername(username) {
       if (!username) throw new Error('Missing username');
-      const res = await fetch(`${API_BASE}/api/public/profile/username/${encodeURIComponent(username)}${publicAdultQuerySuffix()}`, {
+      const res = await fetch(`${API_BASE}/api/public/profile/username/${encodeURIComponent(username)}${profileDataQuerySuffix()}`, {
         credentials: 'include',
         headers: getSessionAuthHeaders()
       });
@@ -35571,7 +35575,7 @@
 
     async function fetchPublicProfileByUid(uid) {
       if (!uid) throw new Error('Missing UID');
-      const res = await fetch(`${API_BASE}/api/public/profile/uid/${encodeURIComponent(uid)}${publicAdultQuerySuffix()}`, {
+      const res = await fetch(`${API_BASE}/api/public/profile/uid/${encodeURIComponent(uid)}${profileDataQuerySuffix()}`, {
         credentials: 'include',
         headers: getSessionAuthHeaders()
       });
@@ -35582,7 +35586,7 @@
 
     async function fetchPublicProfileByVanityId(id) {
       if (!id) throw new Error('Missing vanity ID');
-      const res = await fetch(`${API_BASE}/api/public/profile/id/${encodeURIComponent(id)}${publicAdultQuerySuffix()}`, {
+      const res = await fetch(`${API_BASE}/api/public/profile/id/${encodeURIComponent(id)}${profileDataQuerySuffix()}`, {
         credentials: 'include',
         headers: getSessionAuthHeaders()
       });
@@ -35738,7 +35742,7 @@
       const apps = (Array.isArray(asset.apps) ? asset.apps : []).filter(app => {
         try { const url = new URL(app.url); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }
       });
-      return '<div class="crypto-apps"><small class="item-meta">Apps & worlds</small>' + (apps.length ? '<div class="crypto-app-links">' + apps.map(app => '<a class="crypto-app-link" href="' + escapeHtml(app.url) + '" target="_blank" rel="noopener noreferrer nofollow" title="' + escapeHtml((app.kind || 'Project link') + ' · ' + (app.source || '')) + '"><img src="' + escapeHtml(new URL('/favicon.ico', app.url).href) + '" alt="" loading="lazy" referrerpolicy="no-referrer"><span>' + escapeHtml(app.name) + '<small>' + escapeHtml(app.kind || 'Project link') + '</small></span>↗</a>').join('') + '</div>' : '<small class="item-meta">No confirmed app integrations.</small>') + '</div>';
+      return '<div class="crypto-apps"><small class="item-meta">Apps & worlds</small>' + (apps.length ? '<div class="crypto-app-links">' + apps.map(app => '<a class="crypto-app-link" href="' + escapeHtml(app.url) + '" target="_blank" rel="noopener noreferrer nofollow" title="' + escapeHtml((app.kind || 'Project link') + ' · ' + (app.source || '')) + '"><img src="' + escapeHtml(new URL(app.iconUrl || '/favicon.ico', app.url).href) + '" alt="" loading="lazy" referrerpolicy="no-referrer"><span>' + escapeHtml(app.name) + '<small>' + escapeHtml(app.kind || 'Project link') + '</small></span>↗</a>').join('') + '</div>' : '<small class="item-meta">No confirmed app integrations.</small>') + '</div>';
     }
 
     async function changeProfileAssetVisibility(button) {

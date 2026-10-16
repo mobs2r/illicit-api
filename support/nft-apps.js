@@ -16,8 +16,8 @@ const REGISTRY = Object.freeze({
     { name: 'SuperTrip64', url: 'https://linktr.ee/supertrip64', kind: 'Creator project', source: 'https://linktr.ee/supertrip64' }
   ],
   'robinhood-mainnet:0x0351566c7e98780a591c08000576a01801241b31': [
-    { name: 'ChainLens', url: 'https://chainlensnft.info/', kind: 'Collection app', source: 'Operator confirmed' }
+    { name: 'ChainLens', url: 'https://chainlensnft.info/', iconUrl: 'https://chainlensnft.info/favicon/favicon-96x96.png', kind: 'Collection app', source: 'Operator confirmed' }
   ]
 });
-function nftApps(network, contract) { return (REGISTRY[`${network}:${contract}`] || []).map(app => ({ ...app, iconUrl: new URL('/favicon.ico', app.url).href })); }
+function nftApps(network, contract) { return (REGISTRY[`${network}:${contract}`] || []).map(app => ({ ...app, iconUrl: app.iconUrl || new URL('/favicon.ico', app.url).href })); }
 module.exports = { nftApps, EMO };

@@ -18,6 +18,9 @@ up to five browser-side fallback URLs. Metadata repair is bounded and cached.
 Inventory refresh can request provider metadata refresh, at most three times per
 minute/account. This is not a guarantee of immediate upstream reindexing.
 Profiles cache complete snapshots for 60 seconds and partial ones for 15 seconds.
+Profile HTTP responses and lookup redirects are no-store: authenticated owner
+data must never enter an edge/browser cache. Public-only payload caching stays
+inside the server. Versioned profile query URLs bypass pre-fix edge entries.
 The visible timestamp is the snapshot fetch time, not a claim of onchain finality.
 
 `nft-apps.js` holds exact network/contract editorial links, not access grants.

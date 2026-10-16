@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { sanitizeTokenRows, sanitizeNftRows, NEXUS_COMPANION_KEY } = require('./crypto-profile');
 const { nftSpamReasons, withItemVisibility, hiddenAssetKeys, safeAssetLink } = require('./asset-safety');
 const { createTokenMarket } = require('./token-market');
@@ -76,6 +77,18 @@ test('NFT apps are exact contract editorial mappings, not name-based access gran
   const [spoof] = sanitizeNftRows({ ownedNfts: [{ contractAddress: address, tokenId: '1', name: 'TokenGators', contract: { address, name: 'TokenGators' } }] });
   assert.deepEqual(spoof.apps, []);
   assert.equal(nftApps('robinhood-mainnet', '0x0351566c7e98780a591c08000576a01801241b31')[0].url, 'https://chainlensnft.info/');
+  assert.match(nftApps('robinhood-mainnet', '0x0351566c7e98780a591c08000576a01801241b31')[0].iconUrl, /favicon\/favicon-96x96.png$/);
+});
+
+test('owner-specific profile responses and lookup redirects never use public HTTP caching', () => {
+  const source = fs.readFileSync(require.resolve('../server'), 'utf8');
+  for (const route of ['/api/public/profile/username/:username', '/api/public/profile/id/:id', '/api/public/profile/uid/:uid', '/api/public/profile/:steamId']) {
+    const start = source.indexOf(`app.get('${route}'`), end = source.indexOf('\napp.get(', start + 1), body = source.slice(start, end);
+    assert.ok(start > 0); assert.match(body, /setNoStore\(res\)/); assert.doesNotMatch(body, /setPublicCache\(res/);
+  }
+  const page = fs.readFileSync(require.resolve('../index.html'), 'utf8');
+  assert.match(page, /function profileDataQuerySuffix\(/);
+  assert.equal((page.match(/encodeURIComponent\((?:steamId|username|uid|id)\)\}\$\{profileDataQuerySuffix\(\)\}/g) || []).length, 4);
 });
 
 test('NFT artwork repair is bounded, cached and cannot add ownership or change hidden policy', async () => {

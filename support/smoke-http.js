@@ -204,6 +204,10 @@ async function run() {
     assert(authConfig.providers?.[provider]?.enabled === false, `${provider} must stay disabled until its partner or SDK flow is real`);
   }
   assert(allowed.headers.get('cache-control') === 'no-store', 'API response was cacheable');
+  for (const profilePath of ['/api/public/profile/username/smoke', '/api/public/profile/id/smoke', '/api/public/profile/uid/1', '/api/public/profile/76561199041513241']) {
+    const profileResponse = await fetch(`${baseUrl}${profilePath}`, { redirect: 'manual' });
+    assert(profileResponse.headers.get('cache-control') === 'no-store', 'Profile response or redirect entered a shared cache');
+  }
   assert(Boolean(allowed.headers.get('x-request-id')), 'API response omitted its request id');
 
   const unauthenticatedPlayerSearch = await fetch(`${baseUrl}/api/public/players/search?q=smoke`, {
