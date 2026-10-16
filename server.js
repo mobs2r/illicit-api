@@ -50,6 +50,7 @@ const { mergeCryptoProfiles } = require('./support/crypto-profile');
 const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
 const codcity = require('./support/codcity');
 const codcityItems = require('./support/codcity-items');
+const codcityDeveloper = require('./support/codcity-developer');
 const { prestigeAccount } = require('./support/codcity-prestige');
 const {
   EXCLUDED_FIELDS: WEBFISHING_CLOUD_SAVE_EXCLUDED_FIELDS,
@@ -28931,8 +28932,14 @@ async function codcityInstancesEquipped(db, steamId, instanceIds) {
   return result.rows.length > 0;
 }
 
-function codcityItemRowsQuery(db, accountId) {
-  return db.query(
+async function codcityDeveloperEnabled(accountId, db = pool) {
+  if (!codcityDeveloper.developerAccount(accountId)) return false;
+  const result = await db.query('SELECT 1 FROM players WHERE steam_id = $1 AND deleted_at IS NULL AND banned_at IS NULL', [accountId]);
+  return result.rows.length > 0;
+}
+
+async function codcityItemRowsQuery(db, accountId) {
+  const result = await db.query(
     `SELECT instance_id, item_id, wear_float, paint_seed, item_quality, nickname, source, acquired_at, favorite
      FROM user_inventory
      WHERE steam_id = $1 AND item_id LIKE 'codcity:%' AND status = 'active' AND quantity > 0
@@ -28940,12 +28947,14 @@ function codcityItemRowsQuery(db, accountId) {
      LIMIT 500`,
     [accountId]
   );
+  if (await codcityDeveloperEnabled(accountId, db)) result.rows.push(...codcityDeveloper.developerRows(accountId, codcityItems.DEVELOPER_ITEMS));
+  return result;
 }
 
 // Equipped rows that still point at an item the player owns; anything traded,
 // listed or salvaged away simply drops back to the default look.
-function codcityLoadoutRowsQuery(db, accountId) {
-  return db.query(
+async function codcityLoadoutRowsQuery(db, accountId) {
+  const result = await db.query(
     `SELECT l.slot, l.item_id, l.instance_id, ui.wear_float, ui.paint_seed, ui.nickname
      FROM codcity_loadout l
      JOIN user_inventory ui ON ui.instance_id = l.instance_id AND ui.steam_id = l.account_id
@@ -28953,6 +28962,14 @@ function codcityLoadoutRowsQuery(db, accountId) {
      WHERE l.account_id = $1`,
     [accountId]
   );
+  if (await codcityDeveloperEnabled(accountId, db)) {
+    const virtual = await db.query('SELECT slot, item_id, instance_id FROM codcity_loadout WHERE account_id = $1', [accountId]);
+    result.rows.push(...virtual.rows.filter(row => {
+      const item = codcityDeveloper.developerItem(accountId, row.instance_id, codcityItems.DEVELOPER_ITEMS);
+      return item?.id === row.item_id && item.slot === row.slot;
+    }));
+  }
+  return result;
 }
 
 function codcityLockerItem(row, equippedSlots = new Map()) {
@@ -28980,6 +28997,7 @@ function codcityLockerItem(row, equippedSlots = new Map()) {
     source: row.source || null,
     favorite: row.favorite === true,
     acquired_at: row.acquired_at || null,
+    ...(row.developer === true ? { developer: true, tradable: false, marketable: false, salvageable: false } : {}),
     equipped_slot: equippedSlots.get(row.instance_id) || null
   };
 }
@@ -29110,13 +29128,15 @@ async function equipCodcityItem(req, res) {
     if (!instanceId) {
       await pool.query('DELETE FROM codcity_loadout WHERE account_id = $1 AND slot = $2', [req.steamId, slot]);
     } else {
+      const developerItem = await codcityDeveloperEnabled(req.steamId)
+        ? codcityDeveloper.developerItem(req.steamId, instanceId, codcityItems.DEVELOPER_ITEMS) : null;
       const owned = await pool.query(
         `SELECT item_id FROM user_inventory
          WHERE steam_id = $1 AND instance_id = $2 AND status = 'active' AND quantity > 0 LIMIT 1`,
         [req.steamId, instanceId]
       );
-      if (!owned.rows.length) return res.status(404).json({ error: 'That item is not in your inventory' });
-      const item = codcityItems.getItem(owned.rows[0].item_id);
+      if (!owned.rows.length && !developerItem) return res.status(404).json({ error: 'That item is not in your inventory' });
+      const item = developerItem || codcityItems.getItem(owned.rows[0].item_id);
       if (!codcityItems.itemFitsSlot(item, slot)) return res.status(400).json({ error: 'That item does not fit this slot' });
       await pool.query(
         `INSERT INTO codcity_loadout (account_id, slot, item_id, instance_id)
@@ -29364,6 +29384,15 @@ app.get('/api/integrations/codcity/connections/:linkId', requireCodcityKey, asyn
       name: identities.find(identity => identity.provider === provider)?.username || ''
     })) });
   } catch (err) { res.status(502).json({ error: 'Connections are unavailable. Try again later.' }); }
+});
+
+app.get('/api/integrations/codcity/developer/:linkId', requireCodcityKey, async (req, res) => {
+  setNoStore(res);
+  try {
+    const link = await codcityAccountForLink(req, res);
+    if (!link) return;
+    res.json(codcityDeveloper.developerGrant(await codcityDeveloperEnabled(link.accountId)));
+  } catch (error) { res.status(503).json({ error: 'Developer access is unavailable.' }); }
 });
 
 app.post('/api/integrations/codcity/connections', requireCodcityKey, async (req, res) => {

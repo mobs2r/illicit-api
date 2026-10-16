@@ -187,7 +187,8 @@ test('prestige rank reset never unequips owned customization', () => {
 
 test('the public catalog lists odds, weapons and the shop without the default model', () => {
   const catalog = items.catalogPayload(DAY);
-  assert.equal(catalog.items.length, items.ITEMS.length);
+  assert.equal(catalog.items.length, items.ITEMS.length + 1);
+  assert.equal(catalog.items.find(item => item.id === items.DEVELOPER_CAPE.id).developer_only, true);
   assert.equal(catalog.default_character.default, true);
   assert.equal(catalog.items.find(item => item.rarity === 'Shiny').drop_only, true);
   assert.equal(catalog.shop.day, '2026-10-08');

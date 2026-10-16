@@ -213,7 +213,15 @@ const SKINS = Object.freeze(WEAPONS.flatMap(weapon => CAMOS.map(camo => freezeIt
 }))));
 
 const ITEMS = Object.freeze([...COSMETICS, ...SKINS]);
-const ITEM_BY_ID = new Map([...ITEMS, DEFAULT_CHARACTER].map(item => [item.id, item]));
+// Not part of drop/shop/trade-up pools. Available only through the server-owned
+// developer locker; no marketable inventory instance is minted.
+const DEVELOPER_CAPE = freezeItem({ id: 'codcity:cape:developer_spectrum', name: 'Developer Spectrum Cape',
+  type: COSMETIC_TYPE, slot: 'cape', rarity: 'Shiny', collection: 'city', game_id: 'developer-spectrum',
+  description: 'An exclusive developer cape with a slow rainbow color shift.',
+  developer_only: true, tradable: false, marketable: false,
+  art: { palette: ['#ff477e', '#5ce1e6', '#b56cff'], pattern: 'doppler', glyph: '🌈' } });
+const DEVELOPER_ITEMS = Object.freeze([...ITEMS, DEVELOPER_CAPE]);
+const ITEM_BY_ID = new Map([...DEVELOPER_ITEMS, DEFAULT_CHARACTER].map(item => [item.id, item]));
 // Shiny chase items never appear in the shop; they only drop.
 const DROP_ONLY_RARITIES = new Set(['Shiny']);
 
@@ -446,6 +454,7 @@ function publicItem(item) {
     payload.float_range = item.float_range;
   }
   if (item.default) payload.default = true;
+  if (item.developer_only) Object.assign(payload, { developer_only: true, tradable: false, marketable: false });
   if (DROP_ONLY_RARITIES.has(item.rarity)) payload.drop_only = true;
   return payload;
 }
@@ -457,7 +466,7 @@ function catalogPayload(now = Date.now()) {
     collections: Object.values(COLLECTIONS),
     camos: CAMOS.map(camo => ({ id: camo.key, name: camo.name, rarity: camo.rarity, collection: camo.collection, finish: camo.finish })),
     default_character: publicItem(DEFAULT_CHARACTER),
-    items: ITEMS.map(publicItem),
+    items: DEVELOPER_ITEMS.map(publicItem),
     drop_odds: dropOdds(),
     shop: shopRotation(now),
     levels: { xp_per_match_cap: XP_PER_MATCH_CAP, max_levels_per_match: MAX_LEVELS_PER_MATCH, max_xp_per_level: 5000 }
@@ -549,6 +558,8 @@ module.exports = {
   CAMOS,
   DEFAULT_CHARACTER,
   ITEMS,
+  DEVELOPER_CAPE,
+  DEVELOPER_ITEMS,
   XP_PER_MATCH_CAP,
   MAX_LEVELS_PER_MATCH,
   getItem,
