@@ -7,6 +7,14 @@ const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
+test('Cod.City preview frames are allowed by both browser security policies', () => {
+  const policy = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  for (const source of [policy, server]) {
+    assert.match(source, /frame-src 'self' https:\/\/cod\.city https:\/\/www\.cod\.city /);
+  }
+  assert.match(policy, /object-src 'none'/);
+});
+
 test('shop navigation uses the original cart glyph in the tab and active title', () => {
   assert.match(html, /id="tabMarket"[^>]*>🛒<\/button>/);
   assert.match(html, /market: '🛒'/);

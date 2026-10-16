@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Cod.City's 3D backpack preview is allowed by both the page and server embed policies, fixing the blocked frame inside Omerta.
+
 - Cod.City backpack uses the game's Bunny-backed preview catalog for original camo artwork and an interactive 3D loadout preview; no cosmetic ownership or game-access rules change.
 
 - Beleaf, Nekoadz, Zorpians and Raticals artwork now follows their live contract metadata instead of stale indexer token URIs, with bounded IPFS reads and unchanged ownership and visibility checks.
