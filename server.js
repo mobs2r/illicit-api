@@ -50,6 +50,7 @@ const { mergeCryptoProfiles } = require('./support/crypto-profile');
 const { waxAccount, loadWaxInventory } = require('./support/wax-inventory');
 const codcity = require('./support/codcity');
 const codcityItems = require('./support/codcity-items');
+const codcityPills = require('./support/codcity-pills');
 const codcityDeveloper = require('./support/codcity-developer');
 const { prestigeAccount } = require('./support/codcity-prestige');
 const {
@@ -1370,6 +1371,9 @@ const ACCOUNT_ID_COLUMNS = [
   ['codcity_progress', 'account_id'],
   ['codcity_drops', 'account_id'],
   ['codcity_loadout', 'account_id'],
+  ['codcity_pill_loadouts', 'account_id'],
+  ['codcity_pill_rolls', 'account_id'],
+  ['codcity_pill_offers', 'account_id'],
   ['codcity_match_awards', 'account_id'],
   ['rhythm_charts', 'owner_id'],
   ['rhythm_scores', 'steam_id']
@@ -2227,6 +2231,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261014210124_codcity_cosmetic_prestige.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261016122110_codcity_pills.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261009120000_crypto_donation_chains.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
@@ -5860,6 +5865,12 @@ const CODCITY_CATALOG = Object.freeze(codcityItems.ITEMS.map(item => Object.free
   properties: Object.freeze({ slot: item.slot, collection: item.collection, weapon: item.weapon || null, game_id: item.game_id || null, finish: item.finish || null, art: item.art })
 })));
 for (const item of CODCITY_CATALOG) ARCADE_CATALOG_BY_ID.set(item.id, item);
+// Consumables are bound and protected, never cosmetics or salvage fodder.
+for (const pill of codcityPills.PILLS) ARCADE_CATALOG_BY_ID.set(codcityPills.PREFIX + pill.id, Object.freeze({
+  id: codcityPills.PREFIX + pill.id, name: pill.name, type: 'codcity_pill', rarity: 'Common', price: 0,
+  tradable: false, marketable: false, salvageable: false, repairable: false, storeHidden: true,
+  properties: { color: pill.color }, glyph: '💊'
+}));
 const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', ...WEBFISHING_ITEM_TYPES, ...CODCITY_ITEM_TYPES]);
 const COIN_BOOSTER_ITEM_IDS = Object.freeze([
   'coinBooster2x', 'coinBooster3x', 'coinBooster5x', 'coinBooster10x',
@@ -28942,7 +28953,7 @@ async function codcityItemRowsQuery(db, accountId) {
   const result = await db.query(
     `SELECT instance_id, item_id, wear_float, paint_seed, item_quality, nickname, source, acquired_at, favorite
      FROM user_inventory
-     WHERE steam_id = $1 AND item_id LIKE 'codcity:%' AND status = 'active' AND quantity > 0
+     WHERE steam_id = $1 AND item_id LIKE 'codcity:%' AND item_id NOT LIKE 'codcity:pill:%' AND status = 'active' AND quantity > 0
      ORDER BY acquired_at DESC, instance_id
      LIMIT 500`,
     [accountId]
@@ -29172,6 +29183,40 @@ app.post('/api/integrations/codcity/prestige', requireCodcityKey, async (req, re
       } });
     clearPublicProfileCache(link.accountId); invalidatePublicEconomyCache(); res.json(result);
   } catch (error) { logEndpointError(req, error, 'Cod.City prestige failed'); res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Prestige could not complete. Your rank and items are unchanged.' }); }
+});
+
+const codcityPillService = codcityPills.createPillService({
+  pool, reserve: ensureBalanceReserve,
+  grant: async (db, accountId, itemId, requestId) => {
+    const [item] = await grantInventoryItem(db, accountId, itemId, 1, 'codcity_pill_roll', {
+      wearClass: 'none', quality: 'standard', binding: 'account', protected: true,
+      acquisitionSeason: 'Cod.City', provenance: { origin: 'codcity_pill_roll', request_id: requestId, firstOwner: accountId }
+    });
+    return item?.instanceId;
+  },
+  treasury: (db, accountId, price, requestId) => fundEconomyTreasury(db, price * ECONOMY_TREASURY_SHOP_SHARE, 'shop_reserve', accountId, requestId)
+});
+app.get('/api/integrations/codcity/pills/:linkId', requireCodcityKey, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady(); const link = await codcityAccountForLink(req, res); if (!link) return;
+    res.json(await codcityPillService.state(link.accountId));
+  } catch (error) { logEndpointError(req, error, 'Cod.City pills unavailable'); res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'PiLLS are temporarily unavailable.' }); }
+});
+app.post('/api/integrations/codcity/pills/:action', requireCodcityKey, async (req, res) => {
+  setNoStore(res);
+  if (!['roll', 'equip', 'draw', 'swallow'].includes(req.params.action)) return res.status(404).json({ error: 'Unknown pill action.' });
+  try {
+    await ensureAuthSchemaReady(); const link = await codcityAccountForLink(req, res); if (!link) return;
+    if (!rateLimit(`codcity-pills:${link.accountId}`, 60000, 40)) return res.status(429).json({ error: 'Please wait before trying PiLLS again.' });
+    const { action } = req.params, body = req.body || {};
+    const result = action === 'roll' ? await codcityPillService.roll(link.accountId, body.request_id)
+      : action === 'equip' ? await codcityPillService.equip(link.accountId, body.slots)
+      : action === 'draw' ? await codcityPillService.draw(link.accountId, body.match_id)
+      : await codcityPillService.swallow(link.accountId, body.offer_id, body.match_id);
+    clearPublicProfileCache(link.accountId); if (action === 'roll') invalidatePublicEconomyCache();
+    res.json(result);
+  } catch (error) { logEndpointError(req, error, 'Cod.City pill action failed'); res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'PiLLS could not complete. Retry the same request.' }); }
 });
 
 app.post('/api/me/codcity/shop/buy', requireUser, async (req, res) => {
