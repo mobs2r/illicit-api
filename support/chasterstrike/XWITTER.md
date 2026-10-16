@@ -4,26 +4,27 @@ Steam delivery and all lock/scoring behavior are unchanged. X DM reports and
 public posts are independent opt-ins, both disabled by default. Enabling a
 channel only admits future analyzed matches; no history is backfilled.
 
-## Connect the bot
+## Bot setup is closed
 
-1. Configure the existing `X_CLIENT_ID`, `X_CLIENT_SECRET`, `X_CALLBACK_URL`
-   on Omerta Chat in Railway. Use the same exact callback registered in the X
-   Developer Console (normally `https://illicit.up.railway.app/auth/x/callback`).
-2. Sign into Omerta Chat as an Illicit administrator. Open
-   `/admin/chaster-strike/x` on that same origin.
-3. Sign into **@ChasterStrike** on X, click **Connect @ChasterStrike**, and
-   authorize the requested permissions. The callback rejects any other account.
-   Normal X account linking remains read-only and never acquires bot powers.
-4. Each recipient links their own X account in Omerta Chat and opts into
-   **DM reports** in the extension. The wearer may separately opt into
-   **Public posts**. A keyholder cannot publish a wearer's match.
+The temporary operator setup page, script, connect/disconnect/status APIs and
+bot-specific authorization callbacks now return 404, including for admins.
+The existing encrypted bot connection and background refresh remain intact.
+Reconnecting requires deliberately restoring a reviewed operator flow; there
+is no public setup page or switch to turn it back on accidentally.
+Steam bot token generation is an operator-only local CLI, not a hosted page.
+Normal Steam/X account linking for users remains available and read-only.
+
+Each recipient links their own X account in Omerta Chat and opts into
+**DM reports** in the extension. The wearer may separately opt into
+**Public posts**. A keyholder cannot publish a wearer's match.
 
 The bot requests `users.read tweet.read tweet.write dm.read dm.write
 media.write offline.access`. These are OAuth 2.0 user tokens, not the OAuth 1.0a
 Access Token/Secret pair or an app-only bearer token in the developer dashboard.
 X API access/credits and the recipient's DM permissions still apply. No tokens
 need to be copied into Railway or exposed to a browser. The bot grant is stored
-encrypted, refreshed with compare-and-swap, and removable on the setup page.
+encrypted and refreshed with compare-and-swap. Operator-side changes must not
+delete or revoke it unless a disconnect is explicitly requested.
 
 ## Privacy and delivery
 

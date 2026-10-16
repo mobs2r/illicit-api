@@ -15272,10 +15272,7 @@ const strikeXBot = require('./support/chasterstrike/x-client').createXClient({
   pool, encrypt: encryptOAuthToken, decrypt: decryptOAuthToken,
   clientId: X_CLIENT_ID, clientSecret: X_CLIENT_SECRET, callbackUrl: DIRECT_OAUTH_PROVIDERS.x.callbackUrl
 });
-require('./support/chasterstrike/x-setup').registerXSetup(app, {
-  bot: strikeXBot, pool, ensureSchema: ensureAuthSchemaReady, requireUser, rateLimit,
-  clientId: X_CLIENT_ID, callbackUrl: DIRECT_OAUTH_PROVIDERS.x.callbackUrl
-});
+require('./support/chasterstrike/x-setup').registerXSetup(app);
 app.get('/auth/x', (req, res) => beginDirectOAuth(req, res, 'x'));
 app.get('/auth/x/callback', (req, res) => completeDirectOAuth(req, res, 'x'));
 app.get('/auth/github', (req, res) => beginDirectOAuth(req, res, 'github'));

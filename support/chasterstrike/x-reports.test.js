@@ -85,15 +85,31 @@ function setupHarness(){
   const pool={query:async()=>({rows:[{is_admin:true}]})};registerXSetup({get:(p,...h)=>gets[p]=h,post:(p,...h)=>routes[p]=h},{bot,pool,ensureSchema:async()=>{},requireUser(){},rateLimit:()=>true,clientId:'client',callbackUrl:'https://omerta.chat/auth/x/callback'});
   const res={headers:{},set(k,v){if(typeof k==='object')Object.assign(this.headers,k);else this.headers[k]=v;return this;},json(x){this.value=x;return this;},status(n){this.code=n;return this;},type(){return this;},send(x){this.value=x;return this;},redirect(x){this.redirected=x;return this;}};return {routes,gets,calls,res};
 }
-test('bot authorization uses PKCE, exact callback, separate state and only declared scopes',async()=>{
-  const f=setupHarness(),req={steamId:'admin',session:{save:fn=>fn()}};await f.routes['/api/admin/chasterstrike/x/connect'].at(-1)(req,f.res);const url=new URL(f.res.value.url);assert.equal(url.origin,'https://x.com');assert.equal(url.searchParams.get('scope'),SCOPES);assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('redirect_uri'),'https://omerta.chat/auth/x/callback');assert.match(req.session.chasterXBot.state,/^csx_/);assert.equal(url.searchParams.get('state'),req.session.chasterXBot.state);assert.ok(!f.res.value.url.includes(req.session.chasterXBot.verifier));
+test('retired bot setup page, script and operator APIs return identical 404s without touching credentials',async()=>{
+  const f=setupHarness();
+  for(const handlers of [f.gets['/admin/chaster-strike/x'],f.gets['/admin/chaster-strike/x/client.js'],...Object.values(f.routes)]){
+    for(const account of [undefined,'admin']){
+      await handlers.at(-1)({steamId:account},f.res);
+      assert.equal(f.res.code,404);assert.equal(f.res.value,'Not found.');
+      assert.equal(f.res.headers['Cache-Control'],'no-store');
+    }
+  }
+  assert.equal(f.calls.length,0);
+  assert.doesNotMatch(fs.readFileSync(require.resolve('./x-setup'),'utf8'),/authorize\?|localStorage|bot\.connect|bot\.disconnect|grant_cipher/);
 });
-test('bot callback ignores ordinary linking and rejects expired, substituted or missing state',async()=>{
-  for(const pending of [null,{state:'csx_other',createdAt:Date.now()},{state:'csx_test',createdAt:1}]){const f=setupHarness(),req={query:{state:'csx_test',code:'PRIVATE'},session:{chasterXBot:pending}};await f.gets['/auth/x/callback'][0](req,f.res,()=>assert.fail());assert.equal(f.res.code,400);assert.equal(f.calls.length,0);assert.equal(req.session.chasterXBot,undefined);assert.ok(!f.res.value.includes('PRIVATE'));}
-  const f=setupHarness();let next=false;await f.gets['/auth/x/callback'][0]({query:{state:'ordinary'}},f.res,()=>next=true);assert.equal(next,true);
-});
-test('bot callback is one-use and never creates/links an Illicit identity',async()=>{
-  const f=setupHarness(),req={query:{state:'csx_test',code:'code'},session:{chasterXBot:{state:'csx_test',verifier:'verifier',accountId:'admin',createdAt:Date.now()}}};await f.gets['/auth/x/callback'][0](req,f.res,()=>assert.fail());assert.deepEqual(f.calls,[['code','verifier']]);assert.equal(f.res.redirected,'/admin/chaster-strike/x');assert.equal(req.session.chasterXBot,undefined);
+
+test('retired bot callbacks discard pending setup state without exchanging tokens or breaking ordinary linking',async()=>{
+  for(const pending of [null,{state:'csx_other',createdAt:Date.now()},{state:'csx_test',verifier:'PRIVATE',accountId:'admin',createdAt:Date.now()}]){
+    const f=setupHarness(),req={query:{state:'csx_test',code:'PRIVATE'},session:{chasterXBot:pending}};
+    await f.gets['/auth/x/callback'][0](req,f.res,()=>assert.fail());
+    assert.equal(f.res.code,404);assert.equal(f.calls.length,0);
+    assert.equal(req.session.chasterXBot,undefined);assert.equal(f.res.value,'Not found.');
+  }
+  for(const state of [undefined,'ordinary']){
+    const f=setupHarness();let next=false;
+    await f.gets['/auth/x/callback'][0]({query:{state}},f.res,()=>next=true);
+    assert.equal(next,true);
+  }
 });
 test('new tables deny public access; defaults off; tokens encrypted; public once index',()=>{
   const sql=fs.readFileSync(require.resolve('./x-schema.sql'),'utf8');assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length,3);assert.equal((sql.match(/REVOKE ALL/g)||[]).length,3);assert.match(sql,/dm_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/public_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/grant_cipher text NOT NULL/);assert.match(sql,/UNIQUE INDEX.*analysis_id\) WHERE channel='public'/);
