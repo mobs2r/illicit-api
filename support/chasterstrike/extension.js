@@ -219,6 +219,15 @@ function publicMainSession(value, analyses = [], context = {}) {
         posts: context.notifications.xBot?.posts === 'enabled' ? 'enabled' : 'paused',
         health: ['ready', 'paused', 'offline', 'unavailable'].includes(context.notifications.xBot?.health) ? context.notifications.xBot.health : 'unavailable'
       },
+      discordBot: {
+        name: 'ChasterStrike',
+        configured: context.notifications.discordBot?.configured === true,
+        connected: context.notifications.discordBot?.connected === true,
+        commands: context.notifications.discordBot?.commands === 'enabled' ? 'enabled' : 'paused',
+        health: ['ready', 'paused', 'offline', 'unavailable'].includes(context.notifications.discordBot?.health) ? context.notifications.discordBot.health : 'unavailable',
+        username: String(context.notifications.discordBot?.username || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 32) || null,
+        applicationId: /^[0-9]{17,20}$/.test(String(context.notifications.discordBot?.applicationId || '')) ? String(context.notifications.discordBot.applicationId) : null
+      },
       performance: context.notifications.performance !== false,
       options: {
         disputes: context.notifications.options?.disputes === true,

@@ -1,6 +1,6 @@
 'use strict';
 
-// One grammar for Steam friend chat and X. Steam lowercases the command body;
+// One grammar for Steam friend chat, X, and Discord. Steam lowercases the command body;
 // !feedback keeps the original text because it is forwarded to the devs.
 const NAME = /^(status|last|help|queue|matches|rank|stats|result|settings|links|ping|card|history|commands|modes|rules)$/;
 const ALIAS = { card: 'last', history: 'matches', commands: 'help' };
