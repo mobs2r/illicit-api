@@ -152,8 +152,8 @@ async function run() {
   assert(allowed.status === 200, `Expected public auth config 200, received ${allowed.status}`);
   assert(!/(?:chaster|e621|lovense|pishock)/i.test(allowedBody), 'Public auth config exposed an adult provider');
   const authConfig = JSON.parse(allowedBody);
-  assert.equal(authConfig.product?.id, deployedProduct.id, 'Auth config did not name this product');
-  assert.equal(authConfig.providers?.wallet?.enabled === true, signInProviders.has('wallet'), 'Wallet sign-in did not follow this product allowlist');
+  assert(authConfig.product?.id === deployedProduct.id, 'Auth config did not name this product');
+  assert((authConfig.providers?.wallet?.enabled === true) === signInProviders.has('wallet'), 'Wallet sign-in did not follow this product allowlist');
   if (signInProviders.has('wallet')) {
     const walletChallenge = await fetch(`${baseUrl}/api/auth/wallet/challenge`, {
       method: 'POST',
@@ -195,13 +195,13 @@ async function run() {
   for (const provider of ['steam', 'google', 'discord', 'yandex', 'vk', 'telegram', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy']) {
     const config = authConfig.providers?.[provider];
     const offered = signInProviders.has(provider);
-    assert.equal(config?.enabled === true, offered, `${provider} enablement did not follow the ${deployedProduct.id} sign-in list`);
-    if (provider !== 'steam') assert.equal(config?.callbackUrl, `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
+    assert((config?.enabled === true) === offered, `${provider} enablement did not follow the ${deployedProduct.id} sign-in list`);
+    if (provider !== 'steam') assert(config?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
   }
   const blockedProvider = signInProviders.has('vk') ? 'google' : 'vk';
   const blocked = await fetch(`${baseUrl}/auth/${blockedProvider}`, { redirect: 'manual' });
-  assert.equal(blocked.status, 302, `${blockedProvider} should redirect instead of starting`);
-  assert.match(blocked.headers.get('location') || '', new RegExp(`${blockedProvider}_not_configured`));
+  assert(blocked.status === 302, `${blockedProvider} should redirect instead of starting`);
+  assert(new RegExp(`${blockedProvider}_not_configured`).test(blocked.headers.get('location') || ''), `${blockedProvider} redirect did not explain that it is unavailable`);
   for (const provider of ['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy']) {
     assert(authConfig.providers?.[provider]?.linkOnly === true, `${provider} must stay account-link-only`);
   }
@@ -343,8 +343,7 @@ async function run() {
     const source = await response.text();
     assert(response.status === 200, `Expected ${download.id} HTML download 200, received ${response.status}`);
     assert(new RegExp(`attachment; filename="${download.downloadFileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'i').test(response.headers.get('content-disposition') || ''), `${download.id} did not use its stable ResupplyLocker filename`);
-    const routeMessageType = download.id === 'resupplylocker-tumblr' ? 'atlantis:route' : 'omerta:route';
-    assert(source.includes(routeMessageType), `${download.id} omitted deep-link forwarding`);
+    assert(source.includes('omerta:route'), `${download.id} omitted deep-link forwarding`);
     if (download.embedId) {
       assert(source.includes(`?embed=${download.embedId}`), `${download.id} did not receive its host-specific embed mode`);
       assert(source.includes(`const EMBED_ID = '${download.embedId}'`), `${download.id} did not receive its host-specific route-sync ID`);
@@ -445,7 +444,7 @@ async function run() {
   const healthBody = await health.json();
   assert(health.status === 200, `Expected live server health 200, received ${health.status}`);
   assert(healthBody.liveness === 'ok' && healthBody.status === 'degraded' && healthBody.db === 'disconnected', 'Liveness payload did not preserve degraded database state');
-  assert.equal(healthBody.product, deployedProduct.id, 'Health payload did not name this product');
+  assert(healthBody.product === deployedProduct.id, 'Health payload did not name this product');
   const readiness = await fetch(`${baseUrl}/ready`);
   const readinessBody = await readiness.json();
   assert(readiness.status === 503, `Expected disconnected strict readiness 503, received ${readiness.status}`);
