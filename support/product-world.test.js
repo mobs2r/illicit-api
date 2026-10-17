@@ -65,6 +65,12 @@ test('served HTML, mail, and the manifest use this product and its language', ()
   assert.doesNotMatch(html, /https:\/\/omerta\.chat/);
   assert.doesNotMatch(html, /https:\/\/illicit\.up\.railway\.app/);
   assert.match(html, new RegExp(`window.${product.mark}_PHP_TITLE_CONFIG`));
+  if (product.locales.length > 1) {
+    for (const locale of product.locales) {
+      assert.match(html, new RegExp(`hreflang="${locale}"`));
+    }
+    assert.match(html, /hreflang="x-default"/);
+  }
   assert.match(html, /class="welcome-mark-name">/);
   assert.match(html, new RegExp(`class="omerta-welcome-art"`));
   const mail = recoveryEmail(product, { resetUrl: 'https://example.test/reset', safeUrl: 'https://example.test/reset', minutes: 30 });

@@ -1,12 +1,12 @@
 {
-  "name": "Vandambash — чат и аркада",
-  "short_name": "Vandambash",
-  "description": "Vandambash — отдельный чат, аркада, кошелёк и профили. Интерфейс на русском.",
-  "lang": "ru",
+  "name": "Vandamebash — чат і аркада",
+  "short_name": "Vandamebash",
+  "description": "Vandamebash — окремий чат, аркада, гаманець і профілі. Українська за замовчуванням, англійська поруч.",
+  "lang": "uk",
   "start_url": "/?tab=profiles",
   "scope": "/",
   "display": "standalone",
   "background_color": "#060607",
   "theme_color": "#760000",
-  "id": "https://vandambash.com/"
+  "id": "https://vandamebash.com/"
 }

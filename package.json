@@ -1,9 +1,9 @@
 {
-  "name": "vandambash-widget",
+  "name": "vandamebash-widget",
   "version": "1.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Vandambash chat, arcade, and wallet. A separate world from Omerta and Vandamebash.",
+  "description": "Vandamebash chat, arcade, and wallet. A separate world from Omerta and Vandambash.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
