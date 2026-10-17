@@ -46,3 +46,33 @@ CREATE UNIQUE INDEX IF NOT EXISTS chasterstrike_x_public_once ON public.chasters
 CREATE INDEX IF NOT EXISTS chasterstrike_x_queue ON public.chasterstrike_x_deliveries(next_attempt_at) WHERE status='queued';
 CREATE INDEX IF NOT EXISTS chasterstrike_x_preferences_fk ON public.chasterstrike_x_deliveries(session_id,recipient_user_id);
 CREATE INDEX IF NOT EXISTS chasterstrike_x_analysis ON public.chasterstrike_x_deliveries(analysis_id);
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_x_cursors (
+  channel text PRIMARY KEY CHECK (channel IN ('dm','mention')),
+  since_id text CHECK (since_id IS NULL OR since_id ~ '^[0-9]{1,25}$'),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_x_cursors ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_x_cursors FROM PUBLIC,anon,authenticated;
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_x_inbound (
+  event_id text PRIMARY KEY CHECK (event_id ~ '^[0-9]{1,25}$'),
+  channel text NOT NULL CHECK (channel IN ('dm','mention')),
+  x_user_id text NOT NULL CHECK (x_user_id ~ '^[0-9]{1,25}$'),
+  command text NOT NULL CHECK (char_length(command) BETWEEN 1 AND 120),
+  status text NOT NULL DEFAULT 'claimed' CHECK (status IN ('claimed','sent','rejected')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_x_inbound ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_x_inbound FROM PUBLIC,anon,authenticated;
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_x_feedback (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  x_user_id text NOT NULL CHECK (x_user_id ~ '^[0-9]{1,25}$'),
+  steam_id text,
+  message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 800),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.chasterstrike_x_feedback ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_x_feedback FROM PUBLIC,anon,authenticated;
+CREATE INDEX IF NOT EXISTS chasterstrike_x_feedback_recent ON public.chasterstrike_x_feedback(created_at);
