@@ -5,7 +5,7 @@ const { createCommandGuard } = require('../../services/cs2-demo-resolver/command
 
 const OPEN = new Set(['help', 'links', 'ping']);
 const UNLINKED = '76561198000000000';
-const LINK = 'Link X in Omerta to the Steam account used by Chaster-Strike, then try again. https://omerta.chat/?settings=connections&provider=x';
+const LINK = 'Link X is not available from this chat. Open Chaster-Strike from your lock.';
 const PRIVATE_ACK = 'Sent in a DM so the details stay private.';
 const DM_BLOCKED = 'I can only answer that in a DM. Follow @ChasterStrike and allow messages, or send the command privately.';
 const GENERIC = 'Your command could not be verified right now. Please retry shortly or open the extension.';
@@ -16,7 +16,7 @@ const FEEDBACK_USAGE = 'Use !feedback <message> (1–800 characters). Sent to th
 const FEEDBACK_WAIT = 'Please wait before sending more feedback (5 minutes between messages; 5 per day).';
 const FEEDBACK_BUSY = 'Feedback is busy. Please try again later.';
 const FEEDBACK_OK = 'Feedback sent to the devs. Thank you!';
-const PUBLIC_LINKS = 'Chaster: open it from your lock. Omerta: the site. Steam: ChasterStrike. X: @ChasterStrike';
+const PUBLIC_LINKS = 'Chaster: open it from your lock. Steam: ChasterStrike. X: @ChasterStrike';
 const STEAM_ID = /^7656119\d{10}$/;
 
 function posts(text, limit) {

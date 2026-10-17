@@ -20,6 +20,7 @@ function harness(options = {}) {
   const clock = { now: options.now || Date.now() };
   const pool = { query: async (sql, args) => {
     writes.push([sql, args]);
+    if (sql.includes('FROM chasterstrike_discord_links')) return { rows: options.nativeLinks || [] };
     if (sql.includes("provider='discord'")) return { rows: options.accounts === undefined ? [{ account_id: steamId }] : options.accounts };
     if (sql.includes("provider='steam'")) return { rows: options.steamLinks || [] };
     if (sql.includes('FROM chasterstrike_discord_feedback WHERE')) return { rows: [options.feedbackCounts || { day: 0, recent: 0, burst: 0 }] };
@@ -156,6 +157,12 @@ test('unlinked, ambiguous, underage, and steamless accounts are not guessed', as
   const linked = harness({ accounts: [{ account_id: 'discord:100000000000000042' }], steamLinks: [{ provider_user_id: steamId }] });
   await linked.service.handle(message('100000000000000706', '!queue'));
   assert.equal(linked.answers[0][1], steamId);
+  for (const text of [LINK, STEAM_LINK, ADULT]) assert.doesNotMatch(text, /omerta\.chat|https?:\/\//i);
+  const native = harness({ nativeLinks: [{ steam_id: '76561198000000009' }], accounts: [], adult: false });
+  await native.service.handle(message('100000000000000707', '!status'));
+  assert.deepEqual(native.answers, [['status', '76561198000000009', true]]);
+  assert.equal(native.adultCalls.length, 0);
+  assert.equal(native.writes.some(([sql]) => sql.includes("provider='discord'")), false);
 });
 
 test('a closed DM does not fall back to posting the private answer', async () => {
@@ -220,8 +227,9 @@ test('slash commands cover the shared grammar and registration stays inside Disc
 
 test('the flag, schema, and status card stay off the token and beside the other bots', async () => {
   const sql = fs.readFileSync(path.join(__dirname, 'discord-schema.sql'), 'utf8');
-  assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 3);
-  assert.equal((sql.match(/REVOKE ALL/g) || []).length, 3);
+  assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 4);
+  assert.equal((sql.match(/REVOKE ALL/g) || []).length, 4);
+  assert.match(sql, /chasterstrike_discord_links/);
   const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
   assert.match(server, /support\/chasterstrike\/discord-schema\.sql/);
   assert.match(server, /CHASTERSTRIKE_DISCORD/);
@@ -236,7 +244,11 @@ test('the flag, schema, and status card stay off the token and beside the other 
   const paused = view({ configured: true, connected: false, commands: 'paused', health: 'paused', applicationId: '100000000000000123', token: 'secret-token' });
   assert.match(paused, /Paused/);
   assert.match(paused, /Coming soon/);
-  assert.doesNotMatch(paused, /secret-token|oauth2\/authorize/);
+  assert.match(paused, /id="discordLink"/);
+  assert.doesNotMatch(paused, /secret-token|oauth2\/authorize|omerta\.chat/);
+  const linkedCard = view({ configured: true, connected: true, commands: 'enabled', health: 'ready', username: 'ChasterStrike', applicationId: '100000000000000123', linked: true });
+  assert.match(linkedCard, /Discord is linked to this Steam account/);
+  assert.doesNotMatch(linkedCard, /id="discordLink"|omerta\.chat/);
   const live = view({ configured: true, connected: true, commands: 'enabled', health: 'ready', username: 'ChasterStrike', applicationId: '100000000000000123' });
   assert.match(live, /Connected/);
   assert.match(live, new RegExp(`client_id=100000000000000123&permissions=117760`));

@@ -40,19 +40,42 @@ does not call Discord to decide Connected or Health.
 
    Open that URL, choose a server, and authorize the bot. Direct messages work
    once a person messages the bot or shares a server with it.
-7. Set `CHASTERSTRIKE_DISCORD=true` on the server and restart. Optional:
+7. Open **OAuth2**. Copy the client secret to
+   `CHASTERSTRIKE_DISCORD_CLIENT_SECRET`. This secret is not
+   `DISCORD_CLIENT_SECRET` and it is not the bot token. Do not put it in
+   `DISCORD_BOT_TOKEN` or `CHASTERSTRIKE_DISCORD_BOT_TOKEN`.
+8. Under **OAuth2 → Redirects**, add the API callback. Set the same value as
+   `CHASTERSTRIKE_DISCORD_REDIRECT_URI`. It must be the API origin plus
+   `/auth/chasterstrike/discord/callback`, for example
+   `https://illicit.up.railway.app/auth/chasterstrike/discord/callback`.
+   Do not register `https://omerta.chat`. The Link Discord button only starts
+   when the application id, client secret, and redirect URI are all set, and
+   the redirect host is not `omerta.chat`.
+9. Set `CHASTERSTRIKE_DISCORD=true` on the server and restart. Optional:
    `CHASTERSTRIKE_DISCORD_FEEDBACK_USER_ID` is a Discord user snowflake that
    receives `!feedback` by DM. Feedback is stored either way.
 
-Users link Discord themselves in Omerta
-(<https://omerta.chat/?settings=connections&provider=discord>). The bot matches
-that Discord snowflake to exactly one Omerta account and then to that
-account's Steam identity. Usernames are not treated as ownership. Two linked
-accounts, a banned account, or no link gets the link instructions and no match
-data. Lock details also require the account's existing 18+ record
-(`accountHasAdultAccess`: an approved age verification, or self-attestation
-where that is already allowed). A Discord command has no browser adult-session
-header, so the stored account check is the gate.
+Users link Discord inside Chaster-Strike. Settings shows **Link Discord**,
+which opens Discord's authorize page for this application with the `identify`
+scope. The callback stores the Discord snowflake on
+`chasterstrike_discord_links` next to the Steam id already connected in the
+extension. It does not open Omerta Chat and it does not write an Omerta
+`auth_identities` row. Usernames are not treated as ownership. One Discord
+account maps to one Steam id. Linking the same Steam account again replaces
+the previous Discord id. A Discord account already stored for a different
+Steam id is refused.
+
+The bot reads that table first. A row there is enough to answer, because the
+link was created from a Chaster extension session. If there is no row, the bot
+still accepts a Discord id that was linked earlier on exactly one Omerta
+account, then that account's Steam identity. That older path still requires
+the account's existing 18+ record (`accountHasAdultAccess`: an approved age
+verification, or self-attestation where that is already allowed). A Discord
+command has no browser adult-session header, so the stored account check is
+the gate for those older links. The reply does not include an Omerta Chat URL.
+Omerta's own Chaster connection stays 18+ gated separately and is unchanged.
+Two linked accounts, a banned account, or no link gets the in-app link
+instructions and no match data.
 
 ## Where each command is answered
 

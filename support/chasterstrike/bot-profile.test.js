@@ -31,7 +31,8 @@ test('session projection cannot expose resolver friends or raw personas', () => 
   assert.deepEqual(x.notifications.xBot,{handle:'ChasterStrike',configured:true,connected:true,inbox:'enabled',posts:'paused',health:'ready'});
   assert.equal(JSON.stringify(x).includes('secret-token'),false);
   const discord=publicMainSession(session,[],{notifications:{discordBot:{configured:true,connected:true,commands:'enabled',health:'ready',username:'ChasterStrike',applicationId:'100000000000000123',token:'secret-token',sessionId:'secret-session',botUserId:'100000000000000099'}}});
-  assert.deepEqual(discord.notifications.discordBot,{name:'ChasterStrike',configured:true,connected:true,commands:'enabled',health:'ready',username:'ChasterStrike',applicationId:'100000000000000123'});
+  assert.deepEqual(discord.notifications.discordBot,{name:'ChasterStrike',configured:true,connected:true,commands:'enabled',health:'ready',username:'ChasterStrike',applicationId:'100000000000000123',linked:false});
+  assert.equal(publicMainSession(session,[],{notifications:{discordBot:{linked:true}}}).notifications.discordBot.linked,true);
   assert.equal(JSON.stringify(discord).includes('secret'),false);
   const hidden=publicMainSession(session,[],{notifications:{discordBot:{commands:'nope',health:'pwned',applicationId:'javascript:alert(1)',username:'bad\u0000name'}}});
   assert.equal(hidden.notifications.discordBot.commands,'paused');

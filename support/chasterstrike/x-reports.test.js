@@ -150,7 +150,7 @@ test('UI renders separate off-by-default controls with truthful full-card public
   assert.match(html,/DM reports/);assert.match(html,/\(Coming soon!\)/);assert.match(html,/Public posts/);assert.doesNotMatch(html,/checked/);assert.match(html,/full Steam-style card: Chaster username, keyholder, rank, stats, result and relief/);assert.match(html,/Private links and credentials are never included/);
   assert.match(html.match(/<input[^>]*name="dm"[^>]*>/)[0],/disabled/);assert.match(html.match(/<input[^>]*name="public"[^>]*>/)[0],/disabled/);
   assert.doesNotMatch(view.xReportSettings({notifications:{xReports:{canPublish:false}}}),/name="public"/);
-  const unlinked=view.xReportSettings({notifications:{xReports:{dm:false,public:false,available:true,linked:false,canPublish:true}}});assert.match(unlinked,/https:\/\/omerta\.chat\/\?settings=connections&amp;provider=x/);
+  const unlinked=view.xReportSettings({notifications:{xReports:{dm:false,public:false,available:true,linked:false,canPublish:true}}});assert.match(unlinked,/X account is not linked/);assert.doesNotMatch(unlinked,/omerta\.chat|Link ↗/);
   const open=view.xReportSettings({notifications:{xReports:{dm:false,public:true,available:true,linked:true,canPublish:true},xBot:{posts:'enabled'}}});
   assert.match(open.match(/<input[^>]*name="public"[^>]*>/)[0],/checked/);assert.doesNotMatch(open.match(/<input[^>]*name="public"[^>]*>/)[0],/disabled/);
   const card=view.xBotMarkup({configured:true,connected:true,inbox:'paused',posts:'paused',health:'paused',accessToken:'secret-token'});

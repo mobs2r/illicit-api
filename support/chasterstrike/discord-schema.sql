@@ -33,3 +33,14 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_discord_feedback (
 ALTER TABLE public.chasterstrike_discord_feedback ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.chasterstrike_discord_feedback FROM PUBLIC, anon, authenticated;
 CREATE INDEX IF NOT EXISTS chasterstrike_discord_feedback_recent ON public.chasterstrike_discord_feedback (created_at);
+
+CREATE TABLE IF NOT EXISTS public.chasterstrike_discord_links (
+  discord_user_id text PRIMARY KEY CHECK (discord_user_id ~ '^[0-9]{17,20}$'),
+  steam_id text NOT NULL CHECK (steam_id ~ '^7656119[0-9]{10}$'),
+  chaster_user_id text NOT NULL CHECK (char_length(chaster_user_id) BETWEEN 1 AND 80),
+  username text CHECK (username IS NULL OR char_length(username) BETWEEN 1 AND 32),
+  linked_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS chasterstrike_discord_links_steam ON public.chasterstrike_discord_links (steam_id);
+ALTER TABLE public.chasterstrike_discord_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.chasterstrike_discord_links FROM PUBLIC, anon, authenticated;

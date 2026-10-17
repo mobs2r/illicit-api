@@ -117,7 +117,7 @@ function createDiscordClient(options = {}) {
   async function api(method, path, body, form) {
     if (!configured()) throw problem('not_configured');
     if (!allowed(method, path)) throw problem('invalid_request');
-    const headers = { Authorization: `Bot ${token()}`, Accept: 'application/json', 'User-Agent': 'ChasterStrike (https://omerta.chat, 1.0)' };
+    const headers = { Authorization: `Bot ${token()}`, Accept: 'application/json', 'User-Agent': 'ChasterStrike (https://chaster.app, 1.0)' };
     let payload;
     if (form) payload = form;
     else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
