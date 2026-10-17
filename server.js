@@ -26,7 +26,7 @@ const { version: APP_VERSION } = require('./package.json');
 const deployedProduct = require('./support/deployed-product');
 const { recoveryEmail, recoverySms, phoneSms, applyProductSignInPolicy, productAllowsSignIn } = require('./support/product-messages');
 const { claimProductDatabase } = require('./support/product-database');
-const { skinHtml } = require('./support/product-skin');
+const { skinHtml, manifestDocument, faviconDocument } = require('./support/product-skin');
 const telegramLogin = require('./support/auth/telegram-login');
 const PRODUCT_USER_AGENT = `${deployedProduct.mark}/1.0 (+${deployedProduct.canonicalOrigin})`;
 const {
@@ -144,6 +144,20 @@ process.on('uncaughtException', (err) => {
 });
 
 const app = express();
+app.use((req, res, next) => {
+  const retiredSurfaces = new Set(deployedProduct.retiredSurfaces || []);
+  const pathName = req.path || '';
+  if (retiredSurfaces.has('art') && (pathName === '/art' || pathName === '/furry' || pathName.startsWith('/api/art') || pathName.startsWith('/api/admin/art'))) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (retiredSurfaces.has('donations') && (pathName === '/donate' || pathName === '/donations' || pathName.includes('crypto-donations'))) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (retiredSurfaces.has('alyx') && pathName === '/api/guide') {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  return next();
+});
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, maxPayload: 8192 });
 const startedAt = Date.now();
@@ -30608,20 +30622,14 @@ for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles))
   });
 }
 
+app.get('/favicon.svg', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('image/svg+xml').send(faviconDocument(deployedProduct));
+});
+
 app.get('/manifest.webmanifest', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
-  res.type('application/manifest+json').json({
-    name: deployedProduct.manifestName,
-    short_name: deployedProduct.name,
-    description: deployedProduct.description,
-    lang: deployedProduct.htmlLang,
-    start_url: '/?tab=profiles',
-    scope: '/',
-    display: 'standalone',
-    background_color: '#060607',
-    theme_color: '#760000',
-    id: `${deployedProduct.canonicalOrigin}/`
-  });
+  res.type('application/manifest+json').json(manifestDocument(deployedProduct));
 });
 
 app.get([

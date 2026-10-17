@@ -22,11 +22,24 @@ module.exports = {
   adultSessionCookie: 'vandamebash_adult_session',
   authReturnCookie: 'vandamebash_auth_return_to',
   signInProviders: ['steam', 'google', 'discord', 'telegram'],
+  retiredSurfaces: ['art', 'alyx', 'donations'],
+  iconSet: 'vandamebash',
+  palette: {
+    background: '#071018',
+    widget: '#0c1828',
+    titlebar: '#123056',
+    panel: '#102033',
+    structure: '#1B4F8A',
+    accent: '#F5C518',
+    accentRgb: '245, 197, 24',
+    homeAccent: '#ffe56a',
+    theme: '#1B4F8A',
+    mark: '#F5C518'
+  },
   title: 'Vandamebash — чат і аркада',
   description: 'Vandamebash — окремий чат, аркада, гаманець і профілі. Українська за замовчуванням, англійська поруч.',
   manifestName: 'Vandamebash — чат і аркада',
   shellPhrases: {
-    'Welcome to Omerta Chat!': 'Ласкаво просимо до Vandamebash!',
     'OMERTA is roomiest on desktop. Rotate your phone for larger Arcade controls; core features remain available in portrait.': 'Vandamebash зручніше на комп’ютері. Поверніть телефон, щоб збільшити керування аркадою; основні функції працюють і в портретній орієнтації.',
     'New here? Create an account above, then link your services in Settings.': 'Уперше тут? Створіть обліковий запис вище, потім прив’яжіть сервіси в Налаштуваннях.',
     'Sign in with a connected service': 'Увійти через сервіс',
@@ -54,6 +67,9 @@ module.exports = {
       'Server timing and reset status': 'Час сервера і скидання',
       'Connections could not load. Reopen settings to retry.': 'Не вдалося завантажити підключення. Відкрийте налаштування ще раз.',
       'This account is suspended from interactive features.': 'Цей обліковий запис відсторонено від інтерактивних функцій.'
+    },
+    en: {
+      'Welcome to Omerta Chat!': 'Welcome to Vandamebash!'
     }
   },
   messages: {

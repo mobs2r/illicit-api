@@ -72,6 +72,18 @@ test('served HTML, mail, and the manifest use this product and its language', ()
     assert.match(html, /hreflang="x-default"/);
   }
   assert.match(html, /class="welcome-mark-name">/);
+  assert.match(html, /Welcome to Omerta Chat!/);
+  assert.doesNotMatch(html, /id="tabFurry"/);
+  assert.doesNotMatch(html, /id="tabDonations"/);
+  assert.doesNotMatch(html, /id="assistantToggle"/);
+  assert.doesNotMatch(html, /id="furryView"/);
+  assert.doesNotMatch(html, /id="donationsView"/);
+  assert.doesNotMatch(html, /id="mascotGuideSetting"/);
+  assert.doesNotMatch(html, /id: 'furry'/);
+  assert.doesNotMatch(html, /id: 'donations'/);
+  assert.match(html, /id="chatToggleBtn"/);
+  assert.match(html, /id="chatHeader"/);
+  assert.match(html, /id="billingView"/);
   assert.match(html, new RegExp(`class="omerta-welcome-art"`));
   const mail = recoveryEmail(product, { resetUrl: 'https://example.test/reset', safeUrl: 'https://example.test/reset', minutes: 30 });
   assert.match(mail.subject, new RegExp(product.name));

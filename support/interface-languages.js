@@ -384,7 +384,11 @@
   }
   let locale = initialLocale();
   const aliases = { 'Home': 'Navigation', 'Games and arcade': 'Games', 'Music and radio': 'Music + radio', 'Item wiki': 'Item Wiki', 'Player market': 'Player Market', 'Art gallery': 'Art', 'Integration downloads': 'Integration Downloads', 'Legal and information': 'Legal + Info', 'Interface Language': 'Interface language' };
-  const translate = text => locale === 'en' ? text : catalog.get(aliases[text] || text)?.[columns.indexOf(locale)] || text;
+  const translate = text => {
+    const key = aliases[text] || text;
+    if (locale === 'en') return productWorld?.phrases?.en?.[key] || text;
+    return catalog.get(key)?.[columns.indexOf(locale)] || text;
+  };
   const guideUi = key => {
     const index = guideUiKeys.indexOf(key);
     return index < 0 ? key : guideUiLocales[locale]?.[index] || guideUiLocales.en[index];
@@ -396,7 +400,7 @@
   const originals = new WeakMap();
   // These are interface-owned elements only. Profiles, artwork, item names,
   // messages, identifiers and editor values deliberately stay outside this list.
-  const selector = '[data-i18n], #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, .settings-section-title, .settings-subgroup-title, .danger-action-title, #apiConnectionCategory option, #refreshApiConnections, #profileShowcaseInput option, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
+  const selector = '[data-i18n], #navigationGreeting h1, #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, .settings-section-title, .settings-subgroup-title, .danger-action-title, #apiConnectionCategory option, #refreshApiConnections, #profileShowcaseInput option, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
   const attributeSelector = '#tabBar .tab, #commandPaletteSearch, #navigationSearch, #profileBioInput, #assistantSearch, #communityChatInput, .win-btn, .hud-tool-btn, #notificationsToggle, #themeToggle, #settingsToggle, #audioToggle, #audioVolumeMenu, #quickVolume, #assistantToggle, #assistantClose, #chatPopoutBtn, #chatDockBtn, #closeCommandPalette, #languageSelect';
   const initialTextTargets = [];
   const initialAttributeTargets = [];
