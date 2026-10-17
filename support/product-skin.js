@@ -112,8 +112,8 @@ function retireSurfaces(html, product) {
     html = html.split("      { id: 'donations', label: 'Donations', icon: '$', description: 'Support the service and view supporters', keywords: 'donate tips support leaderboard' },\n").join('');
   }
   if (retired(product, 'art') || retired(product, 'donations')) {
-    html = html.split("document.getElementById('furryView').style").join("document.getElementById('furryView')?.style");
-    html = html.split("document.getElementById('donationsView').style").join("document.getElementById('donationsView')?.style");
+    html = html.split("document.getElementById('furryView').style.display = 'none'").join("document.getElementById('furryView')?.style?.setProperty('display','none')");
+    html = html.split("document.getElementById('donationsView').style.display = 'none'").join("document.getElementById('donationsView')?.style?.setProperty('display','none')");
     html = html.replace(
       'function switchTab(tabName, options = {}) {',
       "function switchTab(tabName, options = {}) { if (tabName === 'furry' || tabName === 'art' || tabName === 'donations' || tabName === 'donate') tabName = 'navigation';"
