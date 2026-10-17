@@ -26,7 +26,7 @@ const { version: APP_VERSION } = require('./package.json');
 const deployedProduct = require('./support/deployed-product');
 const { recoveryEmail, recoverySms, phoneSms, applyProductSignInPolicy, productAllowsSignIn } = require('./support/product-messages');
 const { claimProductDatabase } = require('./support/product-database');
-const { skinHtml, manifestDocument, faviconDocument } = require('./support/product-skin');
+const { skinHtml, manifestDocument, faviconDocument, scrubFounderName } = require('./support/product-skin');
 const telegramLogin = require('./support/auth/telegram-login');
 const PRODUCT_USER_AGENT = `${deployedProduct.mark}/1.0 (+${deployedProduct.canonicalOrigin})`;
 const {
@@ -153,7 +153,10 @@ app.use((req, res, next) => {
   if (retiredSurfaces.has('donations') && (pathName === '/donate' || pathName === '/donations' || pathName.includes('crypto-donations'))) {
     return res.status(404).json({ error: 'Not found' });
   }
-  if (retiredSurfaces.has('alyx') && pathName === '/api/guide') {
+  if ((retiredSurfaces.has('guide') || retiredSurfaces.has('alyx')) && pathName === '/api/guide') {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (retiredSurfaces.has('legal') && ['/info', '/faq', '/legal', '/support', '/about', '/privacy', '/terms'].includes(pathName)) {
     return res.status(404).json({ error: 'Not found' });
   }
   return next();
@@ -30578,7 +30581,10 @@ app.get('/library-assets/hls.min.js', (req, res) => {
 
 app.get('/interface-languages.js', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
-  return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'interface-languages.js'));
+  let source = fs.readFileSync(path.join(__dirname, 'support', 'interface-languages.js'), 'utf8');
+  const retiredNames = deployedProduct.retiredSurfaces || [];
+  if (retiredNames.includes('guide') || retiredNames.includes('alyx')) source = scrubFounderName(source);
+  return res.type('application/javascript').send(source);
 });
 
 app.get('/walletconnect-client.js', (req, res) => {

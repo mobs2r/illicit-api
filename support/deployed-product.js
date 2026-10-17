@@ -22,7 +22,7 @@ module.exports = {
   adultSessionCookie: 'vandambash_adult_session',
   authReturnCookie: 'vandambash_auth_return_to',
   signInProviders: ['steam', 'vk', 'yandex', 'telegram'],
-  retiredSurfaces: ['art', 'alyx', 'donations'],
+  retiredSurfaces: ['art', 'guide', 'donations', 'legal'],
   iconSet: 'vandambash',
   palette: {
     background: '#070A12',

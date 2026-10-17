@@ -52,7 +52,7 @@ test('claims pay 50,000 once per artwork and use stable OAuth identity bindings'
 test('README guide is public, bounded, and has no credential or restricted document sections', () => {
   const product = require('./deployed-product');
   const topics = require('./guide-content').readGuideTopics();
-  if (product.retiredSurfaces?.includes('alyx')) {
+  if (product.retiredSurfaces?.includes('guide') || product.retiredSurfaces?.includes('alyx')) {
     assert.equal(topics.length, 0);
     return;
   }
