@@ -1,0 +1,16 @@
+{
+  "response": {
+    "players": [
+      {
+        "steamid": "76561198000000001",
+        "personaname": "pixel",
+        "timecreated": 1600000000
+      },
+      {
+        "steamid": "76561198000000002",
+        "personaname": "mod-desk",
+        "communityvisibilitystate": 1
+      }
+    ]
+  }
+}
