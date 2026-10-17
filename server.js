@@ -1469,6 +1469,7 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
       ADD COLUMN IF NOT EXISTS gknuckle_bugz integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS is_bot boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS login_username text,
       ADD COLUMN IF NOT EXISTS login_username_normalized text,
@@ -2227,6 +2228,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/x-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/discord-schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261017120000_chat_bots.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
@@ -5582,7 +5584,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:chatbot|google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -9989,6 +9991,15 @@ async function getAccountIdForSteamInventory(steamInventoryId, client = pool) {
   }
 }
 
+function sanitizeBotChatBody(value) {
+  return String(value || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 2000);
+}
+
 function sanitizeChatBody(value) {
   return String(value || '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
@@ -10152,7 +10163,7 @@ async function ensureChatMessageAdultAccess(messageId, adultAccess, client = poo
 }
 
 async function moderateChatBody(accountId, body, options = {}, client = pool) {
-  const cleanBody = sanitizeChatBody(body);
+  const cleanBody = options.botPost === true ? sanitizeBotChatBody(body) : sanitizeChatBody(body);
   const gifUrl = sanitizeChatGifUrl(options.gifUrl || options.gif_url);
   if (!cleanBody && !gifUrl) {
     const err = new Error('Message is empty');
@@ -10310,7 +10321,8 @@ function chatMessagePayload(row = {}) {
       profileUsername: row.vanity_slug || row.login_username || username,
       profileNameColor: sanitizeProfileNameColor(row.profile_name_color),
       profileNameFont: sanitizeProfileNameFont(row.profile_name_font),
-      uid: row.uid || null
+      uid: row.uid || null,
+      isBot: row.is_bot === true
     }
   };
 }
@@ -10356,7 +10368,7 @@ async function loadSingleChatMessage(messageId, viewerId = null, client = pool) 
     `SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
             cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
             cm.created_at, cm.edited_at,
-            p.username, p.login_username, p.avatar, p.vanity_slug, p.uid,
+            p.username, p.login_username, p.avatar, p.vanity_slug, p.uid, p.is_bot,
             us.settings->>'profileNameColor' AS profile_name_color,
             us.settings->>'profileNameFont' AS profile_name_font
      FROM chat_messages cm
@@ -10407,7 +10419,7 @@ async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, cli
         SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
                cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
                cm.created_at, cm.edited_at,
-               p.username, p.login_username, p.avatar, p.vanity_slug, p.uid,
+               p.username, p.login_username, p.avatar, p.vanity_slug, p.uid, p.is_bot,
                us.settings->>'profileNameColor' AS profile_name_color,
                us.settings->>'profileNameFont' AS profile_name_font
         FROM chat_messages cm
@@ -10491,10 +10503,12 @@ async function rememberChatDmMessage(senderAccountId, recipientAccountId, client
   await touchChatDmThread(recipientAccountId, senderAccountId, client, { opened: false, messaged: true });
 }
 
+let deliverChatBotMessage = async () => {};
+
 async function insertChatMessage(accountId, body, client = pool, options = {}) {
   const thread = chatThreadFromInput(options, accountId);
   await ensureChatCanPost(accountId, client, thread.isDm ? 'dm' : thread.channel);
-  await ensureChatThreadAllowed(accountId, thread, client, options.adultAccess === true);
+  await ensureChatThreadAllowed(accountId, thread, client, options.adultAccess === true || options.botPost === true);
   const moderation = await moderateChatBody(accountId, body, options, client);
   const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
   const messageKind = ['message', 'system', 'trade_offer', 'gif'].includes(String(options.messageKind || options.message_kind || '').toLowerCase())
@@ -10523,7 +10537,9 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
       console.error(`DM thread update failed for ${accountId}:`, err.message || err);
     });
   }
-  return loadSingleChatMessage(result.rows[0].id, accountId, client);
+  const loaded = await loadSingleChatMessage(result.rows[0].id, accountId, client);
+  if (loaded) await deliverChatBotMessage(loaded).catch(() => {});
+  return loaded;
 }
 
 async function updateChatMessage(accountId, messageId, body, client = pool, options = {}) {
@@ -15858,6 +15874,31 @@ const strikeDiscordLink = require('./support/chasterstrike/discord-link').create
   rateLimit
 });
 strikeDiscordLink.register(app, requireChasterExtensionMainSession);
+// Omerta chat bots are not part of Atlantis. The requires stay inside this check.
+const omertaChatBotsActive = process.env.PRODUCT_PROFILE !== 'atlantis';
+const chatBots = omertaChatBotsActive ? require('./support/chat-bots').createChatBots({
+  pool,
+  product: () => 'omerta',
+  isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
+  isValidPlayerId,
+  insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
+  broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
+  limits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY }
+}) : null;
+if (chatBots) {
+  deliverChatBotMessage = message => chatBots.observe(message);
+  chatBots.register(app, { requireUser, rateLimit });
+}
+const strikeOmerta = omertaChatBotsActive ? require('./support/chasterstrike/omerta-commands').createOmertaCommands({
+  pool,
+  bots: chatBots,
+  commands: strikeCommands,
+  ensureSchema: ensureAuthSchemaReady,
+  adult: accountHasAdultAccess,
+  enabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_OMERTA') && dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  product: () => 'omerta',
+  feedbackAccountId: process.env.CHASTERSTRIKE_OMERTA_FEEDBACK_ACCOUNT
+}) : null;
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
 const loadStrikeSteamProfile = require('./support/chasterstrike/steam-profiles').createSteamProfileLoader(fetchSteamProfileSummaries);
@@ -15928,7 +15969,8 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       notifications: { ...await strikeNotifications.preference(source), xReports: await strikeXReports.preference(source).catch(() => ({
         dm: false, public: false, linked: false, available: false, canPublish: source.role === 'wearer'
       })), xBot: await strikeXReports.presence().catch(() => ({ configured: false, connected: false, inbox: 'paused', posts: 'paused', health: 'unavailable' })),
-        discordBot: discordPresence },
+        discordBot: discordPresence,
+        omertaBot: strikeOmerta ? await strikeOmerta.presence().catch(() => ({ configured: false, connected: false, commands: 'paused', health: 'unavailable' })) : { configured: false, connected: false, commands: 'paused', health: 'unavailable' } },
       presentation: await strikeNotifications.overview(source,recent.rows.map(row=>row.id)),
       disputes: await strikeDisputes.load(source),
       auth: {
@@ -19890,7 +19932,7 @@ app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
     const steamId = isValidPlayerId(query) ? query : await resolvePublicPlayerIdByUsername(query);
     if (steamId === req.steamId) return res.status(400).json({ error: 'Choose another user' });
     const result = await pool.query(
-      `SELECT steam_id, username, login_username, vanity_slug, avatar, banned_at, ban_reason, uid
+      `SELECT steam_id, username, login_username, vanity_slug, avatar, banned_at, ban_reason, uid, is_bot
        FROM players
        WHERE steam_id = $1
        LIMIT 1`,
@@ -19907,7 +19949,8 @@ app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
         accountBanned: !!player.banned_at,
         banReason: player.ban_reason || null,
         bannedAt: player.banned_at || null,
-        uid: player.uid || null
+        uid: player.uid || null,
+        isBot: player.is_bot === true
       }
     });
   } catch (err) {
@@ -19970,7 +20013,7 @@ app.get('/api/chat/dm-contacts', requireUser, async (req, res) => {
          WHERE steam_id IS NOT NULL AND steam_id <> $1
          GROUP BY steam_id
        )
-       SELECT c.steam_id, p.username, p.login_username, p.vanity_slug, p.avatar, p.uid,
+       SELECT c.steam_id, p.username, p.login_username, p.vanity_slug, p.avatar, p.uid, p.is_bot,
               c.opened_at, c.last_opened_at, c.last_message_at,
               c.has_history, c.is_friend, c.is_following
        FROM contacts c
@@ -19992,6 +20035,7 @@ app.get('/api/chat/dm-contacts', requireUser, async (req, res) => {
         profileUsername: row.vanity_slug || row.login_username || row.username || row.steam_id,
         avatar: row.avatar || null,
         uid: row.uid || null,
+        isBot: row.is_bot === true,
         hasHistory: row.has_history === true,
         isFriend: row.is_friend === true,
         isFollowing: row.is_following === true,
@@ -20014,7 +20058,7 @@ app.post('/api/chat/dm-threads', requireUser, async (req, res) => {
   try {
     await ensureAuthSchemaReady();
     const player = await pool.query(
-      `SELECT steam_id, username, login_username, vanity_slug, avatar, uid
+      `SELECT steam_id, username, login_username, vanity_slug, avatar, uid, is_bot
        FROM players
        WHERE steam_id = $1 AND deleted_at IS NULL
        LIMIT 1`,
@@ -20030,7 +20074,8 @@ app.post('/api/chat/dm-threads', requireUser, async (req, res) => {
         username: row.username || row.login_username || 'Steam User',
         profileUsername: row.vanity_slug || row.login_username || row.username || row.steam_id,
         avatar: row.avatar || null,
-        uid: row.uid || null
+        uid: row.uid || null,
+        isBot: row.is_bot === true
       }
     });
   } catch (err) {
@@ -30586,6 +30631,12 @@ const chasterStrikeDiscordInterval = setInterval(() => {
   strikeDiscord.tick().catch(() => console.warn('Discord bot deferred.'));
 }, 15000);
 chasterStrikeDiscordInterval.unref?.();
+if (strikeOmerta) {
+  const chasterStrikeOmertaInterval = setInterval(() => {
+    strikeOmerta.tick().catch(() => console.warn('Omerta bot deferred.'));
+  }, 15000);
+  chasterStrikeOmertaInterval.unref?.();
+}
 const chasterStrikeCommandsInterval = setInterval(() => {
   strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
 }, 5000);

@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS players (
   gknuckle_bugz integer NOT NULL DEFAULT 0 CHECK (gknuckle_bugz BETWEEN 0 AND 999),
   chaotic_integrations jsonb NOT NULL DEFAULT '{}'::jsonb,
   is_admin boolean NOT NULL DEFAULT false,
+  is_bot boolean NOT NULL DEFAULT false,
   vanity_slug text,
   deleted_at timestamptz,
   banned_at timestamptz,
@@ -850,6 +851,7 @@ $startup$;
 
 ALTER TABLE players
   ADD COLUMN IF NOT EXISTS uid bigint,
+  ADD COLUMN IF NOT EXISTS is_bot boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS sar_level integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS sar_level_synced_at timestamptz,
