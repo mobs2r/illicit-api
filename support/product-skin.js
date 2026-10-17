@@ -89,7 +89,7 @@ function applyIcons(html, product) {
 
 function retireSurfaces(html, product) {
   if (retired(product, 'art')) {
-    html = cutUntil(html, '<div id="furryView"', '<div id="wikiView"');
+    html = cutUntil(html, '<div id="furryView"', '<div id="profilesView"');
     html = html.replace(/<button\b[^>]*\bid="tabFurry"[^>]*>[\s\S]*?<\/button>/, '');
     html = html.split("art: 'furry'").join("art: 'navigation'");
     html = html.split("furry: 'furry'").join("furry: 'navigation'");

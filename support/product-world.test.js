@@ -84,6 +84,9 @@ test('served HTML, mail, and the manifest use this product and its language', ()
   assert.match(html, /id="chatToggleBtn"/);
   assert.match(html, /id="chatHeader"/);
   assert.match(html, /id="billingView"/);
+  assert.match(html, /id="profilesView"/);
+  assert.match(html, /id="inventoryView"/);
+  assert.match(html, /id="marketView"/);
   assert.match(html, /getElementById\('furryView'\)\?\.style\?\.setProperty\('display','none'\)/);
   assert.doesNotMatch(html, /getElementById\('furryView'\)\?\.style\.display/);
   assert.match(html, new RegExp(`class="omerta-welcome-art"`));
