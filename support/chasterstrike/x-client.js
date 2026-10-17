@@ -3,6 +3,16 @@ const SCOPES = 'users.read tweet.read tweet.write dm.read dm.write media.write o
 const BOT = 'ChasterStrike';
 const id = value => typeof value === 'string' && /^\d{1,25}$/.test(value);
 const problem = (reason, retryable = false) => Object.assign(new Error('Xwitter connection unavailable.'), { reason, retryable });
+// A post that contains a URL is billed much higher than a plain post.
+function publicPostText(value) {
+  return String(value || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\bwww\.\S+/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 // Fixed destinations only. Provider bodies/tokens are never included in errors.
 async function xRequest(path, token, body, fetchImpl = fetch) {
@@ -72,13 +82,15 @@ function createXClient({pool, encrypt, decrypt, clientId, clientSecret, callback
   async function status(){try{return {configured,connected:configured&&Boolean(await read()),handle:BOT};}catch{return {configured,connected:false,handle:BOT};}}
   async function prepare(channel,recipient,image,text){
     if(!['dm','public'].includes(channel)||channel==='dm'&&!id(recipient)||!Buffer.isBuffer(image)||image.length>4000000)throw problem('invalid_request');
+    const postText=channel==='public'?publicPostText(text):String(text||'');
+    if(channel==='public'&&!postText)throw problem('invalid_request');
     const grant=await credentials();if(await identity(grant.accessToken)!==grant.botId)throw problem('wrong_bot_account');
     const media=await xRequest('/media/upload',grant.accessToken,{media:image.toString('base64'),media_category:channel==='dm'?'dm_image':'tweet_image',media_type:'image/png'},fetchImpl);
     const mediaId=media.data?.id;if(!id(mediaId)||media.data?.processing_info&&media.data.processing_info.state!=='succeeded')throw problem('media_unavailable',true);
     return async()=>{
       const current=await read();if(!current||current.botId!==grant.botId||current.accessToken!==grant.accessToken)throw problem('consent_changed');
       const result=await xRequest(channel==='dm'?`/dm_conversations/with/${recipient}/messages`:'/tweets',grant.accessToken,
-        channel==='dm'?{text,attachments:[{media_id:mediaId}]}:{text,media:{media_ids:[mediaId]},possibly_sensitive:true},fetchImpl);
+        channel==='dm'?{text,attachments:[{media_id:mediaId}]}:{text:postText,media:{media_ids:[mediaId]},possibly_sensitive:true},fetchImpl);
       const sent=channel==='dm'?result.data?.dm_event_id:result.data?.id;if(!id(sent))throw problem('unconfirmed');return sent;
     };
   }
@@ -103,20 +115,22 @@ function createXClient({pool, encrypt, decrypt, clientId, clientSecret, callback
   }
   async function sendText(channel, recipient, text, replyTo) {
     const clean = String(text || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+    const post = channel === 'dm' ? clean : publicPostText(clean);
+    if (channel === 'dm') {
+      if (!id(recipient) || !post || post.length > 10000) throw problem('invalid_request');
+    } else if (channel !== 'reply' || !id(replyTo) || !post || post.length > 280) throw problem('invalid_request');
     const grant = await credentials();
     if (channel === 'dm') {
-      if (!id(recipient) || !clean || clean.length > 10000) throw problem('invalid_request');
-      const result = await xRequest(`/dm_conversations/with/${recipient}/messages`, grant.accessToken, { text: clean }, fetchImpl);
+      const result = await xRequest(`/dm_conversations/with/${recipient}/messages`, grant.accessToken, { text: post }, fetchImpl);
       const sent = result.data?.dm_event_id;
       if (!id(sent)) throw problem('unconfirmed');
       return sent;
     }
-    if (channel !== 'reply' || !id(replyTo) || !clean || clean.length > 280) throw problem('invalid_request');
-    const result = await xRequest('/tweets', grant.accessToken, { text: clean, reply: { in_reply_to_tweet_id: replyTo } }, fetchImpl);
+    const result = await xRequest('/tweets', grant.accessToken, { text: post, reply: { in_reply_to_tweet_id: replyTo } }, fetchImpl);
     const sent = result.data?.id;
     if (!id(sent)) throw problem('unconfirmed');
     return sent;
   }
   return {configured,connect,status,prepare,readInbox,sendText,disconnect:()=>pool.query("DELETE FROM chasterstrike_x_bot WHERE bot='ChasterStrike'")};
 }
-module.exports={createXClient,xRequest,SCOPES,BOT,id,problem};
+module.exports={createXClient,xRequest,SCOPES,BOT,id,problem,publicPostText};

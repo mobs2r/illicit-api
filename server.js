@@ -15828,7 +15828,8 @@ const strikeXCommands = require('./support/chasterstrike/x-commands').createXCom
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
   feedbackUserId: process.env.CHASTERSTRIKE_X_FEEDBACK_USER_ID,
   pollSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_SECONDS),
-  idleSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_IDLE_SECONDS)
+  idleSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_IDLE_SECONDS),
+  inboxEnabled: () => /^(1|true|yes|on)$/i.test(String(process.env.CHASTERSTRIKE_X_INBOX || '').trim())
 });
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });

@@ -41,6 +41,8 @@ test('bot identity is verified before upload; other accounts never send or overw
 });
 test('public and DM cards upload native media, with no capability URLs or links',async()=>{
   for(const channel of ['public','dm']){const f=clientHarness();const send=await f.bot.prepare(channel,'123',Buffer.from('png'),'Chaster-Strike | Mirage | WIN');assert.equal(f.calls.length,2);await send();const last=f.calls.at(-1),upload=JSON.parse(f.calls[1][1].body),body=JSON.parse(last[1].body);assert.equal(upload.media_category,channel==='dm'?'dm_image':'tweet_image');assert.equal(upload.media,Buffer.from('png').toString('base64'));assert.equal(last[1].redirect,'error');assert.equal(last[1].headers.Authorization,'Bearer secret-token');assert.equal(channel==='dm'?body.attachments[0].media_id:body.media.media_ids[0],'555');assert.doesNotMatch(last[1].body,/imageUrl|https?:|secret/);}
+  const linked=clientHarness();const send=await linked.bot.prepare('public','123',Buffer.from('png'),'Mirage https://omerta.chat/private-link');await send();const posted=JSON.parse(linked.calls.at(-1)[1].body);assert.equal(posted.text,'Mirage');assert.doesNotMatch(posted.text,/omerta|private-link|https?:/);
+  await assert.rejects(linked.bot.sendText('reply','42','https://x.com/ChasterStrike','555'),error=>error.reason==='invalid_request'&&linked.calls.length===3);
 });
 test('disconnect after upload prevents final publication',async()=>{
   const f=clientHarness(),send=await f.bot.prepare('public','123',Buffer.from('png'),'Report');await f.bot.disconnect();await assert.rejects(send(),e=>e.reason==='consent_changed');assert.equal(f.calls.length,2);
@@ -73,10 +75,19 @@ test('ambiguous final writes are never resent; only known pre-send retryable fai
   const g=deliveryHarness({prepareError:Object.assign(Error('SECRET'),{reason:'rate_limited',retryable:true})});await g.service.deliver(job);assert.ok(g.writes.some(([,a])=>a?.[1]==='queued'&&a[2]==='rate_limited'));assert.equal(g.sends.length,0);
 });
 test('queue admits only newly opted-in final same-session matches and deduplicates both channels',async()=>{
-  const f=deliveryHarness();await f.service.scan();const sql=f.writes.map(([s])=>s).join('\n');assert.match(sql,/l.analyzed_at>=p.dm_since/);assert.match(sql,/l.analyzed_at>=p.public_since/);assert.match(sql,/p.chaster_user_id=s.chaster_user_id/);assert.match(sql,/ON CONFLICT DO NOTHING/);assert.match(sql,/status='unknown'/);assert.doesNotMatch(sql,/status='queued'.*status IN \('preparing','sending'\)/);
+  const f=deliveryHarness();await f.service.scan();const sql=f.writes.map(([s])=>s).join('\n');assert.doesNotMatch(sql,/VALUES\('dm'\)|p\.dm_enabled/);assert.match(sql,/l.analyzed_at>=p.public_since/);assert.match(sql,/p.chaster_user_id=s.chaster_user_id/);assert.match(sql,/ON CONFLICT DO NOTHING/);assert.match(sql,/status='unknown'/);assert.doesNotMatch(sql,/status='queued'.*status IN \('preparing','sending'\)/);
 });
 test('settings reject keyholder publication and invalid booleans without changing locks',async()=>{
   const f=deliveryHarness();await assert.rejects(f.service.save({...source,role:'keyholder',userId:'holder'},{dm:true,public:true}),/Only the wearer/);await assert.rejects(f.service.save(source,{dm:'true',public:false}),/valid/);
+});
+test('automatic DM reports cannot be turned on or sent',async()=>{
+  const f=deliveryHarness();
+  await f.service.save(source,{dm:true,public:true});
+  const insert=f.writes.find(([sql])=>sql.startsWith('INSERT INTO chasterstrike_x_preferences'));
+  assert.equal(insert[1][3],false);assert.equal(insert[1][4],true);
+  const dm=deliveryHarness();await dm.service.deliver({...job,channel:'dm'});
+  assert.equal(dm.sends.length,0);assert.ok(dm.writes.some(([,args])=>args?.[1]==='cancelled'&&args?.[2]==='dm_paused'));
+  assert.equal(dm.writes.some(([sql])=>sql.includes('/sessions/')),false);
 });
 test('X settings default off and bind recipient on the server, not user-supplied IDs',async()=>{
   const writes=[];const pool={query:async(sql,args)=>{writes.push([sql,args]);return {rows:sql.startsWith('SELECT i.')?[{provider_user_id:'123'}]:[]};}};
@@ -126,6 +137,6 @@ test('new tables deny public access; defaults off; tokens encrypted; public once
 });
 test('UI renders separate off-by-default controls with truthful full-card publication and no automatic posts',()=>{
   const code=fs.readFileSync(require.resolve('./extension-main.js'),'utf8'),start=code.indexOf('function xReportSettings('),end=code.indexOf('function notificationSettings(',start);
-  const render=vm.runInNewContext(code.slice(start,end)+';xReportSettings',{esc:String});const html=render({notifications:{xReports:{dm:false,public:false,available:true,linked:true,canPublish:true}}});assert.match(html,/DM reports/);assert.match(html,/same !commands as Steam/);assert.match(html,/Public posts/);assert.doesNotMatch(html,/checked/);assert.match(html,/full Steam-style card: Chaster username, keyholder, rank, stats, result and relief/);assert.match(html,/Private links and credentials are never included/);assert.doesNotMatch(render({notifications:{xReports:{canPublish:false}}}),/name="public"/);
+  const render=vm.runInNewContext(code.slice(start,end)+';xReportSettings',{esc:String});const html=render({notifications:{xReports:{dm:true,public:false,available:true,linked:true,canPublish:true}}});assert.match(html,/DM reports/);assert.match(html,/\(Coming soon!\)/);assert.match(html,/Public posts/);assert.doesNotMatch(html,/checked/);assert.match(html,/full Steam-style card: Chaster username, keyholder, rank, stats, result and relief/);assert.match(html,/Private links and credentials are never included/);assert.match(html.match(/<input[^>]*name="dm"[^>]*>/)[0],/disabled/);assert.doesNotMatch(html.match(/<input[^>]*name="public"[^>]*>/)[0],/disabled/);assert.doesNotMatch(render({notifications:{xReports:{canPublish:false}}}),/name="public"/);
   const unlinked=render({notifications:{xReports:{dm:false,public:false,available:true,linked:false,canPublish:true}}});assert.match(unlinked,/https:\/\/omerta\.chat\/\?settings=connections&amp;provider=x/);
 });

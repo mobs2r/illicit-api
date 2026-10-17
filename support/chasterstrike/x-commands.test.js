@@ -63,7 +63,8 @@ function harness(options = {}) {
   const service = createXCommands({
     pool, bot, commands, cards: { dataFor: async () => ({ mapName: 'Mirage' }) }, render: async () => Buffer.from('png'),
     ensureSchema: async () => {}, enabled: () => options.enabled !== false, feedbackUserId: options.feedbackUserId, now: () => clock.now,
-    pollSeconds: options.pollSeconds, idleSeconds: options.idleSeconds
+    pollSeconds: options.pollSeconds, idleSeconds: options.idleSeconds,
+    inboxEnabled: () => options.inboxEnabled !== false
   });
   return { service, sends, answers, writes, cursors, calls, clock, reads: () => reads };
 }
@@ -390,6 +391,23 @@ test('a failed reply does not advance past later events that were not handled', 
   assert.deepEqual(f.answers.map(row => row[0]), ['ping', 'status', 'queue']);
   assert.equal(f.calls.filter(call => call.kind === 'dm').at(-1).sinceId, '1601');
   assert.equal(f.cursors.dm.since_id, '1603');
+});
+
+test('inbox polling and DM replies stay off unless the server flag is on', async () => {
+  const f = harness({ inboxEnabled: false, events: { dm: [fresh('1701', '!ping')], mention: [fresh('1702', '!ping')] } });
+  await f.service.tick();
+  assert.equal(f.reads(), 0);
+  assert.equal(f.sends.length, 0);
+  assert.equal(f.answers.length, 0);
+});
+
+test('a public link reply names the places without a URL', async () => {
+  const f = harness({ events: { mention: [fresh('1703', '@ChasterStrike !links')] } });
+  await f.service.tick();
+  const replies = f.sends.filter(row => row[0] === 'reply').map(row => row[2]).join('\n');
+  assert.match(replies, /@ChasterStrike/);
+  assert.doesNotMatch(replies, /https?:\/\/|www\./i);
+  assert.equal(f.sends.some(row => row[0] === 'dm'), false);
 });
 
 test('mention since_id is still sent when that read fails', async () => {

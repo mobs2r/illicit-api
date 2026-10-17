@@ -1,9 +1,13 @@
 # Xwitter reports
 
-Lock/scoring behavior is unchanged. Steam delivery and X DMs continue to honor
-the current card privacy setting. X DM reports and public posts are independent
-opt-ins, both disabled by default. Enabling a channel only admits future
-analyzed matches; no history is backfilled.
+Lock/scoring behavior is unchanged. Steam delivery still honors the current card
+privacy setting. Public X posts are an explicit wearer opt-in and stay off
+until enabled. Automatic DM reports are off: the bot does not send match-card
+DMs. The DM switch in the extension is disabled and labeled coming soon.
+Enabling public posts only admits future analyzed matches; no history is
+backfilled. A public post is plain text plus the uploaded card image, with no
+URL in the text. A post that contains a URL costs about $0.20; a post without
+one costs about $0.015.
 
 ## Bot setup is closed
 
@@ -15,9 +19,10 @@ is no public setup page or switch to turn it back on accidentally.
 Steam bot token generation is an operator-only local CLI, not a hosted page.
 Normal Steam/X account linking for users remains available and read-only.
 
-Each recipient links their own X account in Omerta Chat and opts into
-**DM reports** in the extension. The wearer may separately opt into
-**Public posts**. A keyholder cannot publish a wearer's match.
+Each recipient links their own X account in Omerta Chat. The wearer may opt
+into **Public posts**. The **DM reports** switch is shown but disabled, with
+"(Coming soon!)" beside it, and the server will not store it as on. A
+keyholder cannot publish a wearer's match.
 The extension's Link button opens the Omerta Connections page and focuses the
 X provider; it does not start authorization without another deliberate click.
 An extension-only Chaster account may resolve that X identity through the exact
@@ -61,8 +66,11 @@ The X bot accepts the same `!` commands as the Steam bot. Parsing lives in
 `support/chasterstrike/commands.js`, the same `answer()` path Steam polling uses.
 X does not keep a second copy of match, privacy, or settings rules.
 
-Inbound traffic is polled from the Omerta process. There is no Account Activity
-webhook. A timer wakes every 15 seconds and calls X only when a read is due.
+Inbound command polling and DM replies run only when `CHASTERSTRIKE_X_INBOX`
+is `true`, `1`, `yes`, or `on`. The default is off, so a deploy does not read
+mentions or DMs and does not reply in DMs. Public match posts are not gated
+by that flag. There is no Account Activity webhook. When the flag is on, a
+timer wakes every 15 seconds and calls X only when a read is due.
 While new events are arriving the gap is `CHASTERSTRIKE_X_POLL_SECONDS`
 (default 60, allowed 15–3600). After a pass with no id newer than the saved
 cursor, the wait doubles from twice that interval up to
@@ -94,7 +102,10 @@ two hundred are about $7. If DM `since_id` cannot be used, the idle fallback
 rereads one already-seen DM event about every five minutes, about $2.88/day.
 If mention `since_id` is ignored the same way, five already-seen mentions are
 about $1.44/day. `/users/me` and media upload for a playercard are billed
-separately from those three rates.
+separately from those three rates. A public post that contains a URL is about
+$0.20 instead of $0.015, so public captions and public command replies have
+URLs removed before they are sent. None of the inbox costs apply while
+`CHASTERSTRIKE_X_INBOX` is off.
 
 Events older than five minutes are ignored. Each X account can run 6 commands
 per minute. The same event is never answered twice.

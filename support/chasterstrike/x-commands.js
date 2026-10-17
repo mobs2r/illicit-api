@@ -15,6 +15,7 @@ const FEEDBACK_USAGE = 'Use !feedback <message> (1–800 characters). Sent to th
 const FEEDBACK_WAIT = 'Please wait before sending more feedback (5 minutes between messages; 5 per day).';
 const FEEDBACK_BUSY = 'Feedback is busy. Please try again later.';
 const FEEDBACK_OK = 'Feedback sent to the devs. Thank you!';
+const PUBLIC_LINKS = 'Chaster: open it from your lock. Omerta: the site. Steam: ChasterStrike. X: @ChasterStrike';
 const STEAM_ID = /^7656119\d{10}$/;
 
 function posts(text, limit) {
@@ -209,6 +210,11 @@ function createXCommands(deps) {
         }
       }
       if (body.text && /https:\/\/illicit\.up\.railway\.app\/api\/chasterstrike\/cards\//.test(body.text)) body = { text: CARD_FAIL, private: true };
+      if (event.kind === 'mention' && parsed.kind !== 'feedback' && parsed.command === 'links') body = { text: PUBLIC_LINKS, private: false };
+      if (body.text && event.kind === 'mention' && !body.private) {
+        const text = body.text.replace(/https?:\/\/\S+/gi, '').replace(/\bwww\.\S+/gi, '').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+        body = { text: text || 'That reply cannot include a link.', private: false };
+      }
       await reply(event, body);
       await pool.query("UPDATE chasterstrike_x_inbound SET status='sent' WHERE event_id=$1", [event.id]);
     } catch (error) {
@@ -294,7 +300,7 @@ function createXCommands(deps) {
     return saw;
   }
   async function tick() {
-    if (running || !deps.enabled() || now() < nextAt) return;
+    if (deps.inboxEnabled?.() !== true || running || !deps.enabled() || now() < nextAt) return;
     running = true;
     try {
       await deps.ensureSchema();
