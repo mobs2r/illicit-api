@@ -20,7 +20,8 @@ async function xRequest(path, token, body, fetchImpl = fetch) {
   }); } catch { throw problem('connection_error', true); }
   if (!response.ok) {
     await response.body?.cancel();
-    throw problem(({401:'authorization_required',402:'api_access_required',403:'permission_denied',429:'rate_limited'})[response.status] || 'provider_error', response.status === 429 || response.status >= 500);
+    const reason = ({401:'authorization_required',402:'api_access_required',403:'permission_denied',429:'rate_limited'})[response.status] || 'provider_error';
+    throw Object.assign(problem(reason, response.status === 429 || response.status >= 500), { status: response.status });
   }
   const chunks=[]; let size=0;
   try{for await (const part of response.body) { size+=part.length; if(size>262144)throw problem('invalid_response'); chunks.push(part); }}catch(error){throw error.reason?error:problem('connection_error',true);}
@@ -81,19 +82,21 @@ function createXClient({pool, encrypt, decrypt, clientId, clientSecret, callback
       const sent=channel==='dm'?result.data?.dm_event_id:result.data?.id;if(!id(sent))throw problem('unconfirmed');return sent;
     };
   }
-  async function readInbox(kind, sinceId, pageToken) {
+  async function readInbox(kind, sinceId, pageToken, maxResults) {
     if (sinceId && !id(sinceId)) throw problem('invalid_request');
     if (pageToken && !/^[A-Za-z0-9._-]{1,200}$/.test(pageToken)) throw problem('invalid_request');
+    if (kind !== 'mention' && kind !== 'dm') throw problem('invalid_request');
     const grant = await credentials();
     if (!id(grant.botId)) throw problem('not_connected');
-    const params = new URLSearchParams({ max_results: '50' });
+    const min = kind === 'mention' ? 5 : 1;
+    const requested = Number.isFinite(Number(maxResults)) ? Math.floor(Number(maxResults)) : min;
+    const params = new URLSearchParams({ max_results: String(Math.min(100, Math.max(min, requested))) });
     if (sinceId) params.set('since_id', sinceId);
     if (pageToken) params.set('pagination_token', pageToken);
     if (kind === 'mention') {
       params.set('tweet.fields', 'author_id,created_at,conversation_id');
       return { ...(await xRequest(`/users/${grant.botId}/mentions?${params}`, grant.accessToken, undefined, fetchImpl)), botId: grant.botId };
     }
-    if (kind !== 'dm') throw problem('invalid_request');
     params.set('event_types', 'MessageCreate');
     params.set('dm_event.fields', 'id,text,sender_id,created_at,event_type');
     return { ...(await xRequest(`/dm_events?${params}`, grant.accessToken, undefined, fetchImpl)), botId: grant.botId };

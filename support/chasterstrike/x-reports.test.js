@@ -122,7 +122,7 @@ test('retired bot callbacks discard pending setup state without exchanging token
   }
 });
 test('new tables deny public access; defaults off; tokens encrypted; public once index',()=>{
-  const sql=fs.readFileSync(require.resolve('./x-schema.sql'),'utf8');assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length,6);assert.equal((sql.match(/REVOKE ALL/g)||[]).length,6);assert.match(sql,/dm_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/public_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/grant_cipher text NOT NULL/);assert.match(sql,/UNIQUE INDEX.*analysis_id\) WHERE channel='public'/);
+  const sql=fs.readFileSync(require.resolve('./x-schema.sql'),'utf8');assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g)||[]).length,6);assert.equal((sql.match(/REVOKE ALL/g)||[]).length,6);assert.match(sql,/dm_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/public_enabled boolean NOT NULL DEFAULT false/);assert.match(sql,/grant_cipher text NOT NULL/);assert.match(sql,/since_honored boolean NOT NULL DEFAULT true/);assert.match(sql,/UNIQUE INDEX.*analysis_id\) WHERE channel='public'/);
 });
 test('UI renders separate off-by-default controls with truthful full-card publication and no automatic posts',()=>{
   const code=fs.readFileSync(require.resolve('./extension-main.js'),'utf8'),start=code.indexOf('function xReportSettings('),end=code.indexOf('function notificationSettings(',start);

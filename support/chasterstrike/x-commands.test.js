@@ -9,14 +9,17 @@ const token = 'ab'.repeat(32);
 const cardUrl = `https://illicit.up.railway.app/api/chasterstrike/cards/${token}.png`;
 
 function harness(options = {}) {
-  const sends = [], answers = [], writes = [];
+  const sends = [], answers = [], writes = [], calls = [];
   const inbound = new Set();
   const cursors = {};
   const clock = { now: options.now || Date.now() };
   const pool = { query: async (sql, args) => {
     writes.push([sql, args]);
-    if (sql.startsWith('SELECT since_id')) return { rows: cursors[args[0]] ? [{ since_id: cursors[args[0]] }] : [] };
-    if (sql.startsWith('INSERT INTO chasterstrike_x_cursors')) { cursors[args[0]] = args[1]; return { rows: [] }; }
+    if (sql.startsWith('SELECT since_id')) return { rows: cursors[args[0]] ? [cursors[args[0]]] : [] };
+    if (sql.startsWith('INSERT INTO chasterstrike_x_cursors')) {
+      cursors[args[0]] = { since_id: args[1], since_honored: args[2] };
+      return { rows: [] };
+    }
     if (sql.startsWith('INSERT INTO chasterstrike_x_inbound')) {
       if (inbound.has(args[0])) return { rows: [] };
       inbound.add(args[0]);
@@ -32,15 +35,20 @@ function harness(options = {}) {
   let reads = 0;
   const bot = {
     status: async () => ({ connected: options.connected !== false }),
-    readInbox: async (kind, sinceId) => {
+    readInbox: async (kind, sinceId, pageToken, maxResults) => {
       reads += 1;
+      const call = { kind, sinceId, pageToken, maxResults };
+      calls.push(call);
       if (options.readError) throw options.readError;
+      if (options.inbox) return options.inbox(kind, sinceId, pageToken, maxResults);
       const data = (options.events || {})[kind] || [];
-      return { botId: '987', data, meta: { newest_id: data[0]?.id }, sinceId };
+      const meta = options.omitNewest ? {} : { newest_id: data[0]?.id };
+      return { botId: '987', data, meta };
     },
     sendText: async (...args) => {
       sends.push(args);
-      if (options.failDm && args[0] === 'dm') throw options.failDm;
+      if (options.shouldFail?.(...args)) throw options.failDm;
+      if (options.failDm && !options.shouldFail && args[0] === 'dm') throw options.failDm;
       return String(800 + sends.length);
     },
     prepare: async (...args) => {
@@ -54,9 +62,10 @@ function harness(options = {}) {
   };
   const service = createXCommands({
     pool, bot, commands, cards: { dataFor: async () => ({ mapName: 'Mirage' }) }, render: async () => Buffer.from('png'),
-    ensureSchema: async () => {}, enabled: () => options.enabled !== false, feedbackUserId: options.feedbackUserId, now: () => clock.now
+    ensureSchema: async () => {}, enabled: () => options.enabled !== false, feedbackUserId: options.feedbackUserId, now: () => clock.now,
+    pollSeconds: options.pollSeconds, idleSeconds: options.idleSeconds
   });
-  return { service, sends, answers, writes, cursors, clock, reads: () => reads };
+  return { service, sends, answers, writes, cursors, calls, clock, reads: () => reads };
 }
 const fresh = (id, text, user = '42') => ({ id, text, sender_id: user, author_id: user, created_at: new Date().toISOString() });
 
@@ -152,6 +161,7 @@ test('command failures stay generic and a duplicate event cannot apply twice', a
   await second.service.tick();
   await second.service.tick();
   assert.deepEqual(second.answers.map(row => row[0]), ['cards on']);
+  assert.equal(second.reads(), 2);
 });
 
 test('a rate limit stops the page and backs off without retrying the claimed command', async () => {
@@ -215,15 +225,185 @@ test('inbox reads and replies stay on fixed X endpoints and cannot post an unthr
   const bot = createXClient({ pool, encrypt: value => value, decrypt: value => value, clientId: 'client', clientSecret: 'PRIVATE', callbackUrl: 'https://omerta.chat/auth/x/callback', fetchImpl });
   await bot.readInbox('mention', '123');
   await bot.readInbox('dm');
+  await bot.readInbox('mention', '123', undefined, 1);
+  await bot.readInbox('dm', '9', undefined, 10);
   await bot.sendText('reply', '42', 'Pong', '555');
   assert.match(calls[0][0], /\/2\/users\/987\/mentions\?/);
   assert.match(calls[0][0], /since_id=123/);
+  assert.match(calls[0][0], /max_results=5/);
   assert.match(calls[1][0], /\/2\/dm_events\?/);
   assert.match(calls[1][0], /event_types=MessageCreate/);
-  const reply = JSON.parse(calls[2][1].body);
+  assert.match(calls[1][0], /max_results=1/);
+  assert.doesNotMatch(calls[1][0], /since_id=/);
+  assert.match(calls[2][0], /max_results=5/);
+  assert.match(calls[3][0], /max_results=10/);
+  assert.match(calls[3][0], /since_id=9/);
+  const reply = JSON.parse(calls[4][1].body);
   assert.equal(reply.reply.in_reply_to_tweet_id, '555');
   assert.equal(reply.text, 'Pong');
   assert.doesNotMatch(JSON.stringify(calls), /PRIVATE|secret-refresh/);
-  await assert.rejects(bot.sendText('reply', '42', 'x'.repeat(281), '555'), error => error.reason === 'invalid_request' && calls.length === 3);
+  await assert.rejects(bot.sendText('reply', '42', 'x'.repeat(281), '555'), error => error.reason === 'invalid_request' && calls.length === 5);
   await assert.rejects(bot.readInbox('mention', 'not-an-id'));
+});
+
+test('a rejected DM since_id keeps its HTTP status', async () => {
+  const fetchImpl = async () => ({ ok: false, status: 400, body: { cancel() {} } });
+  const pool = { query: async sql => ({ rows: sql.startsWith('SELECT') ? [{ grant_cipher: JSON.stringify({ accessToken: 'secret-token', refreshToken: 'secret-refresh', botId: '987', expiresAt: Date.now() + 999999, scopes: 'users.read tweet.read tweet.write dm.read dm.write media.write offline.access' }) }] : [] }) };
+  const bot = createXClient({ pool, encrypt: value => value, decrypt: value => value, clientId: 'client', clientSecret: 'PRIVATE', callbackUrl: 'https://omerta.chat/auth/x/callback', fetchImpl });
+  await assert.rejects(bot.readInbox('dm', '123', undefined, 1), error => error.status === 400 && error.reason === 'provider_error' && !/secret/.test(String(error)));
+});
+
+test('DM cursors advance from event ids when newest_id is absent and are not reread', async () => {
+  const f = harness({ omitNewest: true, events: { dm: [fresh('1501', '!ping'), fresh('1502', 'hello')] } });
+  await f.service.tick();
+  assert.equal(f.cursors.dm.since_id, '1502');
+  assert.equal(f.cursors.dm.since_honored, true);
+  assert.equal(f.answers.length, 1);
+  assert.equal(f.calls[0].maxResults, 10);
+  assert.equal(f.calls[0].sinceId, undefined);
+  f.clock.now += 60000;
+  await f.service.tick();
+  assert.equal(f.answers.length, 1);
+  assert.equal(f.calls.filter(call => call.kind === 'dm').at(-1).sinceId, '1502');
+  assert.equal(f.reads(), 4);
+});
+
+test('already seen rows are not answered, and a since_id that still returns them shrinks the next page', async () => {
+  const f = harness({
+    events: {
+      dm: [fresh('1800', '!ping'), fresh('1900', '!ping')],
+      mention: [fresh('2800', '@ChasterStrike !ping'), fresh('2900', '@ChasterStrike !ping')]
+    }
+  });
+  f.cursors.dm = { since_id: '1800', since_honored: true };
+  f.cursors.mention = { since_id: '2800', since_honored: true };
+  await f.service.tick();
+  assert.equal(f.answers.length, 2);
+  assert.equal(f.cursors.dm.since_id, '1900');
+  assert.equal(f.cursors.dm.since_honored, false);
+  assert.equal(f.cursors.mention.since_honored, false);
+  assert.equal(f.calls[0].maxResults, 10);
+  assert.equal(f.calls.every(call => !call.pageToken), true);
+  f.clock.now += 60000;
+  await f.service.tick();
+  const last = kind => f.calls.filter(call => call.kind === kind).at(-1);
+  assert.equal(last('dm').maxResults, 1);
+  assert.equal(last('dm').sinceId, '1900');
+  assert.equal(last('mention').maxResults, 5);
+  assert.equal(last('mention').sinceId, '2900');
+  assert.equal(f.answers.length, 2);
+});
+
+test('a quiet inbox waits two minutes and then stretches toward five', async () => {
+  const f = harness({ events: {} });
+  await f.service.tick();
+  assert.equal(f.reads(), 2);
+  f.clock.now += 60000;
+  await f.service.tick();
+  assert.equal(f.reads(), 2);
+  f.clock.now += 60000;
+  await f.service.tick();
+  assert.equal(f.reads(), 4);
+  f.clock.now += 240000;
+  await f.service.tick();
+  assert.equal(f.reads(), 6);
+  f.clock.now += 299000;
+  await f.service.tick();
+  assert.equal(f.reads(), 6);
+  f.clock.now += 1000;
+  await f.service.tick();
+  assert.equal(f.reads(), 8);
+});
+
+test('the first page does not walk older history, and a full newer page reads one more page only', async () => {
+  const cold = [];
+  const first = harness({
+    inbox(kind, sinceId, pageToken) {
+      cold.push(pageToken);
+      if (pageToken) return { botId: '987', data: [fresh('9999', '!ping SECRET')], meta: {} };
+      const data = Array.from({ length: 10 }, (_, index) => fresh(String(4000 + index), 'hello'));
+      return { botId: '987', data, meta: { result_count: 10, next_token: 'older' } };
+    }
+  });
+  await first.service.tick();
+  assert.equal(cold.includes('older'), false);
+  assert.equal(first.answers.length, 0);
+  const seen = [];
+  const burst = harness({
+    inbox(kind, sinceId, pageToken) {
+      seen.push({ kind, sinceId, pageToken });
+      if (kind !== 'dm') return { botId: '987', data: [], meta: {} };
+      if (!pageToken) {
+        const data = Array.from({ length: 10 }, (_, index) => fresh(String(3000 + index), index === 0 ? '!ping' : 'hello'));
+        return { botId: '987', data, meta: { result_count: 10, next_token: 'page-2' } };
+      }
+      return { botId: '987', data: [fresh('3010', '!status')], meta: { result_count: 1, next_token: 'page-3' } };
+    }
+  });
+  burst.cursors.dm = { since_id: '2990', since_honored: true };
+  await burst.service.tick();
+  assert.equal(seen.some(call => call.pageToken === 'page-2'), true);
+  assert.equal(seen.some(call => call.pageToken === 'page-3'), false);
+  assert.deepEqual(burst.answers.map(row => row[0]).sort(), ['ping', 'status']);
+  assert.equal(burst.cursors.dm.since_id, '3010');
+});
+
+test('a DM since_id rejection retries once without it and stays on one event', async () => {
+  const f = harness({
+    inbox(kind, sinceId) {
+      if (kind === 'dm' && sinceId) throw Object.assign(new Error('Xwitter connection unavailable.'), { reason: 'provider_error', status: 400 });
+      if (kind === 'dm') return { botId: '987', data: [fresh('2100', '!ping')], meta: {} };
+      return { botId: '987', data: [], meta: {} };
+    }
+  });
+  f.cursors.dm = { since_id: '2000', since_honored: true };
+  await f.service.tick();
+  assert.equal(f.answers.length, 1);
+  const dm = f.calls.filter(call => call.kind === 'dm');
+  assert.equal(dm.length, 2);
+  assert.equal(dm[0].sinceId, '2000');
+  assert.equal(dm[1].sinceId, undefined);
+  assert.equal(dm[1].maxResults, 1);
+  f.clock.now += 60000;
+  await f.service.tick();
+  const later = f.calls.filter(call => call.kind === 'dm').at(-1);
+  assert.equal(later.sinceId, undefined);
+  assert.equal(later.maxResults, 1);
+  assert.equal(f.answers.length, 1);
+});
+
+test('a failed reply does not advance past later events that were not handled', async () => {
+  const state = { fail: true };
+  const f = harness({
+    events: { dm: [fresh('1601', '!ping'), fresh('1602', '!status'), fresh('1603', '!queue')] },
+    answer: command => command === 'status' ? 'STATUSONLY' : command === 'queue' ? 'queued' : 'pong',
+    failDm: Object.assign(new Error('Xwitter connection unavailable.'), { reason: 'provider_error', retryable: true }),
+    shouldFail: (...args) => state.fail && args[2] === 'STATUSONLY'
+  });
+  await f.service.tick();
+  assert.deepEqual(f.answers.map(row => row[0]), ['ping', 'status']);
+  assert.equal(f.sends.some(row => row[2] === 'queued'), false);
+  assert.equal(f.cursors.dm.since_id, '1601');
+  state.fail = false;
+  f.clock.now += 60000;
+  await f.service.tick();
+  assert.deepEqual(f.answers.map(row => row[0]), ['ping', 'status', 'queue']);
+  assert.equal(f.calls.filter(call => call.kind === 'dm').at(-1).sinceId, '1601');
+  assert.equal(f.cursors.dm.since_id, '1603');
+});
+
+test('mention since_id is still sent when that read fails', async () => {
+  const f = harness({
+    inbox(kind, sinceId) {
+      if (kind === 'mention') throw Object.assign(new Error('Xwitter connection unavailable.'), { reason: 'provider_error', status: 400 });
+      return { botId: '987', data: [], meta: {} };
+    }
+  });
+  f.cursors.mention = { since_id: '50', since_honored: true };
+  await f.service.tick();
+  f.clock.now += 60000;
+  await f.service.tick();
+  const mentions = f.calls.filter(call => call.kind === 'mention');
+  assert.equal(mentions.length, 2);
+  assert.ok(mentions.every(call => call.sinceId === '50'));
 });

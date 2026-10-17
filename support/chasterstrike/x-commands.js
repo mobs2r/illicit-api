@@ -47,12 +47,39 @@ function normalize(kind, row) {
   if (kind === 'dm' && row.event_type && row.event_type !== 'MessageCreate') return null;
   return { id: row.id, user, text: row.text, at, kind };
 }
+function bounded(value, fallback, min, max) {
+  const number = Number(value);
+  const chosen = Number.isFinite(number) ? Math.floor(number) : fallback;
+  return Math.min(max, Math.max(min, chosen));
+}
+function snowflake(value) {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) value = String(value);
+  return id(value) ? value : '';
+}
+function bigger(left, right) {
+  const a = snowflake(left), b = snowflake(right);
+  if (!a) return b;
+  if (!b) return a;
+  return BigInt(a) < BigInt(b) ? b : a;
+}
+function pageIds(page) {
+  const ids = [];
+  for (const row of Array.isArray(page?.data) ? page.data : []) {
+    const value = snowflake(row?.id);
+    if (value) ids.push(value);
+  }
+  const newest = snowflake(page?.meta?.newest_id);
+  if (newest && !ids.includes(newest)) ids.push(newest);
+  return ids;
+}
 
 function createXCommands(deps) {
   const { pool, bot } = deps;
   const now = () => deps.now?.() || Date.now();
+  const baseSeconds = bounded(deps.pollSeconds, 60, 15, 3600);
+  const idleSeconds = bounded(deps.idleSeconds, 300, baseSeconds, 3600);
   const limits = new Map();
-  let running = false, nextAt = 0;
+  let running = false, nextAt = 0, idleDelay = 0, dmSinceOk = true;
 
   function backoff(error) {
     const reason = error?.reason;
@@ -61,6 +88,18 @@ function createXCommands(deps) {
       : 60 * 1000;
     nextAt = now() + wait;
     console.warn(`X command poll deferred (${reason || 'unavailable'}).`);
+  }
+  function schedule(active) {
+    const base = baseSeconds * 1000;
+    const cap = idleSeconds * 1000;
+    if (active) idleDelay = 0;
+    else idleDelay = Math.min(cap, idleDelay > 0 ? idleDelay * 2 : base * 2);
+    nextAt = now() + (active ? base : idleDelay);
+  }
+  function pageLimit(kind, cursor, sinceHonored) {
+    if (kind === 'dm' && cursor && !dmSinceOk) return 1;
+    if (!cursor || sinceHonored !== false) return 10;
+    return kind === 'mention' ? 5 : 1;
   }
   function allowed(user, at) {
     const recent = (limits.get(user) || []).filter(time => at - time < 60000);
@@ -177,21 +216,82 @@ function createXCommands(deps) {
       throw error;
     }
   }
-  async function poll(kind) {
-    const since = (await pool.query('SELECT since_id FROM chasterstrike_x_cursors WHERE channel=$1', [kind])).rows[0]?.since_id;
-    const page = await bot.readInbox(kind, id(since) ? since : undefined);
-    const events = (Array.isArray(page.data) ? page.data : []).map(row => normalize(kind, row)).filter(Boolean)
+  async function readPage(kind, cursor, limit, pageToken) {
+    const sendSince = Boolean(cursor) && (kind !== 'dm' || dmSinceOk);
+    try {
+      return { page: await bot.readInbox(kind, sendSince ? cursor : undefined, pageToken, limit), sinceSent: sendSince };
+    } catch (error) {
+      if (kind === 'dm' && sendSince && Number(error?.status) === 400) {
+        dmSinceOk = false;
+        return { page: await bot.readInbox(kind, undefined, undefined, 1), sinceSent: false };
+      }
+      throw error;
+    }
+  }
+  function continuation(page, limit, sinceSent, honored, cursor) {
+    if (!sinceSent || !honored || !cursor || limit < 5) return '';
+    const token = page?.meta?.next_token;
+    if (typeof token !== 'string' || !/^[A-Za-z0-9._-]{1,200}$/.test(token)) return '';
+    const rows = Array.isArray(page.data) ? page.data : [];
+    const count = Number(page.meta?.result_count);
+    const resultCount = Number.isFinite(count) ? count : rows.length;
+    if (resultCount !== limit || !rows.length) return '';
+    for (const row of rows) {
+      const value = snowflake(row?.id);
+      if (!value || BigInt(value) <= BigInt(cursor)) return '';
+    }
+    return token;
+  }
+  async function consume(kind, page, sinceSent, cursor, honored, floor, limit, allowContinue) {
+    const ids = pageIds(page);
+    const contaminated = Boolean(sinceSent && cursor && ids.some(value => BigInt(value) <= BigInt(cursor)));
+    const events = (Array.isArray(page?.data) ? page.data : []).map(row => normalize(kind, row))
+      .filter(event => event && (!cursor || BigInt(event.id) > BigInt(cursor)))
       .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    let ceiling = floor || cursor || '';
     let halted = false;
     for (const event of events) {
       try { await handle(event, page.botId); }
       catch (error) { backoff(error); halted = true; break; }
+      ceiling = bigger(ceiling, event.id);
     }
-    const newest = page.meta?.newest_id;
-    if (!halted && id(newest)) {
-      await pool.query(`INSERT INTO chasterstrike_x_cursors(channel,since_id) VALUES($1,$2)
-        ON CONFLICT(channel) DO UPDATE SET since_id=EXCLUDED.since_id,updated_at=NOW()`, [kind, newest]);
+    if (!halted && !contaminated) {
+      for (const value of ids) ceiling = bigger(ceiling, value);
     }
+    const saw = ids.some(value => !cursor || BigInt(value) > BigInt(cursor));
+    const token = !halted && !contaminated && allowContinue ? continuation(page, limit, sinceSent, contaminated ? false : honored, cursor) : '';
+    return { honored: contaminated ? false : honored, ceiling, halted, token, saw };
+  }
+  async function poll(kind) {
+    const stored = (await pool.query('SELECT since_id, since_honored FROM chasterstrike_x_cursors WHERE channel=$1', [kind])).rows[0] || {};
+    const cursor = snowflake(stored.since_id);
+    let honored = stored.since_honored !== false;
+    let ceiling = cursor;
+    let savedSince = cursor;
+    let savedHonored = honored;
+    const persist = async () => {
+      if (!snowflake(ceiling) || (ceiling === savedSince && honored === savedHonored)) return;
+      await pool.query(`INSERT INTO chasterstrike_x_cursors(channel,since_id,since_honored) VALUES($1,$2,$3)
+        ON CONFLICT(channel) DO UPDATE SET since_id=EXCLUDED.since_id,since_honored=EXCLUDED.since_honored,updated_at=NOW()`, [kind, ceiling, honored]);
+      savedSince = ceiling;
+      savedHonored = honored;
+    };
+    const limit = pageLimit(kind, cursor, stored.since_honored);
+    const first = await readPage(kind, cursor, limit);
+    const outcome = await consume(kind, first.page, first.sinceSent, cursor, honored, cursor, limit, true);
+    honored = outcome.honored;
+    ceiling = outcome.ceiling;
+    let saw = outcome.saw;
+    if (!outcome.halted && outcome.token) {
+      await persist();
+      const extra = await readPage(kind, cursor, 50, outcome.token);
+      const more = await consume(kind, extra.page, extra.sinceSent, cursor, honored, ceiling, 50, false);
+      honored = more.honored;
+      ceiling = more.ceiling;
+      if (more.saw) saw = true;
+    }
+    await persist();
+    return saw;
   }
   async function tick() {
     if (running || !deps.enabled() || now() < nextAt) return;
@@ -199,11 +299,13 @@ function createXCommands(deps) {
     try {
       await deps.ensureSchema();
       if (!(await bot.status()).connected) return;
+      let active = false;
       for (const kind of ['dm', 'mention']) {
-        try { await poll(kind); }
+        try { if (await poll(kind)) active = true; }
         catch (error) { backoff(error); return; }
         if (now() < nextAt) return;
       }
+      schedule(active);
     } finally { running = false; }
   }
   return { tick, posts, commandText };

@@ -50,10 +50,12 @@ CREATE INDEX IF NOT EXISTS chasterstrike_x_analysis ON public.chasterstrike_x_de
 CREATE TABLE IF NOT EXISTS public.chasterstrike_x_cursors (
   channel text PRIMARY KEY CHECK (channel IN ('dm','mention')),
   since_id text CHECK (since_id IS NULL OR since_id ~ '^[0-9]{1,25}$'),
+  since_honored boolean NOT NULL DEFAULT true,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.chasterstrike_x_cursors ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.chasterstrike_x_cursors FROM PUBLIC,anon,authenticated;
+ALTER TABLE public.chasterstrike_x_cursors ADD COLUMN IF NOT EXISTS since_honored boolean NOT NULL DEFAULT true;
 
 CREATE TABLE IF NOT EXISTS public.chasterstrike_x_inbound (
   event_id text PRIMARY KEY CHECK (event_id ~ '^[0-9]{1,25}$'),

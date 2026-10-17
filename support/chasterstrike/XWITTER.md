@@ -61,13 +61,43 @@ The X bot accepts the same `!` commands as the Steam bot. Parsing lives in
 `support/chasterstrike/commands.js`, the same `answer()` path Steam polling uses.
 X does not keep a second copy of match, privacy, or settings rules.
 
-Inbound traffic is polled about every 30 seconds from the Omerta process. There
-is no Account Activity webhook. Each pass reads one page of new direct messages
-(`GET /2/dm_events`) and one page of mentions (`GET /2/users/:id/mentions`),
-using the bot's stored user token. A burst of more than 50 events in a channel
-can leave the oldest of that page unread. Events older than five minutes are
-ignored. Each X account can run 6 commands per minute. The same event is never
-answered twice.
+Inbound traffic is polled from the Omerta process. There is no Account Activity
+webhook. A timer wakes every 15 seconds and calls X only when a read is due.
+While new events are arriving the gap is `CHASTERSTRIKE_X_POLL_SECONDS`
+(default 60, allowed 15–3600). After a pass with no id newer than the saved
+cursor, the wait doubles from twice that interval up to
+`CHASTERSTRIKE_X_POLL_IDLE_SECONDS` (default 300). A 429 waits 15 minutes, an
+auth or tier error waits 30 minutes, and any other read error waits 60 seconds.
+
+Each channel stores `since_id` in `chasterstrike_x_cursors`, and that row
+survives a restart. The cursor is the highest id on the page, including when
+DM responses omit `meta.newest_id`. The next read sends `since_id` and does
+not answer an id at or below the cursor. An empty caught-up page returns no
+resources, so it is not billed. The first read, and every later read while
+`since_id` is filtering, asks for 10 events. If that page is full of ids newer
+than the cursor, one extra page of up to 50 is read and then pagination stops.
+A burst of more than 60 new events in one interval can leave the oldest of
+that burst unread. With no saved cursor the bot does not follow the next page,
+so a restart cannot walk the historical inbox. If `since_id` comes back with
+ids that were already seen, later DM reads ask for 1 event and mention reads
+ask for 5 (the mentions minimum), and older pages are not followed. If X
+rejects `since_id` on DM reads, that process stops sending it and reads one DM
+event at a time. Mention reads always send `since_id`.
+
+X bills each returned resource. At about $0.001 per mention read, $0.01 per DM
+event read, and $0.015 per DM send or public reply, a quiet bot whose
+`since_id` is honored costs $0/day in reads. A direct-message command is about
+$0.035: the inbound event, the DM reply, and one later read of the bot's own
+echo. A mention answered in private is about $0.041. A short public `!help`,
+`!ping`, or `!links` is about $0.016. Twenty DM commands a day are about $0.70;
+two hundred are about $7. If DM `since_id` cannot be used, the idle fallback
+rereads one already-seen DM event about every five minutes, about $2.88/day.
+If mention `since_id` is ignored the same way, five already-seen mentions are
+about $1.44/day. `/users/me` and media upload for a playercard are billed
+separately from those three rates.
+
+Events older than five minutes are ignored. Each X account can run 6 commands
+per minute. The same event is never answered twice.
 
 Direct messages are the private channel, equivalent to a Steam friend message.
 Mentions and public replies are accepted too, but match details, playercards,
