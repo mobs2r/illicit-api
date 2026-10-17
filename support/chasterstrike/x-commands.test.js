@@ -68,7 +68,7 @@ function harness(options = {}) {
   });
   return { service, sends, answers, writes, cursors, calls, clock, reads: () => reads };
 }
-const fresh = (id, text, user = '42') => ({ id, text, sender_id: user, author_id: user, created_at: new Date().toISOString() });
+const fresh = (id, text, user = '42', at = Date.now()) => ({ id, text, sender_id: user, author_id: user, created_at: new Date(at).toISOString() });
 
 test('direct messages use the shared Steam answer and never publish it', async () => {
   const f = harness({ events: { dm: [fresh('101', '!status'), fresh('102', 'hello')] } });
@@ -180,10 +180,12 @@ test('a rate limit stops the page and backs off without retrying the claimed com
 });
 
 test('six commands per minute are kept and stale, own, and disconnected events are ignored', async () => {
-  const events = { dm: Array.from({ length: 7 }, (_, index) => fresh(String(1000 + index), '!ping')) };
-  events.dm.push({ ...fresh('1100', '!ping', '987'), created_at: new Date().toISOString() });
-  events.dm.push({ ...fresh('1101', '!ping'), created_at: new Date(Date.now() - 600000).toISOString() });
-  const f = harness({ events });
+  const start = Date.now();
+  const names = ['!ping', '!status', '!help', '!links', '!queue', '!rank', '!stats'];
+  const events = { dm: names.map((text, index) => fresh(String(1000 + index), text, '42', start - 24000 + index * 4000)) };
+  events.dm.push(fresh('1100', '!ping', '987', start));
+  events.dm.push(fresh('1101', '!links', '42', start - 600000));
+  const f = harness({ now: start, events });
   await f.service.tick();
   assert.equal(f.answers.length, 6);
   const offline = harness({ connected: false, events: { dm: [fresh('1200', '!ping')] } });
@@ -270,10 +272,12 @@ test('DM cursors advance from event ids when newest_id is absent and are not rer
 });
 
 test('already seen rows are not answered, and a since_id that still returns them shrinks the next page', async () => {
+  const start = Date.now();
   const f = harness({
+    now: start,
     events: {
-      dm: [fresh('1800', '!ping'), fresh('1900', '!ping')],
-      mention: [fresh('2800', '@ChasterStrike !ping'), fresh('2900', '@ChasterStrike !ping')]
+      dm: [fresh('1800', '!ping', '42', start - 140000), fresh('1900', '!ping', '42', start - 130000)],
+      mention: [fresh('2800', '@ChasterStrike !ping', '42', start - 10000), fresh('2900', '@ChasterStrike !ping', '42', start)]
     }
   });
   f.cursors.dm = { since_id: '1800', since_honored: true };
@@ -330,15 +334,17 @@ test('the first page does not walk older history, and a full newer page reads on
   assert.equal(cold.includes('older'), false);
   assert.equal(first.answers.length, 0);
   const seen = [];
+  const start = Date.now();
   const burst = harness({
+    now: start,
     inbox(kind, sinceId, pageToken) {
       seen.push({ kind, sinceId, pageToken });
       if (kind !== 'dm') return { botId: '987', data: [], meta: {} };
       if (!pageToken) {
-        const data = Array.from({ length: 10 }, (_, index) => fresh(String(3000 + index), index === 0 ? '!ping' : 'hello'));
+        const data = Array.from({ length: 10 }, (_, index) => fresh(String(3000 + index), index === 0 ? '!ping' : 'hello', '42', start + (index === 0 ? -4000 : 0)));
         return { botId: '987', data, meta: { result_count: 10, next_token: 'page-2' } };
       }
-      return { botId: '987', data: [fresh('3010', '!status')], meta: { result_count: 1, next_token: 'page-3' } };
+      return { botId: '987', data: [fresh('3010', '!status', '42', start)], meta: { result_count: 1, next_token: 'page-3' } };
     }
   });
   burst.cursors.dm = { since_id: '2990', since_honored: true };
@@ -375,8 +381,10 @@ test('a DM since_id rejection retries once without it and stays on one event', a
 
 test('a failed reply does not advance past later events that were not handled', async () => {
   const state = { fail: true };
+  const start = Date.now();
   const f = harness({
-    events: { dm: [fresh('1601', '!ping'), fresh('1602', '!status'), fresh('1603', '!queue')] },
+    now: start,
+    events: { dm: [fresh('1601', '!ping', '42', start - 8000), fresh('1602', '!status', '42', start - 4000), fresh('1603', '!queue', '42', start)] },
     answer: command => command === 'status' ? 'STATUSONLY' : command === 'queue' ? 'queued' : 'pong',
     failDm: Object.assign(new Error('Xwitter connection unavailable.'), { reason: 'provider_error', retryable: true }),
     shouldFail: (...args) => state.fail && args[2] === 'STATUSONLY'
@@ -408,6 +416,48 @@ test('a public link reply names the places without a URL', async () => {
   assert.match(replies, /@ChasterStrike/);
   assert.doesNotMatch(replies, /https?:\/\/|www\./i);
   assert.equal(f.sends.some(row => row[0] === 'dm'), false);
+});
+
+test('unknown, duplicate, and burst commands get no reply', async () => {
+  const start = Date.now();
+  const muted = harness({
+    now: start,
+    events: { dm: ['!nope', '!what', '!nope', '!ping'].map((text, index) => fresh(String(5000 + index), text, '42', start)) }
+  });
+  await muted.service.tick();
+  assert.equal(muted.answers.length, 0);
+  assert.equal(muted.sends.length, 0);
+  const duplicate = harness({
+    now: start,
+    events: { dm: [fresh('5100', '!ping', '42', start - 5000), fresh('5101', '!ping', '42', start)] }
+  });
+  await duplicate.service.tick();
+  assert.deepEqual(duplicate.answers.map(row => row[0]), ['ping']);
+  assert.equal(duplicate.sends.length, 1);
+  const cooled = harness({
+    now: start,
+    events: { dm: [fresh('5200', '!ping', '42', start - 1000), fresh('5201', '!status', '42', start)] }
+  });
+  await cooled.service.tick();
+  assert.deepEqual(cooled.answers.map(row => row[0]), ['ping']);
+  assert.equal(cooled.sends.length, 1);
+});
+
+test('a command flood opens the breaker and the next poll does not read', async () => {
+  const start = Date.now();
+  const events = { dm: Array.from({ length: 60 }, (_, index) => fresh(String(6000 + index), '!nope', '77', start)) };
+  const f = harness({ now: start, events });
+  await f.service.tick();
+  assert.equal(f.sends.length, 0);
+  assert.equal(f.answers.length, 0);
+  assert.equal(f.reads(), 2);
+  f.clock.now += 1000;
+  await f.service.tick();
+  assert.equal(f.reads(), 2);
+  f.clock.now += 10 * 60 * 1000;
+  await f.service.tick();
+  assert.equal(f.reads(), 4);
+  assert.equal(f.answers.length, 0);
 });
 
 test('mention since_id is still sent when that read fails', async () => {

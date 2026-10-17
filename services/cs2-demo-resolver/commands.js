@@ -3,17 +3,18 @@ const crypto = require('node:crypto');
 const { BOT_STEAM_ID } = require('./messenger');
 const { validCard, sendCard } = require('./card-message');
 const { parseBotCommand } = require('./command-parse');
+const { createCommandGuard } = require('./command-guard');
 class SteamCommands {
-  constructor(resolver, now = Date.now, feedback = null) {
+  constructor(resolver, now = Date.now, feedback = null, options = {}) {
     this.resolver = resolver;
     this.now = now;
     this.jobs = new Map();
     this.seen = new Map();
-    this.limits = new Map();
     this.attached = null;
     this.lastPoll = 0;
     this.feedback = feedback;
     this.maintaining = false;
+    this.guard = options.guard || createCommandGuard({ now, log: options.log, limits: options.limits, overrides: options.overrides });
   }
   attach() {
     const chat = this.resolver.steam?.chat;
@@ -34,11 +35,10 @@ class SteamCommands {
     if (!parsed) return;
     this.prune();
     const key = `${steamId}:${timestamp}:${event.ordinal}`;
-    if (this.seen.has(key) || this.seen.size >= 10000 || this.jobs.size >= 1000) return;
-    const recent = (this.limits.get(steamId) || []).filter(t => now - t < 60000);
-    if (recent.length >= 6) return;
-    this.limits.set(steamId, [...recent, now]);
+    if (this.seen.has(key) || this.seen.size >= 10000) return;
     this.seen.set(key, now);
+    const commandKey = parsed.kind === 'unknown' ? 'unknown' : parsed.kind === 'feedback' ? `feedback:${String(parsed.text || '').trim().toLowerCase().slice(0, 80)}` : parsed.command;
+    if (!this.guard.consider(steamId, commandKey, timestamp).allow || this.jobs.size >= 1000) return;
     const id = crypto.randomUUID();
     const job = { id, steamId, command: parsed.command, createdAt: now, leaseUntil: 0, state: 'queued', timestamp };
     if (parsed.kind === 'feedback') Object.assign(job, { command: 'feedback', feedbackText: parsed.text });
@@ -48,7 +48,7 @@ class SteamCommands {
     const now = this.now();
     for (const [id, job] of this.jobs) if (now - job.createdAt > 300000) this.jobs.delete(id);
     for (const [key, time] of this.seen) if (now - time > 600000) this.seen.delete(key);
-    for (const [id, times] of this.limits) if (now - times.at(-1) > 60000) this.limits.delete(id);
+    this.guard.prune(now);
   }
   poll() {
     this.lastPoll = this.now();

@@ -17,8 +17,8 @@ function fixture() {
   return { inbox,resolver,chat,sends,event,advance:ms=>{now+=ms;} };
 }
 test('last and card accept a bounded Chaster username, not extra commands',()=>{
-  for(const [input,expected] of [['!last mobs2r','last mobs2r'],['!LAST Mobs2r','last mobs2r'],['!card lsf_','last lsf_'],['!last pet.name','last pet.name'],['!last a b','help'],['!last mobs2r\n!kick on','help'],['!last <script>','help']]){
-    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0].command,expected);
+  for(const [input,expected] of [['!last mobs2r','last mobs2r'],['!LAST Mobs2r','last mobs2r'],['!card lsf_','last lsf_'],['!last pet.name','last pet.name'],['!last a b',null],['!last mobs2r\n!kick on',null],['!last <script>',null]]){
+    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0]?.command ?? null,expected,input);
   }
 });
 test('Steam events queue case-insensitive commands once; echoes, strangers, stale messages and group chats cannot query',()=>{
@@ -48,27 +48,33 @@ test('ambiguous sends never retry; friend revocation and wrong bot prevent repli
   x.resolver.steam.steamID.getSteamID64=()=>BOT_STEAM_ID;x.resolver.steam.myFriends[sender]=0;
   assert.equal((await x.inbox.reply({...j,message:'Reply'})).status,'cancelled');assert.equal(x.sends.length,0);
 });
-test('unknown commands get help, flood is bounded, and unavailable backend gives a safe reply',async()=>{
-  const f=fixture();for(let n=0;n<20;n++)f.chat.emit('friendMessage',f.event('!test',n));
-  assert.equal(f.inbox.jobs.size,6);assert.equal(f.inbox.poll().commands[0].command,'help');
-  f.advance(121000);await f.inbox.maintain();assert.equal(f.sends.length,6);assert.match(f.sends[0][1],/temporarily unavailable/);
-  f.advance(600000);f.inbox.prune();assert.equal(f.inbox.jobs.size,0);assert.equal(f.inbox.seen.size,0);assert.equal(f.inbox.limits.size,0);
+test('unknown commands are dropped, three of them mute, and a queued command still gets a safe reply',async()=>{
+  const f=fixture();
+  for(let n=0;n<3;n++)f.chat.emit('friendMessage',f.event('!test',n));
+  assert.equal(f.inbox.jobs.size,0);assert.equal(f.sends.length,0);
+  f.chat.emit('friendMessage',f.event('!ping',3));assert.equal(f.inbox.jobs.size,0);
+  f.advance(5*60*1000+1);f.chat.emit('friendMessage',f.event('!ping',4));
+  assert.equal(f.inbox.poll().commands[0].command,'ping');
+  const queued=fixture();queued.chat.emit('friendMessage',queued.event('!status'));
+  queued.advance(121000);await queued.inbox.maintain();
+  assert.equal(queued.sends.length,1);assert.match(queued.sends[0][1],/temporarily unavailable/);
+  queued.advance(600000);queued.inbox.prune();assert.equal(queued.inbox.jobs.size,0);assert.equal(queued.inbox.seen.size,0);
 });
 test('commands do not share automatic report cooldown and support status then last',async()=>{
-  const f=fixture();f.chat.emit('friendMessage',f.event('!status'));f.chat.emit('friendMessage',f.event('!last',1));
+  const f=fixture();f.chat.emit('friendMessage',f.event('!status'));f.advance(3000);f.chat.emit('friendMessage',f.event('!last',1));
   for(const job of f.inbox.poll().commands)await f.inbox.reply({...job,message:job.command});
   assert.deepEqual(f.sends.map(x=>x[1]),['status','last']);
 });
 
 test('expanded commands and bounded match selection are parsed strictly',()=>{
-  for(const [input,expected] of [['!QUEUE','queue'],['!matches','matches'],['!rank','rank'],['!stats','stats'],['!result','result'],['!settings','settings'],['!links','links'],['!ping','ping'],['!card','last'],['!history','matches'],['!commands','help'],[' !match   2 ','match 2'],['!match 5','match 5'],['!match 0','help'],['!match 6','help'],['!match 01','help'],['!match 2 extra','help'],['!settings off','help'],['!unlock','help']]){
-    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0].command,expected,input);
+  for(const [input,expected] of [['!QUEUE','queue'],['!matches','matches'],['!rank','rank'],['!stats','stats'],['!result','result'],['!settings','settings'],['!links','links'],['!ping','ping'],['!card','last'],['!history','matches'],['!commands','help'],[' !match   2 ','match 2'],['!match 5','match 5'],['!match 0',null],['!match 6',null],['!match 01',null],['!match 2 extra',null],['!settings off',null],['!unlock',null]]){
+    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0]?.command ?? null,expected,input);
   }
 });
 
 test('chat settings accept explicit on/off only, with no arbitrary values or batched instructions',()=>{
-  for(const [input,expected] of [['!cards on','cards on'],['!PRIVATE OFF','private off'],['!settings performance off','performance off'],['!kick on','kick on'],['!topfrag on','topfrag on'],['!task win:3','task win:3'],['!task off','task off'],['!settings task positive_kd:10','task positive_kd:10'],['!humiliation on','humiliation on'],['!task win:11','help'],['!mode wingman off','mode wingman off'],['!modes','modes'],['!rules','rules'],['!mode faceit on','help'],['!kick 9999','help'],['!cards toggle','help'],['!cards on extra','help'],['!cards on\n!private off','help']]){
-    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0].command,expected);
+  for(const [input,expected] of [['!cards on','cards on'],['!PRIVATE OFF','private off'],['!settings performance off','performance off'],['!kick on','kick on'],['!topfrag on','topfrag on'],['!task win:3','task win:3'],['!task off','task off'],['!settings task positive_kd:10','task positive_kd:10'],['!humiliation on','humiliation on'],['!task win:11',null],['!mode wingman off','mode wingman off'],['!modes','modes'],['!rules','rules'],['!mode faceit on',null],['!kick 9999',null],['!cards toggle',null],['!cards on extra',null],['!cards on\n!private off',null]]){
+    const f=fixture();f.chat.emit('friendMessage',f.event(input));assert.equal(f.inbox.poll().commands[0]?.command ?? null,expected,input);
   }
 });
 

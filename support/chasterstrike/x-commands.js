@@ -1,6 +1,7 @@
 'use strict';
 const { id } = require('./x-client');
 const { parseBotCommand } = require('../../services/cs2-demo-resolver/command-parse');
+const { createCommandGuard } = require('../../services/cs2-demo-resolver/command-guard');
 
 const OPEN = new Set(['help', 'links', 'ping']);
 const UNLINKED = '76561198000000000';
@@ -79,8 +80,8 @@ function createXCommands(deps) {
   const now = () => deps.now?.() || Date.now();
   const baseSeconds = bounded(deps.pollSeconds, 60, 15, 3600);
   const idleSeconds = bounded(deps.idleSeconds, 300, baseSeconds, 3600);
-  const limits = new Map();
   let running = false, nextAt = 0, idleDelay = 0, dmSinceOk = true;
+  const guard = createCommandGuard({ now, log: deps.abuseLog, limits: deps.abuseLimits, overrides: deps.abuseOverrides });
 
   function backoff(error) {
     const reason = error?.reason;
@@ -91,6 +92,7 @@ function createXCommands(deps) {
     console.warn(`X command poll deferred (${reason || 'unavailable'}).`);
   }
   function schedule(active) {
+    if (guard.holding(now())) { nextAt = guard.holdUntil(); return; }
     const base = baseSeconds * 1000;
     const cap = idleSeconds * 1000;
     if (active) idleDelay = 0;
@@ -101,13 +103,6 @@ function createXCommands(deps) {
     if (kind === 'dm' && cursor && !dmSinceOk) return 1;
     if (!cursor || sinceHonored !== false) return 10;
     return kind === 'mention' ? 5 : 1;
-  }
-  function allowed(user, at) {
-    const recent = (limits.get(user) || []).filter(time => at - time < 60000);
-    if (recent.length >= 6) { limits.set(user, recent); return false; }
-    limits.set(user, [...recent, at]);
-    if (limits.size > 10000) limits.clear();
-    return true;
   }
   async function steamFor(xUserId) {
     const rows = (await pool.query(`SELECT i.account_id FROM auth_identities i
@@ -187,8 +182,10 @@ function createXCommands(deps) {
     const at = now();
     if (event.user === botId || at - event.at > 300000 || event.at > at + 30000) return;
     const parsed = parseBotCommand(commandText(event.text));
-    if (!parsed || !allowed(event.user, at)) return;
-    const command = parsed.kind === 'feedback' ? 'feedback' : parsed.command;
+    if (!parsed) return;
+    const commandKey = parsed.kind === 'unknown' ? 'unknown' : parsed.kind === 'feedback' ? `feedback:${cleanFeedback(parsed.text).toLowerCase().slice(0, 80)}` : parsed.command;
+    if (!guard.consider(event.user, commandKey, event.at).allow) return;
+    const command = parsed.kind === 'feedback' ? 'feedback' : parsed.kind === 'unknown' ? 'unknown' : parsed.command;
     const claimed = (await pool.query(`INSERT INTO chasterstrike_x_inbound(event_id,channel,x_user_id,command)
       VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING event_id`, [event.id, event.kind, event.user, command.slice(0, 120)])).rows;
     if (!claimed.length) return;
@@ -301,9 +298,11 @@ function createXCommands(deps) {
   }
   async function tick() {
     if (deps.inboxEnabled?.() !== true || running || !deps.enabled() || now() < nextAt) return;
+    if (guard.holding(now())) { nextAt = guard.holdUntil(); return; }
     running = true;
     try {
       await deps.ensureSchema();
+      guard.prune(now());
       if (!(await bot.status()).connected) return;
       let active = false;
       for (const kind of ['dm', 'mention']) {

@@ -13,8 +13,8 @@ const MATCH = /^match\s+([1-5])$/;
 function parseBotCommand(message) {
   if (typeof message !== 'string' || !message.trim().startsWith('!')) return null;
   const feedback = /^\s*!feedback(?:\s+([\s\S]*))?$/i.exec(message);
-  if (feedback) return message.length > 1024 ? null : { kind: 'feedback', text: feedback[1] || '' };
-  if (message.length > 100) return null;
+  if (feedback) return message.length > 1024 ? { kind: 'unknown' } : { kind: 'feedback', text: feedback[1] || '' };
+  if (message.length > 100) return { kind: 'unknown' };
   const input = message.trim().toLowerCase().replace(/^!/, '');
   const pet = PET.exec(input);
   const toggle = TOGGLE.exec(input);
@@ -22,7 +22,8 @@ function parseBotCommand(message) {
   const mode = MODE.exec(input);
   const match = MATCH.exec(input);
   const name = NAME.exec(input)?.[1];
-  const command = pet ? `last ${pet[1]}` : toggle ? `${toggle[1]} ${toggle[2]}` : task ? `task ${task[1]}${task[2] ? ':' + task[2] : ''}` : mode ? `mode ${mode[1]} ${mode[2]}` : match ? `match ${match[1]}` : (name ? ALIAS[name] || name : 'help');
+  if (!pet && !toggle && !task && !mode && !match && !name) return { kind: 'unknown' };
+  const command = pet ? `last ${pet[1]}` : toggle ? `${toggle[1]} ${toggle[2]}` : task ? `task ${task[1]}${task[2] ? ':' + task[2] : ''}` : mode ? `mode ${mode[1]} ${mode[2]}` : match ? `match ${match[1]}` : (ALIAS[name] || name);
   return { kind: 'command', command };
 }
 

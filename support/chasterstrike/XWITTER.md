@@ -107,8 +107,38 @@ $0.20 instead of $0.015, so public captions and public command replies have
 URLs removed before they are sent. None of the inbox costs apply while
 `CHASTERSTRIKE_X_INBOX` is off.
 
-Events older than five minutes are ignored. Each X account can run 6 commands
-per minute. The same event is never answered twice.
+Events older than five minutes, or more than 30 seconds in the future, are
+ignored. That window is unchanged. Six commands a minute was not enough on its
+own: an unknown `!` used to get a help reply, and six different commands in the
+same second could each spend a paid reply. Steam and X now share
+`services/cs2-demo-resolver/command-guard.js`. A denied command is not answered.
+On X the cursor still moves past it, so the drop is not read again.
+
+Defaults, all overridable with the `CHASTERSTRIKE_CMD_*` variables in
+`.env.example`:
+
+- 6 accepted commands per account per minute.
+- 3 seconds between accepted commands from one account. A faster follow-up is
+  dropped and is not a strike. Set `CHASTERSTRIKE_CMD_COOLDOWN_MS=0` to disable.
+- 40 accepted commands per account per 24 hours. Further commands are dropped.
+  Every 10th overflow is a strike.
+- The same normalized command inside 2 minutes is a strike and gets no reply.
+  Set `CHASTERSTRIKE_CMD_DUPLICATE_MS=0` to disable.
+- An unknown or oversized `!` command is dropped with no reply and is a strike.
+  Plain chat that does not start with `!` is ignored and is not a strike.
+- 3 strikes inside an hour mute the account for 5 minutes, then 30 minutes,
+  then 6 hours. Strikes clear when a mute starts. Five more commands during a
+  mute raise one step and restart that timer.
+- 30 accepted commands per minute across every account. Extra ones are dropped
+  and are not strikes.
+- 60 command attempts in 10 minutes, including rejects, open a 10-minute
+  circuit breaker. Replies pause. On X, inbox reads pause too, so a flood
+  cannot keep paying for mentions and DMs.
+
+Mutes and counters live in memory for that process. A restart clears them, and
+the Steam process does not share them with the X process. Abuse lines go to
+the process log as `Chaster-Strike abuse reason=... actor=...` with no message
+body. The same event is never answered twice.
 
 Direct messages are the private channel, equivalent to a Steam friend message.
 Mentions and public replies are accepted too, but match details, playercards,
