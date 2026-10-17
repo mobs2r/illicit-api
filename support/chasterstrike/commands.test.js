@@ -83,6 +83,7 @@ test('help, missing match, missing history and attention states have actionable 
   assert.doesNotMatch(help,/cs2mvp|76561199615027621/i);
   assert.ok(help.split('\n').filter(line=>line.includes('!')).every(line=>line.startsWith('• !')));
   assert.match(help,/Rules \(keyholder \/ Self-Lock\):/);
+  assert.match(await service.answer('links',steamId,true),/https:\/\/x\.com\/ChasterStrike/);
   assert.equal(state.queries.length,0);
   state.log=null;assert.match(await service.answer('last',steamId,true),/No analyzed match/);
   state.connection=null;assert.match(await service.answer('status',steamId,true),/save your Steam codes/);

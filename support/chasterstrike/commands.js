@@ -42,12 +42,12 @@ function textResult(log, prefs, lock) {
     `Time: ${data.time}${log.action_status==='partial'?' (confirmed portion only)':''}`].filter(Boolean).join('\n');
 }
 function createCommands(deps) {
-  let running = false;
+  let running = false, lastResolverReady = false;
   const replies=new Map();
   async function answer(command, steamId, resolverReady) {
     if (!/^7656119\d{10}$/.test(steamId || '')) return 'Open the extension and reconnect Steam.';
     if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
-    if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/ChasterStrike/';
+    if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/ChasterStrike/\nX: https://x.com/ChasterStrike';
     const selection=/^match ([1-5])$/.exec(command);
     const pet=/^last ([a-z0-9_.-]{1,80})$/i.exec(command)?.[1]?.toLowerCase();
     if(pet)command='last';
@@ -149,7 +149,10 @@ function createCommands(deps) {
     if (running || !deps.enabled()) return;
     running = true;
     try {
-      const batch = await deps.transport('/commands/poll',{});
+      let batch;
+      try { batch = await deps.transport('/commands/poll',{}); }
+      catch (error) { lastResolverReady = false; throw error; }
+      lastResolverReady = batch?.resolverReady === true;
       if (!Array.isArray(batch.commands) || !batch.commands.length) return;
       await deps.ensureSchema();
       for(const [id,entry] of replies)if(Date.now()-entry.time>600000)replies.delete(id);
@@ -168,6 +171,6 @@ function createCommands(deps) {
       }
     } finally { running = false; }
   }
-  return { answer, tick };
+  return { answer, tick, resolverReady: () => lastResolverReady };
 }
 module.exports = { createCommands, CANDIDATES, LATEST, RECENT };

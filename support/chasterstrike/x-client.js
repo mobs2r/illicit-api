@@ -6,9 +6,14 @@ const problem = (reason, retryable = false) => Object.assign(new Error('Xwitter 
 
 // Fixed destinations only. Provider bodies/tokens are never included in errors.
 async function xRequest(path, token, body, fetchImpl = fetch) {
-  if (!/^\/(?:users\/me|media\/upload|tweets|dm_conversations\/with\/\d{1,25}\/messages)$/.test(path)) throw problem('invalid_request');
+  const split = path.indexOf('?');
+  const pathname = split < 0 ? path : path.slice(0, split);
+  const search = split < 0 ? '' : path.slice(split + 1);
+  if (!/^\/(?:users\/me|media\/upload|tweets|dm_events|users\/\d{1,25}\/mentions|dm_conversations\/with\/\d{1,25}\/messages)$/.test(pathname)) throw problem('invalid_request');
+  if (search && !/^\/(?:dm_events|users\/\d{1,25}\/mentions)$/.test(pathname)) throw problem('invalid_request');
+  if (search.length > 1200 || (search && !/^[A-Za-z0-9._%=&-]+$/.test(search))) throw problem('invalid_request');
   let response;
-  try { response = await fetchImpl('https://api.x.com/2' + path, {
+  try { response = await fetchImpl('https://api.x.com/2' + pathname + (search ? '?' + search : ''), {
     method: body === undefined ? 'GET' : 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(body === undefined ? {} : {'Content-Type':'application/json'}) },
     ...(body === undefined ? {} : {body:JSON.stringify(body)})
@@ -76,6 +81,39 @@ function createXClient({pool, encrypt, decrypt, clientId, clientSecret, callback
       const sent=channel==='dm'?result.data?.dm_event_id:result.data?.id;if(!id(sent))throw problem('unconfirmed');return sent;
     };
   }
-  return {configured,connect,status,prepare,disconnect:()=>pool.query("DELETE FROM chasterstrike_x_bot WHERE bot='ChasterStrike'")};
+  async function readInbox(kind, sinceId, pageToken) {
+    if (sinceId && !id(sinceId)) throw problem('invalid_request');
+    if (pageToken && !/^[A-Za-z0-9._-]{1,200}$/.test(pageToken)) throw problem('invalid_request');
+    const grant = await credentials();
+    if (!id(grant.botId)) throw problem('not_connected');
+    const params = new URLSearchParams({ max_results: '50' });
+    if (sinceId) params.set('since_id', sinceId);
+    if (pageToken) params.set('pagination_token', pageToken);
+    if (kind === 'mention') {
+      params.set('tweet.fields', 'author_id,created_at,conversation_id');
+      return { ...(await xRequest(`/users/${grant.botId}/mentions?${params}`, grant.accessToken, undefined, fetchImpl)), botId: grant.botId };
+    }
+    if (kind !== 'dm') throw problem('invalid_request');
+    params.set('event_types', 'MessageCreate');
+    params.set('dm_event.fields', 'id,text,sender_id,created_at,event_type');
+    return { ...(await xRequest(`/dm_events?${params}`, grant.accessToken, undefined, fetchImpl)), botId: grant.botId };
+  }
+  async function sendText(channel, recipient, text, replyTo) {
+    const clean = String(text || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+    const grant = await credentials();
+    if (channel === 'dm') {
+      if (!id(recipient) || !clean || clean.length > 10000) throw problem('invalid_request');
+      const result = await xRequest(`/dm_conversations/with/${recipient}/messages`, grant.accessToken, { text: clean }, fetchImpl);
+      const sent = result.data?.dm_event_id;
+      if (!id(sent)) throw problem('unconfirmed');
+      return sent;
+    }
+    if (channel !== 'reply' || !id(replyTo) || !clean || clean.length > 280) throw problem('invalid_request');
+    const result = await xRequest('/tweets', grant.accessToken, { text: clean, reply: { in_reply_to_tweet_id: replyTo } }, fetchImpl);
+    const sent = result.data?.id;
+    if (!id(sent)) throw problem('unconfirmed');
+    return sent;
+  }
+  return {configured,connect,status,prepare,readInbox,sendText,disconnect:()=>pool.query("DELETE FROM chasterstrike_x_bot WHERE bot='ChasterStrike'")};
 }
 module.exports={createXClient,xRequest,SCOPES,BOT,id,problem};

@@ -15821,6 +15821,13 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
+const strikeXCommands = require('./support/chasterstrike/x-commands').createXCommands({
+  pool, bot: strikeXBot, commands: strikeCommands, cards: strikeCards,
+  render: require('./support/chasterstrike/player-card').renderCard,
+  ensureSchema: ensureAuthSchemaReady,
+  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  feedbackUserId: process.env.CHASTERSTRIKE_X_FEEDBACK_USER_ID
+});
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
 const loadStrikeSteamProfile = require('./support/chasterstrike/steam-profiles').createSteamProfileLoader(fetchSteamProfileSummaries);
@@ -30536,6 +30543,7 @@ const chasterStrikeNotificationInterval = setInterval(() => {
   strikeBotOnboarding.tick().catch(() => console.warn('Steam bot onboarding deferred.'));
   strikeNotifications.tick().catch(() => console.warn('Steam notification delivery deferred.'));
   strikeXReports.tick().catch(() => console.warn('Xwitter report delivery deferred.'));
+  strikeXCommands.tick().catch(() => console.warn('X command polling deferred.'));
 }, 30000);
 chasterStrikeNotificationInterval.unref?.();
 const chasterStrikeCommandsInterval = setInterval(() => {

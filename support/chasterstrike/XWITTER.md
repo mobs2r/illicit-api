@@ -53,3 +53,46 @@ DMs or published posts from X.
 Run `npm run check:x-reports`. New server-only tables are provisioned by the
 existing auth schema startup path from `x-schema.sql`, with RLS and no grants to
 PUBLIC, anon or authenticated. These endpoints never execute a Chaster action.
+
+## Commands
+
+The X bot accepts the same `!` commands as the Steam bot. Parsing lives in
+`services/cs2-demo-resolver/command-parse.js`. Replies are produced by
+`support/chasterstrike/commands.js`, the same `answer()` path Steam polling uses.
+X does not keep a second copy of match, privacy, or settings rules.
+
+Inbound traffic is polled about every 30 seconds from the Omerta process. There
+is no Account Activity webhook. Each pass reads one page of new direct messages
+(`GET /2/dm_events`) and one page of mentions (`GET /2/users/:id/mentions`),
+using the bot's stored user token. A burst of more than 50 events in a channel
+can leave the oldest of that page unread. Events older than five minutes are
+ignored. Each X account can run 6 commands per minute. The same event is never
+answered twice.
+
+Direct messages are the private channel, equivalent to a Steam friend message.
+Mentions and public replies are accepted too, but match details, playercards,
+settings confirmations, and feedback are answered in a DM. The public reply
+only says that the detail was sent privately. `!help`, `!ping`, and `!links`
+may be posted in the thread. Long public replies are split into a thread of
+280-character posts. Playercard images are uploaded to X as bytes; the private
+card URL is never placed in a post or DM.
+
+`!feedback` from a public mention is refused so the message is not copied into
+a reply. Sent in a DM, it is stored in `chasterstrike_x_feedback` and, when
+`CHASTERSTRIKE_X_FEEDBACK_USER_ID` is a numeric X user id, forwarded to that
+account. The same 5-minute / 5-per-day / 25-per-10-minutes limits as Steam apply.
+The Steam bot still delivers feedback to its Steam developer friend; X cannot
+write into that Steam inbox.
+
+Commands run only when Chaster-Strike automation is enabled and the encrypted
+bot grant is connected. `X_CLIENT_ID` (or `X_OAUTH_CLIENT_ID`) and
+`X_CLIENT_SECRET` (or `X_OAUTH_CLIENT_SECRET`) have to be present so the grant
+can refresh. The bot user token itself is not an environment variable. The X
+app must allow user-context reads of mentions and DMs plus tweet and DM writes
+and media upload. X's free tier does not include those reads; Basic or an
+equivalent pay-per-use credit balance is required. A 429 or a tier error backs
+off instead of retrying the same command, so a setting change cannot apply twice.
+
+The retired operator setup page is still a 404. If `chasterstrike_x_bot` has no
+row, or the stored grant loses `dm.read` / `tweet.read`, inbound commands cannot
+start until a reviewed connect flow is restored. User account linking is unchanged.
