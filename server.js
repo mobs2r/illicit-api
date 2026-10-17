@@ -2226,6 +2226,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261006160000_webfishing_cloud_saves.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/x-schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/discord-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
@@ -15834,6 +15835,19 @@ const strikeXCommands = require('./support/chasterstrike/x-commands').createXCom
   idleSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_IDLE_SECONDS),
   inboxEnabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_X_INBOX')
 });
+const { createDiscordClient, saveDiscordState } = require('./support/chasterstrike/discord-client');
+const strikeDiscordClient = createDiscordClient({
+  token: process.env.CHASTERSTRIKE_DISCORD_BOT_TOKEN,
+  applicationId: process.env.CHASTERSTRIKE_DISCORD_APPLICATION_ID,
+  saveState: state => saveDiscordState(pool, state)
+});
+const strikeDiscord = require('./support/chasterstrike/discord-commands').createDiscordCommands({
+  pool, client: strikeDiscordClient, commands: strikeCommands, cards: strikeCards,
+  render: require('./support/chasterstrike/player-card').renderCard,
+  ensureSchema: ensureAuthSchemaReady, adult: accountHasAdultAccess,
+  enabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_DISCORD') && dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  feedbackUserId: process.env.CHASTERSTRIKE_DISCORD_FEEDBACK_USER_ID
+});
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
 const loadStrikeSteamProfile = require('./support/chasterstrike/steam-profiles').createSteamProfileLoader(fetchSteamProfileSummaries);
@@ -15901,7 +15915,8 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       holder: {...identity.holder, profile:holderProfile},
       notifications: { ...await strikeNotifications.preference(source), xReports: await strikeXReports.preference(source).catch(() => ({
         dm: false, public: false, linked: false, available: false, canPublish: source.role === 'wearer'
-      })), xBot: await strikeXReports.presence().catch(() => ({ configured: false, connected: false, inbox: 'paused', posts: 'paused', health: 'unavailable' })) },
+      })), xBot: await strikeXReports.presence().catch(() => ({ configured: false, connected: false, inbox: 'paused', posts: 'paused', health: 'unavailable' })),
+        discordBot: await strikeDiscord.presence().catch(() => ({ configured: false, connected: false, commands: 'paused', health: 'unavailable' })) },
       presentation: await strikeNotifications.overview(source,recent.rows.map(row=>row.id)),
       disputes: await strikeDisputes.load(source),
       auth: {
@@ -30555,6 +30570,10 @@ const chasterStrikeXInboxInterval = setInterval(() => {
   strikeXCommands.tick().catch(() => console.warn('X command polling deferred.'));
 }, 15000);
 chasterStrikeXInboxInterval.unref?.();
+const chasterStrikeDiscordInterval = setInterval(() => {
+  strikeDiscord.tick().catch(() => console.warn('Discord bot deferred.'));
+}, 15000);
+chasterStrikeDiscordInterval.unref?.();
 const chasterStrikeCommandsInterval = setInterval(() => {
   strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
 }, 5000);

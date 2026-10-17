@@ -8,6 +8,8 @@ require('./card-links.test');
 require('./card-preview.test');
 require('./x-reports.test');
 require('./x-commands.test');
+require('./discord-commands.test');
+require('./discord-client.test');
 require('./match-leaderboard.test');
 
 const test = require('node:test');
