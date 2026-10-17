@@ -28,6 +28,7 @@ const { recoveryEmail, recoverySms, phoneSms, applyProductSignInPolicy, productA
 const { claimProductDatabase } = require('./support/product-database');
 const { skinHtml, manifestDocument, faviconDocument, scrubFounderName } = require('./support/product-skin');
 const telegramLogin = require('./support/auth/telegram-login');
+const vandambashRu = require('./support/vandambash-ru');
 const PRODUCT_USER_AGENT = `${deployedProduct.mark}/1.0 (+${deployedProduct.canonicalOrigin})`;
 const {
   CHAINS: CRYPTO_CHAINS,
@@ -960,12 +961,12 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), hid=(self), gamepad=(self)');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+    `script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com${vandambashRu.scriptSources(process.env, deployedProduct).map(origin => ` ${origin}`).join('')}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://cod.city https://www.cod.city https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org",
+    `frame-src 'self' https://cod.city https://www.cod.city https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org${vandambashRu.frameSources(process.env, deployedProduct).map(origin => ` ${origin}`).join('')}`,
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -3811,7 +3812,7 @@ const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set([
   'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic', 'telegram',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
-  'twitch', 'kick', 'spotify', 'soundcloud', 'tumblr', 'yandex', 'vk', 'battlenet',
+  'twitch', 'kick', 'spotify', 'soundcloud', 'tumblr', 'yandex', 'vk', 'max', 'battlenet',
   'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab',
   'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
   'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple',
@@ -5219,7 +5220,8 @@ const DIRECT_OAUTH_PROVIDERS = {
     userInfoUrl: 'https://id.vk.ru/oauth2/user_info',
     scope: 'email',
     pkce: true,
-    pkceMethod: 's256'
+    pkceMethod: 's256',
+    authParams: deployedProduct.htmlLang === 'ru' ? { lang: 'ru' } : undefined
   },
   battlenet: {
     clientId: BATTLENET_CLIENT_ID,
@@ -12429,6 +12431,145 @@ async function completeTelegramLoginPost(req, res) {
   res.json({ redirect: result.redirect });
 }
 
+async function finishVkMiniAppLogin(req, res, query) {
+  const returnTo = getSafeReturnTo(FRONTEND_URL);
+  if (!dbConnected) return { redirect: redirectWithParams(returnTo, { error: 'database_not_connected' }) };
+  try {
+    const profile = vandambashRu.verifyVkLaunchParams(query, process.env.VK_MINIAPP_SECRET, { appId: process.env.VK_MINIAPP_APP_ID });
+    const completion = await saveAuthenticatedUser({
+      provider: 'vk',
+      providerUserId: profile.userId,
+      accountId: cleanAccountId('vk', profile.userId),
+      username: `vk${profile.userId}`,
+      avatar: null,
+      email: null
+    }, { req });
+    if (completion.onboardingTicket) return { redirect: codcityOnboardingUrl(completion.onboardingTicket) };
+    if (completion.requiresTwoFactor) return { redirect: redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'vk' }) };
+    setAuthSessionCookie(res, completion.token);
+    return { redirect: redirectWithParams(returnTo, { signedIn: 1, provider: 'vk' }) };
+  } catch (error) {
+    const code = error.code === 'VK_MINIAPP_EXPIRED' ? 'vk_miniapp_expired' : error.code?.startsWith('VK_MINIAPP') ? 'vk_miniapp_invalid' : classifyAuthError(error);
+    return { redirect: redirectWithParams(returnTo, { error: code }) };
+  }
+}
+
+async function finishMaxLogin(req, res, initData) {
+  const returnTo = getSafeReturnTo(FRONTEND_URL);
+  if (!dbConnected) return { redirect: redirectWithParams(returnTo, { error: 'database_not_connected' }) };
+  try {
+    const profile = vandambashRu.verifyMaxInitData(initData, process.env.MAX_BOT_TOKEN);
+    const completion = await saveAuthenticatedUser({
+      provider: 'max',
+      providerUserId: profile.userId,
+      accountId: cleanAccountId('max', profile.userId),
+      username: profile.username || profile.firstName || `max${profile.userId}`,
+      avatar: null,
+      email: null
+    }, { req });
+    if (completion.onboardingTicket) return { redirect: codcityOnboardingUrl(completion.onboardingTicket) };
+    if (completion.requiresTwoFactor) return { redirect: redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'max' }) };
+    setAuthSessionCookie(res, completion.token);
+    return { redirect: redirectWithParams(returnTo, { signedIn: 1, provider: 'max' }) };
+  } catch (error) {
+    const code = error.code === 'MAX_EXPIRED' ? 'max_expired' : error.code?.startsWith('MAX') ? 'max_invalid' : classifyAuthError(error);
+    return { redirect: redirectWithParams(returnTo, { error: code }) };
+  }
+}
+
+app.post('/auth/vk-miniapp', async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).vkMiniApp) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`vk-miniapp:${requestClientIp(req)}`, 60 * 1000, 20)) return res.sendStatus(429);
+  const result = await finishVkMiniAppLogin(req, res, req.body || {});
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ redirect: result.redirect });
+});
+
+app.post('/auth/max/complete', async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).max) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`max-auth:${requestClientIp(req)}`, 60 * 1000, 20)) return res.sendStatus(429);
+  const result = await finishMaxLogin(req, res, req.body?.initData);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ redirect: result.redirect });
+});
+
+app.post('/api/max/webhook', (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).max) return res.status(404).json({ error: 'Not found' });
+  if (!vandambashRu.verifyMaxWebhookSecret(req.get('x-max-bot-api-secret'), process.env.MAX_WEBHOOK_SECRET)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/max/notify', requireUser, async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).max) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`max-notify:${req.steamId}`, 60 * 1000, 10)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.maxNotificationRequest({ token: process.env.MAX_BOT_TOKEN, userId: req.body?.userId, text: req.body?.text });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    if (!response.ok) return res.status(502).json({ error: 'MAX did not accept the notification' });
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(400).json({ error: 'Could not send the MAX notification' });
+  }
+});
+
+app.post('/api/speech/transcribe', requireUser, async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).speech) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`speech:${req.steamId}`, 60 * 1000, 8)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.speechRequest({
+      apiKey: process.env.YANDEX_SPEECHKIT_API_KEY,
+      folderId: process.env.YANDEX_SPEECHKIT_FOLDER_ID,
+      audioBase64: req.body?.audioBase64
+    });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(502).json({ error: 'SpeechKit is unavailable' });
+    res.json({ text: String(data.result || '').slice(0, 300) });
+  } catch (error) {
+    res.status(400).json({ error: 'Voice clip is empty or too long' });
+  }
+});
+
+app.post('/api/chat/translate', requireUser, async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).translate) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`translate:${req.steamId}`, 60 * 1000, 20)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.translateRequest({
+      apiKey: process.env.YANDEX_TRANSLATE_API_KEY,
+      folderId: process.env.YANDEX_TRANSLATE_FOLDER_ID,
+      text: req.body?.text,
+      target: req.body?.target || 'ru'
+    });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(502).json({ error: 'Translate is unavailable' });
+    res.json({ text: String(data.translations?.[0]?.text || '').slice(0, 1000) });
+  } catch (error) {
+    res.status(400).json({ error: 'Translation request is invalid' });
+  }
+});
+
+app.post('/api/assistant/message', requireUser, async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).gpt) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`yandexgpt:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.gptRequest({
+      apiKey: process.env.YANDEX_GPT_API_KEY,
+      folderId: process.env.YANDEX_GPT_FOLDER_ID,
+      model: process.env.YANDEX_GPT_MODEL || 'yandexgpt-lite',
+      prompt: req.body?.prompt
+    });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(502).json({ error: 'YandexGPT is unavailable' });
+    res.json({ text: String(data.result?.alternatives?.[0]?.message?.text || '').slice(0, 1000) });
+  } catch (error) {
+    res.status(400).json({ error: 'Empty prompt' });
+  }
+});
+
 function directOAuthConfig(provider) {
   const normalized = normalizeProvider(provider);
   const config = DIRECT_OAUTH_PROVIDERS[normalized];
@@ -17989,6 +18130,8 @@ function cleanHttpUrl(value, maxLength = 1000) {
 }
 
 function resolveMusicMediaUrl(value) {
+  const preferredVideo = vandambashRu.resolvePreferredVideo(value, process.env);
+  if (preferredVideo) return preferredVideo;
   const externalUrl = cleanHttpUrl(value);
   if (!externalUrl) return null;
   const parsed = new URL(externalUrl);
@@ -24266,7 +24409,8 @@ function placeWorldCanvas(req,res,next){
   next();
 }
 app.get('/api/place/world/config',(req,res)=>{
-  res.json({size:3072000,regionSize:1500,regions:2048,price:1,canvases:['main','adult'],tileUrl:process.env.PLACE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
+  const maps = vandambashRu.serviceConfig(process.env, deployedProduct).maps ? vandambashRu.yandexMapConfig(process.env.YANDEX_MAPS_API_KEY) : null;
+  res.json({size:3072000,regionSize:1500,regions:2048,price:1,canvases:['main','adult'],tileUrl:process.env.PLACE_MAP_TILE_URL||maps?.tileUrl||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attribution:maps?.attribution||''});
 });
 app.get('/api/place/world',placeWorldCanvas,async(req,res)=>{
   if(!rateLimit(`place-world-read:${req.ip}`,60000,60))return res.status(429).json({error:'Please wait before refreshing.'});
@@ -30577,6 +30721,12 @@ app.get('/assets/social/omerta-zap-dark.png', (req, res) => {
 app.get('/library-assets/hls.min.js', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
   return res.type('application/javascript').sendFile(require.resolve('hls.js/dist/hls.min.js'));
+});
+
+app.get('/vandambash-services.js', (req, res) => {
+  if (deployedProduct.id !== 'vandambash') return res.status(404).type('application/javascript').send('');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'vandambash-client.js'));
 });
 
 app.get('/interface-languages.js', (req, res) => {

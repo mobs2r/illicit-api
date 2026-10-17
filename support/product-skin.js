@@ -1,6 +1,7 @@
 'use strict';
 
 const { iconSet } = require('./product-icons');
+const vandambashRu = require('./vandambash-ru');
 const WELCOME_KEY = 'Welcome to Omerta Chat!';
 const WELCOME_HOLD = '___PRODUCT_WELCOME_KEY___';
 
@@ -196,7 +197,36 @@ function skinHtml(source, product) {
   html = applyPalette(html, product.palette);
   html = applyMarks(html, product);
   html = scrubFounderName(html);
+  html = applyVandambashServices(html, product);
   return html.replace(/<head>/i, `<head>\n${headInjection(product)}\n`);
+}
+
+function applyVandambashServices(html, product) {
+  if (product.id !== 'vandambash') return html;
+  const services = vandambashRu.clientConfig(process.env, product);
+  html = html.replace(
+    "vk: { name: 'VK', domain: 'vk.com', className: 'vk' }",
+    "vk: { name: 'VK ID (ВК, OK и Mail.ru)', domain: 'vk.com', className: 'vk' }"
+  );
+  if (services.vkVideo || services.rutube) {
+    html = html.replace(
+      'if (media.youtube && /^[A-Za-z0-9_-]{11}$/.test(media.youtube)) {',
+      'const russianClip = media.vkEmbed || media.rutubeEmbed || ""; if (/^https:\\/\\/(?:vk\\.com|rutube\\.ru)\\//.test(russianClip)) { const frame = document.createElement("iframe"); frame.src = russianClip; frame.title = `${game.name} trailer`; frame.allowFullscreen = true; frame.allow = "autoplay; encrypted-media; picture-in-picture"; stage.appendChild(frame); } else if (media.youtube && /^[A-Za-z0-9_-]{11}$/.test(media.youtube)) {'
+    );
+    const extraFrames = vandambashRu.frameSources(process.env, product).join(' ');
+    html = html.replace(
+      'frame-src \'self\' https://cod.city https://www.cod.city https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com',
+      `frame-src 'self' https://cod.city https://www.cod.city https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com ${extraFrames}`
+    );
+  }
+  if (services.metricaCounterId) {
+    html = html.replace(
+      "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+      "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://mc.yandex.ru"
+    );
+  }
+  const boot = `<script>window.VANDAMBASH_SERVICES=${JSON.stringify(services).replace(/</g, '\\u003c')};</script><script src="/vandambash-services.js" defer></script>`;
+  return html.replace(/<\/body>/i, `${boot}</body>`);
 }
 
 function skinEmbed(source, product) {

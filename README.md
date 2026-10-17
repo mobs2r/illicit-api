@@ -70,6 +70,25 @@ Steam OpenID does not use a client secret. The return URL must sit on the realm.
 
 Google, Discord, and every other OAuth client in `.env.example` are ignored for sign-in on this branch.
 
+### Russian services
+
+These belong to Vandambash only. Each one stays off until its own variables are set. Nothing here talks to Sber, YooMoney, T-Bank, VTB, Mir, or GigaChat.
+
+| Service | Where to register | What to set | Callback or URL |
+|---|---|---|---|
+| VK ID (VK, OK, Mail.ru) | [VK ID cabinet](https://id.vk.com/) | `VK_CLIENT_ID` | `https://vandambash.com/auth/vk/callback` |
+| VK Mini App | Same cabinet, mini app, protected key | `VK_MINIAPP_APP_ID`, `VK_MINIAPP_SECRET` | Site URL `https://vandambash.com/` |
+| VK Video embeds | No key. Set `VK_VIDEO_EMBEDS=1` | Flag only | Embeds `https://vk.com/video_ext.php` |
+| Rutube embeds | No key. Set `RUTUBE_EMBEDS=1` | Flag only | Embeds `https://rutube.ru/play/embed/` |
+| Yandex Maps | [Yandex Maps API](https://developer.tech.yandex.ru/services/3) | `YANDEX_MAPS_API_KEY` | Place canvas tiles. There is no other map. |
+| SpeechKit | [Yandex Cloud](https://console.cloud.yandex.ru/) | `YANDEX_SPEECHKIT=1`, `YANDEX_SPEECHKIT_API_KEY`, `YANDEX_SPEECHKIT_FOLDER_ID` | Server-side `POST /api/speech/transcribe` |
+| Yandex Translate | Same Cloud folder | `YANDEX_TRANSLATE=1`, `YANDEX_TRANSLATE_API_KEY`, `YANDEX_TRANSLATE_FOLDER_ID` | `POST /api/chat/translate` |
+| YandexGPT | Same Cloud folder | `YANDEX_GPT=1`, `YANDEX_GPT_API_KEY`, `YANDEX_GPT_FOLDER_ID` | `POST /api/assistant/message` |
+| MAX bot | [@MasterBot](https://max.ru/) in MAX, chatbot settings | `MAX_BOT_TOKEN`, `MAX_WEBHOOK_SECRET` | Webhook `https://vandambash.com/api/max/webhook` |
+| Yandex Metrica | [Metrica](https://metrica.yandex.com/) | `YANDEX_METRICA_COUNTER_ID` | Counter loads in the page |
+
+VK ID's hosted screen is where a player picks a VK, OK, or Mail.ru account. The button on this fork reads `VK ID (ВК, OK и Mail.ru)` and the authorize request sends `lang=ru`. A VK Mini App launch verifies `sign` on the server, then signs the player in as that VK user. MAX login verifies `initData` the same way Telegram verifies its login hash, and only when the page is opened inside MAX. The chat tools Перевести, Голос, and Спросить appear only after their flags are on.
+
 The rest of this file describes the shared engine.
 
 # Illicit API
