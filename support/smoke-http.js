@@ -515,7 +515,23 @@ async function run() {
   const artRoute = await fetch(`${baseUrl}/?art`);
   const artHtml = await artRoute.text();
   assert(artRoute.status === 200, `Expected naked art query route 200, received ${artRoute.status}`);
-  assert(/\bart:\s*["']furry["']/.test(artHtml), 'Served application omitted the art route alias');
+  const retired = new Set(deployedProduct.retiredSurfaces || []);
+  if (retired.has('art')) {
+    assert(!/\bart:\s*["']furry["']/.test(artHtml), 'Served application still opens the art gallery');
+    assert(!artHtml.includes('id="tabFurry"') && !artHtml.includes('id="furryView"'), 'Art navigation was still served');
+    assert((await fetch(`${baseUrl}/api/art/contributions`)).status === 404, 'Art API stayed available');
+    assert((await fetch(`${baseUrl}/art`)).status === 404, 'Art page route stayed available');
+  } else {
+    assert(/\bart:\s*["']furry["']/.test(artHtml), 'Served application omitted the art route alias');
+  }
+  if (retired.has('donations')) {
+    assert(!artHtml.includes('id="tabDonations"') && !artHtml.includes('id="donationsView"'), 'Donation navigation was still served');
+    assert((await fetch(`${baseUrl}/api/public/crypto-donations/config`)).status === 404, 'Donation API stayed available');
+  }
+  if (retired.has('alyx')) {
+    assert(!artHtml.includes('id="assistantToggle"') && !artHtml.includes('id="omertaAssistant"'), 'Alyx guide was still served');
+    assert((await fetch(`${baseUrl}/api/guide`)).status === 404, 'Alyx guide API stayed available');
+  }
 
   const chasterStrikeApp = await fetch(`${baseUrl}/chaster-strike`);
   const chasterStrikeHtml = await chasterStrikeApp.text();

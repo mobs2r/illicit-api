@@ -63,3 +63,17 @@ test('Ukrainian is the default and English remains available as a toggle', () =>
   window.OmertaI18n.setLanguage('de');
   assert.equal(window.OmertaI18n.getLocale(), 'uk');
 });
+
+test('the welcome line follows Ukrainian and English', () => {
+  const { window } = boot({
+    defaultLocale: 'uk', locales: ['uk', 'en'], languageStorageKey: 'vandamebash_language',
+    phrases: {
+      uk: { 'Welcome to Omerta Chat!': 'Ласкаво просимо до Vandamebash!' },
+      en: { 'Welcome to Omerta Chat!': 'Welcome to Vandamebash!' }
+    }
+  }, { language: 'uk-UA' });
+  assert.equal(window.OmertaI18n.t('Welcome to Omerta Chat!'), 'Ласкаво просимо до Vandamebash!');
+  window.OmertaI18n.setLanguage('en');
+  assert.equal(window.OmertaI18n.getLocale(), 'en');
+  assert.equal(window.OmertaI18n.t('Welcome to Omerta Chat!'), 'Welcome to Vandamebash!');
+});
