@@ -1576,6 +1576,20 @@
       margin-right: 5px;
     }
 
+    .chat-bot-badge {
+      border: 1px solid #C9402E;
+      border-radius: 3px;
+      color: #DB6F5F;
+      display: inline-block;
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      line-height: 1.3;
+      margin-right: 4px;
+      padding: 0 4px;
+      vertical-align: 1px;
+    }
+
     .chat-time {
       color: #777;
       font-size: 9px;
@@ -5715,6 +5729,11 @@
 
     .directory-widget[data-theme="light"] .chat-name {
       color: #1B5E20;
+    }
+
+    .directory-widget[data-theme="light"] .chat-bot-badge {
+      border-color: #8C2F24;
+      color: #8C2F24;
     }
 
     .directory-widget[data-theme="light"] .chat-send {
@@ -39386,7 +39405,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     function updateCommunityChatContext() {
       if (!chatContextEl) return;
       const threadLabel = communityChatChannel === 'dm'
-        ? (communityChatDmUser?.username ? `Direct message with ${communityChatDmUser.username}` : 'Direct messages')
+        ? (communityChatDmUser?.username ? `Direct message with ${communityChatDmUser.username}${communityChatDmUser.isBot === true ? ' (BOT)' : ''}` : 'Direct messages')
         : communityChatRoomLabel();
       const accessLabel = currentUser ? 'Signed in' : 'Read-only until sign-in';
       const emoteLabel = currentUser ? `${communityChatOwnedEmoteTotal.toLocaleString()} connected emotes` : 'Provider emotes after sign-in';
@@ -39702,7 +39721,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           <img class="chat-avatar" src="${escapeHtml(user.avatar || chatFallbackAvatar())}" alt="">
         </button>
         <div class="chat-line">
-          <div class="chat-message-heading"><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}" style="${escapeHtml(profileNameStyle(user))}">${escapeHtml(displayName)}</button><span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}${safetyAction}${renderChatReactionButton(message)}</div>
+          <div class="chat-message-heading"><button type="button" class="chat-name" data-chat-profile="${escapeHtml(profileTarget)}" style="${escapeHtml(profileNameStyle(user))}">${escapeHtml(displayName)}</button>${user.isBot === true ? '<span class="chat-bot-badge" title="Bot account">BOT</span>' : ''}<span class="chat-time">${escapeHtml(when)}</span>${chatEditedLabel(message.editedAt)}${actions}${safetyAction}${renderChatReactionButton(message)}</div>
           <div class="chat-body">${renderChatBody(message.body, message.emotes, { allowKnownFallback: ownMessage })}</div>
           ${renderChatMedia(message)}
           ${renderChatReactions(message)}
@@ -40360,7 +40379,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         const active = String(contact.steamId || '') === String(communityChatRecipientSteamId || '');
         return `<button type="button" class="chat-dm-contact${active ? ' active' : ''}" data-chat-dm-contact="${escapeHtml(contact.steamId || '')}" title="Open DM with ${escapeHtml(contact.username || 'user')}">
           <img class="chat-dm-contact-avatar" src="${escapeHtml(contact.avatar || chatFallbackAvatar())}" alt="" loading="lazy">
-          <span class="chat-dm-contact-copy"><span class="chat-dm-contact-name">${escapeHtml(contact.username || 'User')}</span><span class="chat-dm-contact-meta">${escapeHtml(meta)}</span></span>
+          <span class="chat-dm-contact-copy"><span class="chat-dm-contact-name">${escapeHtml(contact.username || 'User')}${contact.isBot === true ? ' <span class="chat-bot-badge">BOT</span>' : ''}</span><span class="chat-dm-contact-meta">${escapeHtml(meta)}</span></span>
         </button>`;
       }).join('');
       chatDmContactsEl.querySelectorAll('[data-chat-dm-contact]').forEach(button => {

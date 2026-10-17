@@ -353,6 +353,14 @@ function discordBotMarkup(bot = {}) {
   const action=linked?'<p class="field-help">Discord is linked to this Steam account.</p>':'<p class="field-help"><button type="button" class="button secondary" id="discordLink">Link Discord</button></p>';
   return `<div class="profile-heading">${heading}</div><div class="bot-capacity"><div><span class="bot-status ${connected?'relief':''}" role="status"><span class="status-dot"></span>${label}</span></div><div><span>Commands</span>${commands}</div><div><span>Health</span><strong>${esc(health)}</strong></div></div>${action}<p class="field-help">Link Discord to the Steam account used by this lock. Server commands run only in age-restricted channels. Lock details are sent by DM.</p>`;
 }
+function omertaBotMarkup(bot = {}) {
+  const connected=bot.connected===true;
+  const label=bot.health==='paused'?'Paused':connected?'Connected':bot.configured===false?'Not configured':'Offline';
+  const health={ready:'Ready',paused:'Paused',offline:'Offline',unavailable:'Unavailable'}[bot.health]||'Unavailable';
+  const commands=bot.commands==='enabled'?'<strong>On</strong>':'<span class="coming-soon">(Coming soon!)</span>';
+  const name=esc(bot.username||'Chaster-Strike');
+  return `<div class="profile-heading"><div class="profile-link">${profileAvatar(null,'O')}<strong>${name}</strong></div></div><div class="bot-capacity"><div><span class="bot-status ${connected?'relief':''}" role="status"><span class="status-dot"></span>${label}</span></div><div><span>Commands</span>${commands}</div><div><span>Health</span><strong>${esc(health)}</strong></div></div><p class="field-help">Direct messages and @mentions. Lock details stay in a DM, and only a verified adult receives them.</p>`;
+}
 function notificationSettings(data) {
   if(!data.notifications)return '';
   const n=data.notifications;
@@ -364,7 +372,7 @@ function notificationSettings(data) {
   const bot=n.bot||{};
   const holderCard=keyholderCardMarkup(data);
   return `<form id="notificationsForm" class="contract-form">
-    <div class="settings-profiles${holderCard?' has-holder':''}"><div class="bot-status-row"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section><section class="bot-setting profile-setting" aria-label="X bot">${xBotMarkup(n.xBot)}</section><section class="bot-setting profile-setting" aria-label="Discord bot">${discordBotMarkup(n.discordBot)}</section></div>${connectedProfileMarkup(data)}${holderCard}</div>
+    <div class="settings-profiles${holderCard?' has-holder':''}"><div class="bot-status-row"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section><section class="bot-setting profile-setting" aria-label="X bot">${xBotMarkup(n.xBot)}</section><section class="bot-setting profile-setting" aria-label="Discord bot">${discordBotMarkup(n.discordBot)}</section><section class="bot-setting profile-setting" aria-label="Omerta bot">${omertaBotMarkup(n.omertaBot)}</section></div>${connectedProfileMarkup(data)}${holderCard}</div>
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide the wearer, keyholder and rank on Steam, X, and Discord DMs. Public X posts stay full when separately enabled.')}
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>${xReportSettings(data)}`;
