@@ -211,6 +211,14 @@ function publicMainSession(value, analyses = [], context = {}) {
         }))
       } : null,
       bot: publicBotProfile(context.notifications.bot),
+      xBot: {
+        handle: 'ChasterStrike',
+        configured: context.notifications.xBot?.configured === true,
+        connected: context.notifications.xBot?.connected === true,
+        inbox: context.notifications.xBot?.inbox === 'enabled' ? 'enabled' : 'paused',
+        posts: context.notifications.xBot?.posts === 'enabled' ? 'enabled' : 'paused',
+        health: ['ready', 'paused', 'offline', 'unavailable'].includes(context.notifications.xBot?.health) ? context.notifications.xBot.health : 'unavailable'
+      },
       performance: context.notifications.performance !== false,
       options: {
         disputes: context.notifications.options?.disputes === true,

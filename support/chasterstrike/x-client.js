@@ -3,6 +3,16 @@ const SCOPES = 'users.read tweet.read tweet.write dm.read dm.write media.write o
 const BOT = 'ChasterStrike';
 const id = value => typeof value === 'string' && /^\d{1,25}$/.test(value);
 const problem = (reason, retryable = false) => Object.assign(new Error('Xwitter connection unavailable.'), { reason, retryable });
+// A post that contains a URL is billed much higher than a plain post.
+function publicPostText(value) {
+  return String(value || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\bwww\.\S+/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 // Fixed destinations only. Provider bodies/tokens are never included in errors.
 async function xRequest(path, token, body, fetchImpl = fetch) {
@@ -20,7 +30,8 @@ async function xRequest(path, token, body, fetchImpl = fetch) {
   }); } catch { throw problem('connection_error', true); }
   if (!response.ok) {
     await response.body?.cancel();
-    throw problem(({401:'authorization_required',402:'api_access_required',403:'permission_denied',429:'rate_limited'})[response.status] || 'provider_error', response.status === 429 || response.status >= 500);
+    const reason = ({401:'authorization_required',402:'api_access_required',403:'permission_denied',429:'rate_limited'})[response.status] || 'provider_error';
+    throw Object.assign(problem(reason, response.status === 429 || response.status >= 500), { status: response.status });
   }
   const chunks=[]; let size=0;
   try{for await (const part of response.body) { size+=part.length; if(size>262144)throw problem('invalid_response'); chunks.push(part); }}catch(error){throw error.reason?error:problem('connection_error',true);}
@@ -71,49 +82,55 @@ function createXClient({pool, encrypt, decrypt, clientId, clientSecret, callback
   async function status(){try{return {configured,connected:configured&&Boolean(await read()),handle:BOT};}catch{return {configured,connected:false,handle:BOT};}}
   async function prepare(channel,recipient,image,text){
     if(!['dm','public'].includes(channel)||channel==='dm'&&!id(recipient)||!Buffer.isBuffer(image)||image.length>4000000)throw problem('invalid_request');
+    const postText=channel==='public'?publicPostText(text):String(text||'');
+    if(channel==='public'&&!postText)throw problem('invalid_request');
     const grant=await credentials();if(await identity(grant.accessToken)!==grant.botId)throw problem('wrong_bot_account');
     const media=await xRequest('/media/upload',grant.accessToken,{media:image.toString('base64'),media_category:channel==='dm'?'dm_image':'tweet_image',media_type:'image/png'},fetchImpl);
     const mediaId=media.data?.id;if(!id(mediaId)||media.data?.processing_info&&media.data.processing_info.state!=='succeeded')throw problem('media_unavailable',true);
     return async()=>{
       const current=await read();if(!current||current.botId!==grant.botId||current.accessToken!==grant.accessToken)throw problem('consent_changed');
       const result=await xRequest(channel==='dm'?`/dm_conversations/with/${recipient}/messages`:'/tweets',grant.accessToken,
-        channel==='dm'?{text,attachments:[{media_id:mediaId}]}:{text,media:{media_ids:[mediaId]},possibly_sensitive:true},fetchImpl);
+        channel==='dm'?{text,attachments:[{media_id:mediaId}]}:{text:postText,media:{media_ids:[mediaId]},possibly_sensitive:true},fetchImpl);
       const sent=channel==='dm'?result.data?.dm_event_id:result.data?.id;if(!id(sent))throw problem('unconfirmed');return sent;
     };
   }
-  async function readInbox(kind, sinceId, pageToken) {
+  async function readInbox(kind, sinceId, pageToken, maxResults) {
     if (sinceId && !id(sinceId)) throw problem('invalid_request');
     if (pageToken && !/^[A-Za-z0-9._-]{1,200}$/.test(pageToken)) throw problem('invalid_request');
+    if (kind !== 'mention' && kind !== 'dm') throw problem('invalid_request');
     const grant = await credentials();
     if (!id(grant.botId)) throw problem('not_connected');
-    const params = new URLSearchParams({ max_results: '50' });
+    const min = kind === 'mention' ? 5 : 1;
+    const requested = Number.isFinite(Number(maxResults)) ? Math.floor(Number(maxResults)) : min;
+    const params = new URLSearchParams({ max_results: String(Math.min(100, Math.max(min, requested))) });
     if (sinceId) params.set('since_id', sinceId);
     if (pageToken) params.set('pagination_token', pageToken);
     if (kind === 'mention') {
       params.set('tweet.fields', 'author_id,created_at,conversation_id');
       return { ...(await xRequest(`/users/${grant.botId}/mentions?${params}`, grant.accessToken, undefined, fetchImpl)), botId: grant.botId };
     }
-    if (kind !== 'dm') throw problem('invalid_request');
     params.set('event_types', 'MessageCreate');
     params.set('dm_event.fields', 'id,text,sender_id,created_at,event_type');
     return { ...(await xRequest(`/dm_events?${params}`, grant.accessToken, undefined, fetchImpl)), botId: grant.botId };
   }
   async function sendText(channel, recipient, text, replyTo) {
     const clean = String(text || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+    const post = channel === 'dm' ? clean : publicPostText(clean);
+    if (channel === 'dm') {
+      if (!id(recipient) || !post || post.length > 10000) throw problem('invalid_request');
+    } else if (channel !== 'reply' || !id(replyTo) || !post || post.length > 280) throw problem('invalid_request');
     const grant = await credentials();
     if (channel === 'dm') {
-      if (!id(recipient) || !clean || clean.length > 10000) throw problem('invalid_request');
-      const result = await xRequest(`/dm_conversations/with/${recipient}/messages`, grant.accessToken, { text: clean }, fetchImpl);
+      const result = await xRequest(`/dm_conversations/with/${recipient}/messages`, grant.accessToken, { text: post }, fetchImpl);
       const sent = result.data?.dm_event_id;
       if (!id(sent)) throw problem('unconfirmed');
       return sent;
     }
-    if (channel !== 'reply' || !id(replyTo) || !clean || clean.length > 280) throw problem('invalid_request');
-    const result = await xRequest('/tweets', grant.accessToken, { text: clean, reply: { in_reply_to_tweet_id: replyTo } }, fetchImpl);
+    const result = await xRequest('/tweets', grant.accessToken, { text: post, reply: { in_reply_to_tweet_id: replyTo } }, fetchImpl);
     const sent = result.data?.id;
     if (!id(sent)) throw problem('unconfirmed');
     return sent;
   }
   return {configured,connect,status,prepare,readInbox,sendText,disconnect:()=>pool.query("DELETE FROM chasterstrike_x_bot WHERE bot='ChasterStrike'")};
 }
-module.exports={createXClient,xRequest,SCOPES,BOT,id,problem};
+module.exports={createXClient,xRequest,SCOPES,BOT,id,problem,publicPostText};

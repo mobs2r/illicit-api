@@ -1,9 +1,13 @@
 # Xwitter reports
 
-Lock/scoring behavior is unchanged. Steam delivery and X DMs continue to honor
-the current card privacy setting. X DM reports and public posts are independent
-opt-ins, both disabled by default. Enabling a channel only admits future
-analyzed matches; no history is backfilled.
+Lock/scoring behavior is unchanged. Steam delivery still honors the current card
+privacy setting. Public X posts are an explicit wearer opt-in and stay off
+until enabled. Automatic DM reports are off: the bot does not send match-card
+DMs. The DM switch in the extension is disabled and labeled coming soon.
+Enabling public posts only admits future analyzed matches; no history is
+backfilled. A public post is plain text plus the uploaded card image, with no
+URL in the text. A post that contains a URL costs about $0.20; a post without
+one costs about $0.015.
 
 ## Bot setup is closed
 
@@ -15,9 +19,10 @@ is no public setup page or switch to turn it back on accidentally.
 Steam bot token generation is an operator-only local CLI, not a hosted page.
 Normal Steam/X account linking for users remains available and read-only.
 
-Each recipient links their own X account in Omerta Chat and opts into
-**DM reports** in the extension. The wearer may separately opt into
-**Public posts**. A keyholder cannot publish a wearer's match.
+Each recipient links their own X account in Omerta Chat. The wearer may opt
+into **Public posts**. The **DM reports** switch is shown but disabled, with
+"(Coming soon!)" beside it, and the server will not store it as on. A
+keyholder cannot publish a wearer's match.
 The extension's Link button opens the Omerta Connections page and focuses the
 X provider; it does not start authorization without another deliberate click.
 An extension-only Chaster account may resolve that X identity through the exact
@@ -61,13 +66,86 @@ The X bot accepts the same `!` commands as the Steam bot. Parsing lives in
 `support/chasterstrike/commands.js`, the same `answer()` path Steam polling uses.
 X does not keep a second copy of match, privacy, or settings rules.
 
-Inbound traffic is polled about every 30 seconds from the Omerta process. There
-is no Account Activity webhook. Each pass reads one page of new direct messages
-(`GET /2/dm_events`) and one page of mentions (`GET /2/users/:id/mentions`),
-using the bot's stored user token. A burst of more than 50 events in a channel
-can leave the oldest of that page unread. Events older than five minutes are
-ignored. Each X account can run 6 commands per minute. The same event is never
-answered twice.
+Inbound command polling and DM replies run only when `CHASTERSTRIKE_X_INBOX`
+is `true`, `1`, `yes`, or `on`. The default is off, so a deploy does not read
+mentions or DMs and does not reply in DMs. Public match posts run only when
+`CHASTERSTRIKE_X_POSTS` is set the same way. The default is off. While it is
+off, the report ticker clears `public_enabled`, cancels queued and preparing
+public deliveries, and does not upload media, call `/users/me`, or post.
+Saving settings stores public posts as off even if a client sends
+`public: true`. There is no Account Activity webhook. When the inbox flag is on, a
+timer wakes every 15 seconds and calls X only when a read is due.
+While new events are arriving the gap is `CHASTERSTRIKE_X_POLL_SECONDS`
+(default 60, allowed 15–3600). After a pass with no id newer than the saved
+cursor, the wait doubles from twice that interval up to
+`CHASTERSTRIKE_X_POLL_IDLE_SECONDS` (default 300). A 429 waits 15 minutes, an
+auth or tier error waits 30 minutes, and any other read error waits 60 seconds.
+
+Each channel stores `since_id` in `chasterstrike_x_cursors`, and that row
+survives a restart. The cursor is the highest id on the page, including when
+DM responses omit `meta.newest_id`. The next read sends `since_id` and does
+not answer an id at or below the cursor. An empty caught-up page returns no
+resources, so it is not billed. The first read, and every later read while
+`since_id` is filtering, asks for 10 events. If that page is full of ids newer
+than the cursor, one extra page of up to 50 is read and then pagination stops.
+A burst of more than 60 new events in one interval can leave the oldest of
+that burst unread. With no saved cursor the bot does not follow the next page,
+so a restart cannot walk the historical inbox. If `since_id` comes back with
+ids that were already seen, later DM reads ask for 1 event and mention reads
+ask for 5 (the mentions minimum), and older pages are not followed. If X
+rejects `since_id` on DM reads, that process stops sending it and reads one DM
+event at a time. Mention reads always send `since_id`.
+
+X bills each returned resource. At about $0.001 per mention read, $0.01 per DM
+event read, and $0.015 per DM send or public reply, a quiet bot whose
+`since_id` is honored costs $0/day in reads. A direct-message command is about
+$0.035: the inbound event, the DM reply, and one later read of the bot's own
+echo. A mention answered in private is about $0.041. A short public `!help`,
+`!ping`, or `!links` is about $0.016. Twenty DM commands a day are about $0.70;
+two hundred are about $7. If DM `since_id` cannot be used, the idle fallback
+rereads one already-seen DM event about every five minutes, about $2.88/day.
+If mention `since_id` is ignored the same way, five already-seen mentions are
+about $1.44/day. `/users/me` and media upload for a playercard are billed
+separately from those three rates. A public post that contains a URL is about
+$0.20 instead of $0.015, so public captions and public command replies have
+URLs removed before they are sent. None of the inbox costs apply while
+`CHASTERSTRIKE_X_INBOX` is off, and none of the public-post costs apply while
+`CHASTERSTRIKE_X_POSTS` is off. The extension status card reads the stored bot
+grant and those two flags. It does not call X to decide Connected, Inbox,
+Posts, or Health.
+
+Events older than five minutes, or more than 30 seconds in the future, are
+ignored. That window is unchanged. Six commands a minute was not enough on its
+own: an unknown `!` used to get a help reply, and six different commands in the
+same second could each spend a paid reply. Steam and X now share
+`services/cs2-demo-resolver/command-guard.js`. A denied command is not answered.
+On X the cursor still moves past it, so the drop is not read again.
+
+Defaults, all overridable with the `CHASTERSTRIKE_CMD_*` variables in
+`.env.example`:
+
+- 6 accepted commands per account per minute.
+- 3 seconds between accepted commands from one account. A faster follow-up is
+  dropped and is not a strike. Set `CHASTERSTRIKE_CMD_COOLDOWN_MS=0` to disable.
+- 40 accepted commands per account per 24 hours. Further commands are dropped.
+  Every 10th overflow is a strike.
+- The same normalized command inside 2 minutes is a strike and gets no reply.
+  Set `CHASTERSTRIKE_CMD_DUPLICATE_MS=0` to disable.
+- An unknown or oversized `!` command is dropped with no reply and is a strike.
+  Plain chat that does not start with `!` is ignored and is not a strike.
+- 3 strikes inside an hour mute the account for 5 minutes, then 30 minutes,
+  then 6 hours. Strikes clear when a mute starts. Five more commands during a
+  mute raise one step and restart that timer.
+- 30 accepted commands per minute across every account. Extra ones are dropped
+  and are not strikes.
+- 60 command attempts in 10 minutes, including rejects, open a 10-minute
+  circuit breaker. Replies pause. On X, inbox reads pause too, so a flood
+  cannot keep paying for mentions and DMs.
+
+Mutes and counters live in memory for that process. A restart clears them, and
+the Steam process does not share them with the X process. Abuse lines go to
+the process log as `Chaster-Strike abuse reason=... actor=...` with no message
+body. The same event is never answered twice.
 
 Direct messages are the private channel, equivalent to a Steam friend message.
 Mentions and public replies are accepted too, but match details, playercards,

@@ -15795,11 +15795,14 @@ const strikeNotifications = createNotifications({
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
 strikeNotifications.register(app, requireChasterExtensionMainSession);
+const chasterStrikeXSwitch = name => /^(1|true|yes|on)$/i.test(String(process.env[name] || '').trim());
 const strikeXReports = require('./support/chasterstrike/x-reports').createXReports({
   pool, bot: strikeXBot, ensureSchema: ensureAuthSchemaReady, rateLimit,
   accountForChaster: chasterAccountIdForUser, saveSession: saveChasterExtensionSession,
   steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson,
-  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED
+  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  inboxEnabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_X_INBOX'),
+  postsEnabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_X_POSTS')
 });
 strikeXReports.register(app, requireChasterExtensionMainSession);
 const strikeBotOnboarding = require('./support/chasterstrike/bot-onboarding').createBotOnboarding({
@@ -15826,7 +15829,10 @@ const strikeXCommands = require('./support/chasterstrike/x-commands').createXCom
   render: require('./support/chasterstrike/player-card').renderCard,
   ensureSchema: ensureAuthSchemaReady,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
-  feedbackUserId: process.env.CHASTERSTRIKE_X_FEEDBACK_USER_ID
+  feedbackUserId: process.env.CHASTERSTRIKE_X_FEEDBACK_USER_ID,
+  pollSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_SECONDS),
+  idleSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_IDLE_SECONDS),
+  inboxEnabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_X_INBOX')
 });
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
@@ -15895,7 +15901,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       holder: {...identity.holder, profile:holderProfile},
       notifications: { ...await strikeNotifications.preference(source), xReports: await strikeXReports.preference(source).catch(() => ({
         dm: false, public: false, linked: false, available: false, canPublish: source.role === 'wearer'
-      })) },
+      })), xBot: await strikeXReports.presence().catch(() => ({ configured: false, connected: false, inbox: 'paused', posts: 'paused', health: 'unavailable' })) },
       presentation: await strikeNotifications.overview(source,recent.rows.map(row=>row.id)),
       disputes: await strikeDisputes.load(source),
       auth: {
@@ -30543,9 +30549,12 @@ const chasterStrikeNotificationInterval = setInterval(() => {
   strikeBotOnboarding.tick().catch(() => console.warn('Steam bot onboarding deferred.'));
   strikeNotifications.tick().catch(() => console.warn('Steam notification delivery deferred.'));
   strikeXReports.tick().catch(() => console.warn('Xwitter report delivery deferred.'));
-  strikeXCommands.tick().catch(() => console.warn('X command polling deferred.'));
 }, 30000);
 chasterStrikeNotificationInterval.unref?.();
+const chasterStrikeXInboxInterval = setInterval(() => {
+  strikeXCommands.tick().catch(() => console.warn('X command polling deferred.'));
+}, 15000);
+chasterStrikeXInboxInterval.unref?.();
 const chasterStrikeCommandsInterval = setInterval(() => {
   strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
 }, 5000);
