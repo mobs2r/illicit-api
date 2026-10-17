@@ -4,6 +4,8 @@ const fs = require('fs');
 const createIntegrationDownloads = require('./integration-downloads');
 
 const { renderStaticEmbedTemplate } = createIntegrationDownloads;
+const deployedProduct = require('./deployed-product');
+const productOrigin = deployedProduct.canonicalOrigin;
 
 const indexHtml = fs.readFileSync('index.html', 'utf8');
 const serverSource = fs.readFileSync('server.js', 'utf8');
@@ -11,11 +13,7 @@ const sharedFaviconUrl = 'https://asset.mmm.page/7b/048955273245e39145e1fcae42b2
 const sourceEmbedTargets = [
   { file: 'support/mmm-page-embed.html', id: 'mmm', frameId: 'omerta-mmm-frame', fragment: true },
   { file: 'support/neocities-embed.html', id: 'neocities', frameId: 'omerta-web-frame' },
-  {
-    file: 'support/tumblr-embed.html', id: 'tumblr', frameId: 'omerta-web-frame',
-    appOrigin: 'https://ill.up.railway.app', eventPrefix: 'atlantis',
-    expectedTitle: 'ATLANTIS_v1.0.0 | GUEST_LOGGED', canonical: 'https://mobs2r.tumblr.com/'
-  },
+  { file: 'support/tumblr-embed.html', id: 'tumblr', frameId: 'omerta-web-frame' },
   { file: 'support/github-pages-embed.html', id: 'github-pages', frameId: 'omerta-web-frame' },
   { file: 'support/cloudflare-pages-embed.html', id: 'cloudflare-pages', frameId: 'omerta-web-frame' },
   { file: 'support/hot-page-embed.html', id: 'hot-page', frameId: 'omerta-web-frame' },
@@ -41,7 +39,7 @@ for (const target of embedTargets) {
   const { source, file, id, fragment } = target;
   assert(Buffer.byteLength(source, 'utf8') < 6000, `${file} must stay below 6 KB`);
   assert(/<iframe\b/i.test(source), `${file} must contain an iframe`);
-  const appOrigin = target.appOrigin || 'https://illicit.up.railway.app';
+  const appOrigin = target.appOrigin || productOrigin;
   const eventPrefix = target.eventPrefix || 'omerta';
   assert(source.includes(`src="${appOrigin}/?embed=${id}"`), `${file} must use its HTTPS Railway embed URL`);
   assert(/title="[^"]+"/i.test(source), `${file} must have an accessible iframe title`);
@@ -53,13 +51,13 @@ for (const target of embedTargets) {
   if (fragment) {
     assert(!/<\/?(?:html|head|body)\b/i.test(source), 'mmm.page Code Embed must remain a fragment');
     assert(/width:\s*100vw/i.test(source) && /margin:[^;]*-50vw/i.test(source), 'mmm.page fragment must escape the canvas width');
-    assert(source.includes("event.origin !== 'https://illicit.up.railway.app'"), 'mmm.page route messages must verify the Railway origin');
+    assert(source.includes(`event.origin !== '${productOrigin}'`), 'mmm.page route messages must verify the product origin');
     assert(source.includes(sharedFaviconUrl), 'mmm.page fragment must install the shared OMERTA favicon in its parent document');
     assert(source.includes('data-omerta-favicon'), 'mmm.page fragment must avoid duplicating the shared favicon');
   } else {
     assert(/<!doctype html>/i.test(source) && /<html\b/i.test(source), `${file} must be a standalone document`);
     assert(source.includes(`const APP_ORIGIN = '${appOrigin}'`), `${file} must pin the trusted app origin`);
-    assert(source.includes(`<link rel="canonical" href="${target.canonical || 'https://illicit.page/'}">`), `${file} must consolidate duplicate search indexing`);
+    assert(source.includes(`<link rel="canonical" href="${target.canonical || `${productOrigin}/`}">`), `${file} must consolidate duplicate search indexing`);
     assert(source.includes(`<link rel="icon" type="image/png" href="${sharedFaviconUrl}">`), `${file} must use the shared OMERTA favicon`);
     assert(source.includes(`<link rel="apple-touch-icon" href="${sharedFaviconUrl}">`), `${file} must use the shared OMERTA touch icon`);
     assert(source.includes('#omerta-web-frame {'), `${file} must scope sizing to the OMERTA iframe`);
@@ -75,7 +73,7 @@ for (const target of embedTargets) {
 function runEmbedRoute(target, outerHref) {
   const listeners = new Map();
   const historyUpdates = [];
-  const frame = { src: `${target.appOrigin || 'https://illicit.up.railway.app'}/?embed=${target.id}` };
+  const frame = { src: `${target.appOrigin || productOrigin}/?embed=${target.id}` };
   const windowMock = {
     location: new URL(outerHref),
     history: {
@@ -111,7 +109,7 @@ for (const target of embedTargets) {
   ]) {
     const [outerHref, key, value] = route;
     const forwarded = new URL(runEmbedRoute(target, outerHref).frame.src);
-    assert(forwarded.origin === (target.appOrigin || 'https://illicit.up.railway.app'), `${target.file} must retain the Railway origin`);
+    assert(forwarded.origin === (target.appOrigin || productOrigin), `${target.file} must retain the Railway origin`);
     assert(forwarded.searchParams.get(key) === value, `${target.file} must forward ${outerHref}`);
     assert(forwarded.searchParams.get('embed') === target.id, `${target.file} must retain its embed mode`);
   }
@@ -126,7 +124,7 @@ for (const target of embedTargets) {
   assert(mirroredRoute.historyUpdates.length === 0, `${target.file} must ignore foreign route messages`);
   messageListener({ origin: 'https://example.invalid', data: { type: 'omerta:title', title: 'Foreign title' } });
   assert(mirroredRoute.documentMock.title === 'OMERTA', `${target.file} must ignore foreign title messages`);
-  const appOrigin = target.appOrigin || 'https://illicit.up.railway.app';
+  const appOrigin = target.appOrigin || productOrigin;
   const eventPrefix = target.eventPrefix || 'omerta';
   const expectedTitle = target.expectedTitle || 'OMERTA_v1.0.0 | GUEST_LOGGED';
   messageListener({ origin: appOrigin, data: { type: `${eventPrefix}:title`, title: expectedTitle } });

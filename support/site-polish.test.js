@@ -21,11 +21,14 @@ test('shop navigation uses the original cart glyph in the tab and active title',
   assert.doesNotMatch(html, /shop-tab-icon/);
 });
 
-test('Railway accepts the Omerta custom domain without widening Atlantis or tenant trust', () => {
-  assert.match(server, /'https:\/\/omerta\.chat'/);
-  assert.match(server, /'https:\/\/www\.omerta\.chat'/);
-  assert.match(server, /const allowedOrigins = new Set\([\s\S]*https:\/\/omerta\.chat/);
-  assert.match(server, /const embedFrameAncestors = Array\.from\(new Set\([\s\S]*https:\/\/omerta\.chat/);
+test('Railway accepts this product domain without trusting Omerta or widening tenant hosts', () => {
+  const product = require('./deployed-product');
+  assert.match(server, /deployedProduct\.apexOrigin/);
+  assert.match(server, /deployedProduct\.wwwOrigin/);
+  assert.match(server, /const allowedOrigins = new Set\([\s\S]*deployedProduct\.apexOrigin/);
+  assert.match(server, /const embedFrameAncestors = Array\.from\(new Set\([\s\S]*deployedProduct\.apexOrigin/);
+  assert.equal(product.apexOrigin, `https://${product.domain}`);
+  assert.doesNotMatch(server, /'https:\/\/omerta\.chat'/);
   assert.doesNotMatch(server, /host\.endsWith\('\.omerta\.chat'\)/);
 });
 

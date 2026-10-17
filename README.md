@@ -19,6 +19,57 @@ Coins are a closed grind economy, not a cash product. No coin packs, paid luck, 
 </p>
 <br>
 
+# Vandambash
+
+This branch is **Vandambash** (`vandambash.com`), a separate chat world forked from Omerta. It does not share accounts, sessions, wallets, or balances with Omerta, Atlantis, or Vandamebash. The interface, mail, and SEO tags are Russian (`lang="ru"`). The sketchy Illicit look stays; the name does not.
+
+## Deploy on Railway
+
+1. Create a **new** Railway service from the `vandambash` branch. Do not change the live Omerta, Atlantis, or `main` services.
+2. Create a **new** Supabase project. Set `DATABASE_URL` to that project's server connection string only. Apply `support/start-up.sql` there. The process refuses to boot in production if that database already has player rows without a Vandambash marker, or if the marker names another product.
+3. Set `NODE_ENV=production`, a fresh `API_SECRET`, and a different `SESSION_SECRET` of at least 32 characters. Set `FRONTEND_URL` and `API_BASE_URL` to `https://vandambash.com` after the custom domain is attached. `GET /health` must report `"product": "vandambash"`.
+4. Session cookies are `vandambash.sid` and `vandambash_session_token`. They are not Omerta's cookies. The Postgres session table is still named `session` inside this database only.
+
+Social sign-in follows Omerta's account-first rule: email and password create the account, then Steam, VK ID, Yandex ID, or Telegram can sign in after they are linked. A brand-new social identity does not create a player. Providers outside this list stay disabled even if their env vars are present. VK and Yandex belong on Vandambash only.
+
+## Sign-in providers
+
+Register these callback URLs on the public origin (`https://vandambash.com` once the domain is attached, or the Railway HTTPS origin until then). No trailing slash.
+
+| Provider | Console | Callback |
+|---|---|---|
+| Steam OpenID | [Steam Web API key](https://steamcommunity.com/dev/apikey) | `https://vandambash.com/auth/steam/callback` (realm `https://vandambash.com/`) |
+| VK ID | [VK ID application cabinet](https://id.vk.com/) | `https://vandambash.com/auth/vk/callback` |
+| Yandex ID | [Yandex OAuth](https://oauth.yandex.com/) | `https://vandambash.com/auth/yandex/callback` |
+| Telegram Login | [@BotFather](https://t.me/BotFather) `/setdomain` → `vandambash.com` | `https://vandambash.com/auth/telegram/callback` |
+
+Steam OpenID does not use a client secret. The return URL must sit on the realm. VK ID uses OAuth 2.1 with PKCE and the numeric application id; this server does not send a VK client secret. Yandex uses the client id and secret. Telegram Login checks the bot token HMAC. Use a new bot and new OAuth apps. Do not reuse Omerta's credentials.
+
+### Variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | New Supabase/Postgres database for Vandambash only |
+| `API_SECRET` | Yes in production | Private API key, at least 32 characters, different from `SESSION_SECRET` |
+| `SESSION_SECRET` | Yes in production | Session secret, at least 32 characters |
+| `API_BASE_URL` | Yes in production | Public origin used to build callbacks, `https://vandambash.com` |
+| `FRONTEND_URL` | Yes in production | Where sign-in returns, `https://vandambash.com` |
+| `STEAM_API_KEY` | For profile enrichment | Steam Web API key. OpenID sign-in itself does not need it |
+| `STEAM_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/steam/callback` |
+| `STEAM_REALM` | Optional | Defaults to `<API_BASE_URL>/` |
+| `VK_CLIENT_ID` | For VK ID | Numeric VK ID application id |
+| `VK_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/vk/callback` |
+| `YANDEX_CLIENT_ID` | For Yandex ID | Yandex OAuth client id |
+| `YANDEX_CLIENT_SECRET` | For Yandex ID | Yandex OAuth client secret |
+| `YANDEX_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/yandex/callback` |
+| `TELEGRAM_BOT_TOKEN` | For Telegram Login | Bot token from BotFather. Also used for sticker packs. Never commit it |
+| `TELEGRAM_BOT_USERNAME` | For Telegram Login | Bot username without `@` |
+| `TELEGRAM_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/telegram/callback` |
+
+Google, Discord, and every other OAuth client in `.env.example` are ignored for sign-in on this branch.
+
+The rest of this file describes the shared engine.
+
 # Illicit API
 
 A unified cross-platform currency & economy system powering [illicit.page](https://illicit.page) — tracks player balances, runs live arcade games in the browser, handles multi-provider authentication (Steam, Google, Discord), and exposes a clean private API for any game server to plug into. Built with Node.js, Express, Supabase (PostgreSQL), and WebSockets.
