@@ -87,6 +87,18 @@ test('served HTML, mail, and the manifest use this product and its language', ()
   assert.match(html, /id="profilesView"/);
   assert.match(html, /id="inventoryView"/);
   assert.match(html, /id="marketView"/);
+  assert.doesNotMatch(html, /id="tabInfo"/);
+  assert.doesNotMatch(html, /id="infoView"/);
+  assert.doesNotMatch(html, /id: 'info'/);
+  assert.doesNotMatch(html, /Who is mobs2r/);
+  assert.doesNotMatch(html, /Privacy Policy/);
+  assert.doesNotMatch(html, /\bAlyx\b/);
+  assert.doesNotMatch(html, /Lepine/i);
+  assert.match(html, /104lgbc\.png/);
+  assert.doesNotMatch(html, /l0aryR\.png/);
+  assert.doesNotMatch(html, /class="zap-logo"[^>]*>⚡</);
+  assert.match(html, /id="product-marks"/);
+  assert.doesNotMatch(html, /id="product-game-icons"/);
   assert.match(html, /getElementById\('furryView'\)\?\.style\?\.setProperty\('display','none'\)/);
   assert.doesNotMatch(html, /getElementById\('furryView'\)\?\.style\.display/);
   assert.match(html, new RegExp(`class="omerta-welcome-art"`));

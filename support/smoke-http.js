@@ -528,9 +528,18 @@ async function run() {
     assert(!artHtml.includes('id="tabDonations"') && !artHtml.includes('id="donationsView"'), 'Donation navigation was still served');
     assert((await fetch(`${baseUrl}/api/public/crypto-donations/config`)).status === 404, 'Donation API stayed available');
   }
-  if (retired.has('alyx')) {
+  if (retired.has('guide') || retired.has('alyx')) {
     assert(!artHtml.includes('id="assistantToggle"') && !artHtml.includes('id="omertaAssistant"'), 'Alyx guide was still served');
     assert((await fetch(`${baseUrl}/api/guide`)).status === 404, 'Alyx guide API stayed available');
+    assert(!/\bAlyx\b/.test(artHtml) && !/lepine/i.test(artHtml), 'Founder name was still served');
+    const languageScript = await fetch(`${baseUrl}/interface-languages.js`);
+    assert(languageScript.status === 200 && !/\bAlyx\b/.test(await languageScript.text()), 'Language catalog still names the founder');
+  }
+  if (retired.has('legal')) {
+    assert(!artHtml.includes('id="tabInfo"') && !artHtml.includes('id="infoView"') && !artHtml.includes("id: 'info'"), 'Legal and about navigation was still served');
+    assert((await fetch(`${baseUrl}/info`)).status === 404, 'Info page route stayed available');
+    assert((await fetch(`${baseUrl}/legal`)).status === 404, 'Legal page route stayed available');
+    assert((await fetch(`${baseUrl}/faq`)).status === 404, 'FAQ page route stayed available');
   }
 
   const chasterStrikeApp = await fetch(`${baseUrl}/chaster-strike`);

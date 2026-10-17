@@ -45,11 +45,6 @@ function cutUntil(html, startMarker, endMarker) {
   return html.slice(0, start) + html.slice(end);
 }
 
-function replaceTabIcon(html, id, svg) {
-  if (!svg) return html;
-  return html.replace(new RegExp(`(<button\\b[^>]*\\bid="${id}"[^>]*>)[\\s\\S]*?(</button>)`), `$1${svg}$2`);
-}
-
 function applyPalette(html, palette) {
   if (!palette) return html;
   const pairs = [
@@ -76,15 +71,30 @@ function applyPalette(html, palette) {
   return html;
 }
 
-function applyIcons(html, product) {
-  const icons = iconSet(product.iconSet || product.id);
-  if (!icons) return html;
-  for (const [id, svg] of Object.entries(icons.nav || {})) html = replaceTabIcon(html, id, svg);
-  const rules = Object.entries(icons.games || {}).map(([route, svg]) => {
-    const url = `data:image/svg+xml,${encodeURIComponent(svg.replace(' class="product-nav-icon"', ''))}`;
-    return `.omerta-home-visual[data-home-preview="${route}"]{background:${url} center / 58% no-repeat, radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--home-accent) 28%, transparent), transparent 70%)} .omerta-home-visual[data-home-preview="${route}"] .home-scene{visibility:hidden}`;
-  }).join('');
-  return html.replace('</head>', `<style id="product-game-icons">${rules} .tab .product-nav-icon{width:22px;height:22px;display:block}</style></head>`);
+const B1_ICON_URL = 'https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png';
+const ZAP_BOLT_PATH = 'M25 8 14 26h8l-3 14 15-21h-8l4-11Z';
+
+function applyMarks(html, product) {
+  const marks = iconSet(product.iconSet || product.id);
+  if (!marks) return html;
+  if (marks.b1) {
+    html = html.split(B1_ICON_URL).join(`data:image/svg+xml,${encodeURIComponent(marks.b1)}`);
+  }
+  if (marks.zap) {
+    html = html.replace(/<span class="zap-logo"( aria-hidden="true")?>[\s\S]*?<\/span>/g, (match, hidden) => `<span class="zap-logo"${hidden || ''}>${marks.zap}</span>`);
+    html = html.split(`'<span class="inventory-preview-zap" aria-hidden="true">&#9889;</span>'`).join(`'<span class="inventory-preview-zap" aria-hidden="true">${marks.zap}</span>'`);
+  }
+  if (marks.zapPath) html = html.split(ZAP_BOLT_PATH).join(marks.zapPath);
+  const css = '<style id="product-marks">.zap-logo,.inventory-preview-zap{filter:none!important}.zap-logo svg,.inventory-preview-zap svg{width:1em;height:1em;display:block}</style>';
+  return html.replace(/<\/body>/i, `${css}</body>`);
+}
+
+function scrubFounderName(value) {
+  return String(value || '')
+    .replace(/\blatestAlyx\b/g, 'latestGuideReply')
+    .replace(/\bAlyx\b/g, 'the operator')
+    .replace(/\bLepine\b/gi, '')
+    .replace(/'alyx'/g, "'guide'");
 }
 
 function retireSurfaces(html, product) {
@@ -100,7 +110,7 @@ function retireSurfaces(html, product) {
     html = html.split("donate: 'donations'").join("donate: 'navigation'");
     html = html.split("donations: 'donations'").join("donations: 'navigation'");
   }
-  if (retired(product, 'alyx')) {
+  if (retired(product, 'guide') || retired(product, 'alyx')) {
     html = html.replace(/<button type="button" class="assistant-launch-btn"[\s\S]*?<\/button>/, '');
     html = html.replace(/<aside class="omerta-assistant"[\s\S]*?<\/aside>/, '');
     html = html.replace(/<div class="setting-item">\s*<span class="setting-label">Alyx Guide<\/span>[\s\S]*?<\/div>\s*/, '');
@@ -111,12 +121,30 @@ function retireSurfaces(html, product) {
   if (retired(product, 'donations')) {
     html = html.split("      { id: 'donations', label: 'Donations', icon: '$', description: 'Support the service and view supporters', keywords: 'donate tips support leaderboard' },\n").join('');
   }
+  if (retired(product, 'legal')) {
+    html = cutUntil(html, '<div id="infoView"', '<div id="settingsView"');
+    html = html.replace(/<button\b[^>]*\bid="tabInfo"[^>]*>[\s\S]*?<\/button>/, '');
+    for (const key of ['faq', 'legal', 'support', 'about', 'privacy', 'terms', 'info']) {
+      html = html.split(`${key}: 'info'`).join(`${key}: 'navigation'`);
+    }
+    html = html.split("document.getElementById('infoView').style.display = 'none'").join("document.getElementById('infoView')?.style?.setProperty('display','none')");
+    html = html.split("      { id: 'info', label: 'Legal + Info', icon: '📋', description: 'About, integrations, and policies', keywords: 'legal privacy terms information policies services dependencies directory' }\n").join('');
+    html = html.replace(/\n        \{\n          id: '(?:active-integrations|all-integrations|expand-navigation|collapse-navigation)',[\s\S]*?\n        \},/g, '');
+    html = html.replace(/<button id="billingAboutBtn" type="button">About Resupply Locker ↗<\/button>/, '');
+  }
+  const retiredTabs = [];
+  if (retired(product, 'art')) retiredTabs.push('furry', 'art');
+  if (retired(product, 'donations')) retiredTabs.push('donations', 'donate');
+  if (retired(product, 'legal')) retiredTabs.push('info', 'faq', 'legal', 'support', 'about', 'privacy', 'terms');
   if (retired(product, 'art') || retired(product, 'donations')) {
     html = html.split("document.getElementById('furryView').style.display = 'none'").join("document.getElementById('furryView')?.style?.setProperty('display','none')");
     html = html.split("document.getElementById('donationsView').style.display = 'none'").join("document.getElementById('donationsView')?.style?.setProperty('display','none')");
+  }
+  if (retiredTabs.length) {
+    const test = retiredTabs.map(name => `tabName === '${name}'`).join(' || ');
     html = html.replace(
       'function switchTab(tabName, options = {}) {',
-      "function switchTab(tabName, options = {}) { if (tabName === 'furry' || tabName === 'art' || tabName === 'donations' || tabName === 'donate') tabName = 'navigation';"
+      `function switchTab(tabName, options = {}) { if (${test}) tabName = 'navigation';`
     );
   }
   return html;
@@ -152,8 +180,6 @@ function skinHtml(source, product) {
   html = html.replace(/<html\b([^>]*)\blang="[^"]*"/i, `<html$1lang="${product.htmlLang}"`);
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(product.title)}</title>`);
   html = html.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeAttr(product.description)}">`);
-  html = html.replace(/<link rel="icon"[^>]*>/, '<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
-  html = html.replace(/<link rel="apple-touch-icon"[^>]*>/, '<link rel="apple-touch-icon" href="/favicon.svg">');
   if (product.palette?.theme) {
     html = html.replace(/<meta name="theme-color" content="[^"]*">/, `<meta name="theme-color" content="${escapeAttr(product.palette.theme)}">`);
   }
@@ -168,7 +194,8 @@ function skinHtml(source, product) {
   html = html.split(WELCOME_HOLD).join(WELCOME_KEY);
   html = retireSurfaces(html, product);
   html = applyPalette(html, product.palette);
-  html = applyIcons(html, product);
+  html = applyMarks(html, product);
+  html = scrubFounderName(html);
   return html.replace(/<head>/i, `<head>\n${headInjection(product)}\n`);
 }
 
@@ -208,7 +235,6 @@ function manifestDocument(product) {
     display: 'standalone',
     background_color: product.palette?.background || '#060607',
     theme_color: product.palette?.theme || '#760000',
-    icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
     id: `${String(product.canonicalOrigin).replace(/\/$/, '')}/`
   };
 }
@@ -217,4 +243,4 @@ function faviconDocument(product) {
   return iconSet(product.iconSet || product.id)?.favicon || '';
 }
 
-module.exports = { skinHtml, skinEmbed, publicWorld, manifestDocument, faviconDocument, escapeHtml, escapeAttr, retired };
+module.exports = { skinHtml, skinEmbed, publicWorld, manifestDocument, faviconDocument, escapeHtml, escapeAttr, retired, scrubFounderName };

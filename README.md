@@ -23,7 +23,7 @@ Coins are a closed grind economy, not a cash product. No coin packs, paid luck, 
 
 This branch is **Vandamebash** (`vandamebash.com`), a separate chat world forked from Omerta for non-Russian Eastern European players. It does not share accounts, sessions, wallets, or balances with Omerta, Atlantis, or Vandambash. Ukrainian is the default interface language, with an English toggle (`uk` and `en`, `lang="uk"`). Mail, SMS, and the default SEO tags are Ukrainian. The sketchy Illicit look stays.
 
-The art gallery, the Alyx guide, and donations are not part of this world. Their nav tabs, pages, command-palette entries, and the Alyx launcher are omitted from the served app. `/art`, `/furry`, `/donate`, `/donations`, `/api/art/*`, `/api/admin/art/*`, `/api/guide`, and the crypto-donation APIs answer 404. Embed wrappers still frame the app; they no longer open those sections.
+The art gallery, the in-app guide, donations, and the legal and about pages are not part of this world. Their nav tabs, pages, footer links, and Quick Find entries are omitted from the served app. `/art`, `/furry`, `/donate`, `/donations`, `/info`, `/faq`, `/legal`, `/support`, `/about`, `/privacy`, `/terms`, `/api/art/*`, `/api/admin/art/*`, `/api/guide`, and the crypto-donation APIs answer 404. Embed wrappers still frame the app. They no longer open those sections. The founder biography is not served, and the founder's name is omitted from pages, mail, the manifest, and this README.
 
 VK ID and Yandex ID are not offered here.
 
