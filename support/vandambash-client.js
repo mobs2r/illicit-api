@@ -140,6 +140,31 @@
     if (tools.childElementCount) row.insertBefore(tools, row.firstChild);
   }
 
+  function addMaxButton() {
+    if (!services.max) return;
+    const row = document.querySelector('.auth-provider-row');
+    if (!row || row.querySelector('[data-max-login]')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'steam-login-btn-modal auth-login-btn';
+    button.dataset.maxLogin = '1';
+    button.textContent = 'MAX';
+    button.title = 'Войти через MAX. Откройте сайт внутри мессенджера MAX.';
+    button.addEventListener('click', () => {
+      const initData = window.WebApp && typeof window.WebApp.initData === 'string' ? window.WebApp.initData : '';
+      if (!initData) return;
+      fetch('/auth/max/complete', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData })
+      }).then(response => response.json()).then(data => {
+        if (data && data.redirect) location.replace(data.redirect);
+      }).catch(() => {});
+    });
+    row.appendChild(button);
+  }
+
   function watchChat() {
     if (!services.translate && !services.speech && !services.gpt) return;
     const existing = document.getElementById('communityChatInput');
@@ -154,5 +179,7 @@
   initVkMiniApp();
   initMax();
   initMetrica();
+  addMaxButton();
   watchChat();
+  if (services.max) new MutationObserver(addMaxButton).observe(document.body, { childList: true, subtree: true });
 })();
