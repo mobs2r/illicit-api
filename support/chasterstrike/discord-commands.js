@@ -6,9 +6,9 @@ const { snowflake } = require('./discord-client');
 const OPEN = new Set(['help', 'links', 'ping']);
 const UNLINKED = '76561198000000000';
 const STEAM_ID = /^7656119\d{10}$/;
-const LINK = 'Link Discord in Omerta to the Steam account used by Chaster-Strike, then try again. https://omerta.chat/?settings=connections&provider=discord';
-const STEAM_LINK = 'Link Steam in Omerta on the same account, then try again. https://omerta.chat/?settings=connections&provider=steam';
-const ADULT = 'Verify you are 18+ on your Omerta account before using Chaster-Strike here. https://omerta.chat/';
+const LINK = 'Link Discord in Chaster-Strike to the Steam account used for your lock, then try again. Open the extension from your lock and choose Link Discord.';
+const STEAM_LINK = 'Connect Steam in Chaster-Strike on the same account, then try again.';
+const ADULT = 'Verify you are 18+ before Chaster-Strike can answer here. Lock details stay hidden until that record exists.';
 const NSFW = 'Chaster-Strike only answers in age-restricted channels. Direct message the bot for commands.';
 const PRIVATE_ACK = 'Sent in a DM so the details stay private.';
 const DM_BLOCKED = 'I can only answer that in a DM. Open a private message with the bot, or allow direct messages from server members.';
@@ -38,7 +38,7 @@ const SLASH_COMMANDS = [
   { name: 'queue', description: 'Processing and retries' },
   { name: 'modes', description: 'Enabled match modes' },
   { name: 'rules', description: 'Current lock rules' },
-  { name: 'links', description: 'Chaster, Omerta, and the bots' },
+  { name: 'links', description: 'Chaster and the bots' },
   { name: 'ping', description: 'Connection check' },
   { name: 'help', description: 'Command list' },
   { name: 'feedback', description: 'Send a private note to the devs', options: [{ name: 'message', description: '1 to 800 characters', type: 3, required: true, max_length: 800 }] },
@@ -129,6 +129,12 @@ function createDiscordCommands(deps) {
   let registering = false;
 
   async function identity(discordUserId) {
+    const native = (await pool.query(`SELECT l.steam_id FROM chasterstrike_discord_links l
+      LEFT JOIN players p ON p.steam_id=l.steam_id
+      WHERE l.discord_user_id=$1 AND (p.steam_id IS NULL OR (p.deleted_at IS NULL AND p.banned_at IS NULL))
+      LIMIT 2`, [discordUserId])).rows;
+    if (native.length > 1) return { status: 'unlinked' };
+    if (native.length === 1 && STEAM_ID.test(String(native[0].steam_id || ''))) return { status: 'ok', steamId: String(native[0].steam_id) };
     const rows = (await pool.query(`SELECT i.account_id FROM auth_identities i
       JOIN players p ON p.steam_id=i.account_id
       WHERE i.provider='discord' AND i.provider_user_id=$1 AND p.deleted_at IS NULL AND p.banned_at IS NULL

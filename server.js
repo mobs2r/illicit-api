@@ -15848,6 +15848,16 @@ const strikeDiscord = require('./support/chasterstrike/discord-commands').create
   enabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_DISCORD') && dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
   feedbackUserId: process.env.CHASTERSTRIKE_DISCORD_FEEDBACK_USER_ID
 });
+const strikeDiscordLink = require('./support/chasterstrike/discord-link').createDiscordLink({
+  pool,
+  clientId: process.env.CHASTERSTRIKE_DISCORD_APPLICATION_ID,
+  clientSecret: process.env.CHASTERSTRIKE_DISCORD_CLIENT_SECRET,
+  redirectUri: process.env.CHASTERSTRIKE_DISCORD_REDIRECT_URI,
+  steamIdentity: strikeWorkspace.steamIdentity,
+  ensureSchema: ensureAuthSchemaReady,
+  rateLimit
+});
+strikeDiscordLink.register(app, requireChasterExtensionMainSession);
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
 const loadStrikeSteamProfile = require('./support/chasterstrike/steam-profiles').createSteamProfileLoader(fetchSteamProfileSummaries);
@@ -15908,6 +15918,8 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       loadStrikeSteamProfile(identity.actorSteam),
       visibleHolderId && visibleHolderId === source.session?.lock?.keyholder?._id ? loadStrikeSteamProfile(identity.holderSteam) : null
     ]);
+    const discordPresence = await strikeDiscord.presence().catch(() => ({ configured: false, connected: false, commands: 'paused', health: 'unavailable' }));
+    discordPresence.linked = Boolean(identity.actorSteam) && await strikeDiscordLink.isLinked(identity.actorSteam).catch(() => false);
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
       netTimeSeconds: recent.rows.length ? Number(recent.rows[0].lock_net_seconds) : 0,
@@ -15916,7 +15928,7 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       notifications: { ...await strikeNotifications.preference(source), xReports: await strikeXReports.preference(source).catch(() => ({
         dm: false, public: false, linked: false, available: false, canPublish: source.role === 'wearer'
       })), xBot: await strikeXReports.presence().catch(() => ({ configured: false, connected: false, inbox: 'paused', posts: 'paused', health: 'unavailable' })),
-        discordBot: await strikeDiscord.presence().catch(() => ({ configured: false, connected: false, commands: 'paused', health: 'unavailable' })) },
+        discordBot: discordPresence },
       presentation: await strikeNotifications.overview(source,recent.rows.map(row=>row.id)),
       disputes: await strikeDisputes.load(source),
       auth: {

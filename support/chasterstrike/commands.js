@@ -13,7 +13,7 @@ const HELP = [
   '• !queue — processing and retries',
   '• !settings — preferences and controls',
   USAGE,
-  '• !links — Chaster, Omerta and bot',
+  '• !links — Chaster and the bots',
   '• !ping — connection check',
   '• !help — commands',
   '• !feedback <text> — send to the devs with your Steam profile',
@@ -47,7 +47,7 @@ function createCommands(deps) {
   async function answer(command, steamId, resolverReady) {
     if (!/^7656119\d{10}$/.test(steamId || '')) return 'Open the extension and reconnect Steam.';
     if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
-    if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nOmerta: https://omerta.chat/\nBot: https://steamcommunity.com/id/ChasterStrike/\nX: https://x.com/ChasterStrike\nDiscord: link it in Omerta, then DM the Chaster-Strike bot.';
+    if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nBot: https://steamcommunity.com/id/ChasterStrike/\nX: https://x.com/ChasterStrike\nDiscord: open Chaster-Strike and choose Link Discord, then DM the bot.';
     const selection=/^match ([1-5])$/.exec(command);
     const pet=/^last ([a-z0-9_.-]{1,80})$/i.exec(command)?.[1]?.toLowerCase();
     if(pet)command='last';

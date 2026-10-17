@@ -131,6 +131,7 @@ test('unlinked accounts can ping without a session lookup and cannot read match 
   await closed.service.tick();
   assert.equal(closed.answers.length, 0);
   assert.match(closed.sends[0][2], new RegExp(LINK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.doesNotMatch(LINK, /omerta\.chat/);
 });
 
 test('open commands for an unlinked id do not query match tables', async () => {
@@ -414,7 +415,7 @@ test('a public link reply names the places without a URL', async () => {
   await f.service.tick();
   const replies = f.sends.filter(row => row[0] === 'reply').map(row => row[2]).join('\n');
   assert.match(replies, /@ChasterStrike/);
-  assert.doesNotMatch(replies, /https?:\/\/|www\./i);
+  assert.doesNotMatch(replies, /https?:\/\/|www\.|omerta/i);
   assert.equal(f.sends.some(row => row[0] === 'dm'), false);
 });
 

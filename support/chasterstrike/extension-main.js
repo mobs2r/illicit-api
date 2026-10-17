@@ -332,13 +332,13 @@ function xBotMarkup(bot = {}) {
 function xReportSettings(data) {
   const x=data.notifications?.xReports;if(!x)return '';
   const states={queued:'Queued',preparing:'Preparing',sending:'Sending',sent:'Sent',unknown:'Unconfirmed; not resent',cancelled:'Cancelled',rejected:'Needs attention',expired:'Expired'};
-  const status=!x.linked?'Link Xwitter in Omerta Chat.':!x.available?'Xwitter bot unavailable.':(x.deliveries||[]).map(row=>`${row.channel==='public'?'Public':'DM'} · ${states[row.status]||'Waiting'}`).join(' / ');
+  const status=!x.linked?'X account is not linked.':!x.available?'Xwitter bot unavailable.':(x.deliveries||[]).map(row=>`${row.channel==='public'?'Public':'DM'} · ${states[row.status]||'Waiting'}`).join(' / ');
   const postsOpen=data.notifications?.xBot?.posts==='enabled';
   const dm=`<div class="toggle-soon"><label class="toggle is-disabled"><input type="checkbox" name="dm" disabled aria-disabled="true"><span><strong>DM reports</strong><small>Receive your Steam-style card from @ChasterStrike. Uses your current card privacy settings.</small></span></label><span class="coming-soon">(Coming soon!)</span></div>`;
   const postBody=`<span><strong>Public posts</strong><small>Publish the full Steam-style card: Chaster username, keyholder, rank, stats, result and relief. Private links and credentials are never included.</small></span>`;
   const post=x.canPublish?(postsOpen?`<label class="toggle"><input type="checkbox" name="public" ${x.public?'checked':''} ${!x.public&&(!x.available||!x.linked)?'disabled':''}>${postBody}</label>`:`<div class="toggle-soon"><label class="toggle is-disabled"><input type="checkbox" name="public" disabled aria-disabled="true">${postBody}</label><span class="coming-soon">(Coming soon!)</span></div>`):'';
   const note=postsOpen?'Public posts do not include links. Direct messages and !commands are paused.':'Public posts, direct messages, and !commands are paused.';
-  return `<form id="xReportsForm" class="contract-form"><div class="section-heading"><h3><a href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer">Xwitter</a></h3>${!x.linked?'<a href="https://omerta.chat/?settings=connections&amp;provider=x" target="_blank" rel="noopener noreferrer" class="button secondary">Link ↗</a>':''}</div><div class="notification-toggles">${dm}${post}</div><div class="actions"><button type="submit" class="button">Save</button><span class="field-help" role="status">${esc(status)}</span></div><p class="field-help">${note} <span class="coming-soon">(Coming soon!)</span></p></form>`;
+  return `<form id="xReportsForm" class="contract-form"><div class="section-heading"><h3><a href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer">Xwitter</a></h3></div><div class="notification-toggles">${dm}${post}</div><div class="actions"><button type="submit" class="button">Save</button><span class="field-help" role="status">${esc(status)}</span></div><p class="field-help">${note} <span class="coming-soon">(Coming soon!)</span></p></form>`;
 }
 function discordBotMarkup(bot = {}) {
   const connected=bot.connected===true;
@@ -349,7 +349,9 @@ function discordBotMarkup(bot = {}) {
   const name=esc(bot.username||'Chaster-Strike');
   const heading=invite?`<a class="profile-link" href="${invite}" target="_blank" rel="noopener noreferrer" title="Invite Chaster-Strike">${profileAvatar(null,'D')}<strong>${name}</strong></a>`:`<div class="profile-link">${profileAvatar(null,'D')}<strong>${name}</strong></div>`;
   const commands=bot.commands==='enabled'?'<strong>On</strong>':'<span class="coming-soon">(Coming soon!)</span>';
-  return `<div class="profile-heading">${heading}</div><div class="bot-capacity"><div><span class="bot-status ${connected?'relief':''}" role="status"><span class="status-dot"></span>${label}</span></div><div><span>Commands</span>${commands}</div><div><span>Health</span><strong>${esc(health)}</strong></div></div><p class="field-help"><a href="https://omerta.chat/?settings=connections&amp;provider=discord" target="_blank" rel="noopener noreferrer">Link Discord</a> on your Omerta account. Server commands run only in age-restricted channels. Lock details are sent by DM.</p>`;
+  const linked=bot.linked===true;
+  const action=linked?'<p class="field-help">Discord is linked to this Steam account.</p>':'<p class="field-help"><button type="button" class="button secondary" id="discordLink">Link Discord</button></p>';
+  return `<div class="profile-heading">${heading}</div><div class="bot-capacity"><div><span class="bot-status ${connected?'relief':''}" role="status"><span class="status-dot"></span>${label}</span></div><div><span>Commands</span>${commands}</div><div><span>Health</span><strong>${esc(health)}</strong></div></div>${action}<p class="field-help">Link Discord to the Steam account used by this lock. Server commands run only in age-restricted channels. Lock details are sent by DM.</p>`;
 }
 function notificationSettings(data) {
   if(!data.notifications)return '';
@@ -492,6 +494,7 @@ function render(data) {
   for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
   document.getElementById('refreshSession').onclick=()=>refresh();
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;
+  const discordLogin=document.getElementById('discordLink'); if(discordLogin) discordLogin.onclick=linkDiscord;
   document.getElementById('matchSetup')?.addEventListener('submit',saveMatches);
   document.getElementById('matchSetup')?.elements.latestShareCode?.addEventListener('input',event=>{
     const normalized=normalizeShareCodeInput(event.target.value);
@@ -540,6 +543,11 @@ async function loginSteam() {
   const popup=window.open('about:blank','strike-steam','width=760,height=800');
   try {const data=await api('login');if(popup)popup.location=data.url;else throw new Error('Allow the Steam sign-in window, then retry.');}
   catch(e){popup?.close();document.getElementById('setupResult').textContent=e.message;}
+}
+async function linkDiscord() {
+  const popup=window.open('about:blank','strike-discord','width=520,height=780');
+  try {const data=await api('discord-link');if(!popup)throw new Error('Allow the Discord sign-in window, then retry.');if(!/^\/auth\/chasterstrike\/discord\?ticket=[a-f0-9]{64}$/.test(data.url||''))throw new Error('Discord linking is unavailable.');popup.location=data.url;}
+  catch(e){popup?.close();const status=document.getElementById('setupResult');if(status)status.textContent=e.message;}
 }
 async function saveForm(event, action, values) {
   event.preventDefault();if(saving)return;saving=true;

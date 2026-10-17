@@ -169,8 +169,7 @@ function publicMainSession(value, analyses = [], context = {}) {
   const visibleHolder = plainObject(plainObject(source.lockForUser).keyholder);
   const holderLinks = holderId && visibleHolder._id === holderId ? {
     steam: /^7656119\d{10}$/.test(String(holder.steamId || '')) ? `https://steamcommunity.com/profiles/${holder.steamId}` : null,
-    chaster: cleanIdentifier(visibleHolder.username, 80) ? `https://chaster.app/user/${encodeURIComponent(visibleHolder.username)}` : null,
-    omerta: /^[1-9]\d{0,9}$/.test(String(holder.omertaUid || '')) ? `https://omerta.chat/?id=${holder.omertaUid}` : null
+    chaster: cleanIdentifier(visibleHolder.username, 80) ? `https://chaster.app/user/${encodeURIComponent(visibleHolder.username)}` : null
   } : null;
   const steamProfile = (profile, id) => publicSteamProfile(profile?.profileUrl === `https://steamcommunity.com/profiles/${id}`
     ? {steamId:id,username:profile.username,avatar:profile.avatarUrl} : null,id);
@@ -226,7 +225,8 @@ function publicMainSession(value, analyses = [], context = {}) {
         commands: context.notifications.discordBot?.commands === 'enabled' ? 'enabled' : 'paused',
         health: ['ready', 'paused', 'offline', 'unavailable'].includes(context.notifications.discordBot?.health) ? context.notifications.discordBot.health : 'unavailable',
         username: String(context.notifications.discordBot?.username || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 32) || null,
-        applicationId: /^[0-9]{17,20}$/.test(String(context.notifications.discordBot?.applicationId || '')) ? String(context.notifications.discordBot.applicationId) : null
+        applicationId: /^[0-9]{17,20}$/.test(String(context.notifications.discordBot?.applicationId || '')) ? String(context.notifications.discordBot.applicationId) : null,
+        linked: context.notifications.discordBot?.linked === true
       },
       performance: context.notifications.performance !== false,
       options: {
