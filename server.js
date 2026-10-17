@@ -12501,8 +12501,7 @@ app.post('/api/max/webhook', (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/max/notify', requireUser, async (req, res) => {
-  if (!vandambashRu.serviceConfig(process.env, deployedProduct).max) return res.status(404).json({ error: 'Not found' });
+app.post('/api/max/notify', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).max ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
   if (!rateLimit(`max-notify:${req.steamId}`, 60 * 1000, 10)) return res.status(429).json({ error: 'Please wait' });
   try {
     const request = vandambashRu.maxNotificationRequest({ token: process.env.MAX_BOT_TOKEN, userId: req.body?.userId, text: req.body?.text });
@@ -12514,8 +12513,7 @@ app.post('/api/max/notify', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/speech/transcribe', requireUser, async (req, res) => {
-  if (!vandambashRu.serviceConfig(process.env, deployedProduct).speech) return res.status(404).json({ error: 'Not found' });
+app.post('/api/speech/transcribe', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).speech ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
   if (!rateLimit(`speech:${req.steamId}`, 60 * 1000, 8)) return res.status(429).json({ error: 'Please wait' });
   try {
     const request = vandambashRu.speechRequest({
@@ -12532,8 +12530,7 @@ app.post('/api/speech/transcribe', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/chat/translate', requireUser, async (req, res) => {
-  if (!vandambashRu.serviceConfig(process.env, deployedProduct).translate) return res.status(404).json({ error: 'Not found' });
+app.post('/api/chat/translate', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).translate ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
   if (!rateLimit(`translate:${req.steamId}`, 60 * 1000, 20)) return res.status(429).json({ error: 'Please wait' });
   try {
     const request = vandambashRu.translateRequest({
@@ -12551,8 +12548,7 @@ app.post('/api/chat/translate', requireUser, async (req, res) => {
   }
 });
 
-app.post('/api/assistant/message', requireUser, async (req, res) => {
-  if (!vandambashRu.serviceConfig(process.env, deployedProduct).gpt) return res.status(404).json({ error: 'Not found' });
+app.post('/api/assistant/message', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).gpt ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
   if (!rateLimit(`yandexgpt:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Please wait' });
   try {
     const request = vandambashRu.gptRequest({
