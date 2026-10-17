@@ -32,3 +32,7 @@ support/promo-codes.private.txt
 # Local .NET build output; the reviewed distributable DLL lives one level above bridge/.
 support/integrations/webfishing_lure/gdweave/bridge/bin/
 support/integrations/webfishing_lure/gdweave/bridge/obj/
+
+# Trust-checker runtime. Case files contain linked Steam IDs and stay off the desk's public pages.
+trust-checker/data/
+trust-checker/.cache/
