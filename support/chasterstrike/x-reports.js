@@ -36,15 +36,24 @@ function createXReports(deps){
     const row=(await pool.query('SELECT dm_enabled,public_enabled,x_user_id FROM chasterstrike_x_preferences WHERE session_id=$1 AND chaster_user_id=$2',[who.id,who.actor])).rows[0];
     const ready=await bot.status(),same=recipient&&recipient===row?.x_user_id;
     const last=(await pool.query('SELECT channel,status,last_result,sent_at FROM chasterstrike_x_deliveries WHERE session_id=$1 AND recipient_user_id=$2 ORDER BY created_at DESC LIMIT 2',[who.id,who.actor])).rows;
-    return {linked:Boolean(recipient),available:ready.connected,dm:false,public:same&&row.public_enabled===true||false,canPublish:who.role==='wearer',deliveries:last.map(r=>({channel:r.channel,status:r.status,sentAt:r.sent_at||null}))};
+    const posting=deps.postsEnabled?.()===true;
+    return {linked:Boolean(recipient),available:ready.connected,dm:false,public:posting&&same&&row?.public_enabled===true,canPublish:who.role==='wearer',deliveries:last.map(r=>({channel:r.channel,status:r.status,sentAt:r.sent_at||null}))};
+  }
+  async function presence(){
+    // Stored grant only. status() reads chasterstrike_x_bot and does not call X.
+    const ready=await bot.status().catch(()=>({configured:false,connected:false}));
+    const inbox=deps.inboxEnabled?.()===true,posts=deps.postsEnabled?.()===true,connected=ready.connected===true;
+    const health=!ready.configured?'unavailable':!connected?'offline':inbox||posts?'ready':'paused';
+    return {handle:'ChasterStrike',configured:ready.configured===true,connected,inbox:inbox?'enabled':'paused',posts:posts?'enabled':'paused',health};
   }
   async function save(source,input){
     const who=participants(source);
     if(typeof input?.dm!=='boolean'||typeof input?.public!=='boolean')throw fail(400,'Choose valid Xwitter settings.');
-    if(input.public&&who.role!=='wearer')throw fail(403,'Only the wearer can publish their match.');
-    if(input.public&&!(await bot.status()).connected)throw fail(409,'The Xwitter bot is not connected yet.');
+    const publish=deps.postsEnabled?.()===true&&input.public===true;
+    if(publish&&who.role!=='wearer')throw fail(403,'Only the wearer can publish their match.');
+    if(publish&&!(await bot.status()).connected)throw fail(409,'The Xwitter bot is not connected yet.');
     const recipient=await linked(who.actor,who.lockId);
-    if(input.public&&!recipient)throw fail(409,'Link your Xwitter account in Omerta Chat first.');
+    if(publish&&!recipient)throw fail(409,'Link your Xwitter account in Omerta Chat first.');
     await deps.saveSession(pool,source);
     const client=await pool.connect();
     try{
@@ -54,7 +63,7 @@ function createXReports(deps){
         x_user_id=EXCLUDED.x_user_id,dm_enabled=EXCLUDED.dm_enabled,public_enabled=EXCLUDED.public_enabled,
         dm_since=CASE WHEN EXCLUDED.dm_enabled AND (NOT chasterstrike_x_preferences.dm_enabled OR chasterstrike_x_preferences.x_user_id<>EXCLUDED.x_user_id) THEN NOW() ELSE chasterstrike_x_preferences.dm_since END,
         public_since=CASE WHEN EXCLUDED.public_enabled AND (NOT chasterstrike_x_preferences.public_enabled OR chasterstrike_x_preferences.x_user_id<>EXCLUDED.x_user_id) THEN NOW() ELSE chasterstrike_x_preferences.public_since END,
-        revision=chasterstrike_x_preferences.revision+CASE WHEN (chasterstrike_x_preferences.dm_enabled,chasterstrike_x_preferences.public_enabled,chasterstrike_x_preferences.x_user_id) IS DISTINCT FROM (EXCLUDED.dm_enabled,EXCLUDED.public_enabled,EXCLUDED.x_user_id) THEN 1 ELSE 0 END,updated_at=NOW()`,[who.id,who.actor,recipient,false,input.public]);
+        revision=chasterstrike_x_preferences.revision+CASE WHEN (chasterstrike_x_preferences.dm_enabled,chasterstrike_x_preferences.public_enabled,chasterstrike_x_preferences.x_user_id) IS DISTINCT FROM (EXCLUDED.dm_enabled,EXCLUDED.public_enabled,EXCLUDED.x_user_id) THEN 1 ELSE 0 END,updated_at=NOW()`,[who.id,who.actor,recipient,false,publish]);
       else await client.query('UPDATE chasterstrike_x_preferences SET dm_enabled=false,public_enabled=false,revision=revision+1,updated_at=NOW() WHERE session_id=$1 AND chaster_user_id=$2',[who.id,who.actor]);
       await client.query(`UPDATE chasterstrike_x_deliveries d SET status='cancelled',last_result='consent_changed'
         FROM chasterstrike_x_preferences p WHERE d.session_id=$1 AND d.recipient_user_id=$2 AND p.session_id=d.session_id AND p.chaster_user_id=d.recipient_user_id
@@ -72,6 +81,7 @@ function createXReports(deps){
     });
   }
   async function scan(){
+    if(deps.postsEnabled?.()!==true)return;
     await pool.query(`UPDATE chasterstrike_x_deliveries SET status='unknown',last_result='interrupted' WHERE status IN ('preparing','sending') AND attempted_at<NOW()-INTERVAL '5 minutes'`);
     await pool.query(`UPDATE chasterstrike_x_deliveries SET status='expired' WHERE status='queued' AND (created_at<NOW()-INTERVAL '24 hours' OR attempts>=12)`);
     await pool.query(`INSERT INTO chasterstrike_x_deliveries(session_id,recipient_user_id,analysis_id,channel,x_user_id,revision)
@@ -95,6 +105,7 @@ function createXReports(deps){
   async function deliver(job){
     let sending=false;const finish=(status,reason,providerId=null)=>pool.query(`UPDATE chasterstrike_x_deliveries SET status=$2,last_result=$3,provider_id=$4,sent_at=CASE WHEN $2='sent' THEN NOW() ELSE sent_at END,next_attempt_at=NOW()+INTERVAL '5 minutes' WHERE id=$1 AND status IN ('preparing','sending')`,[job.id,status,reason,providerId]);
     if(job.channel==='dm')return finish('cancelled','dm_paused');
+    if(deps.postsEnabled?.()!==true)return finish('cancelled','posts_paused');
     try{
       const row=(await pool.query(rowSql,[job.session_id,job.analysis_id,job.recipient_user_id])).rows[0];
       if(!currentConsent(row,job))return finish('cancelled','consent_changed');
@@ -123,6 +134,11 @@ function createXReports(deps){
     try{await deps.ensureSchema();
       await pool.query('UPDATE chasterstrike_x_preferences SET dm_enabled=false, updated_at=NOW() WHERE dm_enabled');
       await pool.query(`UPDATE chasterstrike_x_deliveries SET status='cancelled', last_result='dm_paused' WHERE channel='dm' AND status IN ('queued','preparing')`);
+      if(deps.postsEnabled?.()!==true){
+        await pool.query('UPDATE chasterstrike_x_preferences SET public_enabled=false, updated_at=NOW() WHERE public_enabled');
+        await pool.query(`UPDATE chasterstrike_x_deliveries SET status='cancelled', last_result='posts_paused' WHERE channel='public' AND status IN ('queued','preparing')`);
+        return;
+      }
       if(!(await bot.status()).connected)return;await scan();
       for(let n=0;n<4;n++){
         const job=(await pool.query(`UPDATE chasterstrike_x_deliveries SET status='preparing',attempted_at=NOW(),attempts=attempts+1
@@ -131,6 +147,6 @@ function createXReports(deps){
       }
     }finally{running=false;}
   }
-  return {preference,save,register,tick,scan,deliver};
+  return {preference,save,register,tick,scan,deliver,presence};
 }
 module.exports={createXReports,publicCard,caption,currentConsent};

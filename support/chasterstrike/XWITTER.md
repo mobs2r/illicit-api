@@ -68,8 +68,12 @@ X does not keep a second copy of match, privacy, or settings rules.
 
 Inbound command polling and DM replies run only when `CHASTERSTRIKE_X_INBOX`
 is `true`, `1`, `yes`, or `on`. The default is off, so a deploy does not read
-mentions or DMs and does not reply in DMs. Public match posts are not gated
-by that flag. There is no Account Activity webhook. When the flag is on, a
+mentions or DMs and does not reply in DMs. Public match posts run only when
+`CHASTERSTRIKE_X_POSTS` is set the same way. The default is off. While it is
+off, the report ticker clears `public_enabled`, cancels queued and preparing
+public deliveries, and does not upload media, call `/users/me`, or post.
+Saving settings stores public posts as off even if a client sends
+`public: true`. There is no Account Activity webhook. When the inbox flag is on, a
 timer wakes every 15 seconds and calls X only when a read is due.
 While new events are arriving the gap is `CHASTERSTRIKE_X_POLL_SECONDS`
 (default 60, allowed 15–3600). After a pass with no id newer than the saved
@@ -105,7 +109,10 @@ about $1.44/day. `/users/me` and media upload for a playercard are billed
 separately from those three rates. A public post that contains a URL is about
 $0.20 instead of $0.015, so public captions and public command replies have
 URLs removed before they are sent. None of the inbox costs apply while
-`CHASTERSTRIKE_X_INBOX` is off.
+`CHASTERSTRIKE_X_INBOX` is off, and none of the public-post costs apply while
+`CHASTERSTRIKE_X_POSTS` is off. The extension status card reads the stored bot
+grant and those two flags. It does not call X to decide Connected, Inbox,
+Posts, or Health.
 
 Events older than five minutes, or more than 30 seconds in the future, are
 ignored. That window is unchanged. Six commands a minute was not enough on its

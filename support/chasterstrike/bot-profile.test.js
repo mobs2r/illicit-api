@@ -27,6 +27,9 @@ test('session projection cannot expose resolver friends or raw personas', () => 
   assert.equal(result.notifications.bot.friendCapacity,315);
   assert.equal(JSON.stringify(result).includes('private-friend-id'),false);
   assert.equal(JSON.stringify(result).includes('secret'),false);
+  const x=publicMainSession(session,[],{notifications:{xBot:{configured:true,connected:true,inbox:'enabled',posts:'nope',health:'ready',accessToken:'secret-token',botId:'987'}}});
+  assert.deepEqual(x.notifications.xBot,{handle:'ChasterStrike',configured:true,connected:true,inbox:'enabled',posts:'paused',health:'ready'});
+  assert.equal(JSON.stringify(x).includes('secret-token'),false);
 });
 test('connected profiles use only the viewer-visible Chaster avatar and never hidden lock data',()=>{
   const source={role:'wearer',userId:'wearer',session:{lock:{user:{username:'secret',avatarUrl:'https://example.com/private.png'},endDate:'2099-01-01T00:00:00Z'}},
