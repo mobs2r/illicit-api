@@ -24160,6 +24160,16 @@
             <textarea id="mushrumCloudAppeal" class="setting-input" rows="3" maxlength="2000" placeholder="What should be reviewed?"></textarea>
             <button type="button" class="settings-save" id="mushrumCloudAppealSend">Send correction request</button>
             <div id="mushrumCloudAppealStatus" class="setting-description" role="status"></div>
+            <label class="setting-label" for="mushrumCloudDispute">Dispute an opt-out</label>
+            <div class="setting-description">If sharing should be off, say so here. Upholding the dispute turns sharing off for the next lookup. Operators still get the same no-data response they get for someone Mushrum does not know.</div>
+            <textarea id="mushrumCloudDispute" class="setting-input" rows="3" maxlength="2000" placeholder="What should be turned off?"></textarea>
+            <button type="button" class="settings-save" id="mushrumCloudDisputeSend">Send opt-out dispute</button>
+            <div id="mushrumCloudDisputeStatus" class="setting-description" role="status"></div>
+            <div id="mushrumCloudConsole" hidden>
+              <div class="setting-description">Operator keys, quotas, the lookup audit, appeals, and opt-out disputes. Trust shown there is for a person to review. It is not an automatic ban.</div>
+              <button type="button" class="settings-save" id="mushrumCloudConsoleOpen">Open Mushrum Cloud console</button>
+              <div id="mushrumCloudConsoleStatus" class="setting-description" role="status"></div>
+            </div>
           </div>
           <div class="setting-row">
             <div>
@@ -25367,6 +25377,76 @@
         renderMushrumOperatorView(data.operatorView);
       } catch (err) {
         status.textContent = 'Mushrum Cloud settings are unavailable right now.';
+      } finally {
+        loadMushrumConsoleAccess();
+      }
+    }
+
+    async function loadMushrumConsoleAccess() {
+      const block = document.getElementById('mushrumCloudConsole');
+      if (!block || !getSessionToken()) return;
+      block.hidden = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/admin/access`, { headers: getSessionAuthHeaders() });
+        const data = await res.json().catch(() => ({}));
+        block.hidden = data.allowed !== true;
+      } catch (err) {
+        block.hidden = true;
+      }
+    }
+
+    async function openMushrumConsole() {
+      const status = document.getElementById('mushrumCloudConsoleStatus');
+      if (status) status.textContent = 'Opening the console…';
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/admin/session`, {
+          method: 'POST',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ticket || !data.consoleUrl) throw new Error(data.error || 'unavailable');
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `${String(data.consoleUrl).replace(/\/$/, '')}/admin/session`;
+        form.target = '_blank';
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ticket';
+        input.value = data.ticket;
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+        if (status) status.textContent = 'The console opened in a new tab. That ticket works once.';
+      } catch (err) {
+        if (status) status.textContent = 'The Mushrum Cloud console is not available for this account.';
+      }
+    }
+
+    async function sendMushrumCloudDispute() {
+      const note = document.getElementById('mushrumCloudDispute')?.value.trim() || '';
+      const status = document.getElementById('mushrumCloudDisputeStatus');
+      if (!note) {
+        if (status) status.textContent = 'Write what should be turned off.';
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/dispute`, {
+          method: 'POST',
+          headers: { ...getSessionAuthHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'dispute failed');
+        if (status) status.textContent = 'Opt-out dispute sent. It does not by itself change what operators see.';
+        const field = document.getElementById('mushrumCloudDispute');
+        if (field) field.value = '';
+      } catch (err) {
+        if (status) status.textContent = err.message === 'not_linked'
+          ? 'No Illicit ID is linked yet, so there is no sharing choice to dispute.'
+          : err.message === 'dispute_open'
+            ? 'You already have an open opt-out dispute.'
+            : 'Could not send the opt-out dispute.';
       }
     }
 
@@ -25423,6 +25503,12 @@
     });
     document.getElementById('mushrumCloudAppealSend')?.addEventListener('click', () => {
       sendMushrumCloudAppeal();
+    });
+    document.getElementById('mushrumCloudDisputeSend')?.addEventListener('click', () => {
+      sendMushrumCloudDispute();
+    });
+    document.getElementById('mushrumCloudConsoleOpen')?.addEventListener('click', () => {
+      openMushrumConsole();
     });
 
     function currentSteamProfileId() {

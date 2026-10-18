@@ -24019,6 +24019,42 @@ app.post('/api/mushrum/appeal', requireSignedIn, async (req, res) => {
   }
 });
 
+app.post('/api/mushrum/dispute', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  const note = String(req.body?.note || '').trim();
+  if (!note || note.length > 2000) return res.status(400).json({ error: 'Write an opt-out dispute up to 2000 characters' });
+  try {
+    const result = await mushrumConsent('POST', '/v1/sharing/dispute', {
+      productAccountId: req.steamId,
+      note
+    });
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.get('/api/mushrum/admin/access', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('GET', `/v1/admin/access?productAccountId=${encodeURIComponent(req.steamId)}`);
+    res.status(result.status === 200 ? 200 : result.status).json({ allowed: result.payload?.allowed === true });
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ allowed: false, error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.post('/api/mushrum/admin/session', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('POST', '/v1/admin/session', { productAccountId: req.steamId });
+    if (result.status !== 200) return sendMushrumResult(res, result);
+    res.json({ ticket: result.payload?.ticket, consoleUrl: MUSHRUM_BASE_URL });
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
 app.get('/api/friends', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
