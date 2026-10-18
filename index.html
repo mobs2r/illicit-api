@@ -24145,7 +24145,7 @@
           <div class="setting-description" style="margin-bottom:8px;">Only these controls change which profile data is public. Appearance never hides your records.</div>
           <div class="mushrum-cloud" id="mushrumCloudSettings">
             <div class="setting-label">Mushrum Cloud</div>
-            <div class="setting-description">Game servers you play on can ask Mushrum whether to review your trust. This stays off until you turn it on. Operators only see a band, a score range, review status, whether a global ban is active, and when that was updated. They do not see your name, IP address, linked accounts, or which Illicit products you use. The result is for a person to review. It is not an automatic ban. Turning this off takes effect immediately. Operators then get the same no-data response they get for someone Mushrum does not know.</div>
+            <div class="setting-description">Game servers you play on can ask Mushrum whether to review your trust. This stays off until you turn it on. Operators only see a band, a score range, review status, and whether a global ban is active. They do not see your name, IP address, linked accounts, or which Illicit products you use. The result is for a person to review. It is not an automatic ban. Turning this off takes effect immediately. Operators then get the same no-data response they get for someone Mushrum does not know.</div>
             <div class="setting-row">
               <div>
                 <div class="setting-label">Share advisory trust</div>
@@ -25349,8 +25349,7 @@
         view.textContent = 'What operators can see: no data. That is the same response they get for a player Mushrum does not know.';
         return;
       }
-      const updated = trust.lastUpdated || 'unknown';
-      view.textContent = `What operators can see: band ${trust.band || 'unknown'}, score range ${trust.scoreBucket || 'unknown'}, review ${trust.reviewStatus || 'none'}, global ban ${trust.hasActiveGlobalBan ? 'yes' : 'no'}, updated ${updated}. ${operatorView.advisory || 'Trust shown here is advisory. Use it for human review. It is not an automatic ban.'}`;
+      view.textContent = `What operators can see: band ${trust.band || 'unknown'}, score range ${trust.scoreBucket || 'unknown'}, review ${trust.reviewStatus || 'none'}, global ban ${trust.hasActiveGlobalBan ? 'yes' : 'no'}. ${operatorView.advisory || 'Trust shown here is advisory. Use it for human review. It is not an automatic ban.'}`;
     }
 
     async function loadMushrumCloudPanel() {

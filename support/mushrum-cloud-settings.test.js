@@ -25,6 +25,10 @@ test('Omerta privacy settings expose the Mushrum Cloud toggle and operator view'
   assert.match(html, /\/api\/mushrum\/admin\/access/);
   assert.match(html, /\/api\/mushrum\/admin\/session/);
   assert.match(html, /What operators can see: no data/);
+  assert.match(privacy, /Operators only see a band, a score range, review status, and whether a global ban is active/);
+  assert.doesNotMatch(privacy, /lastUpdated|when that was updated/);
+  const renderer = html.slice(html.indexOf('function renderMushrumOperatorView'), html.indexOf('async function loadMushrumCloudPanel'));
+  assert.doesNotMatch(renderer, /lastUpdated|updated \$\{/);
   assert.doesNotMatch(privacy, /resolve_account/);
 });
 
@@ -42,4 +46,13 @@ test('Omerta proxies consent to Mushrum without creating an Illicit ID', () => {
   assert.match(block, /productAccountId/);
   assert.doesNotMatch(block, /resolve_account|core\.accounts/);
   assert.match(block, /mushrumCloud must be true or false/);
+  const proxy = server.slice(server.indexOf('async function mushrumConsent'), server.indexOf("app.get('/api/friends'"));
+  assert.doesNotMatch(proxy, /CREATE TABLE|readFileSync|pool\.query/);
+});
+
+test('Omerta boot does not execute the Mushrum Cloud migration', () => {
+  const boot = server.slice(server.indexOf('async function prepareAuthSchema'), server.indexOf('async function ensureAuthSchemaReady'));
+  assert.notEqual(boot.indexOf('readFileSync'), -1);
+  assert.doesNotMatch(boot, /20261018160000_mushrum_cloud|mushrum-cloud\.sql|mushrum_cloud/);
+  assert.doesNotMatch(server, /20261018160000_mushrum_cloud|mushrum-cloud\.sql/);
 });
