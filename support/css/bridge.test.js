@@ -708,6 +708,110 @@ test('status shows the snapshot and the sessions a keyholder holds', async () =>
   assert.equal(Object.hasOwn(holder.heldSessions[0], 'account_id'), false);
 });
 
+test('a cleared lock config cannot seed a new lock or game from looser account rules', async () => {
+  const { normalizeRules } = require('./rules');
+  const accountId = session().account_id;
+  const strict = normalizeRules({ preset: 'strict' });
+  const merciful = normalizeRules({ preset: 'merciful', deathEnabled: false });
+  const { store, service } = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId),
+    linkedChasterId: async id => id === 'holder-omerta' ? 'holder-chaster' : null
+  });
+  store.sessions.push(session({
+    status: 'ended',
+    classic_rules: strict,
+    classic_keyholder_id: 'holder-chaster',
+    created_at: '2026-10-18T00:00:00.000Z'
+  }));
+  await store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: null, chaster_required: false });
+  await assert.rejects(
+    service.saveRules(accountId, { gameId: 'css', preset: 'merciful', deathEnabled: false }),
+    error => error.statusCode === 403
+  );
+  await store.saveRules(accountId, 'css', merciful);
+  await store.saveRules(accountId, 'cs16', merciful);
+  const newLock = await service.nextSessionSnapshot(accountId, 'css', {
+    lockId: 'lock-2',
+    keyholderId: 'holder-chaster'
+  });
+  assert.equal(newLock.carried, true);
+  assert.equal(newLock.rules.preset, 'strict');
+  assert.equal(newLock.keyholderId, 'holder-chaster');
+  const newGame = await service.nextSessionSnapshot(accountId, 'cs16', {
+    lockId: 'lock-1',
+    keyholderId: 'holder-chaster'
+  });
+  assert.equal(newGame.carried, true);
+  assert.equal(newGame.rules.preset, 'strict');
+  assert.equal(newGame.keyholderId, 'holder-chaster');
+  store.sessions.push(session({
+    id: '33333333-3333-4333-8333-333333333333',
+    game_id: 'cs16',
+    chaster_lock_id: 'lock-1',
+    status: 'active',
+    classic_rules: newGame.rules,
+    classic_keyholder_id: newGame.keyholderId
+  }));
+  const holder = await service.status('holder-omerta', 'cs16');
+  assert.equal(holder.heldSessions.length, 1);
+  assert.equal(holder.heldSessions[0].sessionId, '33333333-3333-4333-8333-333333333333');
+  assert.equal(holder.heldSessions[0].rules.preset, 'strict');
+  assert.equal(Object.hasOwn(holder.heldSessions[0], 'steam_id'), false);
+
+  store.sessions.push(session({
+    id: '55555555-5555-4555-8555-555555555555',
+    chaster_lock_id: 'lock-9',
+    status: 'ended',
+    classic_rules: merciful,
+    classic_keyholder_id: null,
+    created_at: '2026-10-18T02:00:00.000Z'
+  }));
+  const kept = await service.nextSessionSnapshot(accountId, 'css', {
+    lockId: 'lock-9',
+    keyholderId: 'holder-chaster'
+  });
+  assert.equal(kept.rules.preset, 'strict');
+  assert.equal(kept.keyholderId, 'holder-chaster');
+
+  const onlySelf = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => selfLockAuthority(approverAccountId)
+  });
+  onlySelf.store.sessions.push(session({
+    status: 'ended',
+    classic_rules: strict,
+    classic_keyholder_id: null,
+    created_at: '2026-10-18T00:00:00.000Z'
+  }));
+  await onlySelf.store.saveRules(accountId, 'css', merciful);
+  const selfHistory = await onlySelf.service.nextSessionSnapshot(accountId, 'css', {
+    lockId: 'lock-1',
+    keyholderId: 'holder-chaster'
+  });
+  assert.equal(selfHistory.carried, true);
+  assert.equal(selfHistory.rules.preset, 'strict');
+  assert.equal(selfHistory.keyholderId, 'holder-chaster');
+
+  const unverified = await service.nextSessionSnapshot(accountId, 'css', {
+    lockId: 'lock-3',
+    keyholderUnverified: true
+  });
+  assert.equal(unverified.carried, true);
+  assert.equal(unverified.rules.preset, 'strict');
+  assert.equal(unverified.keyholderId, 'holder-chaster');
+
+  const open = harness();
+  await open.store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: null, chaster_required: false });
+  const saved = await open.service.saveRules(accountId, { gameId: 'css', preset: 'merciful' });
+  assert.equal(saved.rules.preset, 'merciful');
+  open.store.latestKeyholderSession = async () => { throw new Error('db down'); };
+  await open.store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: null, chaster_required: false });
+  await assert.rejects(
+    open.service.saveRules(accountId, { gameId: 'css', preset: 'strict' }),
+    error => error.statusCode === 503
+  );
+  assert.equal((await open.store.rulesFor(accountId, 'css')).preset, 'merciful');
+});
+
 test('an account cannot register a sixth Counter-Strike server', async () => {
   const { service } = harness();
   for (let index = 0; index < 5; index += 1) {

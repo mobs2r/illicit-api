@@ -74,7 +74,10 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(keyholder, /approverAccountId === wearerAccountId/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS classic_rules jsonb/);
   assert.match(migration, /classic_keyholder_id IS NULL OR char_length\(classic_keyholder_id\) BETWEEN 1 AND 160/);
-  assert.match(server, /account_id = \$1 AND game_id = \$2 AND chaster_lock_id = \$3[\s\S]*classic_rules IS NOT NULL[\s\S]*ORDER BY created_at DESC/);
+  assert.match(service, /account_id = \$1 AND game_id = \$2 AND chaster_lock_id = \$3[\s\S]*classic_rules IS NOT NULL[\s\S]*ORDER BY created_at DESC/);
+  assert.match(service, /classic_keyholder_id = \$2[\s\S]*classic_rules IS NOT NULL[\s\S]*ORDER BY created_at DESC/);
+  assert.match(server, /nextSessionSnapshot\(createPgStore\(client\)/);
+  assert.doesNotMatch(server, /SELECT classic_rules, classic_keyholder_id/);
   assert.match(server, /UPDATE locked_launch_sessions SET classic_rules = \$2::jsonb, classic_keyholder_id = \$3 WHERE id = \$1/);
   assert.match(service, /classic_rules IS NOT DISTINCT FROM \$3::jsonb/);
   assert.match(service, /sessionRules\(session\)/);

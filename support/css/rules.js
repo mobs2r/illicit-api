@@ -161,16 +161,44 @@ function rulesAreAsStrict(next, previous) {
 }
 
 function carryClassicSnapshot(prior, accountRules) {
-  if (prior?.classic_rules && typeof prior.classic_rules === 'object') {
+  return seedClassicSession({ sameLock: prior, accountRules, keyholderId: null });
+}
+
+function classifyFetchedKeyholder(payload) {
+  const source = payload && (payload.lock || payload.data) ? payload.lock || payload.data : payload;
+  if (!source || typeof source !== 'object') return { ok: false, reason: 'keyholder_unverified' };
+  if (!Object.prototype.hasOwnProperty.call(source, 'keyholder')) return { ok: false, reason: 'keyholder_unverified' };
+  if (source.keyholder === null) return { ok: true, selfLock: true, keyholderId: null };
+  const holder = source.keyholder;
+  if (!holder || typeof holder !== 'object' || Array.isArray(holder)) return { ok: false, reason: 'keyholder_unverified' };
+  const keyholderId = typeof holder._id === 'string' ? holder._id.trim() : '';
+  if (!keyholderId || keyholderId.length > 160) return { ok: false, reason: 'keyholder_unverified' };
+  return { ok: true, selfLock: false, keyholderId };
+}
+
+function keyholderFromFetchedLock(lock) {
+  if (!lock) return { ok: true, selfLock: true, keyholderId: null };
+  if (lock.classicKeyholder && typeof lock.classicKeyholder === 'object') return lock.classicKeyholder;
+  return classifyFetchedKeyholder(lock);
+}
+
+function seedClassicSession({ sameLock, sameKeyholder, accountRules, keyholderId } = {}) {
+  const fetchedId = keyholderId || null;
+  const prior = sameLock?.classic_rules && typeof sameLock.classic_rules === 'object' && !Array.isArray(sameLock.classic_rules)
+    ? sameLock
+    : sameKeyholder?.classic_rules && typeof sameKeyholder.classic_rules === 'object' && !Array.isArray(sameKeyholder.classic_rules)
+      ? sameKeyholder
+      : null;
+  if (prior) {
     return {
       rules: normalizeRules(prior.classic_rules),
-      keyholderId: prior.classic_keyholder_id || null,
+      keyholderId: fetchedId || prior.classic_keyholder_id || null,
       carried: true
     };
   }
   return {
     rules: normalizeRules(accountRules || defaultRules()),
-    keyholderId: null,
+    keyholderId: fetchedId,
     carried: false
   };
 }
@@ -185,6 +213,9 @@ module.exports = {
   normalizeRules,
   rulesAreAsStrict,
   carryClassicSnapshot,
+  classifyFetchedKeyholder,
+  keyholderFromFetchedLock,
+  seedClassicSession,
   roundLossSeconds,
   cleanPayload,
   scoreClassicEvent

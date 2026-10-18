@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { PRESETS } = require('../chasterstrike/rules');
-const { scoreClassicEvent, roundLossSeconds, normalizeRules, classicAutoPenaltiesEnabled, rulesAreAsStrict } = require('./rules');
+const { scoreClassicEvent, roundLossSeconds, normalizeRules, classicAutoPenaltiesEnabled, rulesAreAsStrict, classifyFetchedKeyholder, seedClassicSession } = require('./rules');
 
 test('deaths, headshot deaths, bomb outcomes, and round losses reuse CS2 preset amounts', () => {
   const balanced = { preset: 'balanced' };
@@ -70,4 +70,28 @@ test('stricter rules compare event seconds, so added relief is rejected', () => 
   assert.equal(rulesAreAsStrict({ headshotDeathEnabled: true }, { headshotDeathEnabled: false }), false);
   assert.equal(rulesAreAsStrict({ preset: 'strict' }, { preset: 'balanced' }), true);
   assert.equal(rulesAreAsStrict({ preset: 'balanced' }, { preset: 'balanced' }), true);
+});
+
+test('a fetched lock names its keyholder, and a seed prefers that keyholder snapshot', () => {
+  assert.deepEqual(classifyFetchedKeyholder({ keyholder: null }), { ok: true, selfLock: true, keyholderId: null });
+  assert.deepEqual(classifyFetchedKeyholder({ keyholder: { _id: 'holder-chaster' } }), {
+    ok: true,
+    selfLock: false,
+    keyholderId: 'holder-chaster'
+  });
+  assert.equal(classifyFetchedKeyholder({ title: 'lock' }).ok, false);
+  assert.equal(classifyFetchedKeyholder({ keyholder: {} }).ok, false);
+  const strict = { preset: 'strict' };
+  const seeded = seedClassicSession({
+    sameKeyholder: { classic_rules: strict, classic_keyholder_id: 'holder-chaster' },
+    accountRules: { preset: 'merciful' },
+    keyholderId: 'holder-chaster'
+  });
+  assert.equal(seeded.carried, true);
+  assert.equal(seeded.rules.preset, 'strict');
+  assert.equal(seeded.keyholderId, 'holder-chaster');
+  const first = seedClassicSession({ accountRules: { preset: 'merciful' }, keyholderId: 'holder-chaster' });
+  assert.equal(first.carried, false);
+  assert.equal(first.rules.preset, 'merciful');
+  assert.equal(first.keyholderId, 'holder-chaster');
 });

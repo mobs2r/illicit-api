@@ -9331,6 +9331,10 @@ async function fetchChasterLock(accountId, lockId) {
   const accessToken = await getProviderAccessToken(accountId, 'chaster');
   const payload = await chasterApiJson(accessToken, `/locks/${encodeURIComponent(cleanLockId)}`);
   const lock = normalizeChasterLock(payload, cleanLockId);
+  Object.defineProperty(lock, 'classicKeyholder', {
+    value: require('./support/css/rules').classifyFetchedKeyholder(payload),
+    enumerable: false
+  });
   await persistChasterLockProfiles(accountId, [lock]);
   return lock;
 }
@@ -15406,35 +15410,16 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
     let classicRules = null;
     let classicKeyholderId = null;
     if (game.classicBridge === true) {
-      const { carryClassicSnapshot, normalizeRules, defaultRules } = require('./support/css/rules');
-      if (row.chaster_lock_id) {
-        const prior = await client.query(
-          `SELECT classic_rules, classic_keyholder_id
-           FROM locked_launch_sessions
-           WHERE account_id = $1 AND game_id = $2 AND chaster_lock_id = $3
-             AND classic_rules IS NOT NULL
-           ORDER BY created_at DESC
-           LIMIT 1`,
-          [req.steamId, game.id, row.chaster_lock_id]
-        );
-        let accountRules = null;
-        if (!prior.rows[0]?.classic_rules) {
-          const savedRules = await client.query(
-            'SELECT config FROM chasterstrike.locked_launch_rules WHERE account_id = $1 AND game_id = $2 LIMIT 1',
-            [req.steamId, game.id]
-          );
-          accountRules = savedRules.rows[0]?.config || defaultRules();
-        }
-        const carried = carryClassicSnapshot(prior.rows[0] || null, accountRules);
-        classicRules = carried.rules;
-        classicKeyholderId = carried.keyholderId;
-      } else {
-        const savedRules = await client.query(
-          'SELECT config FROM chasterstrike.locked_launch_rules WHERE account_id = $1 AND game_id = $2 LIMIT 1',
-          [req.steamId, game.id]
-        );
-        classicRules = normalizeRules(savedRules.rows[0]?.config || defaultRules());
-      }
+      const { createPgStore, nextSessionSnapshot } = require('./support/css/service');
+      const { keyholderFromFetchedLock } = require('./support/css/rules');
+      const fetched = keyholderFromFetchedLock(chasterLock);
+      const seeded = await nextSessionSnapshot(createPgStore(client), req.steamId, game.id, {
+        lockId: row.chaster_lock_id || null,
+        keyholderId: fetched.ok === true && fetched.selfLock === false ? fetched.keyholderId : null,
+        keyholderUnverified: Boolean(row.chaster_lock_id) && fetched.ok !== true
+      });
+      classicRules = seeded.rules;
+      classicKeyholderId = seeded.keyholderId;
     }
     await client.query(
       `INSERT INTO locked_launch_sessions (
