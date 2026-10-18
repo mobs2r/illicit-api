@@ -13,14 +13,14 @@ test('peen fortress tables are locked down and the adult routes are wired', () =
   assert.doesNotMatch(migration, /cs2_app/);
   assert.match(migration, /'awaiting_approval', 'applying', 'applied'/);
   assert.match(migration, /CREATE SCHEMA IF NOT EXISTS chasterstrike/);
-  for (const table of ['peen_fortress_rules', 'peen_fortress_matches', 'peen_fortress_cursors', 'peen_fortress_bridge_events', 'peen_fortress_verified_sources']) {
+  for (const table of ['peen_fortress_rules', 'peen_fortress_matches', 'peen_fortress_cursors', 'peen_fortress_bridge_events', 'peen_fortress_session_rules', 'peen_fortress_verified_sources']) {
     assert.match(migration, new RegExp(`ALTER TABLE chasterstrike\\.${table} ENABLE ROW LEVEL SECURITY`));
     assert.match(migration, new RegExp(`ALTER TABLE chasterstrike\\.${table} FORCE ROW LEVEL SECURITY`));
     assert.match(migration, new RegExp(`REVOKE ALL ON chasterstrike\\.${table} FROM PUBLIC, anon, authenticated`));
     assert.match(migration, new RegExp(`CREATE POLICY omerta_app_all ON chasterstrike\\.${table}\\s+FOR ALL TO omerta_app USING \\(true\\) WITH CHECK \\(true\\)`));
   }
-  assert.equal((migration.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 5);
-  assert.equal((migration.match(/FORCE ROW LEVEL SECURITY/g) || []).length, 5);
+  assert.equal((migration.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 6);
+  assert.equal((migration.match(/FORCE ROW LEVEL SECURITY/g) || []).length, 6);
   assert.match(migration, /'apply_unknown'/);
   assert.match(migration, /'apply_failed'/);
   assert.match(migration, /GRANT USAGE ON SCHEMA chasterstrike TO omerta_app/);

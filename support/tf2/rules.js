@@ -167,6 +167,53 @@ function normalizeRules(value = {}) {
   };
 }
 
+function rulesAreTighter(next, previous) {
+  const candidate = normalizeRules(next);
+  const current = normalizeRules(previous);
+  const atLeast = (left, right) => left >= right;
+  if (!atLeast(candidate.deathSeconds, current.deathSeconds)) return false;
+  if (!atLeast(candidate.killSeconds, current.killSeconds)) return false;
+  if (!atLeast(candidate.assistSeconds, current.assistSeconds)) return false;
+  if (!atLeast(candidate.dominationSeconds, current.dominationSeconds)) return false;
+  if (!atLeast(candidate.revengeSeconds, current.revengeSeconds)) return false;
+  if (!atLeast(candidate.lockedClassPenalty, current.lockedClassPenalty)) return false;
+  if (!atLeast(candidate.matchPenaltyCapSeconds, current.matchPenaltyCapSeconds)) return false;
+  if (candidate.matchRewardCapSeconds > current.matchRewardCapSeconds) return false;
+  if (current.penaltiesAutoApply && !candidate.penaltiesAutoApply) return false;
+  if (current.uploadPenaltiesAutoApply && !candidate.uploadPenaltiesAutoApply) return false;
+  if (!current.communityRewardsAutoApply && candidate.communityRewardsAutoApply) return false;
+  if (!current.demoAutoApply && candidate.demoAutoApply) return false;
+  if (current.chat.enabled && !candidate.chat.enabled) return false;
+  if (!atLeast(candidate.chat.penaltySeconds, current.chat.penaltySeconds)) return false;
+  if (current.chat.phrases.some(phrase => !candidate.chat.phrases.includes(phrase))) return false;
+  for (const [weapon, seconds] of Object.entries(current.weaponDeaths)) {
+    if ((candidate.weaponDeaths[weapon] || 0) < seconds) return false;
+  }
+  for (const name of CLASSES) {
+    const left = candidate.classes[name];
+    const right = current.classes[name];
+    if (!atLeast(left.airshotSeconds, right.airshotSeconds)) return false;
+    if (!atLeast(left.capSeconds, right.capSeconds)) return false;
+    if (!atLeast(left.damagePerMinBelow, right.damagePerMinBelow)) return false;
+    if (!atLeast(left.damagePerMinPenalty, right.damagePerMinPenalty)) return false;
+    if (!atLeast(left.healsPerMinBelow, right.healsPerMinBelow)) return false;
+    if (!atLeast(left.healsPerMinPenalty, right.healsPerMinPenalty)) return false;
+    if (!atLeast(left.uberDropSeconds, right.uberDropSeconds)) return false;
+    if (!atLeast(left.uberSeconds, right.uberSeconds)) return false;
+    if (!atLeast(left.headshotSeconds, right.headshotSeconds)) return false;
+    if (!atLeast(left.backstabSeconds, right.backstabSeconds)) return false;
+    if (!atLeast(left.diedToBackstabSeconds, right.diedToBackstabSeconds)) return false;
+    if (!atLeast(left.buildingDestroyedPenalty, right.buildingDestroyedPenalty)) return false;
+    if (!atLeast(left.buildingKillReward, right.buildingKillReward)) return false;
+    if (!atLeast(left.overLimitPenalty, right.overLimitPenalty)) return false;
+    const leftMax = left.maxSeconds == null ? Infinity : left.maxSeconds;
+    const rightMax = right.maxSeconds == null ? Infinity : right.maxSeconds;
+    if (leftMax > rightMax) return false;
+    if (right.locked && !left.locked) return false;
+  }
+  return true;
+}
+
 function count(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return 0;
@@ -330,5 +377,6 @@ module.exports = {
   demoOverlapsSession,
   instantInSession,
   normalizeRules,
+  rulesAreTighter,
   sessionWindow
 };

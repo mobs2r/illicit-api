@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { emptyStats } = require('./logs-tf');
-const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules } = require('./rules');
+const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules, rulesAreTighter } = require('./rules');
 
 function stats(source = 'logs_tf') {
   return emptyStats(source);
@@ -73,6 +73,20 @@ test('every class rule and the shared match rules produce a line', () => {
   assert.doesNotMatch(text, /deaths to backstab/);
   assert.match(text, /CHAT · 1 message/);
   assert.equal(plan.lines.filter(line => line.label.startsWith('CHAT')).length, 1);
+});
+
+test('tightening keeps every penalty and never adds relief', () => {
+  const current = normalizeRules();
+  assert.equal(rulesAreTighter(current, current), true);
+  assert.equal(rulesAreTighter({ deathSeconds: 120, killSeconds: -10 }, current), true);
+  assert.equal(rulesAreTighter({ deathSeconds: 30 }, current), false);
+  assert.equal(rulesAreTighter({ killSeconds: -40 }, current), false);
+  assert.equal(rulesAreTighter({ communityRewardsAutoApply: false, demoAutoApply: false }, current), true);
+  assert.equal(rulesAreTighter({ penaltiesAutoApply: false }, current), false);
+  assert.equal(rulesAreTighter({ matchRewardCapSeconds: 1000 }, current), true);
+  assert.equal(rulesAreTighter({ matchPenaltyCapSeconds: 1000 }, current), false);
+  assert.equal(rulesAreTighter({ classes: { scout: { maxSeconds: 600, locked: true } } }, current), true);
+  assert.equal(rulesAreTighter({ classes: { scout: { maxSeconds: null } }, chat: { phrases: [] } }, { ...current, classes: { ...current.classes, scout: { ...current.classes.scout, maxSeconds: 600 } }, chat: { ...current.chat, phrases: ['gg'] } }), false);
 });
 
 test('disposition follows the source and a missing lock stores a skipped judgement', () => {

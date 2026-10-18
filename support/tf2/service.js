@@ -7,7 +7,7 @@ const path = require('path');
 const { acceptBridgeEvent } = require('./bridge');
 const { listProfileDemos } = require('./demos-tf');
 const { listPlayerLogs, loadPlayerLog } = require('./logs-tf');
-const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules } = require('./rules');
+const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules, rulesAreTighter } = require('./rules');
 const { linkedChasterId, resolveReliefAuthority } = require('../chasterstrike/keyholder');
 const { isReliefAdmin } = require('../chasterstrike/is-relief-admin');
 const { matchText, statsText, statusText } = require('./text');
@@ -86,6 +86,35 @@ function createPeenFortress(deps) {
   async function rulesFor(accountId) {
     const result = await query('SELECT config FROM chasterstrike.peen_fortress_rules WHERE account_id = $1', [accountId]);
     return normalizeRules(result.rows[0]?.config || {});
+  }
+
+  async function readSessionRules(db, sessionId) {
+    const result = await db.query(
+      'SELECT config FROM chasterstrike.peen_fortress_session_rules WHERE session_id = $1',
+      [sessionId]
+    );
+    return result.rows[0]?.config || null;
+  }
+
+  async function snapshotSession(db, sessionId, accountId) {
+    const runner = db && typeof db.query === 'function' ? db : deps.pool;
+    if (!sessionId || !accountId) return null;
+    const existing = await readSessionRules(runner, sessionId);
+    if (existing) return normalizeRules(existing);
+    const result = await runner.query('SELECT config FROM chasterstrike.peen_fortress_rules WHERE account_id = $1', [accountId]);
+    const rules = normalizeRules(result.rows[0]?.config || {});
+    await runner.query(
+      `INSERT INTO chasterstrike.peen_fortress_session_rules (session_id, config)
+       VALUES ($1, $2::jsonb)
+       ON CONFLICT (session_id) DO NOTHING`,
+      [sessionId, JSON.stringify(rules)]
+    );
+    return normalizeRules((await readSessionRules(runner, sessionId)) || rules);
+  }
+
+  async function rulesForSession(session) {
+    if (!session?.id) return rulesFor(session?.account_id);
+    return snapshotSession(deps.pool, session.id, session.account_id);
   }
 
   function actionStatus(plan, lockId) {
@@ -258,7 +287,7 @@ function createPeenFortress(deps) {
 
   async function discoverSession(session) {
     if (deps.adult && await deps.adult(session.account_id) !== true) return;
-    const rules = await rulesFor(session.account_id);
+    const rules = await rulesForSession(session);
     const classified = await reliefAuthority(session.account_id, null, session.chaster_lock_id);
     const selfLock = selfLockOf(classified);
     const cursor = (await query('SELECT last_log_id, last_demo_id FROM chasterstrike.peen_fortress_cursors WHERE steam_id = $1', [session.steam_id])).rows[0] || { last_log_id: 0, last_demo_id: 0 };
@@ -361,7 +390,7 @@ function createPeenFortress(deps) {
         [row.id, row.session_id, !accepted]
       );
       if (!accepted) continue;
-      const rules = await rulesFor(row.account_id);
+      const rules = await rulesForSession({ id: row.session_id, account_id: row.account_id });
       const classKey = `${row.account_id}\0${row.chaster_lock_id || ''}`;
       if (!classifiedBySession.has(classKey)) {
         classifiedBySession.set(classKey, await reliefAuthority(row.account_id, null, row.chaster_lock_id));
@@ -493,7 +522,7 @@ function createPeenFortress(deps) {
     return true;
   }
 
-  async function heldKeyholderId(sessionId) {
+  async function storedKeyholderId(sessionId) {
     if (!sessionId) return null;
     const found = await query(
       `SELECT keyholder_chaster_id FROM chasterstrike.peen_fortress_matches
@@ -504,21 +533,30 @@ function createPeenFortress(deps) {
     return found.rows[0]?.keyholder_chaster_id || null;
   }
 
+  async function rulesChange(session, approverAccountId) {
+    if (session?.account_id === approverAccountId && await storedKeyholderId(session.id)) {
+      return { allowed: false, mode: null };
+    }
+    const classified = await reliefAuthority(session.account_id, null, session.chaster_lock_id);
+    if (!classified || classified.ok !== true) return { allowed: false, mode: null };
+    if (classified.selfLock === true) {
+      if (session.account_id === approverAccountId) return { allowed: true, mode: 'any' };
+      try { if (await reliefAdmin(approverAccountId) === true) return { allowed: true, mode: 'any' }; } catch (_) { return { allowed: false, mode: null }; }
+      const auth = await reliefAuthority(session.account_id, approverAccountId, session.chaster_lock_id);
+      return { allowed: auth?.ok === true && auth.authorized === true, mode: 'any' };
+    }
+    if (session.account_id === approverAccountId) return { allowed: false, mode: null };
+    let linked = null;
+    try { linked = await linkedChasterId(deps.pool, approverAccountId); } catch (_) { linked = null; }
+    if (linked && linked === classified.keyholderId) return { allowed: true, mode: 'any' };
+    try {
+      if (await reliefAdmin(approverAccountId) === true) return { allowed: true, mode: 'tighten' };
+    } catch (_) { return { allowed: false, mode: null }; }
+    return { allowed: false, mode: null };
+  }
+
   async function canEditRules(session, approverAccountId) {
-    if (session?.account_id === approverAccountId) {
-      if (await heldKeyholderId(session.id)) return false;
-      const classified = await reliefAuthority(session.account_id, null, session.chaster_lock_id);
-      if (classified?.ok === true && classified.selfLock === false) return false;
-    }
-    try { if (await reliefAdmin(approverAccountId) === true) return true; } catch (_) { return false; }
-    const stored = await heldKeyholderId(session?.id);
-    if (stored && session?.account_id !== approverAccountId) {
-      let linked = null;
-      try { linked = await linkedChasterId(deps.pool, approverAccountId); } catch (_) { linked = null; }
-      if (linked !== stored) return false;
-    }
-    const auth = await reliefAuthority(session.account_id, approverAccountId, session.chaster_lock_id);
-    return auth.ok === true && auth.authorized === true;
+    return (await rulesChange(session, approverAccountId)).allowed === true;
   }
 
   function recordedRelief(res) {
@@ -566,7 +604,7 @@ function createPeenFortress(deps) {
         }
       }
       if (!session) return res.status(404).json({ error: 'No active TF2 session' });
-      res.json({ sessionId: session.id, canEdit, rules: await rulesFor(session.account_id) });
+      res.json({ sessionId: session.id, canEdit, rules: await rulesForSession(session) });
     } catch (error) {
       res.status(error.statusCode || 500).json({ error: error.statusCode === 403 ? error.message : 'Could not load TF2 rules' });
     }
@@ -587,12 +625,25 @@ function createPeenFortress(deps) {
         )).rows[0]
         : await sessionForSteam(req.steamId);
       if (!session) return res.status(404).json({ error: 'No active TF2 session' });
-      if (!await canEditRules(session, req.steamId)) return res.status(403).json({ error: 'Only the keyholder can change TF2 rules.' });
+      const change = await rulesChange(session, req.steamId);
+      if (!change.allowed) return res.status(403).json({ error: 'Only the keyholder can change TF2 rules.' });
       const rules = normalizeRules(req.body?.rules || req.body || {});
+      if (change.mode === 'tighten') {
+        const current = await rulesForSession(session);
+        if (!rulesAreTighter(rules, current)) {
+          return res.status(403).json({ error: 'Only this lock\'s keyholder can loosen TF2 rules.' });
+        }
+      }
+      const encoded = JSON.stringify(rules);
       await query(
         `INSERT INTO chasterstrike.peen_fortress_rules (account_id, config) VALUES ($1, $2::jsonb)
          ON CONFLICT (account_id) DO UPDATE SET config = EXCLUDED.config, updated_at = NOW()`,
-        [session.account_id, JSON.stringify(rules)]
+        [session.account_id, encoded]
+      );
+      await query(
+        `INSERT INTO chasterstrike.peen_fortress_session_rules (session_id, config) VALUES ($1, $2::jsonb)
+         ON CONFLICT (session_id) DO UPDATE SET config = EXCLUDED.config, updated_at = NOW()`,
+        [session.id, encoded]
       );
       res.json({ success: true, rules });
     } catch (error) {
@@ -749,7 +800,7 @@ function createPeenFortress(deps) {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) return res.status(response.status === 422 ? 422 : 502).json({ error: String(payload.error || 'The demo could not be parsed.').slice(0, 180) });
-      const rules = await rulesFor(session.account_id);
+      const rules = await rulesForSession(session);
       const stats = { ...payload.stats, source: 'upload' };
       const classified = await reliefAuthority(session.account_id, null, session.chaster_lock_id);
       const verified = false;
@@ -799,7 +850,7 @@ function createPeenFortress(deps) {
     }
   }
 
-  return { approvePost, command, demoPost, matchesGet, rulesGet, rulesPut, statusLine, tick, verifySource };
+  return { approvePost, command, demoPost, matchesGet, rulesGet, rulesPut, snapshotSession, statusLine, tick, verifySource };
 }
 
 module.exports = { createPeenFortress, enabledByEnv, publicMatch };
