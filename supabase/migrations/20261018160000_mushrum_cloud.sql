@@ -11,10 +11,13 @@
 --   20261018170000_trust_enable_reads.sql and
 --   20261018171000_trust_cases.sql (#182) come after this file.
 -- This file does not call core.has_role. That function treats the staff flag
--- as admin, so the console reads core.account_roles for an owner or admin row
--- (product NULL, mushrum, or omerta). There is no owner-id list. Apply fails
--- closed when core.account_roles is missing. A later missing table or a read
--- error denies the console and returns a fallback reason for the service log.
+-- as admin. The console asks mushrum.console_role, which is security definer
+-- and owned by postgres, for an owner or admin row (product NULL, mushrum, or
+-- omerta). mushrum_reader cannot read core.account_roles: the only grant is
+-- postgres, and the policy matches no rows for anyone else. There is no
+-- owner-id list. Apply fails closed when core.account_roles is missing. A
+-- later missing table or a read error denies the console and returns a
+-- fallback reason for the service log. A deleted account is skipped.
 -- This file does not read the staff flag and does not embed an owner id.
 -- Accepting an appeal locks the open trust row and passes its stored
 -- override_score and override_reason to core.review_trust by name. The live
@@ -666,11 +669,45 @@ DROP FUNCTION IF EXISTS core.admin_open_session(text, uuid[]);
 DROP FUNCTION IF EXISTS core.mushrum_require_admin(text, uuid[]);
 DROP FUNCTION IF EXISTS core.mushrum_console_admin(text, uuid[]);
 
--- Console gate. Reads core.account_roles directly. Does not call has_role,
--- because that function treats the staff flag as admin. A role row counts when it
--- is owner or admin and the product is NULL, mushrum, or omerta.
--- A missing table or a read error denies and sets fallback for the service log.
--- A normal false is a denial and leaves fallback null.
+-- Role read for the console. The session role is mushrum_reader. That role
+-- has no privilege on core.account_roles, and the table policy matches no
+-- rows, so a direct read returns nothing and would deny the owner. This
+-- function runs as its owner. A deleted account is skipped. No row returns
+-- null. The caller fails closed on null and on any error.
+CREATE OR REPLACE FUNCTION mushrum.console_role(p_illicit_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_role text;
+BEGIN
+  IF p_illicit_id IS NULL THEN
+    RETURN NULL;
+  END IF;
+  SELECT ar.role
+    INTO v_role
+  FROM core.account_roles ar
+  JOIN core.accounts a ON a.illicit_id = ar.illicit_id
+  WHERE ar.illicit_id = p_illicit_id
+    AND a.status <> 'deleted'
+    AND ar.role IN ('owner', 'admin')
+    AND (ar.product IS NULL OR ar.product IN ('mushrum', 'omerta'))
+  ORDER BY CASE WHEN ar.role = 'owner' THEN 0 ELSE 1 END
+  LIMIT 1;
+  IF NOT FOUND OR v_role IS NULL OR v_role NOT IN ('owner', 'admin') THEN
+    RETURN NULL;
+  END IF;
+  RETURN v_role;
+END;
+$$;
+
+-- Console gate. Calls mushrum.console_role. Does not read core.account_roles
+-- itself, and does not call has_role, because that function treats the staff
+-- flag as admin. A missing table or a read error denies and sets fallback for
+-- the service log. A normal false is a denial and leaves fallback null.
 -- The illicit_id returned here is the reviewer id passed to review_trust.
 CREATE OR REPLACE FUNCTION core.mushrum_console_admin(p_account_id text)
 RETURNS TABLE (allowed boolean, illicit_id uuid, fallback text)
@@ -678,10 +715,10 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = core, pg_temp
-AS $
+AS $$
 DECLARE
   v_id uuid;
-  v_role boolean;
+  v_role text;
 BEGIN
   allowed := false;
   illicit_id := NULL;
@@ -698,14 +735,8 @@ BEGIN
     allowed := false;
   ELSE
     BEGIN
-      SELECT EXISTS (
-        SELECT 1
-        FROM core.account_roles ar
-        WHERE ar.illicit_id = v_id
-          AND ar.role IN ('owner', 'admin')
-          AND (ar.product IS NULL OR ar.product IN ('mushrum', 'omerta'))
-      ) INTO v_role;
-      allowed := COALESCE(v_role, false);
+      v_role := mushrum.console_role(v_id);
+      allowed := COALESCE(v_role IN ('owner', 'admin'), false);
     EXCEPTION WHEN OTHERS THEN
       fallback := 'roles_error';
       allowed := false;
@@ -717,7 +748,7 @@ BEGIN
   END IF;
   RETURN NEXT;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION core.mushrum_require_admin(p_account_id text)
 RETURNS uuid
@@ -1344,6 +1375,7 @@ REVOKE ALL ON FUNCTION mushrum.operator_key_auth(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.consume_operator_nonce(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.consume_operator_quota(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.purge_expired() FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.console_role(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.mushrum_console_admin(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.mushrum_require_admin(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.admin_open_session(text) FROM PUBLIC;
@@ -1373,6 +1405,7 @@ GRANT EXECUTE ON FUNCTION mushrum.operator_key_auth(text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.consume_operator_nonce(text, text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.consume_operator_quota(text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.purge_expired() TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.console_role(uuid) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.purge_expired() TO mushrum_ingest;
 GRANT EXECUTE ON FUNCTION core.mushrum_console_admin(text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION core.admin_open_session(text) TO mushrum_reader;
@@ -1415,6 +1448,7 @@ BEGIN
     'mushrum.consume_operator_nonce(text,text)',
     'mushrum.consume_operator_quota(text)',
     'mushrum.purge_expired()',
+    'mushrum.console_role(uuid)',
     'core.mushrum_console_admin(text)',
     'core.mushrum_require_admin(text)',
     'core.admin_open_session(text)',
@@ -1495,7 +1529,7 @@ BEGIN
       'admin_resolve_dispute'
     )) OR (n.nspname = 'mushrum' AND p.proname IN (
       'operator_key_auth', 'consume_operator_nonce', 'consume_operator_quota',
-      'purge_expired', 'admin_list_operators', 'admin_create_operator',
+      'console_role', 'purge_expired', 'admin_list_operators', 'admin_create_operator',
       'admin_set_operator_status', 'admin_issue_key', 'admin_revoke_key',
       'admin_rotate_key', 'admin_set_quota', 'issue_console_ticket',
       'consume_console_ticket'

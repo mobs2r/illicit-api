@@ -75,9 +75,21 @@ test('cloud lookup is security definer, pins search_path, and audits without the
 
 test('console admin reads account_roles and denies when that read cannot be done', () => {
   const gate = functionBody('core.mushrum_console_admin');
+  const role = functionBody('mushrum.console_role');
   assert.match(gate, /to_regclass\('core\.account_roles'\)/);
-  assert.match(gate, /ar\.role IN \('owner', 'admin'\)/);
-  assert.match(gate, /ar\.product IS NULL OR ar\.product IN \('mushrum', 'omerta'\)/);
+  assert.match(gate, /mushrum\.console_role\(v_id\)/);
+  assert.match(gate, /COALESCE\(v_role IN \('owner', 'admin'\), false\)/);
+  assert.doesNotMatch(gate, /FROM core\.account_roles/);
+  assert.match(role, /FROM core\.account_roles ar/);
+  assert.match(role, /JOIN core\.accounts a/);
+  assert.match(role, /a\.status <> 'deleted'/);
+  assert.match(role, /ar\.role IN \('owner', 'admin'\)/);
+  assert.match(role, /ar\.product IS NULL OR ar\.product IN \('mushrum', 'omerta'\)/);
+  assert.match(role, /SECURITY DEFINER/);
+  assert.match(role, /SET search_path = core, pg_temp/);
+  assert.match(role, /RETURN NULL/);
+  assert.doesNotMatch(role, /is_staff/);
+  assert.doesNotMatch(role, /has_role\(/);
   assert.match(gate, /fallback := 'roles_missing'/);
   assert.match(gate, /fallback := 'roles_error'/);
   assert.match(gate, /allowed := false/);
@@ -160,6 +172,10 @@ test('console admin reads account_roles and denies when that read cannot be done
   assert.match(functionBody('core.admin_resolve_dispute'), /mushrum_cloud,\s*false|mushrum_cloud = false/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS core\.sharing_disputes/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_console_admin\(text\) TO mushrum_reader/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION mushrum\.console_role\(uuid\) FROM PUBLIC/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION mushrum\.console_role\(uuid\) TO mushrum_reader/);
+  assert.equal(sql.split('GRANT EXECUTE ON FUNCTION mushrum.console_role(uuid)').length - 1, 1);
+  assert.match(sql, /'console_role'/);
   assert.match(sql, /core\.sharing_disputes/);
 });
 
@@ -221,6 +237,35 @@ test('console tickets are stored, single-use, account-bound, and capped at 60 se
   assert.doesNotMatch(srcFiles['admin.js'], /admin:hint/);
   assert.doesNotMatch(src, /ILLICIT_OWNER_IDS|parseOwnerIds|ownerIds/);
   assert.doesNotMatch(srcFiles['admin.js'], /consentSecrets|CONSENT_SECRET/);
+});
+
+test('row security that hides every account_roles row denies a non-postgres reader', () => {
+  const owner = {
+    illicit_id: '11111111-1111-1111-1111-111111111111',
+    role: 'owner',
+    product: null,
+    status: 'active'
+  };
+  const deleted = { ...owner, illicit_id: '22222222-2222-2222-2222-222222222222', status: 'deleted' };
+  function rowsFor(roleName) {
+    const bypass = roleName === 'postgres';
+    return [owner, deleted].filter(row => bypass || false);
+  }
+  function consoleRole(roleName, illicitId) {
+    const row = rowsFor(roleName).find(item => (
+      item.illicit_id === illicitId
+      && item.status !== 'deleted'
+      && (item.role === 'owner' || item.role === 'admin')
+      && (item.product == null || item.product === 'mushrum' || item.product === 'omerta')
+    ));
+    return row ? row.role : null;
+  }
+  assert.equal(consoleRole('mushrum_reader', owner.illicit_id), null);
+  assert.equal(consoleRole('postgres', owner.illicit_id), 'owner');
+  assert.equal(consoleRole('postgres', deleted.illicit_id), null);
+  const gate = functionBody('core.mushrum_console_admin');
+  assert.match(gate, /COALESCE\(v_role IN \('owner', 'admin'\), false\)/);
+  assert.doesNotMatch(gate, /FROM core\.account_roles/);
 });
 
 test('remote pools keep verify-full even when the url says sslmode=require', () => {

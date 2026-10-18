@@ -10,7 +10,7 @@ npm test
 npm start
 ```
 
-`GET /health` is the process check. `POST /v1/cloud/lookup` is the operator API. Operators sign each request with an Ed25519 key; the service stores the public key only. Lookup requires the scopes `id:read` and `trust:read`. `GET` and `PUT /v1/sharing` are the sister-service consent API. Sharing stays off unless `MUSHRUM_CLOUD_DEFAULT_SHARE` is explicitly on. `/dash` shows trust counts only. `/admin` is the Omerta-admin console for public keys, quotas, lookup audit, appeals, and opt-out disputes. It reads `core.account_roles` for an owner or admin row (product NULL, `mushrum`, or `omerta`). A missing table or a read error denies the console and is logged. A normal denial stays closed. The console does not call `core.has_role` and does not read the staff flag.
+`GET /health` is the process check. `POST /v1/cloud/lookup` is the operator API. Operators sign each request with an Ed25519 key; the service stores the public key only. Lookup requires the scopes `id:read` and `trust:read`. `GET` and `PUT /v1/sharing` are the sister-service consent API. Sharing stays off unless `MUSHRUM_CLOUD_DEFAULT_SHARE` is explicitly on. `/dash` shows trust counts only. `/admin` is the Omerta-admin console for public keys, quotas, lookup audit, appeals, and opt-out disputes. It asks `mushrum.console_role` (security definer, owned by postgres) for an owner or admin row (product NULL, `mushrum`, or `omerta`) and skips a deleted account. The console connects as `mushrum_reader`, which cannot read `core.account_roles` directly. A missing table or a read error denies the console and is logged. A normal denial stays closed. The console does not call `core.has_role` and does not read the staff flag.
 
 ## Railway
 
