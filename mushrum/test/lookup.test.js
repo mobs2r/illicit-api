@@ -165,6 +165,15 @@ test('lookup rejects a body that is not json before checking the signature', asy
   assert.equal(res.statusCode, 415);
   assert.equal(res.json().error, 'unsupported_media_type');
   assert.equal(db.calls.some(call => call[0] === 'operatorKey'), false);
+  const encoded = await app.inject({
+    method: 'POST',
+    url: '/v1/cloud/%6Cookup',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-mushrum-key-id': 'abcd1234' },
+    payload: 'steamId64=76561198000000000'
+  });
+  assert.equal(encoded.statusCode, 415);
+  assert.equal(encoded.json().error, 'unsupported_media_type');
+  assert.equal(db.calls.some(call => call[0] === 'operatorKey'), false);
   await app.close();
 });
 
