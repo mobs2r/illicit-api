@@ -10,7 +10,7 @@ npm test
 npm start
 ```
 
-`GET /health` is the process check. `POST /v1/cloud/lookup` is the operator API. `GET` and `PUT /v1/sharing` are the sister-service consent API. `/dash` shows trust counts only. `/admin` is the Omerta-admin console for keys, quotas, lookup audit, appeals, and opt-out disputes. It is gated on `core.has_role('omerta', <omerta account id>, 'admin')` with signature `(text, text, text)`. `ILLICIT_OWNER_IDS` is consulted only when that function is missing or raises. A normal denial stays closed, and this service does not read `is_staff`.
+`GET /health` is the process check. `POST /v1/cloud/lookup` is the operator API. Operators sign each request with an Ed25519 key; the service stores the public key only. Lookup requires the scopes `id:read` and `trust:read`. `GET` and `PUT /v1/sharing` are the sister-service consent API. Sharing stays off unless `MUSHRUM_CLOUD_DEFAULT_SHARE` is explicitly on. `/dash` shows trust counts only. `/admin` is the Omerta-admin console for public keys, quotas, lookup audit, appeals, and opt-out disputes. It reads `core.account_roles` for an owner or admin row (product NULL, `mushrum`, or `omerta`). `ILLICIT_OWNER_IDS` is consulted only when that table is missing or the read raises. A normal denial stays closed. The console does not call `core.has_role` and does not read the staff flag.
 
 ## Railway
 
@@ -18,7 +18,7 @@ Use a new service whose root directory is `mushrum`.
 
 - Dockerfile build, start `node src/server.js`, health check `/health`.
 - Set `PORT`, `MUSHRUM_DATABASE_URL` (`mushrum_ingest`), `MUSHRUM_READER_DATABASE_URL` (`mushrum_reader`), `MUSHRUM_DASH_ADMIN_HASH`, `MUSHRUM_CLOUD_DEFAULT_SHARE=0`, `MUSHRUM_AUDIT_PEPPER`, `ILLICIT_OWNER_IDS`, `MUSHRUM_CONSOLE_TICKET_SECRET`, and the seven `MUSHRUM_CONSENT_SECRET_*` values. Names are in `.env.example`.
-- Apply `supabase/migrations/20261018160000_mushrum_cloud.sql` with the migration runner before relying on lookups. Do not paste it into the SQL editor as a one-off script, and do not boot a process that executes it.
+- Apply `supabase/migrations/20261018160000_mushrum_cloud.sql` with `psql -1 -v ON_ERROR_STOP=1 -f` after `20261018153000` and before `20261018170000` / `20261018171000`. Do not paste it into the SQL editor, and do not boot a process that executes it. `MUSHRUM_AUDIT_PEPPER` and `MUSHRUM_CONSOLE_TICKET_SECRET` must be at least 32 bytes.
 - Nightly `rollup_day` runs in-process at 02:15 UTC. For a separate cron service, set `MUSHRUM_INLINE_CRON=0` on the web service and schedule `npm run cron` at `15 2 * * *`.
 
 Copy `.env.example` to `.env` for local runs. Never commit real secrets.

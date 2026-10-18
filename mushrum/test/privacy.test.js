@@ -84,6 +84,41 @@ test('owner ids are a comma-separated allowlist of illicit ids', () => {
   );
 });
 
+test('live review statuses pass through and anything else is dropped', () => {
+  for (const status of ['none', 'pending', 'cleared', 'confirmed']) {
+    const body = lookupBody({
+      outcome: 'data',
+      band: 'normal',
+      score_bucket: '40-59',
+      review_status: status,
+      has_active_global_ban: false
+    });
+    assert.equal(body.trust.reviewStatus, status);
+  }
+  assert.equal(lookupBody({
+    outcome: 'data',
+    band: 'normal',
+    score_bucket: '40-59',
+    review_status: 'approved',
+    has_active_global_ban: false
+  }).trust.reviewStatus, null);
+});
+
+test('ticket and audit secrets shorter than 32 bytes are treated as unset', () => {
+  const short = loadConfig({
+    MUSHRUM_AUDIT_PEPPER: 'short-pepper',
+    MUSHRUM_CONSOLE_TICKET_SECRET: 'x'.repeat(31)
+  });
+  assert.equal(short.auditPepper, '');
+  assert.equal(short.consoleTicketSecret, '');
+  const ok = loadConfig({
+    MUSHRUM_AUDIT_PEPPER: 'y'.repeat(32),
+    MUSHRUM_CONSOLE_TICKET_SECRET: 'z'.repeat(32)
+  });
+  assert.equal(ok.auditPepper, 'y'.repeat(32));
+  assert.equal(ok.consoleTicketSecret, 'z'.repeat(32));
+});
+
 test('audit subject hashes do not contain the steam id', () => {
   const steam = '76561198000000000';
   const hash = subjectHash(steam, 'pepper');

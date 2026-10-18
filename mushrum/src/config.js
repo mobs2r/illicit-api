@@ -24,6 +24,13 @@ export function consentSecretEnv(product) {
   return `MUSHRUM_CONSENT_SECRET_${suffix}`;
 }
 
+// A short secret is treated as unset so the route returns 503.
+export function parseSecret(value, minBytes = 32) {
+  const text = String(value ?? '');
+  if (Buffer.byteLength(text) < minBytes) return '';
+  return text;
+}
+
 // Fail closed. Only an explicit truthy value turns the default to shared.
 export function parseDefaultShare(value) {
   const raw = String(value ?? '').trim().toLowerCase();
@@ -54,9 +61,9 @@ export function loadConfig(env = process.env) {
     readerDatabaseUrl: String(env.MUSHRUM_READER_DATABASE_URL || ''),
     dashAdminHash: String(env.MUSHRUM_DASH_ADMIN_HASH || ''),
     defaultShare: parseDefaultShare(env.MUSHRUM_CLOUD_DEFAULT_SHARE),
-    auditPepper: String(env.MUSHRUM_AUDIT_PEPPER || ''),
+    auditPepper: parseSecret(env.MUSHRUM_AUDIT_PEPPER),
     ownerIds: parseOwnerIds(env.ILLICIT_OWNER_IDS),
-    consoleTicketSecret: String(env.MUSHRUM_CONSOLE_TICKET_SECRET || ''),
+    consoleTicketSecret: parseSecret(env.MUSHRUM_CONSOLE_TICKET_SECRET),
     consentSecrets,
     inlineCron: env.MUSHRUM_INLINE_CRON !== '0',
     secureCookies: env.NODE_ENV === 'production',

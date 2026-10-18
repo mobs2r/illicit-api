@@ -1,6 +1,7 @@
 export const ADVISORY = 'Trust shown here is advisory. Use it for human review. It is not an automatic ban.';
 
 const BANDS = new Set(['trusted', 'normal', 'watch', 'review']);
+// Live review_status values. Anything else is dropped, not mapped.
 const REVIEWS = new Set(['none', 'pending', 'cleared', 'confirmed']);
 const BUCKETS = new Set(['0-19', '20-39', '40-59', '60-79', '80-100']);
 

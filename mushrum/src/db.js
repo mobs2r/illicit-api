@@ -2,7 +2,7 @@ import pg from 'pg';
 
 function sslFor(url) {
   if (!url || /localhost|127\.0\.0\.1/.test(url)) return undefined;
-  return { rejectUnauthorized: false };
+  return { rejectUnauthorized: true };
 }
 
 export function createPool(connectionString) {
@@ -72,6 +72,14 @@ export function createDb({ reader, writer, ownerIds = [] } = {}) {
       const row = rows[0];
       if (!row) return null;
       return { ...row, scopes: scopesOf(row.scopes) };
+    },
+    async consumeNonce({ keyId, nonce }) {
+      const { rows } = await query(
+        readerPool(),
+        'select mushrum.consume_operator_nonce($1::text, $2::text) as ok',
+        [keyId, nonce]
+      );
+      return rows[0]?.ok === true;
     },
     async consumeQuota(keyId) {
       const { rows } = await query(
@@ -147,7 +155,7 @@ export function createDb({ reader, writer, ownerIds = [] } = {}) {
     async listOperators(accountId) {
       const { rows } = await query(
         readerPool(),
-        `select operator_id, slug, status, created_at, key_id, revoked_at, scopes,
+        `select operator_id, slug, status, created_at, key_id, key_status, scopes,
                 rate_limit_per_min, quota_limit, quota_period
          from mushrum.admin_list_operators($1::text, $2::uuid[])`,
         [accountId, owners]
@@ -169,11 +177,11 @@ export function createDb({ reader, writer, ownerIds = [] } = {}) {
         [accountId, owners, operatorId, status]
       );
     },
-    async issueKey({ accountId, operatorId, keyId, keyHash, rateLimitPerMin, quotaLimit, quotaPeriod }) {
+    async issueKey({ accountId, operatorId, keyId, publicKey, scopes, rateLimitPerMin, quotaLimit, quotaPeriod }) {
       await query(
         readerPool(),
-        'select mushrum.admin_issue_key($1::text, $2::uuid[], $3::uuid, $4::text, $5::bytea, $6::integer, $7::integer, $8::text)',
-        [accountId, owners, operatorId, keyId, keyHash, rateLimitPerMin, quotaLimit, quotaPeriod]
+        'select mushrum.admin_issue_key($1::text, $2::uuid[], $3::uuid, $4::text, $5::bytea, $6::text[], $7::integer, $8::integer, $9::text)',
+        [accountId, owners, operatorId, keyId, publicKey, scopes, rateLimitPerMin, quotaLimit, quotaPeriod]
       );
     },
     async revokeKey({ accountId, keyId }) {
@@ -183,11 +191,11 @@ export function createDb({ reader, writer, ownerIds = [] } = {}) {
         [accountId, owners, keyId]
       );
     },
-    async rotateKey({ accountId, keyId, newKeyId, newHash }) {
+    async rotateKey({ accountId, keyId, newKeyId, publicKey }) {
       await query(
         readerPool(),
         'select mushrum.admin_rotate_key($1::text, $2::uuid[], $3::text, $4::text, $5::bytea)',
-        [accountId, owners, keyId, newKeyId, newHash]
+        [accountId, owners, keyId, newKeyId, publicKey]
       );
     },
     async setQuota({ accountId, keyId, rateLimitPerMin, quotaLimit, quotaPeriod }) {
@@ -274,6 +282,9 @@ export function createDb({ reader, writer, ownerIds = [] } = {}) {
     },
     async rollupDay(day) {
       await query(writerPool(), 'select mushrum.rollup_day($1::date)', [day]);
+    },
+    async purgeExpired() {
+      await query(writerPool(), 'select mushrum.purge_expired()');
     },
     async close() {
       await Promise.all([reader?.end?.(), writer && writer !== reader ? writer.end?.() : null]);

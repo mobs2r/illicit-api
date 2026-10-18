@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { readAdminToken, sha256, signAdminToken, verifyBearerSecret } from './crypto.js';
+import { parseEd25519PublicKey, readAdminToken, signAdminToken, verifyBearerSecret } from './crypto.js';
 import { createRateLimiter } from './ratelimit.js';
 import { ADVISORY } from './responses.js';
 
@@ -15,12 +15,15 @@ const TICKET_MS = 60 * 1000;
 const NOTICES = {
   saved: 'Saved.',
   created: 'Operator created.',
+  registered: 'Public key registered. The private key stays with the operator.',
   revoked: 'Key revoked.',
-  rotated: 'Key rotated. The new token was shown once.',
+  rotated: 'Key rotated. The previous key id no longer signs.',
   status: 'Operator status updated.',
   appeal: 'Appeal updated. Accepting one clears the review flag for a person to look at. It is not an automatic ban.',
   dispute: 'Opt-out dispute updated. Upholding one turns sharing off for the next lookup.'
 };
+
+const OPERATOR_SCOPES = Object.freeze(['id:read', 'trust:read']);
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -61,18 +64,6 @@ export function gatePage() {
     <p>${escapeHtml(ADVISORY)}</p>`);
 }
 
-export function secretPage({ token, action }) {
-  return page('Mushrum key', `
-    <h1>MUSHRUM // KEY</h1>
-    <div class="secret">
-      <p>${escapeHtml(action === 'rotate' ? 'Rotated key. Copy this token now.' : 'New key. Copy this token now.')}</p>
-      <p class="warn">Mushrum stores only a hash. This screen is the only time the token is shown.</p>
-      <label>Operator token <input readonly value="${escapeHtml(token)}"></label>
-      <p>Give it to the operator as a server credential. It is not a ban switch. ${escapeHtml(ADVISORY)}</p>
-    </div>
-    <p><a href="/admin">Back to the console</a></p>`);
-}
-
 function presentOperator(row) {
   return {
     operatorId: row.operator_id,
@@ -80,7 +71,7 @@ function presentOperator(row) {
     status: row.status === 'suspended' ? 'suspended' : 'active',
     createdAt: row.created_at ?? null,
     keyId: row.key_id || null,
-    revokedAt: row.revoked_at || null,
+    keyStatus: row.key_status === 'revoked' ? 'revoked' : (row.key_status === 'active' ? 'active' : null),
     scopes: Array.isArray(row.scopes) ? row.scopes.map(item => String(item)) : [],
     rateLimitPerMin: row.rate_limit_per_min ?? null,
     quotaLimit: row.quota_limit ?? null,
@@ -158,7 +149,7 @@ export function consolePage(data, notice) {
     <tr>
       <td>${escapeHtml(row.slug)}</td>
       <td><code>${escapeHtml(row.keyId)}</code></td>
-      <td>${row.revokedAt ? 'revoked' : 'active'}</td>
+      <td>${escapeHtml(row.keyStatus || '')}</td>
       <td>${escapeHtml(row.rateLimitPerMin)} / min</td>
       <td>${escapeHtml(row.quotaLimit)} / ${escapeHtml(row.quotaPeriod)}</td>
       <td>${escapeHtml((row.scopes || []).join(', '))}</td>
@@ -171,6 +162,7 @@ export function consolePage(data, notice) {
         <form method="post" action="/admin/keys/rotate">
           <input type="hidden" name="csrf" value="${escapeHtml(data.csrf)}">
           <input type="hidden" name="keyId" value="${escapeHtml(row.keyId)}">
+          <label>New public key <input name="publicKey" required></label>
           <button type="submit">Rotate</button>
         </form>
         <form method="post" action="/admin/keys/quota">
@@ -233,7 +225,7 @@ export function consolePage(data, notice) {
   return page('Mushrum console', `
     <h1>MUSHRUM // CONSOLE</h1>
     <p>${escapeHtml(ADVISORY)}</p>
-    <p>You are signed in as an Omerta admin. Issuing a key, changing a quota, clearing an appeal, or upholding an opt-out is written to the audit log. Operators still only receive the public trust projection.</p>
+    <p>You are signed in as an Omerta admin. Registering a public key, changing a quota, clearing an appeal, or upholding an opt-out is written to the audit log. Operators still only receive the public trust projection. This console never generates or stores a private key.</p>
     ${notice ? `<p class="warn">${escapeHtml(notice)}</p>` : ''}
     <h2>OPERATORS</h2>
     <form method="post" action="/admin/operators">
@@ -246,15 +238,19 @@ export function consolePage(data, notice) {
       <tbody>${operatorRows}</tbody>
     </table>
     <h2>KEYS</h2>
+    <p>Paste the operator's Ed25519 public key (32 bytes, hex or base64). Lookup requires both id:read and trust:read. coins:read is not a Mushrum scope.</p>
     <form method="post" action="/admin/keys">
       <input type="hidden" name="csrf" value="${escapeHtml(data.csrf)}">
       <label>Operator <select name="operatorId" required>${operatorOptions}</select></label>
+      <label>Public key <input name="publicKey" required></label>
+      <label><input type="checkbox" name="scopes" value="id:read" checked> id:read</label>
+      <label><input type="checkbox" name="scopes" value="trust:read" checked> trust:read</label>
       <label>Rate per minute <input name="rateLimitPerMin" inputmode="numeric" value="60" required></label>
       <label>Quota <input name="quotaLimit" inputmode="numeric" value="1000" required></label>
       <label>Period
         <select name="quotaPeriod"><option value="day">day</option><option value="month">month</option></select>
       </label>
-      <button type="submit">Issue key</button>
+      <button type="submit">Register public key</button>
     </form>
     <table>
       <thead><tr><th>Operator</th><th>Key</th><th>State</th><th>Rate</th><th>Quota</th><th>Scope</th><th></th></tr></thead>
@@ -287,12 +283,6 @@ export function consolePage(data, notice) {
     <form method="post" action="/admin/logout"><button type="submit">Leave</button></form>`);
 }
 
-export function newOperatorKey() {
-  const keyId = crypto.randomBytes(8).toString('hex');
-  const secret = crypto.randomBytes(24).toString('base64url');
-  return { keyId, secret, token: `mc_${keyId}.${secret}`, hash: sha256(secret) };
-}
-
 function field(body, name) {
   const value = body?.[name];
   return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '');
@@ -307,6 +297,21 @@ function boundedInt(value, min, max, httpError) {
 function periodOf(value, httpError) {
   if (value !== 'day' && value !== 'month') throw httpError('bad_request', 400);
   return value;
+}
+
+function publicKeyOf(body, httpError) {
+  const key = parseEd25519PublicKey(field(body, 'publicKey'));
+  if (!key) throw httpError('bad_request', 400);
+  return key;
+}
+
+function scopesOf(body, httpError) {
+  let values = body?.scopes;
+  if (values == null || values === '') values = [];
+  if (!Array.isArray(values)) values = [values];
+  const scopes = [...new Set(values.map(item => String(item)))];
+  if (!scopes.length || scopes.some(scope => !OPERATOR_SCOPES.includes(scope))) throw httpError('bad_request', 400);
+  return scopes;
 }
 
 export function registerAdmin(app, { config, db, now, httpError, accountId, requireConsent, bearer, cookie, onAdminFallback }) {
@@ -384,12 +389,24 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     return { operators, audit, appeals, disputes };
   }
 
-  app.addHook('onRequest', async (request) => {
+  function hintedAccount(request) {
+    const raw = request.query?.productAccountId || request.query?.product_account_id
+      || request.body?.productAccountId || request.body?.product_account_id || '';
+    const id = Array.isArray(raw) ? String(raw[0] ?? '') : String(raw ?? '');
+    return accountIdSafe(id) ? id : '';
+  }
+
+  app.addHook('preHandler', async (request) => {
     const path = request.url.split('?')[0];
-    if (path !== '/admin' && !path.startsWith('/admin/')) return;
+    const adminPage = path === '/admin' || path.startsWith('/admin/');
+    const adminApi = path === '/v1/admin' || path.startsWith('/v1/admin/');
+    if (!adminPage && !adminApi) return;
     const session = sessionFrom(request);
-    const key = session?.accountId || 'anon';
-    if (!adminLimit.allow(`admin:${key}`).ok) throw httpError('rate_limited', 429);
+    let key;
+    if (session?.accountId) key = `admin:acct:${session.accountId}`;
+    else if (adminApi && hintedAccount(request)) key = `admin:hint:${hintedAccount(request)}`;
+    else key = `admin:ip:${request.ip}`;
+    if (!adminLimit.allow(key).ok) throw httpError('rate_limited', 429);
   });
 
   function quotaFields(body) {
@@ -525,22 +542,24 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     const operatorId = field(body, 'operatorId');
     if (!UUID.test(operatorId)) throw httpError('bad_request', 400);
     const limits = quotaFields(body);
-    const key = newOperatorKey();
+    const publicKey = publicKeyOf(body, httpError);
+    const scopes = scopesOf(body, httpError);
+    const keyId = crypto.randomBytes(8).toString('hex');
     await db.issueKey({
       accountId: session.accountId,
       operatorId,
-      keyId: key.keyId,
-      keyHash: key.hash,
+      keyId,
+      publicKey,
+      scopes,
       ...limits
     });
-    return { operatorId, keyId: key.keyId, token: key.token, advisory: ADVISORY };
+    return { operatorId, keyId, scopes, advisory: ADVISORY };
   }
 
   app.post('/admin/keys', async (request, reply) => {
     const session = await withSession(request, true, async (current) => current);
-    const issued = await issue(session, request.body);
-    reply.type('text/html; charset=utf-8');
-    return secretPage({ token: issued.token, action: 'issue' });
+    await issue(session, request.body);
+    return reply.redirect('/admin?notice=registered');
   });
 
   app.post('/v1/admin/keys', async (request) => {
@@ -567,16 +586,16 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
   async function rotate(session, body) {
     const keyId = field(body, 'keyId');
     if (!KEY_ID.test(keyId)) throw httpError('bad_request', 400);
-    const key = newOperatorKey();
-    await db.rotateKey({ accountId: session.accountId, keyId, newKeyId: key.keyId, newHash: key.hash });
-    return { keyId, newKeyId: key.keyId, token: key.token, advisory: ADVISORY };
+    const publicKey = publicKeyOf(body, httpError);
+    const newKeyId = crypto.randomBytes(8).toString('hex');
+    await db.rotateKey({ accountId: session.accountId, keyId, newKeyId, publicKey });
+    return { keyId, newKeyId, advisory: ADVISORY };
   }
 
   app.post('/admin/keys/rotate', async (request, reply) => {
     const session = await withSession(request, true, async (current) => current);
-    const rotated = await rotate(session, request.body);
-    reply.type('text/html; charset=utf-8');
-    return secretPage({ token: rotated.token, action: 'rotate' });
+    await rotate(session, request.body);
+    return reply.redirect('/admin?notice=rotated');
   });
 
   app.post('/v1/admin/keys/rotate', async (request) => {

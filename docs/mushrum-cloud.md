@@ -6,7 +6,16 @@ The default is opt-in. `MUSHRUM_CLOUD_DEFAULT_SHARE` is the only switch. Leave i
 
 ## What an operator receives
 
-`POST /v1/cloud/lookup` with `Authorization: Bearer mc_<keyId>.<secret>` and `{ "steamId64": "7656119..." }`.
+`POST /v1/cloud/lookup` with `{ "steamId64": "7656119..." }`. The operator signs the request with an Ed25519 private key that never leaves their server. Headers:
+
+| Header | Value |
+| --- | --- |
+| `x-mushrum-key-id` | Public key id registered in the console |
+| `x-mushrum-ts` | Unix time in seconds |
+| `x-mushrum-nonce` | 8 to 128 chars, `[A-Za-z0-9_-]` |
+| `x-mushrum-signature` | base64url Ed25519 signature |
+
+The signed string is `METHOD\npath\ncanonical-query\nts\nnonce\nhex(sha256(raw body))`. Method is uppercase. The path has no query. The query is decoded, sorted by key then value, and re-encoded. An empty body hashes as empty. The timestamp must be within 60 seconds. A nonce can be used once per key; the database keeps it for 120 seconds, including across replicas. A bad signature or a reused nonce is `401`. A key without both `id:read` and `trust:read` is `403` `{"error":"missing_scope"}`. `coins:read` is not a Mushrum scope and cannot be registered.
 
 Shared, active player:
 
@@ -44,49 +53,51 @@ Lookups call `core.cloud_lookup`, which calls `core.find_account('steam', steamI
 
 Each lookup appends one `core.audit` row: product `mushrum`, action `cloud_lookup`, and a detail object with `key_id`, `outcome` (`data` or `no_data`), and `subject` (HMAC-SHA256 of the SteamID64 under `MUSHRUM_AUDIT_PEPPER`). The steam id itself is not written into the audit row. For `no_data`, `target_id` is null even when an Illicit ID exists, so the audit log does not reveal an opt-out either.
 
-`mushrum_reader` is the only application role. It can execute the functions below and cannot select the core tables, the raw key hash table, or `core.cloud_public_trust` (that function stays owner-only so the exact score does not leave Postgres).
+`mushrum_reader` is the only application role. It can execute the functions below and cannot select the core tables, the operator public-key table, or `core.cloud_public_trust` (that function stays owner-only so the exact score does not leave Postgres).
 
 ## Operator console
 
 `/admin` is the Omerta admin console. It issues, revokes, and rotates operator keys, sets per-key rate limits and quotas, lists Cloud lookup audit rows, and handles trust appeals and opt-out disputes.
 
-The only role call is `core.has_role('omerta', <omerta account id>, 'admin')`, and the only signature is `core.has_role(text, text, text)` from `20261018153000_core_account_roles.sql`. `core.accounts` is keyed by `illicit_id`. This service does not call a `(text, uuid, text)` overload and does not read `core.accounts.is_staff`.
+The console reads `core.account_roles` for an `owner` or `admin` row whose product is NULL, `mushrum`, or `omerta`. It does not call `core.has_role`. That function treats the staff flag as admin, so a staff flag alone does not open this console. `core.accounts` is keyed by `illicit_id`.
 
-`ILLICIT_OWNER_IDS` is a comma-separated list of Illicit IDs. It is used only when `core.has_role(text, text, text)` is missing or the call raises. A normal `false` from `has_role` is a denial, including for an id in that list. If the function is missing or raises and the resolved Illicit ID is not in the list, the console stays closed. Every fallback is logged with the reason (`has_role_missing` or `has_role_error`) and whether the owner list allowed the request. The log does not include the account id or the owner list.
+`ILLICIT_OWNER_IDS` is a comma-separated list of Illicit IDs. It is used only when `core.account_roles` is missing or the read raises. A normal `false` is a denial, including for an id in that list. If the table is missing or the read raises and the resolved Illicit ID is not in the list, the console stays closed. Every fallback is logged with the reason (`roles_missing` or `roles_error`) and whether the owner list allowed the request. The log does not include the account id or the owner list.
 
-Omerta opens the console. `GET /v1/admin/access` with the Omerta consent token returns `{ "allowed": true }` or `{ "allowed": false }` and nothing else. `POST /v1/admin/session` with `{ "productAccountId" }` stores a single-use ticket and returns it. The ticket expires in 60 seconds, is bound to that Omerta account, and is signed with `MUSHRUM_CONSOLE_TICKET_SECRET`. The browser posts it to `/admin/session`, which consumes the stored `jti`, sets an HttpOnly cookie signed with the same secret, and writes an `admin_session` audit row. A second product's consent token cannot mint a ticket. Reusing a ticket, presenting it for a different account, or signing it with a consent secret fails. `/admin` is rate limited.
+Omerta opens the console. `GET /v1/admin/access` with the Omerta consent token returns `{ "allowed": true }` or `{ "allowed": false }` and nothing else. `POST /v1/admin/session` with `{ "productAccountId" }` stores a single-use ticket and returns it. The ticket expires in 60 seconds, is bound to that Omerta account, and is signed with `MUSHRUM_CONSOLE_TICKET_SECRET` (at least 32 bytes; a shorter value is treated as unset and the console returns 503). The browser posts it to `/admin/session`, which consumes the stored `jti`, sets an HttpOnly cookie signed with the same secret, and writes an `admin_session` audit row. A second product's consent token cannot mint a ticket. Reusing a ticket, presenting it for a different account, or signing it with a consent secret fails. `/admin`, `/admin/*`, and `/v1/admin/*` share a 60/minute limiter. A signed-in admin is keyed by account. A `/v1/admin` call that names a product account is keyed by that account, so Omerta's shared egress address does not lock every user. Other anonymous traffic is keyed by client IP. The process trusts one proxy hop.
 
 Every mutation calls `core.mushrum_require_admin` inside Postgres and then `core.audit`. The action names are `operator_create`, `operator_status`, `key_issue`, `key_revoke`, `key_rotate`, `quota_set`, `appeal_resolve`, `sharing_dispute`, and `dispute_resolve`. The Omerta account id string is not stored in the detail. The actor is the admin's Illicit ID.
 
-Accepting an appeal calls `core.review_trust` with status `cleared`. Rejecting one leaves the trust result unchanged. Neither decision is an automatic ban. If `review_trust` refuses the caller, the appeal stays unresolved.
+Accepting an appeal calls `core.review_trust` with named arguments (`p_illicit_id`, `p_reviewer`, `p_status`, `p_note`, `p_override`, `p_override_reason`). `p_reviewer` is the console admin's Illicit ID from `mushrum_require_admin`, not the player's id and not a SteamID. `p_clear_override` is not passed: the live 6-argument function has no such argument, and #182's 7-argument function defaults it to false. On the live 6-argument function a NULL `p_override` still clears a manual override; after #182 that NULL does not, because the default keeps the override. Rejecting an appeal leaves the trust result unchanged. Neither decision is an automatic ban. `reviewStatus` is passed through as `none`, `pending`, `cleared`, or `confirmed`. Any other value is dropped, not mapped. If `review_trust` refuses the caller, the appeal stays unresolved.
 
 Upholding an opt-out dispute writes `core.sharing_prefs.mushrum_cloud = false` and a history row in the same transaction. The next lookup returns `no_data`. Players open a dispute with `POST /v1/sharing/dispute`. An admin can also open one by Illicit ID. Opening a dispute does not create `core.accounts`.
 
-The console does not show key hashes, numeric scores, ban evidence, names, IP addresses, linked accounts, or which products a person uses. Lookup audit rows show the key id, `data` or `no_data`, and the subject HMAC already stored by `core.cloud_lookup`. Appeal and dispute notes are visible here because an admin has to read them. They are not added to the operator response.
+The console does not generate private keys, show public-key bytes, numeric scores, ban evidence, names, IP addresses, linked accounts, or which products a person uses. Lookup audit rows show the key id, `data` or `no_data`, and the subject HMAC already stored by `core.cloud_lookup`. Appeal and dispute notes are visible here because an admin has to read them. They are not added to the operator response.
 
 Console tickets and the console session cookie are signed with `MUSHRUM_CONSOLE_TICKET_SECRET`. That value is not a consent secret. `MUSHRUM_CONSENT_SECRET_OMERTA` only authenticates Omerta's server-to-server calls.
 
 ## Operator keys
 
-Keys are scoped, revocable, and rate limited. Only `sha256(secret)` is stored. The operator sees the secret once, in the form `mc_<keyId>.<secret>`, on the console page that issues or rotates it.
+Keys are scoped, revocable, and rate limited. `mushrum.operator_keys` stores `key_id`, the 32-byte Ed25519 `public_key`, `scopes`, and `status` (`active` or `revoked`). There is no secret at rest. The console registers a public key the operator pastes in. It does not generate a private key and it does not show one. Rotating a key revokes the old key id and stores a new public key. Quota counters stay on the operator through the new key's own period.
 
-The console is the normal way to provision a key. The manual SQL below is the break-glass path after the migration has been applied by the migration runner. Use an organization slug, not a person's name:
+Allowed scopes are `id:read` and `trust:read`. Lookup requires both. `coins:read` is rejected at registration.
+
+The console is the normal way to register a key. The manual SQL below is the break-glass path after the migration has been applied. Use an organization slug, not a person's name. `REPLACE_PUBLIC_KEY_HEX` is 64 hex characters (32 bytes).
 
 ```sql
 insert into mushrum.operators (slug) values ('example-host');
 insert into mushrum.operator_keys (
-  key_id, operator_id, key_hash, scopes, rate_limit_per_min, quota_limit, quota_period
+  key_id, operator_id, public_key, scopes, status, rate_limit_per_min, quota_limit, quota_period
 )
-select 'REPLACE_KEY_ID', operator_id, decode('REPLACE_SHA256_HEX', 'hex'),
-       array['cloud.lookup'], 60, 1000, 'day'
+select 'REPLACE_KEY_ID', operator_id, decode('REPLACE_PUBLIC_KEY_HEX', 'hex'),
+       array['id:read', 'trust:read'], 'active', 60, 1000, 'day'
 from mushrum.operators where slug = 'example-host';
 ```
 
-Revoke with `update mushrum.operator_keys set revoked_at = now() where key_id = '...'`. Suspend the whole operator with `status = 'suspended'`. A revoked or suspended key gets the same `unauthorized` response as a wrong secret.
+Revoke with `update mushrum.operator_keys set status = 'revoked' where key_id = '...'`. Suspend the whole operator with `status = 'suspended'`. A revoked or suspended key gets the same `unauthorized` response as a bad signature.
 
-The in-process limiter uses `rate_limit_per_min` on the key. The quota is `quota_limit` per `quota_period` (`day` or `month`) and is enforced in `mushrum.consume_operator_quota`. Run one web replica, or treat the rate limit as per process.
+The in-process limiter uses `rate_limit_per_min` on the key. The quota is `quota_limit` per `quota_period` (`day` or `month`) and is enforced in `mushrum.consume_operator_quota`. Replay protection is `mushrum.operator_nonces`, which is shared by every replica. The per-process rate limit is still per replica.
 
-A tiny client lives at `mushrum/client/cloud.js` (`createCloudClient`).
+A tiny client lives at `mushrum/client/cloud.js` (`createCloudClient({ baseUrl, keyId, privateKey })`). `privateKey` is the 32-byte seed the operator holds.
 
 ## Consent for Illicit products
 
@@ -103,6 +114,8 @@ Omerta, Atlantis, Cod City, gKnuckle, Chaster Strike (`cs2`), Vandambash, and Va
 | POST | `/v1/sharing/dispute` | `{ productAccountId, note }` |
 
 `productAccountId` is that product's own account id. Mushrum resolves it with `core.find_account(product, productAccountId)` and does not create an Illicit ID if none is linked. PUT and appeal return `not_linked` in that case.
+
+Consent calls are limited three ways, all in memory on each replica. A product is capped at 1200 requests a minute. Each product account is capped at 30 a minute. `PUT` with `mushrumCloud: false` uses a separate 120-a-minute bucket for that account, so a burst of reads cannot block an opt-out. The product cap still applies to opt-out.
 
 `core.sharing_prefs` stores the explicit choice: `illicit_id`, `mushrum_cloud`, `updated_at`, `source_product`. Every change appends `core.sharing_pref_history`. A missing row means "use `MUSHRUM_CLOUD_DEFAULT_SHARE`". Setting `mushrum_cloud` to false takes effect on the next lookup; there is no cache.
 
@@ -127,9 +140,9 @@ The nightly job calls `mushrum.rollup_day` for yesterday and today so those coun
 | `MUSHRUM_READER_DATABASE_URL` | `mushrum_reader` connection. Cloud API, consent, and dash counts. |
 | `MUSHRUM_DASH_ADMIN_HASH` | argon2id or bcrypt hash of the dash password. |
 | `MUSHRUM_CLOUD_DEFAULT_SHARE` | `0` (default, opt-in) or `1` after legal review. |
-| `MUSHRUM_AUDIT_PEPPER` | HMAC key for audit subject hashes. Required for lookups. |
-| `ILLICIT_OWNER_IDS` | Comma-separated Illicit IDs. Fallback only when `core.has_role(text, text, text)` is missing or raises. |
-| `MUSHRUM_CONSOLE_TICKET_SECRET` | Signs console tickets and the console session cookie. Separate from every consent secret. |
+| `MUSHRUM_AUDIT_PEPPER` | HMAC key for audit subject hashes. Required for lookups. Shorter than 32 bytes is treated as unset, and lookups return 503. |
+| `ILLICIT_OWNER_IDS` | Comma-separated Illicit IDs. Fallback only when `core.account_roles` is missing or the read raises. |
+| `MUSHRUM_CONSOLE_TICKET_SECRET` | Signs console tickets and the console session cookie. Separate from every consent secret. Shorter than 32 bytes is treated as unset, and the console returns 503. |
 | `MUSHRUM_CONSENT_SECRET_OMERTA` | Omerta server-to-server secret. |
 | `MUSHRUM_CONSENT_SECRET_ATLANTIS` | Atlantis secret. |
 | `MUSHRUM_CONSENT_SECRET_CODCITY` | Cod City secret. |
@@ -145,11 +158,21 @@ Omerta itself also needs `MUSHRUM_BASE_URL` and `MUSHRUM_CONSENT_SECRET` (the sa
 
 ## SQL to apply
 
-The schema lives at `supabase/migrations/20261018160000_mushrum_cloud.sql`, after `20261018153000_core_account_roles.sql`. It is idempotent. It sets `lock_timeout` to 3 seconds and `statement_timeout` to 60 seconds and does not wrap itself in `BEGIN` or `COMMIT`, because the migration runner supplies the transaction. Apply it with that runner, as `postgres`, against Omerta Chat (`fsaksmrgevuzdpcsfexj`). Do not paste it into the SQL editor as a hand-run script.
+The schema lives at `supabase/migrations/20261018160000_mushrum_cloud.sql`. Apply order, by filename timestamp:
 
-This pull request does not apply it. The Mushrum process does not execute it, and the Omerta server does not run it at boot. `GET /health` does not touch the database.
+1. `20261018153000_core_account_roles.sql` (#188) creates `core.account_roles`.
+2. `20261018160000_mushrum_cloud.sql` (this file).
+3. `20261018170000_trust_enable_reads.sql` and `20261018171000_trust_cases.sql` (#182).
 
-The script creates `core.sharing_prefs`, `core.sharing_pref_history`, `core.sharing_disputes`, `mushrum.operators`, `mushrum.operator_keys`, and `mushrum.operator_quota`; the functions listed above, including `core.find_account`, `core.mushrum_console_admin`, and the admin key, appeal, and dispute functions; row level security with no policies; and execute grants for `mushrum_reader` only. `core.mushrum_require_admin` and `core.cloud_public_trust` are not granted. Table privileges for `anon`, `authenticated`, `mushrum_reader`, and `mushrum_ingest` are revoked, and the new functions are also revoked from `anon`, `authenticated`, and `service_role` when those roles exist. Readers reach rows only through the security-definer functions, which pin `search_path`.
+Production migrations are applied from the `omerta` line. This file stays on the Mushrum service branch; it is not copied into the Omerta pull request and Omerta does not run it at boot. Apply it with:
+
+```bash
+psql -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261018160000_mushrum_cloud.sql
+```
+
+`psql -1` is the transaction. The file sets `lock_timeout` to 3 seconds and `statement_timeout` to 60 seconds and does not wrap itself in `BEGIN` or `COMMIT`. Do not paste it into the SQL editor as a hand-run script. This pull request does not apply it. The Mushrum process does not execute it. `GET /health` does not touch the database.
+
+The script creates `core.sharing_prefs`, `core.sharing_pref_history`, `core.sharing_disputes`, `mushrum.operators`, `mushrum.operator_keys`, `mushrum.operator_nonces`, `mushrum.operator_quota`, and `mushrum.console_tickets`; the functions listed above, including `core.find_account`, `core.mushrum_console_admin`, and the admin key, appeal, and dispute functions; row level security with no policies; and execute grants for `mushrum_reader` only. `core.mushrum_require_admin` and `core.cloud_public_trust` are not granted. Table privileges for `anon`, `authenticated`, `service_role`, `mushrum_reader`, and `mushrum_ingest` are revoked. Every function this file creates, admin and not, is revoked from `anon`, `authenticated`, and `service_role` when those roles exist. Readers reach rows only through the security-definer functions, which pin `search_path`. Function and table owners are set to `postgres`, including `core.appeal_trust` when it already exists, so a later migration can compare owners. The nightly job calls `mushrum.purge_expired`, which deletes nonces older than 120 seconds and console tickets expired for more than a day.
 
 `mushrum_reader` and `mushrum_ingest` already exist. The script does not create login passwords. Create those in the Supabase role settings and put the URLs in the env vars above. Do not use the `postgres` superuser for the Railway service.
 

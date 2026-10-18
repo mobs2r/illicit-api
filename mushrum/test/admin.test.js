@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { signAdminToken } from '../src/crypto.js';
-import { CONSENT_SECRET, TICKET_SECRET, consentToken, appWith } from './helpers.js';
+import { CONSENT_SECRET, OPERATOR_PUBLIC_KEY, TICKET_SECRET, consentToken, appWith } from './helpers.js';
 
 const ACCOUNT = '76561199041513241';
 const OPERATOR = '22222222-2222-2222-2222-222222222222';
@@ -91,32 +91,43 @@ test('an Omerta admin can issue, rotate, revoke, and quota a key without the sec
   const session = await signIn(app);
   assert.equal(db.calls.some(call => call[0] === 'openAdminSession' && call[1] === ACCOUNT), true);
 
+  const publicKey = OPERATOR_PUBLIC_KEY.toString('base64url');
+  const rejected = await app.inject({
+    method: 'POST',
+    url: '/v1/admin/keys',
+    headers: { authorization: `Bearer ${session.bearer}` },
+    payload: { operatorId: OPERATOR, publicKey, scopes: ['coins:read'], rateLimitPerMin: 60, quotaLimit: 1000, quotaPeriod: 'day' }
+  });
+  assert.equal(rejected.statusCode, 400);
+  assert.equal(db.calls.some(call => call[0] === 'issueKey'), false);
+
   const issued = await app.inject({
     method: 'POST',
     url: '/v1/admin/keys',
     headers: { authorization: `Bearer ${session.bearer}` },
-    payload: { operatorId: OPERATOR, rateLimitPerMin: 60, quotaLimit: 1000, quotaPeriod: 'day' }
+    payload: { operatorId: OPERATOR, publicKey, scopes: ['id:read', 'trust:read'], rateLimitPerMin: 60, quotaLimit: 1000, quotaPeriod: 'day' }
   });
   assert.equal(issued.statusCode, 200);
   const body = issued.json();
-  assert.match(body.token, /^mc_[a-f0-9]{16}\.[A-Za-z0-9_-]+$/);
+  assert.equal(body.token, undefined);
+  assert.equal(body.secret, undefined);
+  assert.equal(body.privateKey, undefined);
+  assert.deepEqual(body.scopes, ['id:read', 'trust:read']);
   assert.equal(body.advisory.includes('not an automatic ban'), true);
   const issueCall = db.calls.find(call => call[0] === 'issueKey')[1];
   assert.equal(issueCall.accountId, ACCOUNT);
-  assert.equal(Buffer.isBuffer(issueCall.keyHash), true);
-  assert.equal(issued.body.includes(issueCall.keyHash.toString('hex')), false);
+  assert.equal(issueCall.publicKey.equals(OPERATOR_PUBLIC_KEY), true);
   assert.equal(body.keyHash, undefined);
-  assert.equal(body.secret, undefined);
 
   const html = await app.inject({
     method: 'POST',
     url: '/admin/keys',
     headers: { cookie: session.cookie, 'content-type': 'application/x-www-form-urlencoded' },
-    payload: `csrf=${csrfOf(session)}&operatorId=${OPERATOR}&rateLimitPerMin=30&quotaLimit=10&quotaPeriod=month`
+    payload: `csrf=${csrfOf(session)}&operatorId=${OPERATOR}&publicKey=${encodeURIComponent(publicKey)}&scopes=id:read&scopes=trust:read&rateLimitPerMin=30&quotaLimit=10&quotaPeriod=month`
   });
-  assert.equal(html.statusCode, 200);
-  assert.match(html.body, /Copy this token now/);
-  assert.match(html.body, /mc_[a-f0-9]{16}\./);
+  assert.equal(html.statusCode, 302);
+  assert.match(html.headers.location, /notice=registered/);
+  assert.equal(html.body.includes('Copy this token now'), false);
   assert.equal(html.body.includes('key_hash'), false);
 
   const missing = await app.inject({
@@ -138,10 +149,12 @@ test('an Omerta admin can issue, rotate, revoke, and quota a key without the sec
     method: 'POST',
     url: '/v1/admin/keys/rotate',
     headers: { authorization: `Bearer ${session.bearer}` },
-    payload: { keyId: issueCall.keyId }
+    payload: { keyId: issueCall.keyId, publicKey }
   });
   assert.equal(rotated.statusCode, 200);
-  assert.notEqual(rotated.json().token, body.token);
+  assert.notEqual(rotated.json().newKeyId, issueCall.keyId);
+  assert.equal(rotated.json().token, undefined);
+  assert.equal(db.calls.find(call => call[0] === 'rotateKey')[1].publicKey.equals(OPERATOR_PUBLIC_KEY), true);
   const quota = await app.inject({
     method: 'POST',
     url: '/v1/admin/keys/quota',
@@ -162,8 +175,8 @@ test('the console shows appeals and disputes without ban evidence, and upholds a
       slug: 'example-host',
       status: 'active',
       key_id: 'abcd1234',
-      key_hash: Buffer.from('secret-hash'),
-      scopes: ['cloud.lookup'],
+      key_status: 'active',
+      scopes: ['id:read', 'trust:read'],
       rate_limit_per_min: 60,
       quota_limit: 1000,
       quota_period: 'day'
@@ -206,6 +219,8 @@ test('the console shows appeals and disputes without ban evidence, and upholds a
   const json = overview.json();
   assert.equal(json.advisory.includes('not an automatic ban'), true);
   assert.equal(json.operators[0].keyHash, undefined);
+  assert.equal(json.operators[0].keyStatus, 'active');
+  assert.deepEqual(json.operators[0].scopes, ['id:read', 'trust:read']);
   assert.equal(json.audit[0].subject, 'a'.repeat(64));
   assert.equal(json.audit[0].steamId64, undefined);
   assert.equal(json.appeals[0].score, undefined);
@@ -365,18 +380,25 @@ test('console tickets are single-use, account-bound, short-lived, and signed wit
 test('a missing or throwing role check is logged, and a normal denial stays closed', async () => {
   const seen = [];
   const { app } = await appWith(allowedDb({
-    consoleAdmin: () => ({ allowed: true, illicit_id: ILLICIT, fallback: 'has_role_missing' })
+    consoleAdmin: () => ({ allowed: true, illicit_id: ILLICIT, fallback: 'roles_missing' })
   }), {}, { onAdminFallback: (row) => seen.push(row) });
   const session = await signIn(app);
   const issued = await app.inject({
     method: 'POST',
     url: '/v1/admin/keys',
     headers: { authorization: `Bearer ${session.bearer}` },
-    payload: { operatorId: OPERATOR, rateLimitPerMin: 60, quotaLimit: 10, quotaPeriod: 'day' }
+    payload: {
+      operatorId: OPERATOR,
+      publicKey: OPERATOR_PUBLIC_KEY.toString('hex'),
+      scopes: ['id:read', 'trust:read'],
+      rateLimitPerMin: 60,
+      quotaLimit: 10,
+      quotaPeriod: 'day'
+    }
   });
   assert.equal(issued.statusCode, 200);
   assert.ok(seen.length >= 3);
-  assert.ok(seen.every(row => row.fallback === 'has_role_missing' && row.allowed === true));
+  assert.ok(seen.every(row => row.fallback === 'roles_missing' && row.allowed === true));
   await app.close();
 
   const deniedSeen = [];
@@ -395,7 +417,7 @@ test('a missing or throwing role check is logged, and a normal denial stays clos
 
   const fallbackDenied = [];
   const missing = await appWith({
-    consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: 'has_role_error' })
+    consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: 'roles_error' })
   }, { ownerIds: [] }, { onAdminFallback: (row) => fallbackDenied.push(row) });
   const stillClosed = await missing.app.inject({
     method: 'POST',
@@ -404,7 +426,7 @@ test('a missing or throwing role check is logged, and a normal denial stays clos
     payload: { productAccountId: ACCOUNT }
   });
   assert.equal(stillClosed.statusCode, 403);
-  assert.deepEqual(fallbackDenied, [{ fallback: 'has_role_error', allowed: false }]);
+  assert.deepEqual(fallbackDenied, [{ fallback: 'roles_error', allowed: false }]);
   await missing.app.close();
 });
 
@@ -421,6 +443,8 @@ test('anonymous admin traffic is rate limited without locking a signed-in admin'
     assert.equal(res.statusCode, 401);
   }
   assert.equal(limitedAt, 59);
+  const api = await app.inject({ method: 'GET', url: '/v1/admin/overview' });
+  assert.equal(api.statusCode, 429);
   const page = await app.inject({ method: 'GET', url: '/admin', headers: { cookie: session.cookie } });
   assert.equal(page.statusCode, 200);
   await app.close();

@@ -1,17 +1,20 @@
 import qs from 'node:querystring';
 import Fastify from 'fastify';
 import { PRODUCTS } from './config.js';
-import { readSession, signSession, subjectHash, verifyBearerSecret, verifyKeySecret, verifyPassword, DUMMY_KEY_HASH } from './crypto.js';
+import { DUMMY_PUBLIC_KEY, operatorSigningString, readSession, signSession, subjectHash, verifyBearerSecret, verifyEd25519, verifyPassword } from './crypto.js';
 import { lookupBody, sharingBody } from './responses.js';
 import { createRateLimiter } from './ratelimit.js';
 import { loginPage, countsPage } from './dash.js';
 import { registerAdmin } from './admin.js';
 
-const OPERATOR_TOKEN = /^mc_([A-Za-z0-9]{8,64})\.([A-Za-z0-9_-]{16,200})$/;
 const CONSENT_TOKEN = new RegExp(`^cs_(${PRODUCTS.join('|')})\\.([A-Za-z0-9_-]{16,200})$`);
 const STEAM_ID = /^[0-9]{17}$/;
 const ACCOUNT_ID = /^[A-Za-z0-9:_.@#-]{1,180}$/;
+const KEY_ID = /^[A-Za-z0-9]{8,64}$/;
+const NONCE = /^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_MS = 12 * 60 * 60 * 1000;
+const SIGNATURE_SKEW_MS = 60_000;
+const LOOKUP_SCOPES = Object.freeze(['id:read', 'trust:read']);
 
 function httpError(code, statusCode) {
   return Object.assign(new Error(code), { code, statusCode });
@@ -34,12 +37,29 @@ function cookie(header, name) {
 export function buildApp({ config, db, now = () => Date.now(), log = false, onAdminFallback } = {}) {
   const app = Fastify({
     bodyLimit: config.bodyLimit,
-    trustProxy: false,
+    trustProxy: 1,
     logger: log
   });
   const lookups = createRateLimiter({ limit: 60, windowMs: 60_000, now });
-  const consentLimit = createRateLimiter({ limit: 120, windowMs: 60_000, now });
+  const consentProductLimit = createRateLimiter({ limit: 1200, windowMs: 60_000, now });
+  const consentAccountLimit = createRateLimiter({ limit: 30, windowMs: 60_000, now });
+  const optOutLimit = createRateLimiter({ limit: 120, windowMs: 60_000, now });
   const dashLimit = createRateLimiter({ limit: 10, windowMs: 60_000, now });
+
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (request, body, done) => {
+    request.rawBody = body;
+    if (!body.length) {
+      done(null, {});
+      return;
+    }
+    try {
+      done(null, JSON.parse(body.toString('utf8')));
+    } catch (err) {
+      err.statusCode = 400;
+      done(err);
+    }
+  });
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (request, body, done) => {
     done(null, qs.parse(body));
@@ -54,7 +74,7 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
   });
 
   const clientCodes = new Set([
-    'unauthorized', 'forbidden', 'bad_request', 'rate_limited', 'quota_exceeded',
+    'unauthorized', 'forbidden', 'missing_scope', 'bad_request', 'rate_limited', 'quota_exceeded',
     'not_linked', 'not_found', 'empty_note', 'database_unconfigured',
     'audit_unconfigured', 'dash_unconfigured', 'admin_unconfigured',
     'slug_taken', 'dispute_open', 'conflict'
@@ -72,14 +92,43 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
 
   app.get('/health', async () => ({ ok: true, service: 'mushrum' }));
 
-  function requireOperator(request) {
-    const token = bearer(request);
-    const match = token.match(OPERATOR_TOKEN);
-    if (!match) throw httpError('unauthorized', 401);
-    return { keyId: match[1], secret: match[2] };
+  function header(request, name) {
+    const value = request.headers[name];
+    return Array.isArray(value) ? String(value[0] || '') : String(value || '');
   }
 
-  function requireConsent(request) {
+  async function authenticateOperator(request, scopes) {
+    const keyId = header(request, 'x-mushrum-key-id');
+    const ts = header(request, 'x-mushrum-ts');
+    const nonce = header(request, 'x-mushrum-nonce');
+    const signature = header(request, 'x-mushrum-signature');
+    if (!KEY_ID.test(keyId) || !/^[0-9]{10}$/.test(ts) || !NONCE.test(nonce) || !signature) {
+      throw httpError('unauthorized', 401);
+    }
+    const tsMs = Number(ts) * 1000;
+    if (!Number.isFinite(tsMs) || Math.abs(now() - tsMs) > SIGNATURE_SKEW_MS) {
+      throw httpError('unauthorized', 401);
+    }
+    const key = await db.operatorKey(keyId);
+    const url = new URL(request.url, 'http://mushrum.local');
+    const message = operatorSigningString({
+      method: request.method,
+      path: url.pathname,
+      query: url.search,
+      ts,
+      nonce,
+      body: request.rawBody ?? ''
+    });
+    const matched = verifyEd25519(key?.public_key || DUMMY_PUBLIC_KEY, message, signature);
+    if (!key || !matched || key.status !== 'active' || key.operator_status !== 'active') {
+      throw httpError('unauthorized', 401);
+    }
+    const held = new Set(Array.isArray(key.scopes) ? key.scopes : []);
+    if (scopes.some(scope => !held.has(scope))) throw httpError('missing_scope', 403);
+    return { keyId, key, nonce };
+  }
+
+  function requireConsent(request, { optOut = false } = {}) {
     const token = bearer(request);
     const match = token.match(CONSENT_TOKEN);
     if (!match) throw httpError('unauthorized', 401);
@@ -87,8 +136,13 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
     const secret = match[2];
     const expected = config.consentSecrets[product] || '';
     if (!verifyBearerSecret(secret, expected)) throw httpError('unauthorized', 401);
-    const gate = consentLimit.allow(product);
-    if (!gate.ok) throw httpError('rate_limited', 429);
+    const id = accountId(
+      request.query?.productAccountId || request.query?.product_account_id
+      || request.body?.productAccountId || request.body?.product_account_id
+    );
+    if (!consentProductLimit.allow(`product:${product}`).ok) throw httpError('rate_limited', 429);
+    const bucket = optOut ? optOutLimit : consentAccountLimit;
+    if (!bucket.allow(`${product}:${id}`).ok) throw httpError('rate_limited', 429);
     return product;
   }
 
@@ -100,17 +154,11 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
 
   app.post('/v1/cloud/lookup', async (request, reply) => {
     if (!config.auditPepper) throw httpError('audit_unconfigured', 503);
-    const { keyId, secret } = requireOperator(request);
-    const key = await db.operatorKey(keyId);
-    const stored = key?.key_hash || DUMMY_KEY_HASH;
-    const matched = verifyKeySecret(secret, stored);
-    if (!key || !matched || key.revoked === true || key.operator_status !== 'active') {
-      throw httpError('unauthorized', 401);
-    }
-    if (!key.scopes.includes('cloud.lookup')) throw httpError('forbidden', 403);
-
+    const { keyId, key, nonce } = await authenticateOperator(request, LOOKUP_SCOPES);
     const steamId64 = String(request.body?.steamId64 || request.body?.steam_id64 || '');
     if (!STEAM_ID.test(steamId64)) throw httpError('bad_request', 400);
+    const fresh = await db.consumeNonce({ keyId, nonce });
+    if (fresh !== true) throw httpError('unauthorized', 401);
 
     const gate = lookups.allow(keyId, key.rate_limit_per_min);
     reply.header('x-ratelimit-limit', String(gate.limit));
@@ -141,7 +189,7 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
   });
 
   app.put('/v1/sharing', async (request) => {
-    const product = requireConsent(request);
+    const product = requireConsent(request, { optOut: request.body?.mushrumCloud === false });
     const productAccountId = accountId(request.body?.productAccountId || request.body?.product_account_id);
     if (typeof request.body?.mushrumCloud !== 'boolean') throw httpError('bad_request', 400);
     await db.setSharing({ product, productAccountId, mushrumCloud: request.body.mushrumCloud });

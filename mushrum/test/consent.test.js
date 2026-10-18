@@ -91,6 +91,39 @@ test('sharing get, put, operator view, and appeal stay on the product account', 
   await app.close();
 });
 
+test('consent limits are per account, and opt-out has its own bucket', async () => {
+  const { app } = await appWith();
+  const headers = { authorization: `Bearer ${consentToken()}` };
+  for (let i = 0; i < 30; i += 1) {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/v1/sharing?productAccountId=local:account-1',
+      headers
+    });
+    assert.equal(res.statusCode, 200);
+  }
+  const blocked = await app.inject({
+    method: 'GET',
+    url: '/v1/sharing?productAccountId=local:account-1',
+    headers
+  });
+  assert.equal(blocked.statusCode, 429);
+  const other = await app.inject({
+    method: 'GET',
+    url: '/v1/sharing?productAccountId=local:account-2',
+    headers
+  });
+  assert.equal(other.statusCode, 200);
+  const optOut = await app.inject({
+    method: 'PUT',
+    url: '/v1/sharing',
+    headers,
+    payload: { productAccountId: 'local:account-1', mushrumCloud: false }
+  });
+  assert.equal(optOut.statusCode, 200);
+  await app.close();
+});
+
 test('opt-out and an unlinked account do not create a core account', async () => {
   const { app, db } = await appWith({
     setSharing() {

@@ -1,18 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appWith, operatorKey, operatorToken } from './helpers.js';
+import { appWith, operatorKey, signedLookup, AUDIT_PEPPER } from './helpers.js';
 import { subjectHash } from '../src/crypto.js';
 import { runTrustRollup } from '../src/jobs.js';
 
 const STEAM = '76561198000000000';
 
-function authed(payload, token = operatorToken()) {
-  return {
-    method: 'POST',
-    url: '/v1/cloud/lookup',
-    headers: { authorization: `Bearer ${token}` },
-    payload
-  };
+function authed(payload) {
+  return signedLookup({ payload });
 }
 
 test('unknown and opted-out lookups return the same no-data body', async () => {
@@ -41,7 +36,7 @@ test('unknown and opted-out lookups return the same no-data body', async () => {
   });
   assert.equal(JSON.stringify(unknown.json()).includes('opt_out'), false);
   assert.equal(db.calls.filter(call => call[0] === 'cloudLookup').length, 3);
-  const writers = db.calls.map(call => call[0]).filter(name => !['operatorKey', 'consumeQuota', 'cloudLookup'].includes(name));
+  const writers = db.calls.map(call => call[0]).filter(name => !['operatorKey', 'consumeNonce', 'consumeQuota', 'cloudLookup'].includes(name));
   assert.deepEqual(writers, []);
   await app.close();
 });
@@ -83,7 +78,7 @@ test('a shared player returns only the advisory projection', async () => {
   }
   const lookup = db.calls.find(call => call[0] === 'cloudLookup')[1];
   assert.equal(lookup.defaultShare, false);
-  assert.equal(lookup.subjectHash, subjectHash(STEAM, 'test-pepper'));
+  assert.equal(lookup.subjectHash, subjectHash(STEAM, AUDIT_PEPPER));
   assert.equal(Object.hasOwn(lookup, 'resolve_account'), false);
   await app.close();
 });
@@ -139,7 +134,7 @@ test('nightly rollup refreshes trust counts and does not ingest events', async (
   const { db } = await appWith();
   const days = await runTrustRollup(db, new Date('2026-10-17T03:00:00.000Z'));
   assert.deepEqual(days, ['2026-10-16', '2026-10-17']);
-  assert.deepEqual(db.calls.map(call => call[0]), ['rollupDay', 'rollupDay']);
+  assert.deepEqual(db.calls.map(call => call[0]), ['rollupDay', 'rollupDay', 'purgeExpired']);
 });
 
 test('generic event ingest is not part of this service', async () => {
