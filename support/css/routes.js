@@ -12,11 +12,12 @@ function bridgeToken(req, getRequestAuthToken) {
 
 function registerClassicCounterStrike(app, deps) {
   const { isReliefAdmin, pool } = deps;
-  const service = createClassicService({
+  const service = deps.service || createClassicService({
     store: createPgStore(deps.pool),
     applyLockTime: deps.applyLockTime,
     recordEvent: (sessionId, eventType, payload) => deps.recordEvent(deps.pool, sessionId, eventType, payload),
     autoPenaltiesEnabled: () => require('./rules').classicAutoPenaltiesEnabled(),
+    penaltyCaps: () => require('./rules').classicPenaltyCaps(),
     resolveReliefAuthority: deps.resolveReliefAuthority,
     linkedChasterId: deps.linkedChasterId,
     isAdmin: deps.isAdmin

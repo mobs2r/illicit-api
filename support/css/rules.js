@@ -22,6 +22,20 @@ function classicAutoPenaltiesEnabled(env = process.env) {
   return !['0', 'false', 'no', 'off'].includes(String(raw).trim().toLowerCase());
 }
 
+function capMinutes(raw, fallback) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+  const minutes = Number(String(raw).trim());
+  if (!Number.isFinite(minutes) || minutes < 0) return fallback;
+  return Math.min(7 * 24 * 60, Math.floor(minutes));
+}
+
+function classicPenaltyCaps(env = process.env) {
+  return {
+    hourSeconds: capMinutes(env.CLASSIC_CS_HOUR_CAP_MINUTES, 60) * 60,
+    sessionSeconds: capMinutes(env.CLASSIC_CS_SESSION_CAP_MINUTES, 180) * 60
+  };
+}
+
 function defaultRules() {
   return {
     preset: 'balanced',
@@ -209,6 +223,7 @@ module.exports = {
   HOSTAGE_RESCUE_SECONDS,
   TOGGLES,
   classicAutoPenaltiesEnabled,
+  classicPenaltyCaps,
   defaultRules,
   normalizeRules,
   rulesAreAsStrict,

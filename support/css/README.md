@@ -40,7 +40,7 @@ CS 1.6: see `support/cs16/README.md`.
 
 ## Environment
 
-`CLASSIC_CS_AUTO_PENALTIES` — unset or `1` allows the keyholder auto-penalty toggle to add time. `0`, `false`, `no`, or `off` forces every penalty to wait for approval. There is no shared API secret for this bridge.
+`CLASSIC_CS_AUTO_PENALTIES` — unset or `1` allows the keyholder auto-penalty toggle to add time, and only when the event comes from a staff-verified server. An unverified server logs the event or leaves the penalty for approval. `0`, `false`, `no`, or `off` forces every penalty to wait for approval. `CLASSIC_CS_HOUR_CAP_MINUTES` defaults to 60 minutes of automatic add per account per rolling hour. `CLASSIC_CS_SESSION_CAP_MINUTES` defaults to 180 minutes per session. A penalty that would pass either cap waits for approval. There is no shared API secret for this bridge.
 
 ## HTTP
 

@@ -15677,45 +15677,12 @@ async function authenticateLockedLaunchBridge(req) {
   return row;
 }
 
-app.get('/api/locked-launch/bridge/:id', async (req, res) => {
-  setNoStore(res);
-  try {
-    const row = await authenticateLockedLaunchBridge(req);
-    if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
-    const refreshed = await refreshLockedLaunchSession(row);
-    res.json({ session: lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock), serverTime: new Date().toISOString() });
-  } catch (err) {
-    logEndpointError(req, err, 'Locked Launch bridge refresh failed');
-    res.status(500).json({ error: 'Locked Launch bridge unavailable' });
-  }
-});
-
 app.get('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesGet(req, res));
 app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesPut(req, res));
 app.get('/api/locked-launch/tf2/matches', requireUser, requireAdultAccess, (req, res) => peenFortress.matchesGet(req, res));
 app.post('/api/locked-launch/tf2/demo', requireUser, requireAdultAccess, (req, res) => peenFortress.demoPost(req, res));
 app.post('/api/locked-launch/tf2/matches/:id/approve', requireUser, requireAdultAccess, (req, res) => peenFortress.approvePost(req, res));
 app.post('/api/locked-launch/tf2/sources/verify', requireUser, requireAdultAccess, (req, res) => peenFortress.verifySource(req, res));
-
-app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
-  setNoStore(res);
-  try {
-    const row = await authenticateLockedLaunchBridge(req);
-    if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
-    if (!rateLimit(`locked-launch:${row.id}`, 1000, 20)) return res.status(429).json({ error: 'Too many bridge events' });
-    const refreshed = await refreshLockedLaunchSession(row);
-    if (!lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock).active) {
-      return res.status(409).json({ error: 'This Locked Launch session is no longer active' });
-    }
-    const eventType = String(req.body.eventType || 'event').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 60) || 'event';
-    const payload = req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
-    await recordLockedLaunchEvent(pool, row.id, eventType, payload);
-    res.json({ success: true });
-  } catch (err) {
-    logEndpointError(req, err, 'Locked Launch bridge event failed');
-    res.status(500).json({ error: 'Could not record Locked Launch event' });
-  }
-});
 
 const { resolveReliefAuthority, linkedChasterId } = require('./support/chasterstrike/keyholder');
 const classicChasterClient = {
@@ -15745,6 +15712,41 @@ require('./support/css/routes').registerClassicCounterStrike(app, {
   linkedChasterId: accountId => linkedChasterId(pool, accountId),
   isAdmin: accountId => isReliefAdmin(accountId, pool),
   isReliefAdmin
+});
+
+app.get('/api/locked-launch/bridge/:id', async (req, res, next) => {
+  if (req.params.id === 'classic') return next();
+  setNoStore(res);
+  try {
+    const row = await authenticateLockedLaunchBridge(req);
+    if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
+    const refreshed = await refreshLockedLaunchSession(row);
+    res.json({ session: lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock), serverTime: new Date().toISOString() });
+  } catch (err) {
+    logEndpointError(req, err, 'Locked Launch bridge refresh failed');
+    res.status(500).json({ error: 'Locked Launch bridge unavailable' });
+  }
+});
+
+app.post('/api/locked-launch/bridge/:id/events', async (req, res, next) => {
+  if (req.params.id === 'classic') return next();
+  setNoStore(res);
+  try {
+    const row = await authenticateLockedLaunchBridge(req);
+    if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
+    if (!rateLimit(`locked-launch:${row.id}`, 1000, 20)) return res.status(429).json({ error: 'Too many bridge events' });
+    const refreshed = await refreshLockedLaunchSession(row);
+    if (!lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock).active) {
+      return res.status(409).json({ error: 'This Locked Launch session is no longer active' });
+    }
+    const eventType = String(req.body.eventType || 'event').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 60) || 'event';
+    const payload = req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
+    await recordLockedLaunchEvent(pool, row.id, eventType, payload);
+    res.json({ success: true });
+  } catch (err) {
+    logEndpointError(req, err, 'Locked Launch bridge event failed');
+    res.status(500).json({ error: 'Could not record Locked Launch event' });
+  }
 });
 
 app.post('/api/logout', async (req, res) => {

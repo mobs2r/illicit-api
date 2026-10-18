@@ -82,4 +82,9 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(service, /classic_rules IS NOT DISTINCT FROM \$3::jsonb/);
   assert.match(service, /sessionRules\(session\)/);
   assert.doesNotMatch(prepare, /classic_rules/);
+  const classicRoutes = server.indexOf('registerClassicCounterStrike(app');
+  const sessionLookup = server.indexOf("app.get('/api/locked-launch/bridge/:id'");
+  const sessionEvents = server.indexOf("app.post('/api/locked-launch/bridge/:id/events'");
+  assert.ok(classicRoutes > 0 && classicRoutes < sessionLookup && classicRoutes < sessionEvents);
+  assert.match(server, /req\.params\.id === 'classic'/);
 });

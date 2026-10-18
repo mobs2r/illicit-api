@@ -2,7 +2,7 @@
 
 const crypto = require('node:crypto');
 const { toSteamId64, steamAliases, STEAM64_RE } = require('./steamid');
-const { normalizeRules, defaultRules, scoreClassicEvent, classicAutoPenaltiesEnabled, rulesAreAsStrict, seedClassicSession } = require('./rules');
+const { normalizeRules, defaultRules, scoreClassicEvent, classicAutoPenaltiesEnabled, classicPenaltyCaps, rulesAreAsStrict, seedClassicSession } = require('./rules');
 
 const GAMES = new Set(['css', 'cs16']);
 const EVENT_TYPES = new Set([
@@ -10,6 +10,7 @@ const EVENT_TYPES = new Set([
   'bomb_exploded', 'hostage_rescued', 'team_change', 'round_mvp'
 ]);
 const EVENT_ID_RE = /^[A-Za-z0-9_.:-]{8,80}$/;
+const PENALTY_CAP_DISPOSITIONS = new Set(['pending_apply', 'applying', 'applied', 'apply_unknown']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const STEAM_EXPR = `COALESCE(ai.provider_user_id, CASE WHEN s.account_id ~ '^[0-9]{17}$' THEN s.account_id END)`;
@@ -351,6 +352,30 @@ function createPgStore(pool) {
       );
       return result.rows[0] || null;
     },
+    async addedPenaltySecondsForAccount(accountId, sinceIso) {
+      const result = await pool.query(
+        `SELECT COALESCE(SUM(j.seconds), 0)::int AS total
+         FROM chasterstrike.locked_launch_judgements j
+         JOIN public.locked_launch_sessions s ON s.id = j.session_id
+         WHERE s.account_id = $1
+           AND j.seconds > 0
+           AND j.disposition IN ('pending_apply', 'applying', 'applied', 'apply_unknown')
+           AND j.created_at >= $2`,
+        [accountId, sinceIso]
+      );
+      return Number(result.rows[0]?.total) || 0;
+    },
+    async addedPenaltySecondsForSession(sessionId) {
+      const result = await pool.query(
+        `SELECT COALESCE(SUM(seconds), 0)::int AS total
+         FROM chasterstrike.locked_launch_judgements
+         WHERE session_id = $1
+           AND seconds > 0
+           AND disposition IN ('pending_apply', 'applying', 'applied', 'apply_unknown')`,
+        [sessionId]
+      );
+      return Number(result.rows[0]?.total) || 0;
+    },
     async claimPendingApply(id) {
       const result = await pool.query(
         `UPDATE chasterstrike.locked_launch_judgements
@@ -468,6 +493,23 @@ function createPgStore(pool) {
       return result.rows;
     }
   };
+}
+
+function penaltySeconds(rows, { accountId, sessionId, since, sessions = [] } = {}) {
+  const sinceMs = since ? Date.parse(since) : null;
+  return rows.reduce((sum, row) => {
+    if (!(Number(row.seconds) > 0) || !PENALTY_CAP_DISPOSITIONS.has(row.disposition)) return sum;
+    if (sessionId && row.session_id !== sessionId) return sum;
+    if (accountId) {
+      const owner = sessions.find(item => item.id === row.session_id);
+      if (owner?.account_id !== accountId) return sum;
+    }
+    if (Number.isFinite(sinceMs)) {
+      const at = Date.parse(row.created_at || '');
+      if (Number.isFinite(at) && at < sinceMs) return sum;
+    }
+    return sum + Number(row.seconds);
+  }, 0);
 }
 
 function newestSnapshot(rows) {
@@ -600,8 +642,14 @@ function createMemoryStore() {
     },
     async insertJudgement(row) {
       if (judgements.some(item => item.session_id === row.session_id && item.event_key === row.event_key)) return null;
-      judgements.push({ ...row, created_at: new Date().toISOString() });
+      judgements.push({ ...row, created_at: row.created_at || new Date().toISOString() });
       return row.id;
+    },
+    async addedPenaltySecondsForAccount(accountId, sinceIso) {
+      return penaltySeconds(judgements, { accountId, since: sinceIso, sessions });
+    },
+    async addedPenaltySecondsForSession(sessionId) {
+      return penaltySeconds(judgements, { sessionId });
     },
     async markJudgement(id, disposition, actionError) {
       const row = judgements.find(item => item.id === id && item.disposition === 'applying');
@@ -696,6 +744,7 @@ function createClassicService(options) {
   const now = options.now || Date.now;
   const randomId = options.randomId || (() => crypto.randomUUID());
   const autoPenaltiesEnabled = options.autoPenaltiesEnabled || (() => classicAutoPenaltiesEnabled());
+  const penaltyCaps = options.penaltyCaps || (() => classicPenaltyCaps());
   const applyLockTime = options.applyLockTime || (async () => { throw fail(503, 'Chaster actions are unavailable'); });
   const recordEvent = options.recordEvent || (async () => {});
   const resolveReliefAuthority = options.resolveReliefAuthority || (async () => ({ ok: false, reason: 'lock_unverified' }));
@@ -843,6 +892,17 @@ function createClassicService(options) {
       if (lockId && session.chaster_lock_id === lockId) continue;
       denyWearerAccountSave(await lockClass(session));
     }
+  }
+
+  async function penaltyFitsCaps(accountId, sessionId, seconds) {
+    if (typeof store.addedPenaltySecondsForAccount !== 'function' || typeof store.addedPenaltySecondsForSession !== 'function') return false;
+    const caps = penaltyCaps();
+    const since = new Date(now() - 60 * 60 * 1000).toISOString();
+    const [hourUsed, sessionUsed] = await Promise.all([
+      store.addedPenaltySecondsForAccount(accountId, since),
+      store.addedPenaltySecondsForSession(sessionId)
+    ]);
+    return hourUsed + seconds <= caps.hourSeconds && sessionUsed + seconds <= caps.sessionSeconds;
   }
 
   async function writeSessionRules(session, rules) {
@@ -1091,14 +1151,17 @@ function createClassicService(options) {
         }
         const rules = sessionRules(session);
         const scored = scoreClassicEvent(type, raw.payload, rules);
-        const auto = rules.autoPenalties === true && autoPenaltiesEnabled() === true;
         const ownWearer = auth.kind === 'server' && (
           session.account_id === auth.server.account_id || session.account_id === auth.server.verified_by
         );
         const verified = auth.verified === true && !ownWearer;
+        const auto = rules.autoPenalties === true && autoPenaltiesEnabled() === true && verified;
         let disposition = 'recorded';
         let keyholderChasterId = null;
-        if (scored.seconds > 0) disposition = auto ? 'pending_apply' : 'pending_approval';
+        if (scored.seconds > 0) {
+          disposition = 'pending_approval';
+          if (auto && await penaltyFitsCaps(session.account_id, session.id, scored.seconds)) disposition = 'pending_apply';
+        }
         if (scored.seconds < 0) {
           const authority = await reliefAuthority(session, null);
           if (authority?.ok === true && authority.selfLock === true && verified) {
@@ -1121,7 +1184,8 @@ function createClassicService(options) {
           server_verified: verified,
           keyholder_chaster_id: keyholderChasterId,
           label: String(scored.label || '').slice(0, 80),
-          detail: { type, payload: scored.payload }
+          detail: { type, payload: scored.payload },
+          created_at: new Date(now()).toISOString()
         };
         const inserted = await store.insertJudgement(judgement);
         if (!inserted) {

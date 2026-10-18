@@ -13,6 +13,7 @@ function harness(options = {}) {
     now: options.now || (() => Date.parse('2026-10-18T00:00:00Z')),
     randomId: () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`,
     autoPenaltiesEnabled: () => options.autoPenalties !== false,
+    penaltyCaps: options.penaltyCaps,
     applyLockTime: options.applyLockTime || (async (...args) => {
       if (options.failApply) throw new Error('Chaster rejected the action');
       applied.push(args);
@@ -61,14 +62,14 @@ test('a server token reports only players who opted into that server', async () 
     { eventId: 'css-death-stranger', type: 'player_death', steamId: '76561198000000000', payload: { role: 'victim' } }
   ] });
   assert.deepEqual(result, { accepted: 1, ignored: 1, duplicates: 0 });
-  assert.equal(applied.length, 1);
-  assert.equal(applied[0][2].name, 'add_time');
-  assert.equal(applied[0][2].seconds, 195);
+  assert.equal(applied.length, 0);
+  assert.equal(store.judgements[0].disposition, 'pending_approval');
+  assert.equal(store.judgements[0].seconds, 195);
   const again = await service.ingest(registered.bridgeToken, { events: [
     { eventId: 'css-death-victim-1', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
   ] });
   assert.equal(again.duplicates, 1);
-  assert.equal(applied.length, 1);
+  assert.equal(applied.length, 0);
 });
 
 function selfLockAuthority(approverAccountId) {
@@ -810,6 +811,133 @@ test('a cleared lock config cannot seed a new lock or game from looser account r
     error => error.statusCode === 503
   );
   assert.equal((await open.store.rulesFor(accountId, 'css')).preset, 'merciful');
+});
+
+test('verified servers auto-apply penalties only inside the hour and session caps', async () => {
+  const tight = { hourSeconds: 240, sessionSeconds: 180 * 60 };
+  const { store, service, applied } = harness({ penaltyCaps: () => tight });
+  const registered = await service.registerServer('admin', { gameId: 'css', label: 'Verified' });
+  await service.verifyServer(registered.serverId, true, 'staff');
+  store.sessions.push(session());
+  await service.optIn(session().account_id, { sessionId: session().id, serverId: registered.serverId });
+  await service.ingest(registered.bridgeToken, { events: [
+    { eventId: 'css-death-cap-1', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
+  ] });
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0][2].name, 'add_time');
+  assert.equal(applied[0][2].seconds, 180);
+  assert.equal(store.judgements[0].disposition, 'applied');
+  await service.ingest(registered.bridgeToken, { events: [
+    { eventId: 'css-death-cap-2', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
+  ] });
+  assert.equal(applied.length, 1);
+  assert.equal(store.judgements[1].disposition, 'pending_approval');
+  assert.equal(store.judgements[1].seconds, 180);
+
+  const sessionCap = harness({ penaltyCaps: () => ({ hourSeconds: 60 * 60, sessionSeconds: 200 }) });
+  const capped = await sessionCap.service.registerServer('admin', { gameId: 'css', label: 'Session cap' });
+  await sessionCap.service.verifyServer(capped.serverId, true, 'staff');
+  sessionCap.store.sessions.push(session());
+  await sessionCap.service.optIn(session().account_id, { sessionId: session().id, serverId: capped.serverId });
+  await sessionCap.service.ingest(capped.bridgeToken, { events: [
+    { eventId: 'css-death-session-1', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } },
+    { eventId: 'css-death-session-2', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim', headshot: true } }
+  ] });
+  assert.equal(sessionCap.applied.length, 1);
+  assert.equal(sessionCap.store.judgements[0].disposition, 'applied');
+  assert.equal(sessionCap.store.judgements[1].disposition, 'pending_approval');
+});
+
+test('a classic bridge event reaches the classic handler', async () => {
+  const express = require('express');
+  const http = require('node:http');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { registerClassicCounterStrike } = require('./routes');
+  const serverSource = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
+  const classicAt = serverSource.indexOf('registerClassicCounterStrike(app');
+  const genericAt = serverSource.indexOf("app.post('/api/locked-launch/bridge/:id/events'");
+  assert.ok(classicAt > 0 && classicAt < genericAt);
+
+  function post(app, token) {
+    return new Promise((resolve, reject) => {
+      const server = app.listen(0, '127.0.0.1', () => {
+        const { port } = server.address();
+        const body = JSON.stringify({ events: [
+          { eventId: 'css-death-route-1', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
+        ] });
+        const req = http.request({
+          hostname: '127.0.0.1',
+          port,
+          path: '/api/locked-launch/bridge/classic/events',
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(body),
+            'x-locked-launch-token': token
+          }
+        }, res => {
+          const chunks = [];
+          res.on('data', chunk => chunks.push(chunk));
+          res.on('end', () => {
+            server.close();
+            resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) });
+          });
+        });
+        req.on('error', reject);
+        req.end(body);
+      });
+    });
+  }
+
+  function mount(order) {
+    const { store, service } = harness();
+    store.sessions.push(session());
+    const app = express();
+    app.use(express.json());
+    const generic = (req, res, next) => {
+      if (order === 'skip' && req.params.id === 'classic') return next();
+      res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
+    };
+    const classic = () => registerClassicCounterStrike(app, {
+      service,
+      pool: {},
+      requireUser: (_req, _res, next) => next(),
+      requireAdultAccess: (_req, _res, next) => next(),
+      requireStaffOperator: (_req, _res, next) => next(),
+      rateLimit: () => true,
+      setNoStore: () => {},
+      getRequestAuthToken: req => req.get('x-locked-launch-token') || '',
+      requestClientIp: () => '127.0.0.1',
+      isReliefAdmin: async () => false
+    });
+    if (order === 'classic-first') {
+      classic();
+      app.post('/api/locked-launch/bridge/:id/events', generic);
+    } else {
+      app.post('/api/locked-launch/bridge/:id/events', generic);
+      classic();
+    }
+    return { app, store };
+  }
+
+  const reached = mount('classic-first');
+  const ok = await post(reached.app, 'personal-token');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json.accepted, 1);
+  assert.equal(reached.store.judgements.length, 1);
+  assert.equal(reached.store.judgements[0].event_key, 'css-death-route-1');
+
+  const shadowed = mount('generic-first');
+  const blocked = await post(shadowed.app, 'personal-token');
+  assert.equal(blocked.status, 401);
+  assert.equal(shadowed.store.judgements.length, 0);
+
+  const skipped = mount('skip');
+  const recovered = await post(skipped.app, 'personal-token');
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.json.accepted, 1);
+  assert.equal(skipped.store.judgements[0].event_key, 'css-death-route-1');
 });
 
 test('an account cannot register a sixth Counter-Strike server', async () => {
