@@ -43,6 +43,9 @@ const SQL = {
   keyholderActor: `SELECT 1 FROM chasterstrike.garrys_lock_consequences
                    WHERE session_id = $1 AND keyholder_chaster_id = $2
                    LIMIT 1`,
+  heldKeyholder: `SELECT 1 FROM chasterstrike.garrys_lock_consequences
+                  WHERE session_id = $1 AND keyholder_chaster_id IS NOT NULL
+                  LIMIT 1`,
   touchServer: `UPDATE chasterstrike.garrys_lock_servers
                 SET hostname = COALESCE(NULLIF($2, ''), hostname), last_seen = NOW()
                 WHERE server_key = $1`,
@@ -156,8 +159,13 @@ function isUnknownChasterOutcome(error) {
   return /timeout|timed out|aborted|socket hang up/i.test(String(error?.message || ''));
 }
 
-function cleanSessionId(value) {
-  return String(value || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 80);
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function sessionIdOrThrow(value) {
+  const raw = String(value || '').trim();
+  if (!raw) throw httpError(404, 'Locked Launch session not found');
+  if (!SESSION_ID_RE.test(raw)) throw httpError(400, 'Invalid session id');
+  return raw;
 }
 
 function hashServerSecret(token) {
@@ -259,10 +267,9 @@ function createGarrysLockService(deps) {
     if (!session?.chaster_lock_id || !chasterClient || typeof chasterClient.getLock !== 'function') {
       return { ok: false, reason: 'missing_authority_input' };
     }
-    const staffApprover = await approverIsStaff(approverAccountId);
-    const cacheKey = `${session.account_id}\0${session.chaster_lock_id}\0${approverAccountId || ''}`;
+    const cacheKey = `${session.account_id}\0${session.chaster_lock_id}\0`;
     const clock = Date.now();
-    if (!staffApprover) {
+    if (!approverAccountId) {
       const hit = lockCache.get(cacheKey);
       if (hit && clock - hit.at < 30000) return hit.value;
     }
@@ -279,7 +286,7 @@ function createGarrysLockService(deps) {
     } catch {
       value = { ok: false, reason: 'lock_fetch_failed' };
     }
-    if (!staffApprover && value?.reason !== 'lock_fetch_failed' && value?.approverRole !== 'staff') {
+    if (!approverAccountId && value?.reason !== 'lock_fetch_failed') {
       if (lockCache.size >= 500) lockCache.clear();
       lockCache.set(cacheKey, { at: clock, value });
     }
@@ -521,8 +528,7 @@ function createGarrysLockService(deps) {
   }
 
   async function requireOwnerSession(req) {
-    const id = cleanSessionId(req.params?.id);
-    if (!id) throw httpError(404, 'Locked Launch session not found');
+    const id = sessionIdOrThrow(req.params?.id);
     const result = await deps.pool.query(SQL.ownedSession, [id, req.steamId]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
@@ -530,8 +536,7 @@ function createGarrysLockService(deps) {
   }
 
   async function loadGmodSession(req) {
-    const id = cleanSessionId(req.params?.id);
-    if (!id) throw httpError(404, 'Locked Launch session not found');
+    const id = sessionIdOrThrow(req.params?.id);
     const result = await deps.pool.query(SQL.anySession, [id]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
@@ -565,16 +570,22 @@ function createGarrysLockService(deps) {
   }
 
   async function requireRulesAccess(req, write) {
-    const id = cleanSessionId(req.params?.id);
-    if (!id) throw httpError(404, 'Locked Launch session not found');
+    const id = sessionIdOrThrow(req.params?.id);
     const result = await deps.pool.query(SQL.anySession, [id]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
+    if (write && session.account_id === req.steamId) {
+      const held = await deps.pool.query(SQL.heldKeyholder, [session.id]);
+      if (held.rows[0]) throw httpError(403, 'Only the Chaster keyholder or an admin can edit these rules');
+    }
     const actor = await localActor(session, req.steamId);
     if (!actor) throw httpError(404, 'Locked Launch session not found');
     if (!write) return session;
     const authority = await reliefAuthority(session, req.steamId);
     if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
+    if (session.account_id === req.steamId && authority?.ok === true && authority.selfLock !== true) {
+      throw httpError(403, 'Only the Chaster keyholder or an admin can edit these rules');
+    }
     if (mayApprove(authority)) return session;
     if (session.account_id === req.steamId) {
       throw httpError(403, 'Only the Chaster keyholder or an admin can edit these rules');
