@@ -1,7 +1,7 @@
--- Core account roles. Idempotent. Apply with an owner role; Omerta does not run this at boot.
--- Run this file inside a transaction so SET LOCAL applies. The migration CLI
--- wraps the file. With psql: psql -1 -f supabase/migrations/20261018153000_core_account_roles.sql
--- There is no separate BEGIN/COMMIT here.
+-- Core account roles. Idempotent. Apply with the postgres owner; Omerta does not run this at boot.
+-- Apply only inside one transaction. The current Supabase CLI does not wrap migrations in a transaction, so SET LOCAL would be a no-op.
+--   psql -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261018153000_core_account_roles.sql
+-- There is no separate BEGIN/COMMIT in this file.
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
@@ -151,15 +151,21 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- This repository and the mushrum branch do not UPDATE core.accounts or
-  -- core.product_accounts. Mapping writes stay in core.resolve_account and
-  -- core.link_external_id, so no writer function is added here. core_api may
-  -- still update core.accounts.status and must not set is_staff or remap a
-  -- Steam ID onto another illicit_id.
+  -- core.resolve_account(text, text) and core.link_external_id(uuid, text, text)
+  -- are SECURITY DEFINER, owned by postgres, and insert with ON CONFLICT DO
+  -- NOTHING. core_api needs no direct write on the identity tables. INSERT on
+  -- product_accounts or external_ids could point a Steam ID at the owner's
+  -- illicit_id, and INSERT on accounts could set is_staff.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'core_api') THEN
-    EXECUTE 'REVOKE UPDATE ON TABLE core.accounts FROM core_api';
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE core.accounts, core.product_accounts, core.external_ids FROM core_api';
+    EXECUTE 'GRANT SELECT ON TABLE core.accounts, core.product_accounts, core.external_ids TO core_api';
     EXECUTE 'GRANT UPDATE (status) ON TABLE core.accounts TO core_api';
-    EXECUTE 'REVOKE UPDATE ON TABLE core.product_accounts FROM core_api';
+    IF to_regprocedure('core.resolve_account(text, text)') IS NOT NULL THEN
+      EXECUTE 'GRANT EXECUTE ON FUNCTION core.resolve_account(text, text) TO core_api';
+    END IF;
+    IF to_regprocedure('core.link_external_id(uuid, text, text)') IS NOT NULL THEN
+      EXECUTE 'GRANT EXECUTE ON FUNCTION core.link_external_id(uuid, text, text) TO core_api';
+    END IF;
   END IF;
 
   FOR target IN
