@@ -67,6 +67,7 @@ const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
+const { scheduleAfterCommit } = require('./support/bot-queue');
 const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
@@ -736,7 +737,7 @@ const RESERVED_ROUTE_SLUGS = new Set([
   'api', 'auth', 'support', 'index', 'index.html', 'index.php', 'manifest', 'manifest.webmanifest',
   'nav', 'navigation', 'arcade', 'games', 'stats', 'profiles', 'profile', 'id', 'u',
   'shop', 'market', 'loadout', 'inventory', 'wiki', 'auction', 'art', 'donate',
-  'donations', 'faq', 'info', 'settings', 'admin', 'public'
+  'donations', 'faq', 'info', 'settings', 'admin', 'public', 'developers'
 ]);
 function normalizeHttpOrigin(value) {
   try {
@@ -2236,6 +2237,11 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/x-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/discord-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261017120000_chat_bots.sql'), 'utf8'));
+  // Same boot apply as the chat bot tables. Names in these files are unqualified.
+  // One transaction so the file's lock_timeout covers the DDL, then drops.
+  // If boot DDL moves into `npm run migrate`, take these readFileSync calls with the others.
+  await applySqlFile('supabase/migrations/20261018140000_bot_developer.sql');
+  await applySqlFile('supabase/migrations/20261018200000_bot_admin_disable_and_ai_claims.sql');
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
@@ -2247,19 +2253,56 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
 }
 
-async function ensureAuthSchemaReady() {
-  if (!authSchemaReadyPromise) {
-    authSchemaReadyPromise = prepareAuthSchema()
-      .then(() => {
-        console.log('Auth schema ready');
-        return true;
-      })
-      .catch((err) => {
-        authSchemaReadyPromise = null;
-        console.error('Failed to prepare auth schema:', err.message);
-        throw err;
-      });
+const AUTH_SCHEMA_RETRY_MS = 60_000;
+let authSchemaRetryAt = 0;
+let authSchemaRetryTimer = null;
+
+async function applySqlFile(relativePath) {
+  const sql = fs.readFileSync(path.join(__dirname, relativePath), 'utf8');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(sql);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
   }
+}
+
+function scheduleAuthSchemaRetry() {
+  if (authSchemaRetryTimer) return;
+  const wait = Math.max(AUTH_SCHEMA_RETRY_MS, authSchemaRetryAt - Date.now());
+  authSchemaRetryTimer = setTimeout(() => {
+    authSchemaRetryTimer = null;
+    authSchemaRetryAt = 0;
+    ensureAuthSchemaReady().catch(() => {});
+  }, wait);
+  authSchemaRetryTimer.unref?.();
+}
+
+async function ensureAuthSchemaReady() {
+  if (authSchemaReadyPromise) return authSchemaReadyPromise;
+  if (Date.now() < authSchemaRetryAt) {
+    const error = new Error('Auth schema is waiting to retry.');
+    error.statusCode = 503;
+    throw error;
+  }
+  authSchemaReadyPromise = prepareAuthSchema()
+    .then(() => {
+      authSchemaRetryAt = 0;
+      console.log('Auth schema ready');
+      return true;
+    })
+    .catch((err) => {
+      authSchemaReadyPromise = null;
+      authSchemaRetryAt = Date.now() + AUTH_SCHEMA_RETRY_MS;
+      console.error('Failed to prepare auth schema:', err.message);
+      scheduleAuthSchemaRetry();
+      throw err;
+    });
   return authSchemaReadyPromise;
 }
 
@@ -10548,7 +10591,7 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
     });
   }
   const loaded = await loadSingleChatMessage(result.rows[0].id, accountId, client);
-  if (loaded) await deliverChatBotMessage(loaded).catch(() => {});
+  if (loaded) scheduleAfterCommit(() => deliverChatBotMessage(loaded));
   return loaded;
 }
 
@@ -15911,18 +15954,48 @@ const strikeDiscordLink = require('./support/chasterstrike/discord-link').create
 strikeDiscordLink.register(app, requireChasterExtensionMainSession);
 // Omerta chat bots are not part of Atlantis. The requires stay inside this check.
 const omertaChatBotsActive = process.env.PRODUCT_PROFILE !== 'atlantis';
+const botConsent = { check: null };
+const botAccess = require('./support/bot-access').createBotAccess({ pool });
 const chatBots = omertaChatBotsActive ? require('./support/chat-bots').createChatBots({
   pool,
   product: () => 'omerta',
-  isAdmin: async steamId => accessRoleIsAdmin(await accessRole(steamId, pool)),
+  isAdmin: steamId => botAccess.canAdminBots(steamId),
   isValidPlayerId,
   insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
   broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
-  limits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY }
+  limits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY },
+  dmAllowed: (botAccountId, userAccountId) => botConsent.check ? botConsent.check(botAccountId, userAccountId) : false,
+  onDisabled: botId => botDeveloper?.cutOff(botId, { silence: true }),
+  onEnabled: botId => botDeveloper?.cutOff(botId, { silence: false }),
+  onTokensChanged: botId => botDeveloper?.cutOff(botId, { silence: false })
 }) : null;
+let botDeveloper = null;
 if (chatBots) {
   deliverChatBotMessage = message => chatBots.observe(message);
   chatBots.register(app, { requireUser, rateLimit });
+  botDeveloper = require('./support/bot-developer').createBotDeveloper({
+    pool,
+    product: () => 'omerta',
+    bots: chatBots,
+    isAdmin: steamId => botAccess.canAdminBots(steamId),
+    isValidPlayerId,
+    insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
+    updateMessage: (accountId, messageId, body, options) => updateChatMessage(accountId, messageId, body, pool, options),
+    deleteMessage: (accountId, messageId, options) => deleteChatMessage(accountId, messageId, pool, options),
+    broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
+    broadcastDelete: message => broadcastChatDelete(message),
+    moderation: chatModeration,
+    adult: accountHasAdultAccess,
+    sendLimits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY },
+    staticDir: path.join(__dirname, 'support', 'developers')
+  });
+  botConsent.check = (botAccountId, userAccountId) => botDeveloper.dmAllowed(botAccountId, userAccountId);
+  const observeBots = deliverChatBotMessage;
+  deliverChatBotMessage = async message => {
+    await observeBots(message);
+    await botDeveloper.onChatMessage(message).catch(() => {});
+  };
+  botDeveloper.register(app, { requireUser, rateLimit });
 }
 const strikeOmerta = omertaChatBotsActive ? require('./support/chasterstrike/omerta-commands').createOmertaCommands({
   pool,
@@ -25733,12 +25806,25 @@ async function handleChatReaction(ws, data) {
     const adultAccess = await websocketHasAdultAccess(ws);
     const result = await toggleChatReaction(ws.steamId, messageId, data.emote || data.name, pool, { adultAccess });
     broadcastChatForMessage('chat_message_update', result.message);
+    if (botDeveloper && result.message && !result.removed) {
+      botDeveloper.onReaction({
+        channel: result.message.channel,
+        messageId: result.message.id,
+        emoji: data.emote || data.name,
+        actorId: ws.steamId
+      }).catch(() => {});
+    }
   } catch (err) {
     sendChatClient(ws, { type: 'chat_error', error: err.message || 'Reaction failed.' });
   }
 }
 
 wss.on('connection', (ws, req) => {
+  if (new URL(req.url, 'http://localhost').pathname === '/api/bots/gateway') {
+    if (botDeveloper) botDeveloper.handleGateway(ws, req);
+    else ws.close(1008, 'Gateway unavailable');
+    return;
+  }
   if(new URL(req.url,'http://localhost').pathname==='/arcade-live/feed'){feedService.attach(ws,req);return;}
   if (req.headers.origin && !isAllowedOrigin(req.headers.origin)) {
     ws.close(1008, 'Origin not allowed');
@@ -25796,6 +25882,7 @@ wss.on('connection', (ws, req) => {
         chatClients.add(ws);
         ws.chatJoined = true;
         await sendChatHistory(ws, data);
+        if (botDeveloper && ws.steamId) botDeveloper.onMember(ws.steamId, data.channel).catch(() => {});
       }
 
       else if (data.type === 'chat_leave') {

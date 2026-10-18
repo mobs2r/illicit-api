@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { COUNTER_SQL } = require('./bot-limits');
 
 // Omerta Chat bot accounts. Administrators create them. A bot may answer a DM
 // or a mention, and may DM someone only after that person has messaged it.
@@ -27,11 +28,14 @@ function cleanName(value) {
 }
 function bearer(req) {
   const header = String(req?.headers?.authorization || req?.headers?.Authorization || '');
-  const match = /^Bearer\s+(omb_[A-Za-z0-9_-]{43})$/.exec(header);
+  const match = /^(?:Bearer|Bot)\s+(omb_[A-Za-z0-9_-]{43})$/i.exec(header.trim());
   return match && TOKEN.test(match[1]) ? match[1] : '';
 }
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+function cleanReason(value) {
+  return String(value || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200);
 }
 function newToken() {
   const token = `omb_${crypto.randomBytes(32).toString('base64url')}`;
@@ -65,6 +69,37 @@ function createChatBots(deps) {
   async function requireAdmin(actorId) {
     assertLive();
     if (await deps.isAdmin?.(actorId) !== true) throw fail(403, 'Administrator permission required.');
+  }
+  async function ownerIsAdmin(accountId) {
+    try { return await deps.isAdmin?.(accountId) === true; }
+    catch { return false; }
+  }
+  async function writeLocalAudit(botId, actorId, action, reason) {
+    await pool.query(`INSERT INTO chat_bot_audit (bot_id, actor_account_id, action, channel, detail)
+      VALUES ($1, $2, $3, NULL, $4::jsonb)`,
+    [botId, actorId, action, JSON.stringify({ override: true, reason })]).catch(() => {});
+  }
+  async function writeCoreAudit(actorId, botId, action, reason) {
+    try {
+      const proc = await pool.query(`SELECT to_regprocedure('core.audit(text,uuid,text,uuid,jsonb)') AS proc`);
+      if (!proc.rows[0]?.proc) return false;
+      const mapped = await pool.query(
+        `SELECT illicit_id::text AS illicit_id FROM core.product_accounts
+         WHERE product = 'omerta' AND product_account_id = $1
+         ORDER BY linked_at
+         LIMIT 1`,
+        [String(actorId)]
+      );
+      const illicit = mapped.rows[0]?.illicit_id;
+      if (!illicit) return false;
+      await pool.query(
+        `SELECT core.audit('omerta', $1::uuid, $2, NULL, jsonb_build_object('bot_id', $3::text, 'reason', $4::text))`,
+        [illicit, `bot_override_${action}`, String(botId), String(reason || '')]
+      );
+      return true;
+    } catch {
+      return false;
+    }
   }
   function publicBot(row, prefix) {
     return {
@@ -112,23 +147,63 @@ function createChatBots(deps) {
       FROM chat_bots b ORDER BY b.created_at ASC`);
     return result.rows.map(row => publicBot(row, row.token_prefix));
   }
-  async function rotate({ actorId, botId }) {
+  async function rotate({ actorId, botId, reason }) {
     await requireAdmin(actorId);
+    const why = cleanReason(reason);
+    if (!why) throw fail(400, 'Say why this override is needed.');
     if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
-    return transaction(async db => {
-      const found = (await db.query('SELECT id, account_id, slug, display_name, enabled FROM chat_bots WHERE id = $1', [botId])).rows[0];
+    const rotated = await transaction(async db => {
+      const found = (await db.query('SELECT id, account_id, slug, display_name, enabled, admin_disabled_at, owner_account_id FROM chat_bots WHERE id = $1', [botId])).rows[0];
       if (!found) throw fail(404, 'Unknown bot.');
+      if (found.admin_disabled_at) throw fail(403, 'An administrator disabled this bot.');
+      if (await ownerIsAdmin(found.owner_account_id) !== true) throw fail(403, 'Revoke a user-owned bot. Admins cannot rotate it.');
       await db.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
+      await db.query('UPDATE chat_bot_webhooks SET enabled = false, updated_at = NOW() WHERE bot_id = $1', [botId]);
       const issued = await issue(db, botId, actorId);
+      await db.query(`SELECT pg_notify('omerta_bot_cut', $1)`, [`rotate:${botId}`]);
       return { bot: publicBot(found, issued.tokenPrefix), token: issued.token, tokenPrefix: issued.tokenPrefix };
     });
+    await deps.onTokensChanged?.(botId);
+    await writeLocalAudit(botId, actorId, 'token_rotate', why);
+    await writeCoreAudit(actorId, botId, 'token_rotate', why);
+    return rotated;
   }
-  async function setEnabled({ actorId, botId, enabled }) {
+  async function revoke({ actorId, botId, reason }) {
     await requireAdmin(actorId);
+    const why = cleanReason(reason);
+    if (!why) throw fail(400, 'Say why this override is needed.');
     if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
-    const updated = (await pool.query(`UPDATE chat_bots SET enabled = $2 WHERE id = $1
-      RETURNING id, account_id, slug, display_name, enabled`, [botId, enabled === true])).rows[0];
+    const found = (await pool.query('SELECT id, account_id, slug, display_name, enabled, admin_disabled_at, owner_account_id FROM chat_bots WHERE id = $1', [botId])).rows[0];
+    if (!found) throw fail(404, 'Unknown bot.');
+    await pool.query(`UPDATE chat_bots SET enabled = false, admin_disabled_at = NOW(), admin_disabled_by = $2, admin_disabled_reason = $3 WHERE id = $1`,
+      [botId, String(actorId), why]);
+    await pool.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
+    await pool.query('UPDATE chat_bot_webhooks SET enabled = false, updated_at = NOW() WHERE bot_id = $1', [botId]);
+    await pool.query(`SELECT pg_notify('omerta_bot_cut', $1)`, [`revoke:${botId}`]);
+    await deps.onDisabled?.(botId);
+    await writeLocalAudit(botId, actorId, 'token_revoke', why);
+    await writeCoreAudit(actorId, botId, 'token_revoke', why);
+    return { revoked: true };
+  }
+  async function setEnabled({ actorId, botId, enabled, reason }) {
+    await requireAdmin(actorId);
+    const why = cleanReason(reason);
+    if (!why) throw fail(400, 'Say why this override is needed.');
+    if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
+    const turningOn = enabled === true;
+    const updated = (await pool.query(turningOn
+      ? `UPDATE chat_bots SET enabled = true, admin_disabled_at = NULL, admin_disabled_by = NULL, admin_disabled_reason = NULL WHERE id = $1
+        RETURNING id, account_id, slug, display_name, enabled, admin_disabled_at`
+      : `UPDATE chat_bots SET enabled = false, admin_disabled_at = NOW(), admin_disabled_by = $2, admin_disabled_reason = $3 WHERE id = $1
+        RETURNING id, account_id, slug, display_name, enabled, admin_disabled_at`,
+    turningOn ? [botId] : [botId, String(actorId), why])).rows[0];
     if (!updated) throw fail(404, 'Unknown bot.');
+    await pool.query(`SELECT pg_notify('omerta_bot_cut', $1)`, [`${enabled === true ? 'enable' : 'disable'}:${updated.id}`]);
+    const action = enabled === true ? 'bot_enable' : 'bot_disable';
+    await writeLocalAudit(updated.id, actorId, action, why);
+    await writeCoreAudit(actorId, updated.id, action, why);
+    if (enabled === true) await deps.onEnabled?.(updated.id);
+    else await deps.onDisabled?.(updated.id);
     return { bot: publicBot(updated) };
   }
   async function bySlug(slug) {
@@ -144,22 +219,28 @@ function createChatBots(deps) {
   }
   async function authenticate(token, scope) {
     if (blocked() || !TOKEN.test(String(token || ''))) return null;
-    const row = (await pool.query(`SELECT t.id AS token_id, t.scopes, b.id, b.account_id, b.slug, b.display_name, b.enabled
+    const row = (await pool.query(`SELECT t.id AS token_id, t.scopes, b.id, b.account_id, b.slug, b.display_name, b.enabled, b.admin_disabled_at
       FROM chat_bot_tokens t JOIN chat_bots b ON b.id = t.bot_id
       WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, [hashToken(token)])).rows[0];
-    if (!row || row.enabled !== true) return null;
+    if (!row || row.enabled !== true || row.admin_disabled_at) return null;
     const scopes = Array.isArray(row.scopes) ? row.scopes : [];
     if (scope && !scopes.includes(scope)) return null;
     await pool.query('UPDATE chat_bot_tokens SET last_used_at = NOW() WHERE id = $1', [row.token_id]).catch(() => {});
-    return { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true };
+    return { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true, scopes, tokenId: row.token_id };
   }
   async function prompted(botAccountId, userAccountId) {
     if (blocked()) return false;
     const row = (await pool.query('SELECT 1 FROM chat_bot_prompts WHERE bot_account_id = $1 AND user_account_id = $2', [botAccountId, userAccountId])).rows[0];
     return Boolean(row);
   }
+  async function mayMessage(botAccountId, userAccountId) {
+    if (await prompted(botAccountId, userAccountId)) return true;
+    if (typeof deps.dmAllowed !== 'function') return false;
+    try { return await deps.dmAllowed(botAccountId, userAccountId) === true; }
+    catch { return false; }
+  }
   async function enabledBots() {
-    const result = await pool.query(`SELECT id, account_id, slug, display_name FROM chat_bots WHERE enabled = true`);
+    const result = await pool.query(`SELECT id, account_id, slug, display_name FROM chat_bots WHERE enabled = true AND admin_disabled_at IS NULL`);
     return result.rows;
   }
   async function observe(message) {
@@ -184,10 +265,10 @@ function createChatBots(deps) {
     }
   }
   async function assertRate(botId) {
-    const counts = (await pool.query(`SELECT
-      (SELECT COUNT(*)::int FROM chat_bot_sends WHERE bot_id = $1 AND created_at > NOW() - INTERVAL '1 minute') AS minute,
-      (SELECT COUNT(*)::int FROM chat_bot_sends WHERE bot_id = $1 AND created_at > NOW() - INTERVAL '1 day') AS day`, [botId])).rows[0] || {};
-    if (Number(counts.minute) >= sendsPerMinute || Number(counts.day) >= sendsPerDay) throw fail(429, 'Bot send rate limit reached.');
+    for (const [window, max] of [['minute', sendsPerMinute], ['day', sendsPerDay]]) {
+      const claimed = await pool.query(COUNTER_SQL, [botId, '*', 'send', window, max]);
+      if (!claimed.rows.length) throw fail(429, 'Bot send rate limit reached.');
+    }
   }
   async function send({ bot, recipientAccountId, body, channel = 'dm', mentionMessageId = null }) {
     assertLive();
@@ -200,7 +281,7 @@ function createChatBots(deps) {
     await assertRate(bot.id);
     let posted;
     if (!channel || channel === 'dm') {
-      if (!(await prompted(bot.accountId, recipient))) throw fail(403, 'This person has not messaged the bot.');
+      if (!(await mayMessage(bot.accountId, recipient))) throw fail(403, 'This person has not messaged the bot.');
       posted = await deps.insertMessage(bot.accountId, text, { recipientSteamId: recipient, botPost: true, messageKind: 'message' });
     } else {
       const anchorId = Number(mentionMessageId);
@@ -254,12 +335,18 @@ function createChatBots(deps) {
     app.post('/api/admin/chat/bots/:id/token', requireUser, async (req, res) => {
       try {
         if (!rateLimit(`chat:bots:${req.steamId}`, 60 * 1000, 10)) return sendJson(res, 429, { error: 'Slow down a little.' });
-        sendJson(res, 200, await rotate({ actorId: req.steamId, botId: req.params?.id }));
+        sendJson(res, 200, await rotate({ actorId: req.steamId, botId: req.params?.id, reason: req.body?.reason }));
+      } catch (error) { failJson(res, error); }
+    });
+    app.post('/api/admin/chat/bots/:id/revoke', requireUser, async (req, res) => {
+      try {
+        if (!rateLimit(`chat:bots:${req.steamId}`, 60 * 1000, 10)) return sendJson(res, 429, { error: 'Slow down a little.' });
+        sendJson(res, 200, await revoke({ actorId: req.steamId, botId: req.params?.id, reason: req.body?.reason }));
       } catch (error) { failJson(res, error); }
     });
     app.post('/api/admin/chat/bots/:id/enabled', requireUser, async (req, res) => {
       try {
-        sendJson(res, 200, await setEnabled({ actorId: req.steamId, botId: req.params?.id, enabled: req.body?.enabled === true }));
+        sendJson(res, 200, await setEnabled({ actorId: req.steamId, botId: req.params?.id, enabled: req.body?.enabled === true, reason: req.body?.reason }));
       } catch (error) { failJson(res, error); }
     });
     app.get('/api/chat/bots/inbox', async (req, res) => {
@@ -287,7 +374,7 @@ function createChatBots(deps) {
     });
   }
 
-  return { create, list, rotate, setEnabled, bySlug, authenticate, prompted, observe, send, inbox, register, mentions, blocked };
+  return { create, list, rotate, revoke, setEnabled, bySlug, authenticate, prompted, observe, send, inbox, register, mentions, blocked };
 }
 
 module.exports = { createChatBots, mentions, hashToken };

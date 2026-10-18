@@ -1,0 +1,140 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0908;
+  --ink: #f3e7e1;
+  --muted: #a8928a;
+  --panel: #161110;
+  --panel-2: #221816;
+  --line: #6a3028;
+  --red: #c9402e;
+  --red-2: #db6f5f;
+  --paper: #1c1412;
+  --ok: #8fbf96;
+  --warn: #e0b356;
+  font: 14px/1.45 "Segoe UI", Tahoma, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(201, 64, 46, .18), transparent 28%),
+    repeating-linear-gradient(-12deg, transparent, transparent 14px, rgba(255, 255, 255, .015) 15px),
+    var(--bg);
+  color: var(--ink);
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--red-2); }
+[hidden] { display: none !important; }
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 16px 18px 12px;
+  border-bottom: 1px dashed var(--line);
+}
+.brand { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.brand small { display: block; color: var(--muted); letter-spacing: .14em; font-size: 10px; }
+.stamp {
+  border: 2px solid var(--red);
+  color: var(--red-2);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  padding: 3px 7px;
+  transform: rotate(-2deg);
+}
+main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+.layout { display: grid; grid-template-columns: 1.2fr .8fr; gap: 14px; align-items: start; }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 12px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, .35);
+}
+.panel h2 { margin: 0 0 8px; font-size: 15px; letter-spacing: .04em; }
+.muted { color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+input, select, textarea {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  padding: 7px 8px;
+  min-width: 0;
+}
+textarea { min-height: 72px; resize: vertical; }
+.btn {
+  background: var(--red);
+  color: #1b0c0a;
+  border: 0;
+  padding: 7px 10px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.danger { background: transparent; color: var(--red-2); border: 1px solid var(--red); }
+.cards { display: grid; gap: 8px; }
+.card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  padding: 8px;
+  background: var(--paper);
+  border: 1px dashed var(--line);
+}
+.glyph {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--red);
+  color: var(--red-2);
+  font-size: 20px;
+}
+.bot-tag, .chat-bot-badge {
+  border: 1px solid #c9402e;
+  border-radius: 3px;
+  color: #db6f5f;
+  display: inline-block;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: 1.3;
+  margin-left: 4px;
+  padding: 0 4px;
+  vertical-align: 1px;
+}
+.token {
+  margin-top: 8px;
+  padding: 8px;
+  background: #100c0b;
+  border: 1px solid var(--warn);
+  word-break: break-all;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+}
+.checks { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.checks label { display: flex; gap: 6px; align-items: center; color: var(--ink); }
+.room {
+  background: #0b0908;
+  border: 1px solid #3a2420;
+  min-height: 280px;
+  padding: 8px;
+}
+.room-head { color: #777; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; }
+.chat-line { margin: 0 0 8px; }
+.chat-name { color: #e6a599; font-size: 10px; font-weight: 800; margin-right: 5px; }
+.chat-time { color: #777; font-size: 9px; }
+.chat-body { color: #eee; font-size: 11px; line-height: 1.35; white-space: pre-wrap; }
+.gate { text-align: center; padding: 12vh 16px; }
+.status { min-height: 1.2em; color: var(--warn); }
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; }
+  .top { align-items: flex-start; flex-direction: column; }
+  main { padding: 10px; }
+  .room-page { max-width: 100%; padding: 10px; }
+}
+.room-page { max-width: 720px; margin: 0 auto; padding: 16px; }
+.room-page .room { min-height: 70vh; }
