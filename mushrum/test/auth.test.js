@@ -107,6 +107,79 @@ test('cloud lookup rejects a bad signature, skew, replay, revocation, and a miss
   await coins.app.close();
 });
 
+test('a signature may bind the key id, the path stays encoded, and a nonce is global', async () => {
+  const bound = operatorSigningString({
+    method: 'POST',
+    path: '/v1/cloud/%6Cookup',
+    query: '',
+    ts: '1700000000',
+    nonce: 'nonce-value',
+    body: '{}',
+    keyId: 'abcd1234'
+  });
+  assert.equal(bound.split('\n').length, 7);
+  assert.equal(bound.endsWith('\nabcd1234'), true);
+  assert.equal(bound.split('\n')[1], '/v1/cloud/%6Cookup');
+
+  const { app, db } = await appWith();
+  const withKey = await app.inject(signedLookup({
+    payload: { steamId64: STEAM },
+    bindKeyId: true,
+    nonce: 'bound-nonce-01'
+  }));
+  assert.equal(withKey.statusCode, 200);
+
+  const ts = String(Math.floor(Date.now() / 1000));
+  const body = JSON.stringify({ steamId64: STEAM });
+  const wrongLine = operatorSigningString({
+    method: 'POST',
+    path: '/v1/cloud/lookup',
+    query: '',
+    ts,
+    nonce: 'wrong-key-line',
+    body,
+    keyId: 'otherkey1'
+  });
+  const mismatched = await app.inject({
+    method: 'POST',
+    url: '/v1/cloud/lookup',
+    headers: {
+      'content-type': 'application/json',
+      'x-mushrum-key-id': 'abcd1234',
+      'x-mushrum-ts': ts,
+      'x-mushrum-nonce': 'wrong-key-line',
+      'x-mushrum-signature': signEd25519(OPERATOR_PRIVATE_KEY, wrongLine)
+    },
+    payload: body
+  });
+  assert.equal(mismatched.statusCode, 401);
+  assert.equal(db.calls.filter(call => call[0] === 'consumeNonce').length, 1);
+
+  const encoded = '/v1/cloud/%6Cookup';
+  const raw = await app.inject(signedLookup({
+    payload: { steamId64: STEAM },
+    path: encoded,
+    nonce: 'encoded-path-1'
+  }));
+  assert.equal(raw.statusCode, 200);
+  const decoded = signedLookup({
+    payload: { steamId64: STEAM },
+    path: '/v1/cloud/lookup',
+    nonce: 'decoded-path-1'
+  });
+  decoded.url = encoded;
+  const rejected = await app.inject(decoded);
+  assert.equal(rejected.statusCode, 401);
+
+  const shared = 'shared-nonce-1';
+  const firstKey = await app.inject(signedLookup({ payload: { steamId64: STEAM }, nonce: shared, keyId: 'abcd1234' }));
+  const otherKey = await app.inject(signedLookup({ payload: { steamId64: STEAM }, nonce: shared, keyId: 'zzzz9999' }));
+  assert.equal(firstKey.statusCode, 200);
+  assert.equal(otherKey.statusCode, 401);
+  assert.equal(db.calls.filter(call => call[0] === 'cloudLookup').length, 3);
+  await app.close();
+});
+
 test('consent tokens are not operator signatures', async () => {
   const { app, db } = await appWith();
   const asOperator = await app.inject({

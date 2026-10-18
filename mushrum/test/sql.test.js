@@ -110,6 +110,13 @@ test('console admin reads account_roles and uses owner ids only after a fallback
   assert.match(sql, /scopes <@ ARRAY\['id:read', 'trust:read'\]/);
   assert.match(functionBody('mushrum.consume_operator_nonce'), /interval '120 seconds'/);
   assert.match(functionBody('mushrum.consume_operator_nonce'), /unique_violation/);
+  assert.match(sql, /nonce text PRIMARY KEY/);
+  assert.doesNotMatch(sql, /PRIMARY KEY \(key_id, nonce\)/);
+  assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS operator_keys_public_key_key/);
+  assert.match(functionBody('mushrum.admin_issue_key'), /k\.public_key = p_public_key/);
+  assert.match(functionBody('mushrum.admin_issue_key'), /k\.key_id <> p_key_id/);
+  assert.match(functionBody('mushrum.admin_rotate_key'), /k\.public_key = p_new_public_key/);
+  assert.match(functionBody('mushrum.admin_rotate_key'), /k\.key_id <> p_new_key_id/);
   assert.match(functionBody('mushrum.purge_expired'), /console_tickets/);
   assert.match(functionBody('core.sharing_pref_history_immutable'), /SET search_path = core, pg_temp/);
   assert.match(sql, /'core\.set_sharing_pref\(text,text,boolean\)'/);

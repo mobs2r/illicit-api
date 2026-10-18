@@ -32,7 +32,8 @@ export function signOperatorRequest({ method, path, query = '', body = '', keyId
     query,
     ts: stamp,
     nonce: nonceValue,
-    body: payload
+    body: payload,
+    keyId
   }));
   return {
     body: payload,

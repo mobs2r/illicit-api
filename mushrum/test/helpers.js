@@ -39,7 +39,8 @@ export function signedLookup({
   ts = Math.floor(Date.now() / 1000),
   nonce = crypto.randomBytes(16).toString('base64url'),
   path = '/v1/cloud/lookup',
-  query = ''
+  query = '',
+  bindKeyId = false
 } = {}) {
   const body = typeof payload === 'string' ? payload : JSON.stringify(payload);
   const signed = operatorSigningString({
@@ -48,7 +49,8 @@ export function signedLookup({
     query,
     ts: String(ts),
     nonce,
-    body
+    body,
+    keyId: bindKeyId ? keyId : undefined
   });
   return {
     method: 'POST',
@@ -90,7 +92,7 @@ export function fakeDb(handlers = {}) {
     async consumeNonce(args) {
       calls.push(['consumeNonce', args]);
       if (handlers.consumeNonce) return handlers.consumeNonce(args);
-      const id = `${args.keyId}\n${args.nonce}`;
+      const id = String(args.nonce);
       if (tickets.has(id)) return false;
       tickets.set(id, true);
       return true;
