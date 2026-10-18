@@ -57,7 +57,7 @@ test('Omerta boot does not execute the Mushrum Cloud migration', () => {
   assert.doesNotMatch(server, /async function prepareAuthSchema/);
   assert.doesNotMatch(ready, /readFileSync|applySqlFile|CREATE TABLE/);
   assert.doesNotMatch(server, /20261018160000_mushrum_cloud|mushrum-cloud\.sql/);
-  const bootstrap = fs.readFileSync(path.join(root, 'support/schema-bootstrap.js'), 'utf8');
-  const call = bootstrap.slice(bootstrap.indexOf('await applyMigrationFiles(['), bootstrap.indexOf(']);', bootstrap.indexOf('await applyMigrationFiles([')));
-  assert.match(call, /20261018160000_mushrum_cloud\.sql/);
+  const { HELD_MIGRATIONS, migrationFilesToRun } = require('./schema-bootstrap');
+  assert.equal(migrationFilesToRun().includes('20261018160000_mushrum_cloud.sql'), false);
+  assert.ok(HELD_MIGRATIONS.includes('20261018160000_mushrum_cloud.sql'));
 });

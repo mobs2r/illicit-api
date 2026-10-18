@@ -1,6 +1,6 @@
 'use strict';
 
-const { applyBootDdl } = require('./schema-bootstrap');
+const { applyBootDdl, HELD_MIGRATIONS, sqlFilesToRun } = require('./schema-bootstrap');
 
 // Qualified names are required here. They choose the schema that already owns
 // Omerta's players table during the public -> omerta move. Unqualified lookup
@@ -71,19 +71,30 @@ async function migrate(env = process.env) {
   }
 }
 
+function printDryRun() {
+  for (const file of sqlFilesToRun()) console.log(file);
+}
+
 if (require.main === module) {
-  migrate().catch((err) => {
-    console.error('migrate failed:', err.message);
-    process.exitCode = 1;
-  });
+  if (process.argv.includes('--dry-run')) {
+    printDryRun();
+  } else {
+    migrate().catch((err) => {
+      console.error('migrate failed:', err.message);
+      process.exitCode = 1;
+    });
+  }
 }
 
 module.exports = {
+  HELD_MIGRATIONS,
   MIGRATE_LOCK_TIMEOUT_MS,
   MIGRATE_STATEMENT_TIMEOUT_MS,
   PLAYER_SCHEMA_PROBE,
   migrate,
   migrationUrl,
+  printDryRun,
   searchPathFor,
-  selectSearchPath
+  selectSearchPath,
+  sqlFilesToRun
 };

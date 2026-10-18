@@ -610,11 +610,9 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   assert.equal(last4.test('ab 1'), false);
   assert.equal(last4.test('abc'), false);
   assert.doesNotMatch(sql, /api_key text/i);
+  const { TAIL_MIGRATION_FILES } = require('./schema-bootstrap');
   const bootstrap = fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8');
-  const callStart = bootstrap.indexOf('await applyMigrationFiles([');
-  const callEnd = bootstrap.indexOf(']);', callStart);
-  const call = bootstrap.slice(callStart, callEnd);
-  assert.match(call, /20261018140000_bot_developer\.sql/);
+  assert.ok(TAIL_MIGRATION_FILES.includes('20261018140000_bot_developer.sql'));
   const claims = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018200000_bot_admin_disable_and_ai_claims.sql'), 'utf8');
   const firstSql = text => text.replace(/--[^\n]*/g, '').trim().split(';')[0].trim();
   assert.equal(firstSql(sql), "SELECT set_config('lock_timeout','3s',true)");
@@ -628,7 +626,7 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   assert.match(claims, /CREATE TABLE IF NOT EXISTS chat_bot_ai_claims/);
   assert.match(claims, /REVOKE ALL ON TABLE chat_bot_ai_claims/);
   assert.match(claims, /psql -1/);
-  assert.match(call, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
+  assert.ok(TAIL_MIGRATION_FILES.includes('20261018200000_bot_admin_disable_and_ai_claims.sql'));
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
   assert.doesNotMatch(server, /20261018140000_bot_developer\.sql/);
   assert.doesNotMatch(server, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);

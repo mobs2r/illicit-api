@@ -178,7 +178,9 @@ test('extension account mapping requires exact wearer and lock evidence and fail
 
 test('startup provisions backend-only contracts and relief accounting before serving sessions', () => {
   const bootstrap = fs.readFileSync(path.join(__dirname, '../schema-bootstrap.js'), 'utf8');
-  assert.ok(bootstrap.includes("await pool.query(fs.readFileSync(path.join(root, 'support/chasterstrike/schema.sql'), 'utf8'))"));
+  const { DIRECT_SQL_FILES } = require('../schema-bootstrap');
+  assert.ok(DIRECT_SQL_FILES.includes('support/chasterstrike/schema.sql'));
+  assert.match(bootstrap, /for \(const file of DIRECT_SQL_FILES\) \{\n    await pool\.query\(fs\.readFileSync\(path\.join\(root, file\), 'utf8'\)\)/);
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
   assert.match(schema, /CREATE TABLE IF NOT EXISTS chasterstrike_contracts/);
   assert.match(schema, /account_id text PRIMARY KEY/);

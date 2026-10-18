@@ -32,6 +32,78 @@ function loadAccountIdColumns() {
 const STARTUP_LOCK_TIMEOUT = '5s';
 const STARTUP_STATEMENT_TIMEOUT = '60s';
 
+// SQL files applied by direct query, in the former boot order. Migration
+// filenames here are part of the ledger's run list.
+const DIRECT_SQL_FILES = Object.freeze([
+  'support/chat-moderation-schema.sql',
+  'support/chat-safety-schema.sql',
+  'supabase/migrations/20260919012139_crypto_donations.sql',
+  'supabase/migrations/20260919133842_crypto_donation_quote_uniqueness.sql',
+  'supabase/migrations/20260919134348_commerce_kernel.sql',
+  'supabase/migrations/20260919140750_commerce_entitlement_revocations.sql',
+  'supabase/migrations/20260921114500_chasterstrike_extension_sessions.sql',
+  'supabase/migrations/20261006160000_webfishing_cloud_saves.sql',
+  'support/chasterstrike/schema.sql',
+  'support/chasterstrike/x-schema.sql',
+  'support/chasterstrike/discord-schema.sql',
+  'supabase/migrations/20261017120000_chat_bots.sql',
+  'supabase/migrations/20261015194728_account_recovery_emails.sql',
+  'supabase/migrations/20261015201455_codcity_identity_onboarding.sql',
+  'supabase/migrations/20261008154000_codcity_hub.sql',
+  'supabase/migrations/20261008170000_codcity_inventory.sql',
+  'supabase/migrations/20261014210124_codcity_cosmetic_prestige.sql',
+  'supabase/migrations/20261016122110_codcity_pills.sql',
+  'supabase/migrations/20261009070000_codcity_match_awards.sql',
+  'supabase/migrations/20261009120000_crypto_donation_chains.sql',
+  'supabase/migrations/20261010170000_gknuckle_wishes.sql'
+]);
+
+// Tail migrations, timestamp order, each wrapped in BEGIN/COMMIT.
+// 20261018050000 follows 20261009180423.
+const TAIL_MIGRATION_FILES = Object.freeze([
+  '20260912020822_place_board.sql',
+  '20260912024523_multiplayer_world.sql',
+  '20260912050151_place_inspector_indexes.sql',
+  '20260912133838_kick_emote_entitlements.sql',
+  '20260912135601_timed_coin_boosters.sql',
+  '20260913150957_chat_room_moderation.sql',
+  '20260918144729_account_bans.sql',
+  '20260919135130_commerce_ledger_function_search_path.sql',
+  '20260920145250_place_canvas_maps.sql',
+  '20260927171214_chat_user_safety.sql',
+  '20261006150500_chat_admin_panel.sql',
+  '20261009180423_gknuckle_bugz_wallet.sql',
+  '20261018050000_peen_fortress.sql',
+  '20261018140000_bot_developer.sql',
+  '20261018153000_core_account_roles.sql',
+  '20261018190000_codcity_match_progression.sql',
+  '20261018200000_bot_admin_disable_and_ai_claims.sql',
+  '20261018200500_core_active_illicit_id.sql'
+]);
+
+// On disk, and deliberately not applied. Mushrum Cloud and trust-checker are
+// not deployed, and 20261018171000 creates a trust_desk login that needs a
+// password first. A migration moves out of HELD only with owner approval.
+const HELD_MIGRATIONS = Object.freeze([
+  '20261018160000_mushrum_cloud.sql',
+  '20261018170000_trust_enable_reads.sql',
+  '20261018171000_trust_cases.sql'
+]);
+
+function sqlFilesToRun() {
+  return Object.freeze([
+    'support/start-up.sql',
+    ...DIRECT_SQL_FILES,
+    ...TAIL_MIGRATION_FILES.map(name => `supabase/migrations/${name}`)
+  ]);
+}
+
+function migrationFilesToRun() {
+  return sqlFilesToRun()
+    .filter(file => file.startsWith('supabase/migrations/'))
+    .map(file => path.basename(file));
+}
+
 // start-up.sql opens its own transactions (BEGIN; ... COMMIT;). SET LOCAL has
 // to follow each BEGIN or it does not apply to the deletes, updates, and
 // DROP TABLE IF EXISTS in that block.
@@ -69,7 +141,11 @@ async function ensureSessionTable() {
 }
 
 async function applyMigrationFiles(files) {
+  const held = new Set(HELD_MIGRATIONS);
   for (const file of files) {
+    if (held.has(path.basename(file))) {
+      throw new Error(`${file} is HELD and is not applied by migrate`);
+    }
     const full = path.join(root, 'supabase/migrations', file);
     if (!fs.existsSync(full)) {
       throw new Error(`Missing supabase/migrations/${file}`);
@@ -981,56 +1057,12 @@ async function prepareAuthSchema() {
     'WEBFISHING season presence lookup'
   );
   await repairLegacySteamIdentities();
-  await pool.query(fs.readFileSync(path.join(root, 'support/chat-moderation-schema.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'support/chat-safety-schema.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20260919012139_crypto_donations.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20260919133842_crypto_donation_quote_uniqueness.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20260919134348_commerce_kernel.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20260919140750_commerce_entitlement_revocations.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20260921114500_chasterstrike_extension_sessions.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261006160000_webfishing_cloud_saves.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'support/chasterstrike/schema.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'support/chasterstrike/x-schema.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'support/chasterstrike/discord-schema.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261017120000_chat_bots.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261008170000_codcity_inventory.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261014210124_codcity_cosmetic_prestige.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261016122110_codcity_pills.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261009120000_crypto_donation_chains.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
-  // Files above are the former boot list, in boot order. The tail is every other
-  // migration on omerta, in timestamp order. SQL file bytes are omerta's.
-  // Do not rewrite an applied migration to drop public.
-  // #180 (bot developer), #181 (peen fortress), and #185 (Mushrum Cloud, plus the
-  // trust migrations that landed with it) are on omerta. Each file runs inside
-  // the BEGIN/COMMIT in applyMigrationFiles.
-  await applyMigrationFiles([
-    '20260912020822_place_board.sql',
-    '20260912024523_multiplayer_world.sql',
-    '20260912050151_place_inspector_indexes.sql',
-    '20260912133838_kick_emote_entitlements.sql',
-    '20260912135601_timed_coin_boosters.sql',
-    '20260913150957_chat_room_moderation.sql',
-    '20260918144729_account_bans.sql',
-    '20260919135130_commerce_ledger_function_search_path.sql',
-    '20260920145250_place_canvas_maps.sql',
-    '20260927171214_chat_user_safety.sql',
-    '20261006150500_chat_admin_panel.sql',
-    '20261009180423_gknuckle_bugz_wallet.sql',
-    '20261018050000_peen_fortress.sql',
-    '20261018140000_bot_developer.sql',
-    '20261018153000_core_account_roles.sql',
-    '20261018160000_mushrum_cloud.sql',
-    '20261018170000_trust_enable_reads.sql',
-    '20261018171000_trust_cases.sql',
-    '20261018190000_codcity_match_progression.sql',
-    '20261018200000_bot_admin_disable_and_ai_claims.sql',
-    '20261018200500_core_active_illicit_id.sql'
-  ]);
+  // Former boot files, then the tail. HELD_MIGRATIONS are not in either list.
+  // SQL file bytes are omerta's. Do not rewrite an applied migration to drop public.
+  for (const file of DIRECT_SQL_FILES) {
+    await pool.query(fs.readFileSync(path.join(root, file), 'utf8'));
+  }
+  await applyMigrationFiles(TAIL_MIGRATION_FILES);
 }
 
 async function applyArcadeEconomySchema() {
@@ -2382,8 +2414,13 @@ async function applyArcadeEconomySchema() {
 }
 
 module.exports = {
+  DIRECT_SQL_FILES,
+  HELD_MIGRATIONS,
   STARTUP_LOCK_TIMEOUT,
   STARTUP_STATEMENT_TIMEOUT,
+  TAIL_MIGRATION_FILES,
   applyBootDdl,
+  migrationFilesToRun,
+  sqlFilesToRun,
   startupSqlWithTimeouts
 };

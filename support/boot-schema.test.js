@@ -11,7 +11,16 @@ const {
   searchPathFor,
   PLAYER_SCHEMA_PROBE
 } = require('./migrate');
-const { startupSqlWithTimeouts, STARTUP_LOCK_TIMEOUT, STARTUP_STATEMENT_TIMEOUT } = require('./schema-bootstrap');
+const {
+  HELD_MIGRATIONS,
+  TAIL_MIGRATION_FILES,
+  migrationFilesToRun,
+  sqlFilesToRun,
+  startupSqlWithTimeouts,
+  STARTUP_LOCK_TIMEOUT,
+  STARTUP_STATEMENT_TIMEOUT
+} = require('./schema-bootstrap');
+const { spawnSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..');
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
@@ -69,13 +78,36 @@ test('migrate owns the boot DDL and chooses a schema from qualified probes', () 
 });
 
 test('migrate ledger names every migration on disk and the PR 180 bot migrations', () => {
-  const onDisk = fs.readdirSync(path.join(root, 'supabase/migrations')).filter(name => name.endsWith('.sql'));
+  const onDisk = fs.readdirSync(path.join(root, 'supabase/migrations')).filter(name => name.endsWith('.sql')).sort();
   assert.ok(onDisk.length > 0);
+  const run = migrationFilesToRun();
+  const runSet = new Set(run);
+  const heldSet = new Set(HELD_MIGRATIONS);
+  assert.equal(runSet.size, run.length, 'migrate list has a duplicate');
+  assert.equal(heldSet.size, HELD_MIGRATIONS.length, 'HELD list has a duplicate');
+  assert.match(bootstrap, /moves out of HELD only with owner approval/);
   for (const name of onDisk) {
-    assert.match(bootstrap, new RegExp(name.replace(/\./g, '\\.')), name);
+    const inRun = runSet.has(name);
+    const inHeld = heldSet.has(name);
+    assert.equal(inRun || inHeld, true, `${name} is in neither the migrate list nor HELD`);
+    assert.equal(inRun && inHeld, false, `${name} is in both the migrate list and HELD`);
   }
-  assert.match(bootstrap, /20261018140000_bot_developer\.sql/);
-  assert.match(bootstrap, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
+  for (const name of [...run, ...HELD_MIGRATIONS]) {
+    assert.ok(onDisk.includes(name), `${name} is listed but not on disk`);
+  }
+  assert.ok(TAIL_MIGRATION_FILES.includes('20261018140000_bot_developer.sql'));
+  assert.ok(TAIL_MIGRATION_FILES.includes('20261018200000_bot_admin_disable_and_ai_claims.sql'));
+  const wallet = run.indexOf('20261009180423_gknuckle_bugz_wallet.sql');
+  assert.equal(run[wallet + 1], '20261018050000_peen_fortress.sql');
+  for (const held of [
+    '20261018160000_mushrum_cloud.sql',
+    '20261018170000_trust_enable_reads.sql',
+    '20261018171000_trust_cases.sql'
+  ]) {
+    assert.equal(runSet.has(held), false, held);
+    assert.equal(heldSet.has(held), true, held);
+    assert.equal(TAIL_MIGRATION_FILES.includes(held), false, held);
+  }
   assert.doesNotMatch(server, /20261018140000_bot_developer\.sql/);
   assert.doesNotMatch(server, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
   const applyStart = bootstrap.indexOf('async function applyMigrationFiles(');
@@ -83,11 +115,30 @@ test('migrate ledger names every migration on disk and the PR 180 bot migrations
   const applyBody = bootstrap.slice(applyStart, applyEnd);
   assert.match(applyBody, /BEGIN/);
   assert.match(applyBody, /COMMIT/);
-  const callStart = bootstrap.indexOf('await applyMigrationFiles([');
-  const callEnd = bootstrap.indexOf(']);', callStart);
-  const call = bootstrap.slice(callStart, callEnd);
-  assert.match(call, /20261018140000_bot_developer\.sql/);
-  assert.match(call, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
+  assert.match(applyBody, /is HELD and is not applied by migrate/);
+});
+
+test('migrate --dry-run prints the files it would apply and skips HELD', () => {
+  const env = { ...process.env };
+  delete env.MIGRATION_DATABASE_URL;
+  delete env.DATABASE_URL;
+  delete env.SUPABASE_DB_URL;
+  delete env.POSTGRES_URL;
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'migrate.js'), '--dry-run'], {
+    cwd: root,
+    env,
+    encoding: 'utf8'
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.trim().split('\n');
+  assert.deepEqual(lines, [...sqlFilesToRun()]);
+  assert.equal(lines[0], 'support/start-up.sql');
+  assert.ok(lines.includes('supabase/migrations/20261018050000_peen_fortress.sql'));
+  assert.ok(lines.includes('supabase/migrations/20261018140000_bot_developer.sql'));
+  for (const held of HELD_MIGRATIONS) {
+    assert.equal(lines.some(line => line.endsWith(held)), false, held);
+    assert.equal(result.stderr.includes(held), false, held);
+  }
 });
 
 test('start-up.sql transactions get lock and statement timeouts', () => {
