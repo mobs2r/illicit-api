@@ -10,7 +10,7 @@ begin
   foreach target in array array['crypto_donation_intents', 'crypto_donations', 'crypto_quote_reservations', 'crypto_settlement_claims'] loop
     if exists (
       select 1 from pg_constraint
-       where conrelid = format('public.%I', target)::regclass
+       where conrelid = format('%I.%I', current_schema(), target)::regclass
          and conname = target || '_chain_check'
          and pg_get_constraintdef(oid) like '%avax%'
     ) then
@@ -19,15 +19,16 @@ begin
     -- Drop whatever check limited chain to the old three, whatever its name.
     for old_check in
       select conname from pg_constraint
-       where conrelid = format('public.%I', target)::regclass
+       where conrelid = format('%I.%I', current_schema(), target)::regclass
          and contype = 'c'
          and pg_get_constraintdef(oid) like '%chain%'
          and pg_get_constraintdef(oid) like '%btc%'
     loop
-      execute format('alter table public.%I drop constraint %I', target, old_check.conname);
+      execute format('alter table %I.%I drop constraint %I', current_schema(), target, old_check.conname);
     end loop;
     execute format(
-      'alter table public.%I add constraint %I check (chain in (''btc'', ''eth'', ''sol'', ''avax'', ''pol'', ''usdc'', ''ape''))',
+      'alter table %I.%I add constraint %I check (chain in (''btc'', ''eth'', ''sol'', ''avax'', ''pol'', ''usdc'', ''ape''))',
+      current_schema(),
       target, target || '_chain_check'
     );
   end loop;

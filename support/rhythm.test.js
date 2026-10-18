@@ -237,7 +237,7 @@ test("Riff Rush is wired into the arcade, policy and schema", () => {
   assert.match(html, /rhythmPanel: 'Riff Rush'/);
   assert.match(read("support/arcade-lab/app.js"), /rhythm: \(\) => import\("\.\/rhythm\.js"\)/);
   for (const file of ["rhythm.js", "rhythm-core.js", "rhythm-audio.js", "rhythm-input.js", "rhythm-editor.js"]) assert.ok(read("server.js").includes(`'${file}'`), file);
-  assert.match(read("support/start-up.sql"), /CREATE TABLE IF NOT EXISTS public\.rhythm_scores/);
+  assert.match(read("support/start-up.sql"), /CREATE TABLE IF NOT EXISTS rhythm_scores/);
   // Atlantis also ships a migration and an HTTP allowlist; Omerta uses start-up.sql only.
   if (!fs.existsSync(path.join(__dirname, "atlantis-policy.js"))) return;
   assert.match(read("supabase/migrations/20261007160000_riff_rush.sql"), /atlantis_runtime/);

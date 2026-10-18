@@ -125,7 +125,9 @@ for (const marker of ['TYPING_DAILY_CREDIT_CAP', 'dailyRemainingBefore', "key: '
 if (!server.includes('unlimitedEarnings: true')) {
   throw new Error('Typing API does not advertise unlimited earnings');
 }
-if (!server.includes("input_device text NOT NULL DEFAULT 'desktop'")) {
+const schemaBootstrap = fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8');
+if (!schemaBootstrap.includes("input_device text NOT NULL DEFAULT 'desktop'")
+    && !server.includes("input_device text NOT NULL DEFAULT 'desktop'")) {
   throw new Error('Typing input device attribution is missing');
 }
 

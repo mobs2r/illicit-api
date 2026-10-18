@@ -80,9 +80,9 @@ test('Adult Place routes require fresh adult proof and never share main canvas r
  assert.match(server,/app\.post\('\/api\/place\/world\/batch',requireUser,placeWorldCanvas/);
  assert.match(server,/app\.post\('\/api\/place\/world\/pixel',requireUser,placeWorldCanvas/);
  assert.match(server,/place_world_adult_pixels/);
- assert.match(migration,/CREATE TABLE IF NOT EXISTS public\.place_world_adult_pixels/);
+ assert.match(migration,/CREATE TABLE IF NOT EXISTS place_world_adult_pixels/);
  assert.match(migration,/PRIMARY KEY \(x,y\)/);
- assert.match(migration,/REVOKE ALL ON public\.place_world_adult_pixels, public\.place_world_adult_receipts/);
+ assert.match(migration,/REVOKE ALL ON place_world_adult_pixels, place_world_adult_receipts/);
 });
 test('World canvas guard sends adult reads and writes through age proof',()=>{
  const server=fs.readFileSync(path.join(__dirname,'../server.js'),'utf8');

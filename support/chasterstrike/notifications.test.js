@@ -163,8 +163,8 @@ test('holder cannot read or write wearer notifications and request recipient IDs
 test('queue SQL has durable deduplication, atomic claiming and no blind recovery of sends',async()=>{
   const sql=fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8');
   for(const table of ['card_preferences','card_deliveries','card_links']){
-    assert.ok(sql.includes(`ALTER TABLE public.chasterstrike_${table} ENABLE ROW LEVEL SECURITY`));
-    assert.ok(sql.includes(`REVOKE ALL ON public.chasterstrike_${table} FROM PUBLIC, anon, authenticated`));
+    assert.ok(sql.includes(`ALTER TABLE chasterstrike_${table} ENABLE ROW LEVEL SECURITY`));
+    assert.ok(sql.includes(`REVOKE ALL ON chasterstrike_${table} FROM PUBLIC, anon, authenticated`));
   }
   assert.match(sql,/UNIQUE\(session_id,recipient_user_id,analysis_id,phase\)/);
   const code=fs.readFileSync(__filename.replace('notifications.test.js','notifications.js'),'utf8');

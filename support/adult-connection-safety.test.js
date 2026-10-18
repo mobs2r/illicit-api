@@ -148,9 +148,10 @@ test('Layer 0 manual age assurance is staff-gated, bounded, audited, and separat
   assert.match(route, /manual\/revoke/);
   assert.doesNotMatch(route, /adultMode\s*=\s*true/);
   assert.match(server.slice(server.indexOf('async function requireStaffOperator'), server.indexOf('async function requireAdultAccess')), /is_admin/);
-  assert.match(server, /ALTER TABLE public\.age_verifications ENABLE ROW LEVEL SECURITY/);
-  assert.match(server, /REVOKE ALL ON TABLE public\.age_verifications FROM anon/);
-  assert.match(server, /REVOKE ALL ON TABLE public\.age_verifications FROM authenticated/);
+  const bootstrap = fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8');
+  assert.match(bootstrap, /ALTER TABLE age_verifications ENABLE ROW LEVEL SECURITY/);
+  assert.match(bootstrap, /REVOKE ALL ON TABLE age_verifications FROM anon/);
+  assert.match(bootstrap, /REVOKE ALL ON TABLE age_verifications FROM authenticated/);
 });
 
 test('frontend labels manual assurance as Layer 0 without treating it as a trust score', () => {
