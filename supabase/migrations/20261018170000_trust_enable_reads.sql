@@ -1,6 +1,10 @@
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
+-- Apply only via supabase migration up / db push, or
+-- psql -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261018170000_trust_enable_reads.sql,
+-- from an omerta-based checkout. Do not paste this file into the SQL editor.
+--
 -- Opens the scraper's existing reads. Does not grant EXECUTE on any function.
 -- trust_checker already has GRANT SELECT on core.external_ids and
 -- core.ban_sources, and RLS is enabled with no policy, so those selects

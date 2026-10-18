@@ -22,10 +22,13 @@ const { accountFromCases, signalsFrom } = require("../cases/store");
 //   p_clear_override boolean default false
 // ) returns void
 //
-// supabase/migrations/20261018171000_trust_cases.sql grants EXECUTE on review_trust and appeal_trust to
-// trust_desk only. The scraper role does not get those functions. It adds:
+// supabase/migrations/20261018171000_trust_cases.sql grants EXECUTE on
+// review_trust and trust_reviewer_is_admin to trust_desk. The desk does not
+// call appeal_trust, so that function is not granted. The scraper role does
+// not get those functions. It adds:
 //   core.trust_cases, core.trust_sessions, core.trust_cache, core.trust_cursors
-// A pending case can be refreshed. A decided case is not updated again.
+// A pending insert omits note and audit. A pending case can be refreshed.
+// A decided case is not updated again.
 // p_reason and p_link stay null. checker_* weight keys never overwrite live keys.
 
 const SQL = {
@@ -99,10 +102,10 @@ const SQL = {
   `,
   insertPending: `
     insert into core.trust_cases (
-      id, illicit_id, steam_id64, status, score, band, db_score, note, signals, breakdown, audit
+      id, illicit_id, steam_id64, status, score, band, db_score, signals, breakdown
     ) values (
-      $1::uuid, $2::uuid, $3::text, 'pending', $4::numeric, $5::text, $6::numeric, '',
-      $7::jsonb, $8::jsonb, $9::jsonb
+      $1::uuid, $2::uuid, $3::text, 'pending', $4::numeric, $5::text, $6::numeric,
+      $7::jsonb, $8::jsonb
     )
     on conflict (illicit_id) where status = 'pending'
     do update set
@@ -211,7 +214,6 @@ function createAdapter(pool) {
     ]);
     if (refreshed[0]) return { created: null, ignored: false, id: refreshed[0].id, row: mapCase(refreshed[0]) };
     const id = UUID.test(String(input.id || "")) ? input.id : crypto.randomUUID();
-    const audit = JSON.stringify([{ at: new Date().toISOString(), action: "queued" }]);
     try {
       const inserted = await rows(SQL.insertPending, [
         id,
@@ -222,7 +224,6 @@ function createAdapter(pool) {
         input.dbScore ?? null,
         signals,
         breakdown,
-        audit,
       ]);
       if (!inserted[0]) return { created: null, ignored: true, id: null, row: null };
       const row = mapCase(inserted[0]);
