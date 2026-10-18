@@ -14,7 +14,7 @@ const { signWebhook, verifyWebhook } = require('./bot-webhook');
 const { completeModel, platformKey } = require('./bot-ai');
 const { planTemplate } = require('./bot-templates');
 const { createBotQueue, scheduleAfterCommit } = require('./bot-queue');
-const { createBotDeveloper, tokenFromHeader, grantAllows, memberIdFor } = require('./bot-developer');
+const { createBotDeveloper, tokenFromHeader, grantAllows, memberIdFor, blocksBotListen } = require('./bot-developer');
 
 const BOT_ID = '11111111-1111-4111-8111-111111111111';
 const GOOD = `omb_${'a'.repeat(43)}`;
@@ -62,6 +62,33 @@ function memoryPool(options = {}) {
       if (text.includes('is_admin') && text.includes('FROM players')) {
         return { rows: (options.admins || []).includes(args[0]) ? [{ is_admin: true }] : [] };
       }
+      if (text.includes('to_regprocedure')) {
+        return { rows: [{ proc: options.roleReady ? 'core.has_role(text,text,text)' : null }] };
+      }
+      if (text.includes('core.has_role')) {
+        if (options.roleThrows) throw new Error('core down');
+        return { rows: [{ ok: (options.roleAdmins || []).includes(args[1]) }] };
+      }
+      if (text.includes('core.product_accounts')) {
+        return { rows: options.illicitId ? [{ illicit_id: options.illicitId }] : [] };
+      }
+      if (text.includes('information_schema.columns')) {
+        return { rows: (options.coreColumns || []).map(column_name => ({ column_name })) };
+      }
+      if (text.startsWith('INSERT INTO core.audit')) {
+        if (options.coreDown) throw new Error('core down');
+        options.coreAudits = options.coreAudits || [];
+        options.coreAudits.push(args);
+        return { rows: [] };
+      }
+      if (text.includes('ORDER BY b.created_at') && text.includes('owner_account_id = $1')) {
+        const rows = (options.catalog || []).filter(row => args[1] === true || row.owner_account_id === args[0]);
+        return { rows };
+      }
+      if (text.includes('FROM chat_bot_tokens t') && text.includes('WHERE t.id = $1')) {
+        if (options.tokenLive === false) return { rows: [] };
+        return { rows: [{ id: args[0] }] };
+      }
       if (text.startsWith('INSERT INTO chat_bot_audit')) {
         options.audits = options.audits || [];
         options.audits.push({ botId: args[0], actorId: args[1], action: args[2], channel: args[3], detail: JSON.parse(args[4] || '{}') });
@@ -73,7 +100,12 @@ function memoryPool(options = {}) {
       if (text.startsWith('SELECT') && text.includes('FROM chat_bot_webhooks')) {
         let rows = options.webhooks || [];
         if (text.includes('w.enabled = true')) rows = rows.filter(row => row.enabled !== false);
-        if (text.includes('WHERE bot_id = $1')) rows = rows.filter(row => row.bot_id === args[0]);
+        if (text.includes('WHERE bot_id = $1') || text.includes('w.bot_id = $1')) rows = rows.filter(row => row.bot_id === args[0]);
+        if (text.includes('t.id = $2')) {
+          if (options.webhookLive === false || (options.revokedTokenId && args[1] === options.revokedTokenId)) return { rows: [] };
+          const hook = rows.find(row => row.enabled !== false && row.token_id === args[1]);
+          return { rows: hook ? [{ ok: 1 }] : [] };
+        }
         return { rows };
       }
       if (text.includes('JOIN chat_bots') && text.includes('i.channel = $1') && text.includes('b.enabled = true')) {
@@ -133,7 +165,7 @@ function memoryPool(options = {}) {
         return { rows: options.message ? [options.message] : [] };
       }
       if (text.includes('INSERT INTO chat_bot_webhooks')) {
-        options.webhooks = [{ bot_id: args[0], url: args[1], key_id: args[2], iv: args[3], tag: args[4], ciphertext: args[5], events: args[6], enabled: true }];
+        options.webhooks = [{ bot_id: args[0], url: args[1], key_id: args[2], iv: args[3], tag: args[4], ciphertext: args[5], events: args[6], enabled: true, token_id: options.tokenId || 'token-1' }];
         return { rows: [] };
       }
       if (text.startsWith('UPDATE chat_bot_webhooks') && text.includes('enabled = false')) {
@@ -171,7 +203,8 @@ function memoryPool(options = {}) {
       if (text.includes('FROM chat_bot_dm_allows')) return { rows: options.dm ? [{ ok: 1 }] : [] };
       if (text.startsWith('INSERT') || text.startsWith('UPDATE') || text.startsWith('DELETE')) return { rows: options.owner ? [options.owner] : [] };
       return { rows: [] };
-    }
+    },
+    ...(typeof options.connect === 'function' ? { connect: options.connect } : {})
   };
 }
 
@@ -183,7 +216,7 @@ function harness(options = {}) {
       if (token !== GOOD) return null;
       const scopes = options.scopes || ['inbox', 'send', 'edit_own', 'delete_own', 'manage_messages'];
       if (scope && !scopes.includes(scope)) return null;
-      return { id: BOT_ID, accountId: 'chatbot:night-clerk', slug: 'night-clerk', displayName: 'night clerk', enabled: options.enabled !== false, scopes };
+      return { id: BOT_ID, accountId: 'chatbot:night-clerk', slug: 'night-clerk', displayName: 'night clerk', enabled: options.enabled !== false, scopes, tokenId: options.tokenId || 'token-1' };
     },
     async prompted() { return options.prompted === true; },
     async send(input) { sent.push(input); return { id: 4 }; },
@@ -197,7 +230,10 @@ function harness(options = {}) {
     live: false,
     moderation: options.moderation,
     adult: options.adult,
-    env: { BOT_SECRETS_KEY: KEY, BOT_SECRETS_KEY_ID: 'k1', OPENAI_API_KEY: options.platformKey || '' },
+    env: { BOT_SECRETS_KEY: KEY, BOT_SECRETS_KEY_ID: 'k1', OPENAI_API_KEY: options.platformKey || '', ...(options.env || {}) },
+    live: options.live === true,
+    keepaliveMs: options.keepaliveMs,
+    listenBackoffMs: options.listenBackoffMs,
     limiter: options.limiter,
     sendLimits: options.sendLimits,
     insertMessage: async (accountId, body, message) => ({ id: 7, channel: message.channel, body, steamId: accountId, user: { isBot: true } }),
@@ -484,6 +520,7 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   assert.match(sql, /service_role/);
   assert.match(sql, /REVOKE ALL ON SEQUENCE/);
   assert.match(sql, /chat_bot_counters/);
+  assert.match(sql, /chat_bot_counters_window ON chat_bot_counters \(window_start\)/);
   assert.match(sql, /chat_bot_members/);
   assert.match(sql, /edit_own/);
   const last4Check = sql.match(/CHECK \(last4 ~ '([^']+)'\)/);
@@ -864,7 +901,9 @@ test('send, edit, and delete are separate scopes, and a kick removes them', asyn
 test('parallel requests cannot slip past an atomic counter', async () => {
   assert.match(COUNTER_SQL, /ON CONFLICT \(bot_id, channel, kind, window_start\)/);
   assert.match(COUNTER_SQL, /chat_bot_counters\.hits < \$5/);
+  assert.match(COUNTER_SQL, /\$5::int > 0/);
   assert.doesNotMatch(COUNTER_SQL, /COUNT\(\*\)/);
+  assert.equal(applyCounterClaim(new Map(), [BOT_ID, '*', 'ai_messages', 'day', 0]).rows.length, 0);
   const store = new Map();
   const raced = await Promise.all(Array.from({ length: 20 }, () => (
     Promise.resolve().then(() => applyCounterClaim(store, [BOT_ID, '*', 'edit', 'minute', 3]))
@@ -899,7 +938,7 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
     params: { id: BOT_ID },
     body: { visibility: 'public', reason: 'not my bot' }
   });
-  assert.equal(denied.statusCode, 404);
+  assert.equal(denied.statusCode, 403);
   assert.equal(await stranger.dev.canAdminBots('stranger'), false);
 
   const desk = { owner: { ...OWNER, ai_provider: 'openai' }, admins: ['admin'] };
@@ -947,6 +986,7 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
   });
   assert.equal(peeked.statusCode, 403);
   assert.equal(admin.fetches.length, 0);
+  const beforeClear = admin.pool.queries.length;
   const cleared = await admin.call('DELETE', '/api/developers/bots/:id/ai', {
     steamId: 'admin',
     params: { id: BOT_ID },
@@ -954,6 +994,9 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
   });
   assert.equal(cleared.statusCode, 200);
   assert.equal(JSON.stringify(cleared.body).includes(USER_KEY), false);
+  const clearing = admin.pool.queries.slice(beforeClear);
+  assert.equal(clearing.some(query => query.text.includes('DELETE FROM chat_bot_secrets')), true);
+  assert.equal(clearing.some(query => query.text.includes('ciphertext')), false);
 
   const room = `room_${'ab'.repeat(16)}`;
   const stream = { admins: ['admin'], installs: [install(['send_messages'], room)], moderation: { room: async () => ({ owner_account_id: 'streamer' }) } };
@@ -1076,6 +1119,24 @@ test('webhooks are owner desk settings, masked, and paused on token rotation', a
   await dev.onChatMessage({ id: 13, steamId: 'guest-04', channel: 'general', body: 'back', user: { isBot: false } });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(fetches.length, 2);
+  const fresh = { owner: { ...OWNER }, installs: [install(['read_messages'])] };
+  const second = harness(fresh);
+  await second.call('PUT', '/api/developers/bots/:id/webhook', {
+    params: { id: BOT_ID },
+    body: { url: 'https://example.com/hooks/night-clerk-secret', events: ['message_create'] }
+  });
+  await second.dev.onChatMessage({ id: 21, steamId: 'guest-04', channel: 'general', body: 'once', user: { isBot: false } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(second.fetches.length, 1);
+  fresh.webhookLive = false;
+  await second.dev.onChatMessage({ id: 22, steamId: 'guest-04', channel: 'general', body: 'paused', user: { isBot: false } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(second.fetches.length, 1);
+  fresh.webhookLive = true;
+  fresh.revokedTokenId = 'token-1';
+  await second.dev.onChatMessage({ id: 23, steamId: 'guest-04', channel: 'general', body: 'old token', user: { isBot: false } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(second.fetches.length, 1);
 
   const cleared = await call('DELETE', '/api/developers/bots/:id/webhook', { params: { id: BOT_ID } });
   assert.equal(cleared.statusCode, 200);
@@ -1103,8 +1164,13 @@ test('each bot queue drops the oldest job past 100', async () => {
 
 test('member_join sends a per-bot id on the first join only', async () => {
   const other = '22222222-2222-4222-8222-222222222222';
-  assert.notEqual(memberIdFor(BOT_ID, 'guest-04'), memberIdFor(other, 'guest-04'));
-  assert.equal(memberIdFor(BOT_ID, 'guest-04'), memberIdFor(BOT_ID, 'guest-04'));
+  const env = { BOT_SECRETS_KEY: KEY };
+  const bare = crypto.createHmac('sha256', String(BOT_ID)).update('guest-04').digest('hex');
+  assert.notEqual(memberIdFor(BOT_ID, 'guest-04', env), memberIdFor(other, 'guest-04', env));
+  assert.equal(memberIdFor(BOT_ID, 'guest-04', env), memberIdFor(BOT_ID, 'guest-04', env));
+  assert.notEqual(memberIdFor(BOT_ID, 'guest-04', env), memberIdFor(BOT_ID, 'guest-04', { BOT_SECRETS_KEY: crypto.randomBytes(32).toString('base64') }));
+  assert.notEqual(memberIdFor(BOT_ID, 'guest-04', env), bare);
+  assert.equal(memberIdFor(BOT_ID, 'guest-04', {}), '');
   const options = {
     installs: [
       install(['read_messages', 'send_messages'], 'general'),
@@ -1126,8 +1192,8 @@ test('member_join sends a per-bot id on the first join only', async () => {
   await dev.onMember('guest-05', 'general');
   const joins = sent.map(raw => JSON.parse(raw)).filter(event => event.t === 'member_join');
   assert.equal(joins.length, 2);
-  assert.equal(joins[0].d.memberId, memberIdFor(BOT_ID, 'guest-04'));
-  assert.equal(joins[1].d.memberId, memberIdFor(BOT_ID, 'guest-05'));
+  assert.equal(joins[0].d.memberId, memberIdFor(BOT_ID, 'guest-04', env));
+  assert.equal(joins[1].d.memberId, memberIdFor(BOT_ID, 'guest-05', env));
   assert.equal(JSON.stringify(joins).includes('guest-'), false);
   assert.equal(joins[0].d.accountId, undefined);
   assert.equal(options.members.filter(key => key.startsWith(`${BOT_ID}|`)).length, 2);
@@ -1183,6 +1249,14 @@ test('a spend cap of 0 blocks the model, desk routes are paced, and old counters
   const refused = await blocked.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
   assert.equal(refused.statusCode, 429);
   assert.equal(blocked.fetches.length, 0);
+  const silent = harness({
+    owner: { ...OWNER, allow_platform_keys: true, ai_daily_messages: 0, ai_daily_spend_cents: 100, ai_max_tokens: 100 },
+    platformKey: PLATFORM_KEY
+  });
+  const none = await silent.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
+  assert.equal(none.statusCode, 429);
+  assert.equal(silent.fetches.length, 0);
+  assert.match(fs.readFileSync(path.join(__dirname, 'bot-developer.js'), 'utf8'), /TODO\(Claude Jr\.\): a failed model call keeps the spend claim/);
 
   const capped = harness({
     owner: { ...OWNER, allow_platform_keys: true, ai_daily_spend_cents: 3, ai_daily_messages: 100, ai_max_tokens: 100 },
@@ -1205,4 +1279,164 @@ test('a spend cap of 0 blocks the model, desk routes are paced, and old counters
   const { dev, pool } = harness({ owner: { ...OWNER } });
   await dev.sweepReminders();
   assert.equal(pool.queries.some(query => query.text.includes('DELETE FROM chat_bot_counters') && query.text.includes("INTERVAL '2 days'")), true);
+  assert.equal(pool.queries.some(query => query.text.includes('pg_try_advisory_lock')), true);
+});
+
+test('a missed cut is caught on the next push and after listen reconnects', async () => {
+  const options = { owner: { ...OWNER } };
+  const { dev, pool } = harness(options);
+  const open = {
+    closed: false,
+    sent: [],
+    handlers: {},
+    on(event, fn) { this.handlers[event] = fn; },
+    send(data) { this.sent.push(data); },
+    close() { this.closed = true; }
+  };
+  dev.handleGateway(open);
+  await open.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  await dev.onChatMessage({
+    id: 4,
+    steamId: 'guest-04',
+    recipientSteamId: 'chatbot:night-clerk',
+    body: 'hello',
+    user: { isBot: false }
+  });
+  assert.equal(open.sent.some(raw => raw.includes('message_create')), true);
+  assert.equal(pool.queries.some(query => query.text.includes('WHERE t.id = $1') && query.args[0] === 'token-1'), true);
+  options.tokenLive = false;
+  await dev.onChatMessage({
+    id: 5,
+    steamId: 'guest-04',
+    recipientSteamId: 'chatbot:night-clerk',
+    body: 'still there',
+    user: { isBot: false }
+  });
+  assert.equal(open.closed, true);
+  assert.equal(open.sent.some(raw => raw.includes('still there')), false);
+  await dev.resyncSockets();
+
+  const released = [];
+  let listens = 0;
+  const client = new EventEmitter();
+  client.query = async sql => {
+    if (String(sql).includes('LISTEN')) listens += 1;
+    if (String(sql).includes('SELECT 1')) throw new Error('listen dropped');
+    return { rows: [] };
+  };
+  client.release = err => released.push(err);
+  const quiet = {
+    owner: { ...OWNER },
+    tokenLive: true,
+    live: true,
+    keepaliveMs: 60000,
+    listenBackoffMs: 15,
+    connect: async () => client
+  };
+  const watched = harness(quiet);
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(listens, 1);
+  const socket = {
+    closed: false,
+    handlers: {},
+    on(event, fn) { this.handlers[event] = fn; },
+    send() {},
+    close() { this.closed = true; }
+  };
+  watched.dev.handleGateway(socket);
+  await socket.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  assert.equal(socket.closed, false);
+  quiet.tokenLive = false;
+  client.emit('error', new Error('connection reset'));
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(socket.closed, true);
+  assert.ok(released[0] instanceof Error);
+  assert.match(released[0].message, /connection reset/);
+  assert.ok(listens >= 2);
+});
+
+test('listen refuses the transaction pooler port', async () => {
+  assert.equal(blocksBotListen({ DATABASE_URL: 'postgres://db.example:6543/postgres' }), true);
+  assert.equal(blocksBotListen({ DATABASE_URL: 'postgresql://db.example:5432/postgres' }), false);
+  assert.equal(blocksBotListen({}), false);
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  try {
+    let connected = false;
+    harness({
+      live: true,
+      env: { DATABASE_URL: 'postgres://db.example:6543/postgres' },
+      connect() { connected = true; throw new Error('should not connect'); }
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(connected, false);
+    assert.match(errors.join('\n'), /6543/);
+    assert.match(errors.join('\n'), /transaction pooler/);
+  } finally {
+    console.error = original;
+  }
+});
+
+test('has_role grants master access and an override is audited without secrets', async () => {
+  const mobs = '76561199041513241';
+  const illicit = 'b306bd00-43e4-46a2-a6b2-919b192f6145';
+  const other = '22222222-2222-4222-8222-222222222222';
+  assert.equal(await harness({ roleReady: true, roleAdmins: [mobs] }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ roleReady: true, env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ roleReady: true, roleThrows: true }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ roleReady: true, roleThrows: true, admins: [mobs] }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ roleReady: true, roleThrows: true, env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), true);
+
+  const catalog = [
+    { ...OWNER, webhook_url: 'https://example.com/hooks/night-clerk-secret', key_last4: 'ab12', admin_actions: [{ action: 'token_revoke', at: '2026-10-18T03:00:00Z' }], ciphertext: 'sealed-bytes' },
+    { ...OWNER, id: other, slug: 'other-bot', display_name: 'other', owner_account_id: mobs, webhook_url: 'https://example.com/hooks/other-secret-path', ciphertext: 'other-bytes', admin_actions: [] }
+  ];
+  const masterOptions = { roleReady: true, roleAdmins: [mobs], catalog, coreColumns: ['actor', 'bot_id', 'action'], owner: { ...OWNER } };
+  const master = harness(masterOptions);
+  const listed = await master.call('GET', '/api/developers/bots', { steamId: mobs });
+  assert.equal(listed.statusCode, 200);
+  assert.equal(listed.body.admin, true);
+  assert.equal(listed.body.bots.length, 2);
+  const packed = JSON.stringify(listed.body);
+  assert.equal(packed.includes('night-clerk-secret'), false);
+  assert.equal(packed.includes('sealed-bytes'), false);
+  assert.equal(packed.includes('omb_'), false);
+  const mine = listed.body.bots.find(bot => bot.id === BOT_ID);
+  assert.equal(mine.adminActions[0].action, 'token_revoke');
+  assert.match(mine.webhookUrl, /…/);
+  const owner = harness({ catalog, owner: { ...OWNER } });
+  const ownList = await owner.call('GET', '/api/developers/bots', { steamId: 'member' });
+  assert.equal(ownList.body.admin, false);
+  assert.equal(ownList.body.bots.length, 1);
+  assert.equal(ownList.body.bots[0].adminActions[0].action, 'token_revoke');
+
+  const revoked = await master.call('POST', '/api/developers/bots/:id/revoke', {
+    steamId: mobs,
+    params: { id: BOT_ID },
+    body: { reason: 'stolen token' }
+  });
+  assert.equal(revoked.statusCode, 200);
+  assert.deepEqual(masterOptions.coreAudits[0], [mobs, BOT_ID, 'token_revoke']);
+  assert.equal(masterOptions.audits.some(row => row.action === 'token_revoke' && row.actorId === mobs && row.detail.override === true), true);
+
+  const downOptions = { roleReady: true, roleAdmins: ['admin'], coreColumns: ['actor', 'bot_id', 'action'], coreDown: true, owner: { ...OWNER } };
+  const down = harness(downOptions);
+  const still = await down.call('POST', '/api/developers/bots/:id/enabled', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { enabled: false, reason: 'core is down' }
+  });
+  assert.equal(still.statusCode, 200);
+  assert.equal(downOptions.coreAudits, undefined);
+  assert.equal(downOptions.audits.some(row => row.action === 'bot_disable' && row.actorId === 'admin' && row.detail.override === true), true);
+  assert.equal(down.pool.queries.some(query => query.args[0] === `disable:${BOT_ID}`), true);
+  const stranger = await master.call('POST', '/api/developers/bots/:id/enabled', {
+    steamId: 'stranger',
+    params: { id: BOT_ID },
+    body: { enabled: false, reason: 'no' }
+  });
+  assert.equal(stranger.statusCode, 403);
 });

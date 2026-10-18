@@ -10,6 +10,7 @@ const { signWebhook, verifyWebhook, payloadWithinCap, EVENTS } = require('./bot-
 const { PROVIDERS, platformKey, completeModel } = require('./bot-ai');
 const { TEMPLATES, TEMPLATE_SET, planTemplate, commandOf, welcomeText } = require('./bot-templates');
 const { createBotQueue } = require('./bot-queue');
+const { createBotAccess } = require('./bot-access');
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,30}$/;
 const TOKEN = /^omb_[A-Za-z0-9_-]{43}$/;
@@ -88,8 +89,18 @@ function newInviteCode() {
 function estimateCents(maxTokens) {
   return Math.max(1, Math.ceil(Number(maxTokens || 300) / 100));
 }
-function memberIdFor(botId, accountId) {
-  return crypto.createHmac('sha256', String(botId)).update(String(accountId)).digest('hex');
+function blocksBotListen(env = process.env) {
+  try {
+    return new URL(String(env.DATABASE_URL || '')).port === '6543';
+  } catch {
+    return false;
+  }
+}
+function memberIdFor(botId, accountId, env = process.env) {
+  const ikm = Buffer.from(String(env.BOT_SECRETS_KEY || ''), 'base64');
+  if (ikm.length < 16) return '';
+  const key = crypto.hkdfSync('sha256', ikm, Buffer.alloc(0), 'bot-member-id', 32);
+  return crypto.createHmac('sha256', key).update(`${botId}:${accountId}`).digest('hex');
 }
 function maskUrl(raw) {
   const value = String(raw || '').trim();
@@ -144,11 +155,32 @@ function createBotDeveloper(deps) {
     await pool.query(`INSERT INTO chat_bot_audit (bot_id, actor_account_id, action, channel, detail)
       VALUES ($1, $2, $3, $4, $5::jsonb)`, [botId || null, actorId || null, action, channel || null, JSON.stringify(safe)]).catch(() => {});
   }
-  // players.is_admin today. Swap this body for core.has_role(accountId, 'owner' | 'admin') when that lands.
+  const access = createBotAccess({ pool, env: deps.env || process.env });
   async function canAdminBots(accountId) {
-    if (!accountId) return false;
-    const row = (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [accountId])).rows[0];
-    return row?.is_admin === true;
+    return access.canAdminBots(accountId);
+  }
+  async function writeCoreAudit(actorId, botId, action) {
+    const actorCols = ['actor', 'actor_account_id', 'actor_id'];
+    const botCols = ['bot', 'bot_id', 'target', 'target_id'];
+    try {
+      const found = await pool.query(`SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'core' AND table_name = 'audit'`);
+      const names = new Set((found.rows || []).map(row => String(row.column_name || '')));
+      const actorCol = actorCols.find(name => names.has(name));
+      const botCol = botCols.find(name => names.has(name));
+      if (!actorCol || !botCol || !names.has('action')) return false;
+      await pool.query(
+        `INSERT INTO core.audit (${actorCol}, ${botCol}, action) VALUES ($1, $2, $3)`,
+        [String(actorId), String(botId), String(action)]
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function finishOverride(row, actorId, action) {
+    if (!row?.adminOverride) return;
+    await writeCoreAudit(actorId, row.id, action);
   }
   function stamp(access, detail = {}) {
     if (!access?.adminOverride) return detail;
@@ -180,6 +212,9 @@ function createBotDeveloper(deps) {
     };
     if (Object.prototype.hasOwnProperty.call(extra, 'webhookUrl')) bot.webhookUrl = extra.webhookUrl || '';
     if (Object.prototype.hasOwnProperty.call(extra, 'webhookEnabled')) bot.webhookEnabled = extra.webhookEnabled === true;
+    if (extra.mine !== undefined) bot.mine = extra.mine === true;
+    if (extra.ownerAccountId !== undefined) bot.ownerAccountId = extra.ownerAccountId || null;
+    if (extra.adminActions) bot.adminActions = extra.adminActions;
     return bot;
   }
   async function owned(actorId, botId, options = {}) {
@@ -196,7 +231,7 @@ function createBotDeveloper(deps) {
       if (!reason) throw fail(400, 'Say why this override is needed.');
       return Object.assign(row, { adminOverride: true, overrideReason: reason });
     }
-    throw fail(404, 'Unknown bot.');
+    throw fail(403, 'That bot is not yours.');
   }
   async function secretRow(botId, provider) {
     return (await pool.query(`SELECT provider, key_id, iv, tag, ciphertext, last4
@@ -289,22 +324,41 @@ function createBotDeveloper(deps) {
       throw error;
     }
   }
+  function adminActionsOf(value) {
+    const list = Array.isArray(value) ? value : [];
+    return list.slice(0, 5).map(item => ({
+      action: String(item?.action || ''),
+      at: item?.at || item?.created_at || null
+    })).filter(item => item.action);
+  }
   async function listApplications(actorId) {
     assertLive();
+    const admin = await canAdminBots(actorId);
     const result = await pool.query(`SELECT b.id, b.account_id, b.slug, b.display_name, b.description, b.avatar_glyph, b.avatar_url,
-        b.visibility, b.enabled, b.template_key, b.ai_provider, b.ai_base_url, b.ai_model, b.ai_system_prompt, b.ai_temperature, b.ai_max_tokens,
+        b.visibility, b.enabled, b.owner_account_id, b.template_key, b.ai_provider, b.ai_base_url, b.ai_model, b.ai_system_prompt, b.ai_temperature, b.ai_max_tokens,
         b.ai_daily_messages, b.ai_daily_spend_cents, b.allow_platform_keys,
         (SELECT t.token_prefix FROM chat_bot_tokens t WHERE t.bot_id = b.id AND t.revoked_at IS NULL ORDER BY t.created_at DESC LIMIT 1) AS token_prefix,
         (SELECT s.last4 FROM chat_bot_secrets s WHERE s.bot_id = b.id AND s.provider = b.ai_provider) AS key_last4,
         (SELECT w.url FROM chat_bot_webhooks w WHERE w.bot_id = b.id) AS webhook_url,
-        (SELECT w.enabled FROM chat_bot_webhooks w WHERE w.bot_id = b.id) AS webhook_enabled
-      FROM chat_bots b WHERE b.owner_account_id = $1 ORDER BY b.created_at ASC`, [actorId]);
-    return result.rows.map(row => publicBot(row, {
-      tokenPrefix: row.token_prefix,
-      keyLast4: row.key_last4,
-      webhookUrl: maskUrl(row.webhook_url),
-      webhookEnabled: row.webhook_enabled === true
-    }));
+        (SELECT w.enabled FROM chat_bot_webhooks w WHERE w.bot_id = b.id) AS webhook_enabled,
+        (SELECT COALESCE(json_agg(json_build_object('action', a.action, 'at', a.created_at) ORDER BY a.id DESC), '[]'::json)
+          FROM chat_bot_audit a
+          WHERE a.bot_id = b.id AND a.detail->>'override' = 'true') AS admin_actions
+      FROM chat_bots b
+      WHERE ($2::boolean = true OR b.owner_account_id = $1)
+      ORDER BY b.created_at ASC`, [actorId, admin]);
+    return {
+      admin,
+      bots: result.rows.map(row => publicBot(row, {
+        tokenPrefix: row.token_prefix,
+        keyLast4: row.key_last4,
+        webhookUrl: maskUrl(row.webhook_url),
+        webhookEnabled: row.webhook_enabled === true,
+        mine: row.owner_account_id === actorId,
+        ownerAccountId: row.owner_account_id,
+        adminActions: adminActionsOf(row.admin_actions)
+      }))
+    };
   }
   async function updateApplication({ actorId, botId, patch, reason }) {
     const row = await owned(actorId, botId, { reason });
@@ -327,6 +381,7 @@ function createBotDeveloper(deps) {
         template_key, ai_provider, ai_base_url, ai_model, ai_system_prompt, ai_temperature, ai_max_tokens, ai_daily_messages, ai_daily_spend_cents, allow_platform_keys`,
     [botId, description || '', glyph || '', avatarUrl, visibility])).rows[0];
     if (row.adminOverride) await audit(botId, actorId, 'bot_update', null, stamp(row, { visibility }));
+    await finishOverride(row, actorId, 'bot_update');
     return { bot: publicBot(updated) };
   }
   async function issueToken({ actorId, botId, reason }) {
@@ -342,6 +397,7 @@ function createBotDeveloper(deps) {
       return next;
     });
     cutOff(botId, { silence: false });
+    await finishOverride(row, actorId, 'token_rotate');
     return { bot: publicBot(row, { tokenPrefix: issued.tokenPrefix }), token: issued.token, tokenPrefix: issued.tokenPrefix };
   }
   async function revokeToken({ actorId, botId, reason }) {
@@ -351,6 +407,7 @@ function createBotDeveloper(deps) {
     await publishCut(pool, botId, 'revoke');
     cutOff(botId, { silence: true });
     await audit(botId, actorId, 'token_revoke', null, stamp(row));
+    await finishOverride(row, actorId, 'token_revoke');
     return { revoked: true };
   }
   async function suspendWebhook(db, botId) {
@@ -366,8 +423,8 @@ function createBotDeveloper(deps) {
     const kind = text.slice(0, split);
     const botId = text.slice(split + 1);
     if (!UUID.test(botId)) return;
-    if (kind === 'revoke') cutOff(botId, { silence: true });
-    else if (kind === 'rotate') cutOff(botId, { silence: false });
+    if (kind === 'revoke' || kind === 'disable') cutOff(botId, { silence: true });
+    else if (kind === 'rotate' || kind === 'enable') cutOff(botId, { silence: false });
   }
   async function createInvite({ actorId, botId, permissions, reason }) {
     const row = await owned(actorId, botId, { reason });
@@ -376,6 +433,7 @@ function createBotDeveloper(deps) {
     await pool.query(`INSERT INTO chat_bot_invites (bot_id, code, permissions, created_by, expires_at)
       VALUES ($1, $2, $3::text[], $4, NOW() + INTERVAL '7 days')`, [botId, code, grants, actorId]);
     if (row.adminOverride) await audit(botId, actorId, 'invite', null, stamp(row, { permissions: grants }));
+    await finishOverride(row, actorId, 'invite');
     return { code, url: `/developers/invite/${code}`, permissions: grants, expiresInDays: 7 };
   }
   async function readInvite(code) {
@@ -449,6 +507,7 @@ function createBotDeveloper(deps) {
     if (!allowed) throw fail(403, 'The room owner can kick this bot.');
     await pool.query(`UPDATE chat_bot_installs SET status = 'kicked', kicked_at = NOW(), kicked_by = $2 WHERE id = $1`, [install.id, actorId]);
     await audit(botId, actorId, 'kick', channel, overrideReason ? { override: true, reason: overrideReason } : {});
+    if (overrideReason) await writeCoreAudit(actorId, botId, 'kick');
     return { kicked: true };
   }
   async function setTemplate({ actorId, botId, template, config, reason }) {
@@ -462,6 +521,7 @@ function createBotDeveloper(deps) {
     if (key === 'assistant') safe.note = clean(stored.note, 200);
     await pool.query('UPDATE chat_bots SET template_key = $2, template_config = $3::jsonb WHERE id = $1', [botId, key, JSON.stringify(safe)]);
     await audit(botId, actorId, 'template', null, stamp(row, { template: key }));
+    await finishOverride(row, actorId, 'template');
     return { template: key, config: safe };
   }
   async function saveKey({ actorId, botId, provider, apiKey, baseUrl, model, systemPrompt, temperature, maxTokens, dailyMessages, dailySpendCents, reason }) {
@@ -501,6 +561,7 @@ function createBotDeveloper(deps) {
       ai_temperature = $6, ai_max_tokens = $7, ai_daily_messages = $8, ai_daily_spend_cents = $9 WHERE id = $1`,
     [botId, provider, storedBase, chosenModel, prompt, heat, tokens, messages, spend]);
     await audit(botId, actorId, 'ai_save', null, stamp(row, { provider, last4: tail }));
+    await finishOverride(row, actorId, 'ai_save');
     return { provider, last4: tail, model: chosenModel, baseUrl: storedBase, temperature: heat, maxTokens: tokens, dailyMessages: messages, dailySpendCents: spend };
   }
   async function deleteKey({ actorId, botId, reason }) {
@@ -508,12 +569,27 @@ function createBotDeveloper(deps) {
     if (row.ai_provider) await pool.query('DELETE FROM chat_bot_secrets WHERE bot_id = $1 AND provider = $2', [botId, row.ai_provider]);
     await pool.query('UPDATE chat_bots SET ai_provider = NULL, ai_base_url = NULL WHERE id = $1', [botId]);
     await audit(botId, actorId, 'ai_delete', null, stamp(row));
+    await finishOverride(row, actorId, 'ai_delete');
     return { removed: true };
+  }
+  async function setEnabled({ actorId, botId, enabled, reason }) {
+    const row = await owned(actorId, botId, { reason });
+    const next = enabled === true;
+    const updated = (await pool.query(`UPDATE chat_bots SET enabled = $2 WHERE id = $1
+      RETURNING id, enabled`, [botId, next])).rows[0];
+    if (!updated) throw fail(404, 'Unknown bot.');
+    await publishCut(pool, botId, next ? 'enable' : 'disable');
+    cutOff(botId, { silence: !next });
+    await audit(botId, actorId, next ? 'bot_enable' : 'bot_disable', null, stamp(row, { enabled: next }));
+    await finishOverride(row, actorId, next ? 'bot_enable' : 'bot_disable');
+    return { enabled: next };
   }
   async function deleteApplication({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
+    await publishCut(pool, botId, 'disable');
     cutOff(botId, { silence: true });
     await audit(botId, actorId, 'bot_delete', null, stamp(row, { botId: row.id, slug: row.slug, accountId: row.account_id }));
+    await finishOverride(row, actorId, 'bot_delete');
     await pool.query('DELETE FROM chat_bots WHERE id = $1', [botId]);
     await pool.query('DELETE FROM players WHERE steam_id = $1 AND is_bot = true', [row.account_id]).catch(error => {
       if (error.code !== '23503') throw error;
@@ -544,6 +620,8 @@ function createBotDeveloper(deps) {
     const cents = estimateCents(row.ai_max_tokens);
     if (Number.isFinite(spend) && spend >= 0) {
       if (cents > spend) throw fail(429, 'Daily spend cap reached.');
+      // TODO(Claude Jr.): a failed model call keeps the spend claim. Refund the
+      // unused cents from a reservation instead of charging the cap up front.
       const claimed = await pool.query(SPEND_SQL, [botId, '*', 'ai_spend', 'day', cents, spend]);
       if (!claimed.rows.length) throw fail(429, 'Daily spend cap reached.');
     }
@@ -741,6 +819,7 @@ function createBotDeveloper(deps) {
         tag = EXCLUDED.tag, ciphertext = EXCLUDED.ciphertext, events = EXCLUDED.events, enabled = true, updated_at = NOW()`,
     [row.id, stored, sealed.keyId, sealed.iv, sealed.tag, sealed.ciphertext, picked]);
     await audit(row.id, actorId, 'webhook_set', null, stamp(row, { events: picked }));
+    await finishOverride(row, actorId, 'webhook_set');
     return { url: maskUrl(stored), events: picked, secret, enabled: true };
   }
   async function readWebhook({ actorId, botId, reason }) {
@@ -753,6 +832,7 @@ function createBotDeveloper(deps) {
     const row = await owned(actorId, botId, { reason });
     await pool.query('DELETE FROM chat_bot_webhooks WHERE bot_id = $1', [botId]);
     await audit(row.id, actorId, 'webhook_clear', null, stamp(row));
+    await finishOverride(row, actorId, 'webhook_clear');
     return { cleared: true, url: '', enabled: false };
   }
   async function confirmWebhook({ actorId, botId, reason }) {
@@ -761,10 +841,14 @@ function createBotDeveloper(deps) {
       WHERE bot_id = $1 RETURNING url, events, enabled`, [botId])).rows[0];
     if (!hook) throw fail(404, 'No webhook to confirm.');
     await audit(row.id, actorId, 'webhook_confirm', null, stamp(row));
+    await finishOverride(row, actorId, 'webhook_confirm');
     return { url: maskUrl(hook.url), events: hook.events || [], enabled: true };
   }
   async function hooksFor(channel, eventName) {
-    const result = await pool.query(`SELECT w.bot_id, w.url, w.key_id, w.iv, w.tag, w.ciphertext, w.events
+    const result = await pool.query(`SELECT w.bot_id, w.url, w.key_id, w.iv, w.tag, w.ciphertext, w.events,
+        (SELECT t.id FROM chat_bot_tokens t
+          WHERE t.bot_id = w.bot_id AND t.revoked_at IS NULL
+          ORDER BY t.created_at DESC LIMIT 1) AS token_id
       FROM chat_bot_webhooks w
       JOIN chat_bot_installs i ON i.bot_id = w.bot_id AND i.status = 'active'
       JOIN chat_bots b ON b.id = w.bot_id AND b.enabled = true
@@ -788,6 +872,10 @@ function createBotDeveloper(deps) {
     let secret = '';
     try {
       if (silenced.has(row.bot_id) || signal?.aborted) return;
+      const live = (await pool.query(`SELECT 1 FROM chat_bot_webhooks w
+        JOIN chat_bot_tokens t ON t.bot_id = w.bot_id AND t.id = $2 AND t.revoked_at IS NULL
+        WHERE w.bot_id = $1 AND w.enabled = true`, [row.bot_id, row.token_id])).rows[0];
+      if (!live) return;
       secret = secrets.decrypt({ keyId: row.key_id, iv: row.iv, tag: row.tag, ciphertext: row.ciphertext }, secretAad(row.bot_id, 'webhook'));
       const delivery = crypto.randomUUID();
       const timestamp = Math.floor(Date.now() / 1000);
@@ -811,12 +899,41 @@ function createBotDeveloper(deps) {
       // Delivery failures stay off the chat path and never include the secret.
     }
   }
-  function pushGateway(botId, event) {
+  async function tokenStillLive(tokenId) {
+    if (!tokenId) return false;
+    const row = (await pool.query(`SELECT t.id FROM chat_bot_tokens t
+      JOIN chat_bots b ON b.id = t.bot_id AND b.enabled = true
+      WHERE t.id = $1 AND t.revoked_at IS NULL`, [tokenId])).rows[0];
+    return Boolean(row);
+  }
+  function dropSocket(socket) {
+    gateways.delete(socket);
+    try { socket.close(1008, 'Bot token is no longer valid.'); } catch { /* already closed */ }
+  }
+  async function confirmSocket(socket) {
+    if (!socket || !gateways.has(socket)) return false;
+    if (!socket.bot?.id || silenced.has(socket.bot.id)) {
+      dropSocket(socket);
+      return false;
+    }
+    let live = false;
+    try { live = await tokenStillLive(socket.tokenId); } catch { live = false; }
+    if (!live) {
+      dropSocket(socket);
+      return false;
+    }
+    return true;
+  }
+  async function resyncSockets() {
+    for (const socket of [...gateways]) await confirmSocket(socket);
+  }
+  async function pushGateway(botId, event) {
     if (silenced.has(botId)) return;
     const raw = payloadWithinCap(event);
     if (!raw) return;
-    for (const socket of gateways) {
+    for (const socket of [...gateways]) {
       if (socket.bot?.id !== botId) continue;
+      if (!(await confirmSocket(socket))) continue;
       try { socket.send(raw); } catch { /* closed */ }
     }
   }
@@ -832,7 +949,7 @@ function createBotDeveloper(deps) {
     for (const install of installs) {
       if (silenced.has(install.bot_id)) continue;
       if (!(install.permissions || []).includes(need)) continue;
-      pushGateway(install.bot_id, event);
+      await pushGateway(install.bot_id, event);
     }
     const hooks = await hooksFor(channel, eventName);
     for (const hook of hooks) {
@@ -873,7 +990,7 @@ function createBotDeveloper(deps) {
             WHERE t.bot_id = b.id AND t.revoked_at IS NULL
           )`, [recipient])).rows[0];
       if (!row || silenced.has(row.id)) return;
-      pushGateway(row.id, { t: 'message_create', d: { id: message.id, channel: 'dm', authorId: sender, body: String(message.body || '').slice(0, 2000) } });
+      await pushGateway(row.id, { t: 'message_create', d: { id: message.id, channel: 'dm', authorId: sender, body: String(message.body || '').slice(0, 2000) } });
       const plan = planTemplate({
         template: row.template_key,
         config: row.template_config || {},
@@ -942,13 +1059,15 @@ function createBotDeveloper(deps) {
     const hooks = await hooksFor(room, 'member_join');
     for (const bot of installed) {
       if (silenced.has(bot.id)) continue;
+      const memberId = memberIdFor(bot.id, accountId, deps.env || process.env);
+      if (!memberId) continue;
       const inserted = (await pool.query(`INSERT INTO chat_bot_members (bot_id, channel, account_id)
         VALUES ($1, $2, $3)
         ON CONFLICT DO NOTHING
         RETURNING bot_id`, [bot.id, room, accountId])).rows;
       if (!inserted.length) continue;
-      const event = { t: 'member_join', d: { channel: room, memberId: memberIdFor(bot.id, accountId) } };
-      if ((bot.permissions || []).includes('read_messages')) pushGateway(bot.id, event);
+      const event = { t: 'member_join', d: { channel: room, memberId } };
+      if ((bot.permissions || []).includes('read_messages')) await pushGateway(bot.id, event);
       for (const hook of hooks) {
         if (hook.bot_id !== bot.id || silenced.has(hook.bot_id)) continue;
         queue.enqueue(hook.bot_id, signal => dispatchWebhook(hook, event, signal));
@@ -983,6 +1102,7 @@ function createBotDeveloper(deps) {
       if (!bot || silenced.has(bot.id) || bot.enabled === false) { ws.close(1008, 'Bot token required.'); return; }
       identified = true;
       ws.bot = bot;
+      ws.tokenId = bot.tokenId || null;
       gateways.add(ws);
       clearTimeout(timer);
       try { ws.send(JSON.stringify({ t: 'ready', d: { id: bot.id, slug: bot.slug } })); } catch { /* closed */ }
@@ -990,7 +1110,25 @@ function createBotDeveloper(deps) {
     ws.on('close', () => gateways.delete(ws));
   }
   async function purgeCounters() {
-    await pool.query(`DELETE FROM chat_bot_counters WHERE window_start < NOW() - INTERVAL '2 days'`);
+    if (deps.live !== false) {
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, Math.floor(Math.random() * 5000));
+        timer.unref?.();
+      });
+    }
+    let held = false;
+    try {
+      const lock = await pool.query(`SELECT pg_try_advisory_lock(hashtext('omerta_bot_counter_purge')) AS ok`);
+      if (lock.rows.length && lock.rows[0].ok !== true) return;
+      held = Boolean(lock.rows.length && lock.rows[0].ok === true);
+    } catch {
+      held = false;
+    }
+    try {
+      await pool.query(`DELETE FROM chat_bot_counters WHERE window_start < NOW() - INTERVAL '2 days'`);
+    } finally {
+      if (held) await pool.query(`SELECT pg_advisory_unlock(hashtext('omerta_bot_counter_purge'))`).catch(() => {});
+    }
   }
   async function sweepReminders() {
     if (blocked()) return;
@@ -1018,25 +1156,44 @@ function createBotDeveloper(deps) {
   }
   async function listenCuts() {
     if (deps.listen === false || blocked() || typeof pool.connect !== 'function') return;
+    const env = deps.env || process.env;
+    if (blocksBotListen(env)) {
+      console.error('omerta_bot_cut: transaction pooler port 6543 cannot LISTEN; use the session pooler or a direct connection');
+      return;
+    }
+    const floor = Math.max(1, Number(deps.listenBackoffMs) || 1000);
+    let delay = floor;
     const connect = async () => {
       let client;
       let closed = false;
-      const again = () => {
+      let beat;
+      const again = err => {
         if (closed) return;
         closed = true;
-        client?.release?.();
-        const timer = setTimeout(connect, 5000);
+        if (beat) clearInterval(beat);
+        const error = err instanceof Error ? err : new Error('bot listen closed');
+        try { client?.release?.(error); } catch { /* already released */ }
+        const wait = delay;
+        delay = Math.min(delay * 2, 60_000);
+        const timer = setTimeout(connect, wait);
         timer.unref?.();
       };
       try {
         client = await pool.connect();
         client.on('error', again);
         await client.query('LISTEN omerta_bot_cut');
+        delay = floor;
+        await resyncSockets();
+        const keepaliveMs = Math.max(1000, Number(deps.keepaliveMs) || 30_000);
+        beat = setInterval(() => {
+          client.query('SELECT 1').catch(error => again(error));
+        }, keepaliveMs);
+        beat.unref?.();
         client.on('notification', message => {
           if (message.channel === 'omerta_bot_cut') applyTokenNotice(message.payload);
         });
-      } catch {
-        again();
+      } catch (error) {
+        again(error);
       }
     };
     connect();
@@ -1073,7 +1230,7 @@ function createBotDeveloper(deps) {
     });
 
     app.get('/api/developers/bots', requireUser, async (req, res) => {
-      try { sendJson(res, 200, { bots: await listApplications(req.steamId) }); }
+      try { sendJson(res, 200, await listApplications(req.steamId)); }
       catch (error) { failJson(res, error); }
     });
     app.post('/api/developers/bots', requireUser, async (req, res) => {
@@ -1096,6 +1253,16 @@ function createBotDeveloper(deps) {
     app.delete('/api/developers/bots/:id', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await deleteApplication({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
+    }));
+    app.post('/api/developers/bots/:id/enabled', requireUser, managed(async (req, res) => {
+      try {
+        sendJson(res, 200, await setEnabled({
+          actorId: req.steamId,
+          botId: req.params.id,
+          enabled: req.body?.enabled === true,
+          reason: req.body?.reason
+        }));
+      } catch (error) { failJson(res, error); }
     }));
     app.post('/api/developers/bots/:id/token', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await issueToken({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
@@ -1240,18 +1407,20 @@ function createBotDeveloper(deps) {
   if (deps.live !== false) {
     const timer = setInterval(() => { sweepReminders().catch(() => {}); }, 15_000);
     timer.unref?.();
+    const watch = setInterval(() => { resyncSockets().catch(() => {}); }, 60_000);
+    watch.unref?.();
     listenCuts();
   }
 
   return {
     register, createApplication, listApplications, updateApplication, issueToken, revokeToken, approveInvite, kick,
-    saveKey, deleteKey, deleteApplication, testModel, postChannel, history, setWebhook, readWebhook, clearWebhook, confirmWebhook,
+    saveKey, deleteKey, deleteApplication, setEnabled, testModel, postChannel, history, setWebhook, readWebhook, clearWebhook, confirmWebhook,
     onChatMessage, onMember, onReaction, handleGateway, dmAllowed, allowDm, sweepReminders, setPlatformKeys, publicBot,
-    cutOff, canAdminBots, applyTokenNotice
+    cutOff, canAdminBots, applyTokenNotice, resyncSockets
   };
 }
 
 module.exports = {
   createBotDeveloper, tokenFromHeader, grantAllows, permissionsOf, PERMISSIONS, TOKEN_SCOPES, ISSUED_SCOPES, TEMPLATES,
-  hashToken, estimateCents, memberIdFor
+  hashToken, estimateCents, memberIdFor, blocksBotListen
 };

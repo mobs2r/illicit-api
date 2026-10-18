@@ -11,7 +11,9 @@ const PERMISSIONS = [
   ['mention', 'mention'],
   ['use_commands', 'slash commands']
 ];
-const preview = new URLSearchParams(location.search).has('preview');
+const previewParams = new URLSearchParams(location.search);
+const preview = previewParams.has('preview');
+const adminPreview = previewParams.get('admin') === '1';
 const state = { bots: [], selected: null };
 
 function escapeHtml(value) {
@@ -41,6 +43,23 @@ function showToken(token) {
 function showSecret(secret) {
   showOnce(`Copy this webhook secret. It will not be shown again.\n${secret}`);
 }
+function acting(bot) {
+  return bot?.mine === false;
+}
+function reasonValue() {
+  return String(document.getElementById('overrideReason')?.value || '').trim();
+}
+function withReason(body = {}) {
+  const reason = reasonValue();
+  if (reason) body.reason = reason;
+  return body;
+}
+function needReason(bot) {
+  if (!acting(bot)) return true;
+  if (reasonValue()) return true;
+  status('Say why this override is needed.');
+  return false;
+}
 function roomPeek(bot) {
   const name = bot?.displayName || 'night clerk';
   const slug = bot?.slug || 'night-clerk';
@@ -58,6 +77,7 @@ function renderList() {
       <div class="muted">@${escapeHtml(bot.slug)} · ${escapeHtml(bot.visibility)} · ${escapeHtml(bot.template || 'no template')}</div>
       <div>${escapeHtml(bot.description || '')}</div>
       <div class="muted">token ${escapeHtml(bot.tokenPrefix || 'revoked')} · key ····${escapeHtml(bot.keyLast4 || 'none')}</div>
+      ${(bot.adminActions || []).length ? '<div class="muted">admin action</div>' : ''}
       <button class="btn ghost" type="button" data-open="${escapeHtml(bot.id)}">Open</button>
     </div>
   </article>`).join('');
@@ -66,7 +86,11 @@ function renderDetail(bot) {
   const root = document.getElementById('detail');
   root.hidden = false;
   const checks = PERMISSIONS.map(([key, label]) => `<label><input type="checkbox" name="perm" value="${key}" ${key === 'read_messages' || key === 'send_messages' ? 'checked' : ''}> ${label}</label>`).join('');
+  const note = (bot.adminActions || [])[0];
+  const staff = acting(bot);
   root.innerHTML = `<h2>${escapeHtml(bot.displayName)} <span class="bot-tag">BOT</span></h2>
+    ${note ? `<p class="muted" id="adminNote">admin action · ${escapeHtml(note.action)}</p>` : ''}
+    ${staff ? '<label>Reason <input id="overrideReason" name="reason" maxlength="200" required placeholder="why this override is needed"></label>' : ''}
     <form id="meta" class="row">
       <label>Visibility
         <select name="visibility"><option value="private" ${bot.visibility !== 'public' ? 'selected' : ''}>private</option><option value="public" ${bot.visibility === 'public' ? 'selected' : ''}>public</option></select>
@@ -75,6 +99,7 @@ function renderDetail(bot) {
       <button class="btn" type="submit">Save</button>
       <button class="btn ghost" type="button" id="rotate">Regenerate token</button>
       <button class="btn danger" type="button" id="revoke">Revoke token</button>
+      <button class="btn ghost" type="button" id="power">${bot.enabled === false ? 'Enable' : 'Disable'}</button>
     </form>
     <h2>Invite</h2>
     <form id="invite">
@@ -118,12 +143,14 @@ function renderDetail(bot) {
       <label>Daily messages <input name="dailyMessages" type="number" min="0" max="5000" value="${Number(bot.dailyMessages ?? 100)}"></label>
       <label>Daily cents <input name="dailySpendCents" type="number" min="0" max="100000" value="${Number(bot.dailySpendCents ?? 100)}"></label>
       <button class="btn" type="submit">Seal key</button>
-      <button class="btn ghost" type="button" id="test">Test</button>
+      <button class="btn ghost" type="button" id="clearKey">Clear key</button>
+      <button class="btn ghost" type="button" id="test" ${staff ? 'hidden' : ''}>Test</button>
     </form>
     <p class="muted">Platform keys stay off unless an administrator sets the flag. The desk never sends the key back.</p>`;
   root.querySelector('#meta').onsubmit = async event => {
     event.preventDefault();
     const data = new FormData(event.target);
+    if (!needReason(bot)) return;
     if (preview) {
       bot.visibility = data.get('visibility');
       bot.description = data.get('description');
@@ -131,19 +158,21 @@ function renderDetail(bot) {
       status('Saved on this desk.');
       return;
     }
-    const saved = await api(`/api/developers/bots/${bot.id}`, { method: 'PATCH', body: { visibility: data.get('visibility'), description: data.get('description') } });
+    if (!needReason(bot)) return;
+    const saved = await api(`/api/developers/bots/${bot.id}`, { method: 'PATCH', body: withReason({ visibility: data.get('visibility'), description: data.get('description') }) });
     Object.assign(bot, saved.bot);
     renderList();
     status('Saved.');
   };
   root.querySelector('#rotate').onclick = async () => {
+    if (!needReason(bot)) return;
     if (preview) {
       bot.webhookEnabled = false;
       showToken('omb_preview_token_shown_once_only_not_a_real_secret');
       renderDetail(bot);
       return;
     }
-    const issued = await api(`/api/developers/bots/${bot.id}/token`, { method: 'POST', body: {} });
+    const issued = await api(`/api/developers/bots/${bot.id}/token`, { method: 'POST', body: withReason() });
     bot.tokenPrefix = issued.tokenPrefix;
     bot.webhookEnabled = false;
     showToken(issued.token);
@@ -151,16 +180,26 @@ function renderDetail(bot) {
     renderDetail(bot);
   };
   root.querySelector('#revoke').onclick = async () => {
-    if (!preview) await api(`/api/developers/bots/${bot.id}/revoke`, { method: 'POST', body: {} });
+    if (!needReason(bot)) return;
+    if (!preview) await api(`/api/developers/bots/${bot.id}/revoke`, { method: 'POST', body: withReason() });
     bot.tokenPrefix = null;
     bot.webhookEnabled = false;
     status('Token revoked. The webhook stays paused until you confirm it.');
     renderList();
     renderDetail(bot);
   };
+  root.querySelector('#power').onclick = async () => {
+    if (!needReason(bot)) return;
+    const enabled = bot.enabled === false;
+    if (!preview) await api(`/api/developers/bots/${bot.id}/enabled`, { method: 'POST', body: withReason({ enabled }) });
+    bot.enabled = enabled;
+    status(enabled ? 'Bot enabled.' : 'Bot disabled.');
+    renderDetail(bot);
+  };
   root.querySelector('#hook').onsubmit = async event => {
     event.preventDefault();
     const url = new FormData(event.target).get('url');
+    if (!needReason(bot)) return;
     if (preview) {
       bot.webhookUrl = 'https://example.com/…ight';
       bot.webhookEnabled = true;
@@ -168,22 +207,24 @@ function renderDetail(bot) {
       renderDetail(bot);
       return;
     }
-    const saved = await api(`/api/developers/bots/${bot.id}/webhook`, { method: 'PUT', body: { url } });
+    const saved = await api(`/api/developers/bots/${bot.id}/webhook`, { method: 'PUT', body: withReason({ url }) });
     bot.webhookUrl = saved.url;
     bot.webhookEnabled = true;
     showSecret(saved.secret);
     renderDetail(bot);
   };
   root.querySelector('#hookClear').onclick = async () => {
-    if (!preview) await api(`/api/developers/bots/${bot.id}/webhook`, { method: 'DELETE' });
+    if (!needReason(bot)) return;
+    if (!preview) await api(`/api/developers/bots/${bot.id}/webhook`, { method: 'DELETE', body: withReason() });
     bot.webhookUrl = '';
     bot.webhookEnabled = false;
     status('Webhook cleared.');
     renderDetail(bot);
   };
   root.querySelector('#hookConfirm').onclick = async () => {
+    if (!needReason(bot)) return;
     if (!preview) {
-      const saved = await api(`/api/developers/bots/${bot.id}/webhook/confirm`, { method: 'POST', body: {} });
+      const saved = await api(`/api/developers/bots/${bot.id}/webhook/confirm`, { method: 'POST', body: withReason() });
       bot.webhookUrl = saved.url || bot.webhookUrl;
     }
     bot.webhookEnabled = true;
@@ -193,11 +234,12 @@ function renderDetail(bot) {
   root.querySelector('#invite').onsubmit = async event => {
     event.preventDefault();
     const permissions = [...event.target.querySelectorAll('input:checked')].map(input => input.value);
+    if (!needReason(bot)) return;
     if (preview) {
       document.getElementById('inviteLink').textContent = `/developers/invite/omi_preview_${permissions.join('_')}`;
       return;
     }
-    const invite = await api(`/api/developers/bots/${bot.id}/invites`, { method: 'POST', body: { permissions } });
+    const invite = await api(`/api/developers/bots/${bot.id}/invites`, { method: 'POST', body: withReason({ permissions }) });
     document.getElementById('inviteLink').textContent = invite.url;
   };
   root.querySelector('#template').onsubmit = async event => {
@@ -205,7 +247,8 @@ function renderDetail(bot) {
     const data = new FormData(event.target);
     const template = data.get('template') || null;
     const config = template === 'automod' ? { terms: data.get('config') } : { text: data.get('config') };
-    if (!preview) await api(`/api/developers/bots/${bot.id}/template`, { method: 'PUT', body: { template, config } });
+    if (!needReason(bot)) return;
+    if (!preview) await api(`/api/developers/bots/${bot.id}/template`, { method: 'PUT', body: withReason({ template, config }) });
     bot.template = template;
     renderList();
     status(template ? `${template} armed.` : 'Template cleared.');
@@ -224,6 +267,7 @@ function renderDetail(bot) {
       dailyMessages: Number(data.get('dailyMessages')),
       dailySpendCents: Number(data.get('dailySpendCents'))
     };
+    if (!needReason(bot)) return;
     if (preview) {
       bot.keyLast4 = '9f3k';
       bot.aiProvider = body.provider;
@@ -232,14 +276,26 @@ function renderDetail(bot) {
       renderDetail(bot);
       return;
     }
-    const saved = await api(`/api/developers/bots/${bot.id}/ai`, { method: 'PUT', body });
+    if (!needReason(bot)) return;
+    const saved = await api(`/api/developers/bots/${bot.id}/ai`, { method: 'PUT', body: withReason(body) });
     bot.keyLast4 = saved.last4;
     bot.aiProvider = saved.provider;
     bot.aiModel = saved.model;
     status(`Key sealed. Last 4: ${saved.last4}`);
     renderList();
   };
-  root.querySelector('#test').onclick = async () => {
+  root.querySelector('#clearKey').onclick = async () => {
+    if (!needReason(bot)) return;
+    if (!preview) await api(`/api/developers/bots/${bot.id}/ai`, { method: 'DELETE', body: withReason() });
+    bot.keyLast4 = null;
+    bot.aiProvider = null;
+    status('Stored key cleared.');
+    renderList();
+    renderDetail(bot);
+  };
+  const testButton = root.querySelector('#test');
+  if (testButton) testButton.onclick = async () => {
+    if (acting(bot)) return;
     if (preview) return status('Model said: the door is shut.');
     const result = await api(`/api/developers/bots/${bot.id}/ai/test`, { method: 'POST', body: { prompt: 'Say ready in one line.' } });
     status(result.reply);
@@ -306,7 +362,10 @@ async function boot() {
       dailySpendCents: 100,
       systemPrompt: 'You are the night clerk. Short answers. No names.',
       webhookUrl: 'https://example.com/…ight',
-      webhookEnabled: false
+      webhookEnabled: false,
+      enabled: true,
+      mine: !adminPreview,
+      adminActions: adminPreview ? [] : [{ action: 'token_revoke', at: '2026-10-18T03:00:00Z' }]
     };
     state.bots = [bot];
     renderList();

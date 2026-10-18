@@ -120,7 +120,9 @@ function createChatBots(deps) {
       const found = (await db.query('SELECT id, account_id, slug, display_name, enabled FROM chat_bots WHERE id = $1', [botId])).rows[0];
       if (!found) throw fail(404, 'Unknown bot.');
       await db.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
+      await db.query('UPDATE chat_bot_webhooks SET enabled = false, updated_at = NOW() WHERE bot_id = $1', [botId]);
       const issued = await issue(db, botId, actorId);
+      await db.query(`SELECT pg_notify('omerta_bot_cut', $1)`, [`rotate:${botId}`]);
       return { bot: publicBot(found, issued.tokenPrefix), token: issued.token, tokenPrefix: issued.tokenPrefix };
     });
     await deps.onTokensChanged?.(botId);
@@ -132,6 +134,7 @@ function createChatBots(deps) {
     const updated = (await pool.query(`UPDATE chat_bots SET enabled = $2 WHERE id = $1
       RETURNING id, account_id, slug, display_name, enabled`, [botId, enabled === true])).rows[0];
     if (!updated) throw fail(404, 'Unknown bot.');
+    await pool.query(`SELECT pg_notify('omerta_bot_cut', $1)`, [`${enabled === true ? 'enable' : 'disable'}:${updated.id}`]);
     if (enabled === true) await deps.onEnabled?.(updated.id);
     else await deps.onDisabled?.(updated.id);
     return { bot: publicBot(updated) };
@@ -156,7 +159,7 @@ function createChatBots(deps) {
     const scopes = Array.isArray(row.scopes) ? row.scopes : [];
     if (scope && !scopes.includes(scope)) return null;
     await pool.query('UPDATE chat_bot_tokens SET last_used_at = NOW() WHERE id = $1', [row.token_id]).catch(() => {});
-    return { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true, scopes };
+    return { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true, scopes, tokenId: row.token_id };
   }
   async function prompted(botAccountId, userAccountId) {
     if (blocked()) return false;

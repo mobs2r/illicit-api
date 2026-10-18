@@ -58,6 +58,15 @@ function memory() {
       state.tokens.forEach(token => { if (token.bot_id === args[0] && !token.revoked_at) token.revoked_at = new Date().toISOString(); });
       return { rows: [] };
     }
+    if (text.startsWith('UPDATE chat_bot_webhooks')) {
+      state.webhookPauses = (state.webhookPauses || 0) + 1;
+      return { rows: [] };
+    }
+    if (text.includes('pg_notify')) {
+      state.notices = state.notices || [];
+      state.notices.push(args[0]);
+      return { rows: [] };
+    }
     if (text.startsWith('UPDATE chat_bots SET enabled')) {
       const row = state.bots.find(bot => bot.id === args[0]);
       if (!row) return { rows: [] };
@@ -154,6 +163,8 @@ test('only an administrator can create a bot, and the token is returned once as 
   assert.equal(state.bots.length, 1);
   const authed = await bots.authenticate(created.token, 'send');
   assert.equal(authed.slug, 'helper');
+  assert.equal(typeof authed.tokenId, 'string');
+  assert.equal(authed.tokenId.length > 0, true);
   assert.equal(await bots.authenticate(created.token + 'nope', 'send'), null);
   const rotated = await bots.rotate({ actorId: 'admin', botId: created.bot.id });
   assert.notEqual(rotated.token, created.token);
@@ -269,7 +280,7 @@ test('the migration locks bot tables and the chat UI flags bot accounts', () => 
 test('disabling or rotating a bot tells the desk to drop live sessions', async () => {
   const silenced = [];
   const rotated = [];
-  const { bots } = service({
+  const { bots, state } = service({
     onDisabled: id => silenced.push(id),
     onEnabled: id => silenced.push(`on:${id}`),
     onTokensChanged: id => rotated.push(id)
@@ -280,4 +291,6 @@ test('disabling or rotating a bot tells the desk to drop live sessions', async (
   await bots.rotate({ actorId: 'admin', botId: created.bot.id });
   assert.deepEqual(silenced, [created.bot.id, `on:${created.bot.id}`]);
   assert.deepEqual(rotated, [created.bot.id]);
+  assert.deepEqual(state.notices, [`disable:${created.bot.id}`, `enable:${created.bot.id}`, `rotate:${created.bot.id}`]);
+  assert.equal(state.webhookPauses, 1);
 });

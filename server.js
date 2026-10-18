@@ -15885,10 +15885,11 @@ strikeDiscordLink.register(app, requireChasterExtensionMainSession);
 // Omerta chat bots are not part of Atlantis. The requires stay inside this check.
 const omertaChatBotsActive = process.env.PRODUCT_PROFILE !== 'atlantis';
 const botConsent = { check: null };
+const botAccess = require('./support/bot-access').createBotAccess({ pool });
 const chatBots = omertaChatBotsActive ? require('./support/chat-bots').createChatBots({
   pool,
   product: () => 'omerta',
-  isAdmin: async steamId => accessRoleIsAdmin(await accessRole(steamId, pool)),
+  isAdmin: steamId => botAccess.canAdminBots(steamId),
   isValidPlayerId,
   insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
   broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
@@ -15906,7 +15907,7 @@ if (chatBots) {
     pool,
     product: () => 'omerta',
     bots: chatBots,
-    isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
+    isAdmin: steamId => botAccess.canAdminBots(steamId),
     isValidPlayerId,
     insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
     updateMessage: (accountId, messageId, body, options) => updateChatMessage(accountId, messageId, body, pool, options),

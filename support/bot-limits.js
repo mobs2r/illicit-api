@@ -14,7 +14,8 @@ const DEFAULTS = {
 
 // One statement. A lost race updates nothing and RETURNING is empty, so the cap cannot be passed.
 const COUNTER_SQL = `INSERT INTO chat_bot_counters (bot_id, channel, kind, window_start, hits)
-  VALUES ($1, $2, $3, date_trunc($4, NOW()), 1)
+  SELECT $1, $2, $3, date_trunc($4, NOW()), 1
+  WHERE $5::int > 0
   ON CONFLICT (bot_id, channel, kind, window_start)
   DO UPDATE SET hits = chat_bot_counters.hits + 1
   WHERE chat_bot_counters.hits < $5
@@ -64,9 +65,7 @@ function createLimiter({ now = () => Date.now(), limits = {} } = {}) {
     const rule = rules[kind] || DEFAULTS.send;
     const t = now();
     const start = Math.floor(t / rule.ms) * rule.ms;
-    for (const [id, bucket] of buckets) {
-      if (t - bucket.start >= bucket.ms) buckets.delete(id);
-    }
+    buckets.delete(`${key}|${kind}|${start - rule.ms}`);
     const id = `${key}|${kind}|${start}`;
     let bucket = buckets.get(id);
     if (!bucket) {

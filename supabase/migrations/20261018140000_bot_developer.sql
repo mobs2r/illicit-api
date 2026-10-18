@@ -236,6 +236,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_counters (
 );
 ALTER TABLE chat_bot_counters ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE chat_bot_counters FROM PUBLIC, anon, authenticated, service_role;
+CREATE INDEX IF NOT EXISTS chat_bot_counters_window ON chat_bot_counters (window_start);
 
 CREATE TABLE IF NOT EXISTS chat_bot_members (
   bot_id uuid NOT NULL REFERENCES chat_bots(id) ON DELETE CASCADE,
