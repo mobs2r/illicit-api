@@ -826,8 +826,21 @@ async function recordBan(db, body) {
   if (body.scope === 'all' && !isCodcityStaff(actor.role)) {
     throw httpError(403, 'A Cod.City ban for every server requires an owner or admin');
   }
-  const target = await lookupStaff(db, targetLink);
+  let target;
+  try {
+    target = await lookupStaff(db, targetLink);
+  } catch (err) {
+    // Same has_role('omerta', account, 'owner') lookup as access-role. A failed
+    // lookup must not fall open into a stored ban.
+    console.warn(`Cod.City ban target role lookup failed closed: ${err.message}`);
+    throw httpError(503, 'Could not verify the Cod.City ban target');
+  }
   if (!target.accountId) throw httpError(422, 'This Cod.City link is no longer active');
+  // The Illicit owner cannot be banned from Cod.City, even by an owner actor,
+  // and for both server and all scopes. A null actor still hits this check.
+  if (target.role === 'owner') {
+    throw httpError(403, 'The Omerta owner cannot be banned');
+  }
   if (isCodcityStaff(target.role) && actor.role !== 'owner') {
     throw httpError(403, 'Only an owner can ban an owner or admin');
   }
