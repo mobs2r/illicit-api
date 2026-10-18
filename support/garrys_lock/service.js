@@ -94,6 +94,10 @@ const SQL = {
                       SET status = $2, reason = $3, updated_at = NOW()
                       WHERE id = $1 AND status = 'applying'
                       RETURNING id`,
+  sessionLock: `SELECT chaster_lock_id
+                 -- garrys-lock-session-lock
+                 FROM public.locked_launch_sessions
+                 WHERE id = $1`,
   priorRules: `SELECT earlier.id AS session_id, r.rules, r.snapshot, r.keyholder_chaster_id
                FROM public.locked_launch_sessions AS current
                JOIN public.locked_launch_sessions AS earlier
@@ -101,9 +105,10 @@ const SQL = {
                 AND earlier.game_id = current.game_id
                 AND earlier.chaster_lock_id = current.chaster_lock_id
                 AND earlier.id <> current.id
-               LEFT JOIN chasterstrike.garrys_lock_rules r ON r.session_id = earlier.id
+               JOIN chasterstrike.garrys_lock_rules r ON r.session_id = earlier.id
                WHERE current.id = $1
                  AND current.chaster_lock_id IS NOT NULL
+                 AND r.snapshot IS NOT NULL
                ORDER BY earlier.started_at DESC NULLS LAST
                LIMIT 1`,
   copyPriorSnapshot: `INSERT INTO chasterstrike.garrys_lock_rules (session_id, rules, snapshot, keyholder_chaster_id)
@@ -114,13 +119,71 @@ const SQL = {
                           rules = EXCLUDED.rules,
                           keyholder_chaster_id = COALESCE(chasterstrike.garrys_lock_rules.keyholder_chaster_id, EXCLUDED.keyholder_chaster_id)
                       WHERE chasterstrike.garrys_lock_rules.snapshot IS NULL`,
+  keyholderSnapshot: `SELECT r.snapshot, r.keyholder_chaster_id
+                      -- garrys-lock-keyholder-snapshot
+                      FROM public.locked_launch_sessions s
+                      JOIN chasterstrike.garrys_lock_rules r ON r.session_id = s.id
+                      WHERE s.account_id = $1
+                        AND s.game_id = 'gmod'
+                        AND s.id <> $3
+                        AND r.snapshot IS NOT NULL
+                        AND (
+                          r.keyholder_chaster_id = $2
+                          OR EXISTS (
+                            SELECT 1 FROM chasterstrike.garrys_lock_consequences c
+                            WHERE c.session_id = s.id AND c.keyholder_chaster_id = $2
+                          )
+                        )
+                      ORDER BY s.started_at DESC NULLS LAST
+                      LIMIT 1`,
+  newestKeyholderSnapshot: `SELECT r.snapshot,
+                             COALESCE(r.keyholder_chaster_id, (
+                               SELECT c.keyholder_chaster_id
+                               FROM chasterstrike.garrys_lock_consequences c
+                               WHERE c.session_id = s.id AND c.keyholder_chaster_id IS NOT NULL
+                               LIMIT 1
+                             )) AS keyholder_chaster_id
+                             -- garrys-lock-newest-keyholder
+                             FROM public.locked_launch_sessions s
+                             JOIN chasterstrike.garrys_lock_rules r ON r.session_id = s.id
+                             WHERE s.account_id = $1
+                               AND s.game_id = 'gmod'
+                               AND s.id <> $2
+                               AND r.snapshot IS NOT NULL
+                               AND (
+                                 r.keyholder_chaster_id IS NOT NULL
+                                 OR EXISTS (
+                                   SELECT 1 FROM chasterstrike.garrys_lock_consequences c
+                                   WHERE c.session_id = s.id AND c.keyholder_chaster_id IS NOT NULL
+                                 )
+                               )
+                             ORDER BY s.started_at DESC NULLS LAST
+                             LIMIT 1`,
+  anyKeyholder: `SELECT 1
+                 -- garrys-lock-any-keyholder
+                 FROM public.locked_launch_sessions s
+                 WHERE s.account_id = $1
+                   AND s.game_id = 'gmod'
+                   AND (
+                     EXISTS (
+                       SELECT 1 FROM chasterstrike.garrys_lock_rules r
+                       WHERE r.session_id = s.id AND r.keyholder_chaster_id IS NOT NULL
+                     )
+                     OR EXISTS (
+                       SELECT 1 FROM chasterstrike.garrys_lock_consequences c
+                       WHERE c.session_id = s.id AND c.keyholder_chaster_id IS NOT NULL
+                     )
+                   )
+                 LIMIT 1`,
   accountRules: `SELECT rules FROM chasterstrike.garrys_lock_account_rules
                  WHERE account_id = $1 AND game_id = 'gmod'`,
-  fillSnapshot: `INSERT INTO chasterstrike.garrys_lock_rules (session_id, rules, snapshot)
+  fillSnapshot: `INSERT INTO chasterstrike.garrys_lock_rules (session_id, rules, snapshot, keyholder_chaster_id)
                  -- garrys-lock-fill-account
-                 VALUES ($1, $2::jsonb, $2::jsonb)
+                 VALUES ($1, $2::jsonb, $2::jsonb, $3)
                  ON CONFLICT (session_id) DO UPDATE
-                 SET snapshot = EXCLUDED.snapshot, rules = EXCLUDED.rules
+                 SET snapshot = EXCLUDED.snapshot,
+                     rules = EXCLUDED.rules,
+                     keyholder_chaster_id = COALESCE(chasterstrike.garrys_lock_rules.keyholder_chaster_id, EXCLUDED.keyholder_chaster_id)
                  WHERE chasterstrike.garrys_lock_rules.snapshot IS NULL`,
   rememberKeyholder: `INSERT INTO chasterstrike.garrys_lock_rules (session_id, rules, snapshot, keyholder_chaster_id)
                       -- garrys-lock-remember-keyholder
@@ -314,25 +377,56 @@ function createGarrysLockService(deps) {
     }
   }
 
-  function carriedRules(row) {
-    if (!row) return [];
-    if (row.snapshot != null) return storedRules(row.snapshot);
-    if (row.rules != null) return storedRules(row.rules);
-    return [];
+  function snapshotKeyholder(authority, fallback) {
+    if (authority?.ok === true && authority.selfLock === true) return null;
+    if (authority?.ok === true && authority.keyholderId) return authority.keyholderId;
+    return fallback || null;
+  }
+
+  async function copySnapshot(db, sessionId, snapshot, keyholderId) {
+    await db.query(SQL.copyPriorSnapshot, [
+      sessionId,
+      JSON.stringify(storedRules(snapshot)),
+      keyholderId || null
+    ]);
   }
 
   async function carrySnapshot(db, sessionId, accountId) {
+    const existing = await db.query(SQL.rules, [sessionId]);
+    if (existing.rows[0]?.snapshot != null) return;
+    const lockRow = await db.query(SQL.sessionLock, [sessionId]);
+    const lockId = String(lockRow.rows[0]?.chaster_lock_id || '').trim();
     const prior = await db.query(SQL.priorRules, [sessionId]);
-    if (prior.rows[0]) {
-      await db.query(SQL.copyPriorSnapshot, [
-        sessionId,
-        JSON.stringify(carriedRules(prior.rows[0])),
-        prior.rows[0].keyholder_chaster_id || null
-      ]);
+    const priorRow = prior.rows[0] || null;
+    const authority = lockId
+      ? await reliefAuthority({ account_id: accountId, chaster_lock_id: lockId }, null)
+      : null;
+    const liveKeyholder = snapshotKeyholder(authority, null);
+    if (priorRow) {
+      await copySnapshot(db, sessionId, priorRow.snapshot, snapshotKeyholder(authority, priorRow.keyholder_chaster_id));
       return;
     }
+    if (liveKeyholder) {
+      const same = await db.query(SQL.keyholderSnapshot, [accountId, liveKeyholder, sessionId]);
+      if (same.rows[0]) {
+        await copySnapshot(db, sessionId, same.rows[0].snapshot, liveKeyholder);
+        return;
+      }
+    }
+    const verified = !lockId || authority?.ok === true;
+    if (!verified) {
+      const newest = await db.query(SQL.newestKeyholderSnapshot, [accountId, sessionId]);
+      if (newest.rows[0]) {
+        await copySnapshot(db, sessionId, newest.rows[0].snapshot, newest.rows[0].keyholder_chaster_id);
+        return;
+      }
+    }
     const account = await db.query(SQL.accountRules, [accountId]);
-    await db.query(SQL.fillSnapshot, [sessionId, JSON.stringify(storedRules(account.rows[0]?.rules))]);
+    await db.query(SQL.fillSnapshot, [
+      sessionId,
+      JSON.stringify(storedRules(account.rows[0]?.rules)),
+      liveKeyholder
+    ]);
   }
 
   async function seedParticipant(client, sessionId, accountId) {
@@ -756,8 +850,16 @@ function createGarrysLockService(deps) {
     begin(res);
     try {
       const rules = normalizeRules(req.body?.rules);
+      let held;
+      try {
+        held = await deps.pool.query(SQL.anyKeyholder, [req.steamId]);
+      } catch (err) {
+        if (missingSchema(err)) throw err;
+        throw httpError(503, RULES_WAIT);
+      }
       const config = await deps.pool.query(SQL.lockConfig, [req.steamId]);
-      const lockId = String(config.rows[0]?.chaster_lock_id || '');
+      const lockId = String(config.rows[0]?.chaster_lock_id || '').trim();
+      if (!lockId && held.rows[0]) throw httpError(403, RULES_WEARER);
       if (lockId) {
         const authority = await reliefAuthority({ account_id: req.steamId, chaster_lock_id: lockId }, req.steamId);
         if (authority?.reason === 'lock_fetch_failed') throw httpError(503, RULES_WAIT);
