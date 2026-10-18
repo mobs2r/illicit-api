@@ -73,8 +73,14 @@ function memoryPool(options = {}) {
         return { rows: [{ proc: options.roleReady ? 'core.has_role(text,text,text)' : null }] };
       }
       if (text.includes('core.has_role')) {
+        if (text.includes('core.account_roles')) throw new Error('core.account_roles is not readable');
         if (options.roleThrows) throw new Error('core down');
-        const listed = (options.roleAdmins || []).includes(args[1]);
+        const steam = args[1];
+        if ((options.staff || []).includes(steam)) {
+          const asksAdmin = text.includes("'admin'");
+          return { rows: [{ owner: false, admin: asksAdmin, moderator: false, ok: asksAdmin }] };
+        }
+        const listed = (options.roleAdmins || []).includes(steam);
         if (text.includes('AS owner')) return { rows: [{ owner: listed, admin: false, moderator: false }] };
         return { rows: [{ ok: listed }] };
       }
@@ -1505,12 +1511,26 @@ test('has_role grants master access and an override is audited without secrets',
   const other = '22222222-2222-4222-8222-222222222222';
   assert.equal(await harness({ roleAdmins: [mobs] }).dev.canAdminBots(mobs), true);
   assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), false);
-  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit, roleThrows: true }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit, roleThrows: true }).dev.canAdminBots(mobs), false);
   assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit }).dev.canAdminBots(mobs), false);
   assert.equal(await harness({ roleThrows: true }).dev.canAdminBots(mobs), false);
-  assert.equal(await harness({ roleThrows: true, admins: [mobs] }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ roleThrows: true, admins: [mobs] }).dev.canAdminBots(mobs), true);
   assert.equal(await harness({ roleThrows: true, env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), false);
   assert.equal(await harness({ roleThrows: true, env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit, deleted: [mobs] }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ admins: [mobs], deleted: [mobs] }).dev.canAdminBots(mobs), false);
+
+  const clerk = '76561198000000099';
+  const staff = harness({ staff: [clerk], owner: { ...OWNER } });
+  assert.equal(await staff.dev.canAdminBots(clerk), false);
+  assert.equal(staff.pool.queries.some(query => query.text.includes('core.account_roles')), false);
+  assert.equal(staff.pool.queries.some(query => query.text.includes('core.has_role') && query.text.includes("'owner'")), true);
+  assert.equal(staff.pool.queries.some(query => query.text.includes("'admin'")), false);
+  const staffDenied = await staff.call('POST', '/api/developers/bots/:id/enabled', {
+    steamId: clerk,
+    params: { id: BOT_ID },
+    body: { enabled: false, reason: 'staff should not override' }
+  });
+  assert.equal(staffDenied.statusCode, 404);
 
   const catalog = [
     { ...OWNER, webhook_url: 'https://example.com/hooks/night-clerk-secret', key_last4: 'ab12', admin_actions: [{ action: 'token_revoke', at: '2026-10-18T03:00:00Z' }], ciphertext: 'sealed-bytes' },
