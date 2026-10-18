@@ -2,7 +2,7 @@
 
 const { categoryFromToken } = require("../classify");
 const { isId64 } = require("../ids/steam");
-const { rotate } = require("../util/rotate");
+const { takeWindow } = require("../util/rotate");
 
 // TODO: SteamHistory.net has not published a response shape for this checker.
 // A blank key or a blank URL skips with no HTTP at all. Paths under /api/ and
@@ -54,14 +54,13 @@ async function collectSteamHistory(ctx) {
   if (refusal) return { skipped: refusal, fresh: [], cached: [] };
   const row = (ctx.banSources || []).find((source) => source.source_key === "steamhistory" && source.enabled);
   if (!row) return { skipped: "not_in_ban_sources", fresh: [], cached: [] };
-  const { items, next } = rotate(ctx.targets, ctx.cursor.get("steamhistory"), ctx.config.fetchLimit);
-  ctx.cursor.set("steamhistory", next);
+  const items = await takeWindow(ctx.cursor, "steamhistory", ctx.targets, ctx.config.fetchLimit);
   const fresh = [];
   const cached = [];
   let requests = 0;
   for (const target of items) {
     const cacheKey = `steamhistory:${target.steamId64}`;
-    const hit = ctx.cache.get(cacheKey);
+    const hit = await ctx.cache.get(cacheKey);
     if (hit) {
       cached.push({ steamId64: target.steamId64, bans: hit });
       continue;
@@ -77,7 +76,7 @@ async function collectSteamHistory(ctx) {
     const parsed = parseSteamHistory(response.body);
     if (!parsed.recognized) return { error: "unrecognized_payload", fresh, cached, requests };
     const bans = parsed.bans.filter((ban) => ban.steamId64 === target.steamId64);
-    ctx.cache.set(cacheKey, bans, 7 * 24 * 60 * 60 * 1000);
+    await ctx.cache.set(cacheKey, bans, 7 * 24 * 60 * 60 * 1000);
     fresh.push({ steamId64: target.steamId64, bans });
   }
   return { fresh, cached, requests };

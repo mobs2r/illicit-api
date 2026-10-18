@@ -15,4 +15,14 @@ function chunk(items, size) {
   return out;
 }
 
-module.exports = { rotate, chunk };
+async function takeWindow(cursor, key, items, limit) {
+  if (cursor && typeof cursor.take === "function") {
+    return cursor.take(key, items, limit);
+  }
+  const position = cursor ? await cursor.get(key) : 0;
+  const turned = rotate(items, position, limit);
+  if (cursor && typeof cursor.set === "function") await cursor.set(key, turned.next);
+  return turned.items;
+}
+
+module.exports = { rotate, chunk, takeWindow };

@@ -1,51 +1,30 @@
 "use strict";
 
+const crypto = require("crypto");
 const { weightRows, dbBanType, dbSeverity, durationClass } = require("../scoring/trust");
 const { isId64 } = require("../ids/steam");
+const { rotate } = require("../util/rotate");
+const { accountFromCases, signalsFrom } = require("../cases/store");
 
-// Signatures observed on the deployed core schema. trust_checker may EXECUTE
-// only the first three. review_trust exists for a human desk but is not granted
-// to this role; it is attempted only after has_function_privilege says so.
+// Signatures observed on the deployed core schema.
 //
-// core.record_external_ban(
-//   p_steam_id64 text,
-//   p_source_key text,
-//   p_ban_type text,          -- vac | game | community | economy | sourcebans | other
-//   p_community text,
-//   p_reason text,            -- always null; other communities' writeups are not stored
-//   p_severity smallint,      -- 1..5
-//   p_banned_at timestamptz,
-//   p_expires_at timestamptz,
-//   p_is_permanent boolean,
-//   p_link text,              -- always null
-//   p_external_ref text,
-//   p_raw jsonb               -- category, status, duration class; no free text
-// ) returns bigint
-//
-// core.mark_external_bans_removed(
-//   p_steam_id64 text,
-//   p_source_key text,
-//   p_seen_before timestamptz
-// ) returns integer
-//
+// core.record_external_ban(...) returns bigint
+// core.mark_external_bans_removed(...) returns integer
 // core.compute_trust(p_illicit_id uuid) returns numeric
 //
 // core.review_trust(
 //   p_illicit_id uuid,
-//   p_reviewer uuid,
+//   p_reviewer uuid,          -- TRUST_DESK_ADMIN_ID, a core.accounts row
 //   p_status text,            -- cleared | confirmed | pending | none
 //   p_note text,
 //   p_override numeric,
 //   p_override_reason text
 // ) returns void
 //
-// Reads the role is expected to have (RLS policy required; see sql/enable-reads.sql):
-//   select illicit_id, external_id from core.external_ids where kind = 'steam'
-//   select source_key, kind, display_name, base_url, reliability, enabled from core.ban_sources
-//
-// core.compute_trust does not read checker_* weights. Those rows are inserted
-// only when the login can INSERT into core.trust_weights, and they do not
-// overwrite the live keys (base, severity_points, band_trusted, ...).
+// sql/trust-cases.sql grants EXECUTE on review_trust and adds:
+//   core.trust_cases, core.trust_sessions, core.trust_cache, core.trust_cursors
+// A pending case can be refreshed. A decided case is not updated again.
+// p_reason and p_link stay null. checker_* weight keys never overwrite live keys.
 
 const SQL = {
   listSteamIds: `
@@ -75,7 +54,127 @@ const SQL = {
   `,
   canReview: `select has_function_privilege(current_user, 'core.review_trust(uuid,uuid,text,text,numeric,text)', 'EXECUTE') as ok`,
   review: `select core.review_trust($1::uuid, $2::uuid, $3::text, $4::text, $5::numeric, $6::text)`,
+  casesForAccount: `
+    select id, illicit_id, steam_id64, status, score, band, db_score, note,
+           signals, breakdown, audit, created_at, updated_at
+    from core.trust_cases
+    where illicit_id = $1::uuid
+  `,
+  listCases: `
+    select id, illicit_id, steam_id64, status, score, band, db_score, note,
+           signals, breakdown, audit, created_at, updated_at
+    from core.trust_cases
+    order by created_at desc
+  `,
+  getCase: `
+    select id, illicit_id, steam_id64, status, score, band, db_score, note,
+           signals, breakdown, audit, created_at, updated_at
+    from core.trust_cases
+    where id = $1::uuid
+  `,
+  refreshPending: `
+    update core.trust_cases
+    set steam_id64 = $2,
+        score = $3,
+        band = $4,
+        db_score = $5,
+        signals = $6::jsonb,
+        breakdown = $7::jsonb,
+        updated_at = now()
+    where illicit_id = $1::uuid
+      and status = 'pending'
+    returning *
+  `,
+  insertPending: `
+    insert into core.trust_cases (
+      id, illicit_id, steam_id64, status, score, band, db_score, note, signals, breakdown, audit
+    ) values (
+      $1::uuid, $2::uuid, $3::text, 'pending', $4::numeric, $5::text, $6::numeric, '',
+      $7::jsonb, $8::jsonb, $9::jsonb
+    )
+    on conflict (illicit_id) where status = 'pending'
+    do update set
+      steam_id64 = excluded.steam_id64,
+      score = excluded.score,
+      band = excluded.band,
+      db_score = excluded.db_score,
+      signals = excluded.signals,
+      breakdown = excluded.breakdown,
+      updated_at = now()
+    where core.trust_cases.status = 'pending'
+    returning *
+  `,
+  decideCase: `
+    update core.trust_cases
+    set status = $2,
+        note = $3,
+        updated_at = now(),
+        audit = coalesce(audit, '[]'::jsonb) || $4::jsonb
+    where id = $1::uuid
+      and status = 'pending'
+    returning *
+  `,
+  rememberPending: `
+    update core.trust_cases
+    set band = $2, updated_at = now()
+    where illicit_id = $1::uuid
+      and status = 'pending'
+  `,
+  insertSession: `
+    insert into core.trust_sessions (session_id, csrf, expires_at)
+    values ($1, $2, $3::timestamptz)
+  `,
+  getSession: `
+    select session_id, csrf, expires_at
+    from core.trust_sessions
+    where session_id = $1 and expires_at > now()
+  `,
+  deleteSession: `delete from core.trust_sessions where session_id = $1`,
+  cacheGet: `
+    select value from core.trust_cache
+    where cache_key = $1 and expires_at > now()
+  `,
+  cacheSet: `
+    insert into core.trust_cache (cache_key, value, expires_at)
+    values ($1, $2::jsonb, $3::timestamptz)
+    on conflict (cache_key) do update
+    set value = excluded.value, expires_at = excluded.expires_at
+  `,
+  cursorLock: `select position from core.trust_cursors where cursor_key = $1 for update`,
+  cursorWrite: `
+    insert into core.trust_cursors (cursor_key, position)
+    values ($1, $2)
+    on conflict (cursor_key) do update
+    set position = excluded.position, updated_at = now()
+  `,
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function asIso(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  return String(value);
+}
+
+function mapCase(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    createdAt: asIso(row.created_at),
+    updatedAt: asIso(row.updated_at),
+    illicitId: row.illicit_id,
+    steamId64: row.steam_id64,
+    score: row.score == null ? null : Number(row.score),
+    band: row.band,
+    dbScore: row.db_score == null ? null : Number(row.db_score),
+    status: row.status,
+    note: row.note || "",
+    signals: row.signals || [],
+    breakdown: row.breakdown || [],
+    audit: row.audit || [],
+  };
+}
 
 function createAdapter(pool) {
   async function rows(sql, params) {
@@ -83,8 +182,111 @@ function createAdapter(pool) {
     return result.rows || [];
   }
 
+  async function savePendingCase(input) {
+    if (!UUID.test(String(input.illicitId || "")) || !isId64(input.steamId64)) {
+      throw new Error("pending case needs an account uuid and a 17 digit steam id");
+    }
+    const signals = JSON.stringify(signalsFrom(input.signals || []));
+    const breakdown = JSON.stringify(input.breakdown || []);
+    if (signals.length > 32000 || breakdown.length > 32000) throw new Error("case payload too large");
+    const refreshed = await rows(SQL.refreshPending, [
+      input.illicitId,
+      input.steamId64,
+      input.score,
+      input.band,
+      input.dbScore ?? null,
+      signals,
+      breakdown,
+    ]);
+    if (refreshed[0]) return { created: null, ignored: false, id: refreshed[0].id, row: mapCase(refreshed[0]) };
+    const id = UUID.test(String(input.id || "")) ? input.id : crypto.randomUUID();
+    const audit = JSON.stringify([{ at: new Date().toISOString(), action: "queued" }]);
+    try {
+      const inserted = await rows(SQL.insertPending, [
+        id,
+        input.illicitId,
+        input.steamId64,
+        input.score,
+        input.band,
+        input.dbScore ?? null,
+        signals,
+        breakdown,
+        audit,
+      ]);
+      if (!inserted[0]) return { created: null, ignored: true, id: null, row: null };
+      const row = mapCase(inserted[0]);
+      const created = row.id === id ? row : null;
+      return { created, ignored: false, id: row.id, row };
+    } catch (error) {
+      if (error.code === "23505") return { created: null, ignored: true, id: null, row: null };
+      throw error;
+    }
+  }
+
+  const cache = {
+    async get(key) {
+      const found = await rows(SQL.cacheGet, [String(key)]);
+      if (!found[0]) return null;
+      return found[0].value;
+    },
+    async set(key, value, ttlMs) {
+      const expires = new Date(Date.now() + Number(ttlMs)).toISOString();
+      await rows(SQL.cacheSet, [String(key), JSON.stringify(value), expires]);
+    },
+  };
+
+  const cursor = {
+    async get(key) {
+      const found = await rows("select position from core.trust_cursors where cursor_key = $1", [key]);
+      return found[0] ? Number(found[0].position) : 0;
+    },
+    async set(key, value) {
+      await rows(SQL.cursorWrite, [key, value]);
+    },
+    async take(key, items, limit) {
+      if (typeof pool.connect !== "function") {
+        const position = await cursor.get(key);
+        const turned = rotate(items, position, limit);
+        await cursor.set(key, turned.next);
+        return turned.items;
+      }
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const locked = await client.query(SQL.cursorLock, [key]);
+        const position = locked.rows[0] ? Number(locked.rows[0].position) : 0;
+        const turned = rotate(items, position, limit);
+        await client.query(SQL.cursorWrite, [key, turned.next]);
+        await client.query("commit");
+        return turned.items;
+      } catch (error) {
+        try { await client.query("rollback"); } catch { /* already closed */ }
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+  };
+
+  const sessions = {
+    async create({ sid, csrf, expiresAt }) {
+      await rows(SQL.insertSession, [sid, csrf, expiresAt]);
+    },
+    async get(sid) {
+      const found = await rows(SQL.getSession, [sid]);
+      if (!found[0]) return null;
+      return { sid: found[0].session_id, csrf: found[0].csrf, expiresAt: asIso(found[0].expires_at) };
+    },
+    async delete(sid) {
+      await pool.query(SQL.deleteSession, [sid]);
+    },
+  };
+
   return {
     sql: SQL,
+    cache,
+    cursor,
+    sessions,
 
     async listSteamIds() {
       const list = await rows(SQL.listSteamIds);
@@ -131,9 +333,7 @@ function createAdapter(pool) {
     },
 
     async computeTrust(illicitId) {
-      if (!/^[0-9a-f-]{36}$/i.test(String(illicitId || ""))) {
-        throw new Error("compute_trust requires an account uuid");
-      }
+      if (!UUID.test(String(illicitId || ""))) throw new Error("compute_trust requires an account uuid");
       const result = await rows(SQL.compute, [illicitId]);
       if (!result[0] || result[0].score == null) return null;
       return Number(result[0].score);
@@ -156,7 +356,8 @@ function createAdapter(pool) {
       return { seeded: true, inserted };
     },
 
-    async reviewTrust({ illicitId, deskStatus, note }) {
+    async reviewTrust({ illicitId, deskStatus, note, reviewerId }) {
+      if (!UUID.test(String(reviewerId || ""))) return { applied: false, reason: "reviewer_required" };
       let allowed = false;
       try {
         const check = await rows(SQL.canReview);
@@ -171,10 +372,55 @@ function createAdapter(pool) {
           ? "cleared"
           : "pending";
       const text = `${deskStatus === "disputed" ? "disputed: " : ""}${note || ""}`.slice(0, 2000);
-      await rows(SQL.review, [illicitId, null, status, text, null, null]);
+      await rows(SQL.review, [illicitId, reviewerId, status, text, null, null]);
       return { applied: true, status };
     },
+
+    async caseAccount(illicitId) {
+      if (!UUID.test(String(illicitId || ""))) return null;
+      const list = (await rows(SQL.casesForAccount, [illicitId])).map(mapCase);
+      return accountFromCases(list);
+    },
+
+    async listCases() {
+      return (await rows(SQL.listCases)).map(mapCase);
+    },
+
+    async getCase(id) {
+      if (!UUID.test(String(id || ""))) return null;
+      const found = await rows(SQL.getCase, [id]);
+      return mapCase(found[0]);
+    },
+
+    async queueCase({ target, scored, dbScore, bans }) {
+      const saved = await savePendingCase({
+        illicitId: target.illicitId,
+        steamId64: target.steamId64,
+        score: scored.score,
+        band: scored.band,
+        dbScore,
+        signals: signalsFrom(bans),
+        breakdown: scored.lines || [],
+      });
+      return { created: saved.created };
+    },
+
+    async rememberCase({ target, scored }) {
+      if (!UUID.test(String(target.illicitId || ""))) return;
+      await rows(SQL.rememberPending, [target.illicitId, scored.band]);
+    },
+
+    async decideCase(id, { status, note }) {
+      if (!["confirmed", "dismissed", "disputed"].includes(status)) throw new Error("bad desk status");
+      if (!UUID.test(String(id || ""))) return null;
+      const clean = String(note || "").replace(/\s+/g, " ").trim().slice(0, 500);
+      const audit = JSON.stringify([{ at: new Date().toISOString(), action: status }]);
+      const found = await rows(SQL.decideCase, [id, status, clean, audit]);
+      return mapCase(found[0]);
+    },
+
+    savePendingCase,
   };
 }
 
-module.exports = { createAdapter, SQL };
+module.exports = { createAdapter, SQL, mapCase };

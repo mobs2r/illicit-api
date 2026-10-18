@@ -1,0 +1,17 @@
+name: trust-checker
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: trust-checker/package-lock.json
+      - run: cd trust-checker && npm ci
+      - run: cd trust-checker && npm test

@@ -19,65 +19,6 @@ const SOURCES = [
   { name: "sourcebans", flag: "sourcebans", sourceKey: null, community: null, collect: collectSourcebans },
 ];
 
-function union(left, right) {
-  return Array.from(new Set([...(left || []), ...(right || [])]));
-}
-
-function mergeDecisions(local, remote) {
-  if (!remote || !Array.isArray(remote.cases)) return local;
-  const byId = new Map(remote.cases.map((row) => [row.id, row]));
-  for (const row of local.cases) {
-    const other = byId.get(row.id);
-    if (other && other.status && other.status !== "pending") {
-      row.status = other.status;
-      row.note = other.note || row.note;
-      row.audit = other.audit || row.audit;
-    }
-  }
-  for (const [id, remoteAccount] of Object.entries(remote.accounts || {})) {
-    const account = local.accounts[id] || { seenRefs: [], confirmedRefs: [], dismissedRefs: [], openCaseId: null };
-    account.confirmedRefs = union(account.confirmedRefs, remoteAccount.confirmedRefs);
-    account.dismissedRefs = union(account.dismissedRefs, remoteAccount.dismissedRefs);
-    account.seenRefs = union(account.seenRefs, remoteAccount.seenRefs);
-    if (account.openCaseId) {
-      const row = local.cases.find((item) => item.id === account.openCaseId);
-      if (row && row.status !== "pending") account.openCaseId = null;
-    }
-    local.accounts[id] = account;
-  }
-  return local;
-}
-
-async function pullDesk(config, fetchImpl) {
-  if (!config.ingestUrl || !config.adminHash || !fetchImpl) return null;
-  try {
-    const response = await fetchImpl(config.ingestUrl, {
-      headers: { authorization: `Bearer ${config.adminHash}` },
-    });
-    if (!response || !response.ok) return null;
-    return await response.json();
-  } catch (error) {
-    log("error", { msg: "desk pull failed", detail: error.message });
-    return null;
-  }
-}
-
-async function pushDesk(config, fetchImpl, snapshot) {
-  if (!config.ingestUrl || !config.adminHash || !fetchImpl) return;
-  try {
-    await fetchImpl(config.ingestUrl, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${config.adminHash}`,
-      },
-      body: JSON.stringify(snapshot),
-    });
-  } catch (error) {
-    log("error", { msg: "desk push failed", detail: error.message });
-  }
-}
-
 async function runTrustCheck({
   config,
   db,
@@ -97,9 +38,6 @@ async function runTrustCheck({
     summary.weights = { seeded: false, reason: "not_allowed" };
     log("error", { msg: "weight seed skipped", detail: error.message });
   }
-
-  const remote = await pullDesk(config, fetchImpl);
-  if (remote) await store.replace(remote);
 
   const targets = await db.listSteamIds();
   const banSources = await db.listBanSources();
@@ -180,9 +118,8 @@ async function runTrustCheck({
     }
   }
 
-  const state = await store.snapshot();
   for (const target of targets) {
-    const account = state.accounts[target.illicitId] || null;
+    const account = await store.account(target.illicitId);
     const bans = decorateBans(grouped.get(target.steamId64) || [], account);
     const scored = scoreTrust({ bans, accountAgeDays: ages[target.steamId64], now });
     let dbScore = null;
@@ -207,11 +144,7 @@ async function runTrustCheck({
     }
   }
 
-  const latestRemote = await pullDesk(config, fetchImpl);
-  const snapshot = mergeDecisions(await store.snapshot(), latestRemote);
-  await store.replace(snapshot);
-  await pushDesk(config, fetchImpl, snapshot);
   return summary;
 }
 
-module.exports = { runTrustCheck, mergeDecisions, SOURCES };
+module.exports = { runTrustCheck, SOURCES };

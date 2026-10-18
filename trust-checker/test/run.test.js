@@ -2,11 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
 const { runTrustCheck } = require("../src/run");
-const { createStore } = require("../src/cases/store");
+const { createMemoryStore } = require("../src/cases/store");
 const { casePayload } = require("../src/cases/webhook");
 const { planCase } = require("../src/cases/plan");
 
@@ -14,8 +11,7 @@ const ID = "76561198000000001";
 const ILLICIT = "11111111-1111-4111-8111-111111111111";
 
 test("a serious flag is recorded, scored, and queued without a steam id in the webhook", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trust-run-"));
-  const store = createStore(path.join(dir, "cases.json"));
+  const store = createMemoryStore();
   const calls = [];
   const db = {
     async seedTrustWeights() {
@@ -47,7 +43,6 @@ test("a serious flag is recorded, scored, and queued without a steam id in the w
       webhookUrl: "https://hooks.example/trust",
       publicBase: "https://desk.example",
       ingestUrl: "",
-      adminHash: "",
     },
     db,
     store,
@@ -94,8 +89,9 @@ test("a serious flag is recorded, scored, and queued without a steam id in the w
   assert.equal(payload.case_url.startsWith("https://desk.example/cases/"), true);
   assert.equal(JSON.stringify(payload).includes(ID), false);
   assert.deepEqual(payload, casePayload("https://desk.example", { id: payload.case_url.split("/").pop(), band: payload.band }));
-  const saved = JSON.parse(fs.readFileSync(path.join(dir, "cases.json"), "utf8"));
-  assert.equal(saved.cases[0].steamId64, ID);
+  const saved = await store.list();
+  assert.equal(saved[0].steamId64, ID);
+  assert.equal(saved[0].status, "pending");
   assert.equal(JSON.stringify(saved).includes("aimbot"), false);
 });
 

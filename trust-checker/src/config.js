@@ -1,7 +1,5 @@
 "use strict";
 
-const path = require("path");
-
 function flag(value) {
   return value === "1" || value === "true";
 }
@@ -14,13 +12,18 @@ function positiveInt(value, fallback) {
 
 function loadConfig(env = process.env) {
   const contact = String(env.TRUST_CHECKER_CONTACT || "").trim();
+  const privateRaw = String(env.TRUST_PRIVATE_PORT || "").trim();
   return {
     databaseUrl: String(env.TRUST_CHECKER_DATABASE_URL || "").trim(),
+    dbCaCert: String(env.TRUST_DB_CA_CERT || "").trim(),
     steamApiKey: String(env.STEAM_API_KEY || "").trim(),
     steamHistoryKey: String(env.STEAMHISTORY_API_KEY || "").trim(),
     steamHistoryUrl: String(env.STEAMHISTORY_API_URL || "").trim(),
     contact,
     adminHash: String(env.TRUST_ADMIN_HASH || "").trim(),
+    sessionSecret: String(env.TRUST_SESSION_SECRET || "").trim(),
+    ingestToken: String(env.TRUST_INGEST_TOKEN || "").trim(),
+    deskAdminId: String(env.TRUST_DESK_ADMIN_ID || "").trim(),
     flags: {
       steam: flag(env.TRUST_SOURCE_STEAM),
       steamhistory: flag(env.TRUST_SOURCE_STEAMHISTORY),
@@ -29,16 +32,10 @@ function loadConfig(env = process.env) {
       sourcebans: flag(env.TRUST_SOURCE_SOURCEBANS),
     },
     cblApiUrl: String(env.TRUST_CBL_API_URL || "").trim(),
-    caseFile: env.TRUST_CASE_FILE
-      ? path.resolve(env.TRUST_CASE_FILE)
-      : path.resolve("data", "cases.json"),
-    cacheDir: env.TRUST_CACHE_DIR
-      ? path.resolve(env.TRUST_CACHE_DIR)
-      : path.resolve(".cache"),
     webhookUrl: String(env.TRUST_CASE_WEBHOOK_URL || "").trim(),
     publicBase: String(env.TRUST_ADMIN_PUBLIC_URL || "").trim().replace(/\/$/, ""),
-    ingestUrl: String(env.TRUST_ADMIN_INGEST_URL || "").trim(),
     port: positiveInt(env.PORT, 3000),
+    privatePort: privateRaw ? positiveInt(privateRaw, 0) : 0,
     fetchLimit: positiveInt(env.TRUST_FETCH_LIMIT, 20),
     steamLimit: positiveInt(env.TRUST_STEAM_LIMIT, 500),
     minIntervalMs: 5000,
@@ -57,8 +54,13 @@ function userAgent(config) {
   return `IllicitTrustChecker/0.1 (+${config.contact})`;
 }
 
+function secretLooksRandom(value) {
+  return typeof value === "string" && value.length >= 32 && !/[\r\n]/.test(value);
+}
+
 module.exports = {
   loadConfig,
   anySourceEnabled,
   userAgent,
+  secretLooksRandom,
 };

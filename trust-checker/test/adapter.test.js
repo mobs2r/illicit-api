@@ -61,6 +61,12 @@ test("the adapter calls only the documented functions and never stores a writeup
     illicitId: "11111111-1111-4111-8111-111111111111",
     deskStatus: "confirmed",
     note: "flag stands",
+  }), { applied: false, reason: "reviewer_required" });
+  assert.deepEqual(await db.reviewTrust({
+    illicitId: "11111111-1111-4111-8111-111111111111",
+    deskStatus: "confirmed",
+    note: "flag stands",
+    reviewerId: "11111111-1111-4111-8111-111111111111",
   }), { applied: false, reason: "not_granted" });
   assert.equal(pool.calls.some((call) => call.sql.includes("core.review_trust(") && call.sql.includes("select core.review_trust")), false);
   assert.equal(pool.calls.some((call) => /insert into core\.trust_weights/i.test(call.sql)), false);

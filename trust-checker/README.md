@@ -33,7 +33,7 @@ core.mark_external_bans_removed(
 core.compute_trust(p_illicit_id uuid) returns numeric
 ```
 
-`core.review_trust(p_illicit_id uuid, p_reviewer uuid, p_status text, p_note text, p_override numeric, p_override_reason text)` exists for a human review status (`cleared`, `confirmed`, `pending`, `none`). It is not granted to `trust_checker`. The desk calls it only when `has_function_privilege` says the login may. Disputed is kept on the desk; the database has no disputed status, so a granted call stores `pending` and prefixes the note.
+`core.review_trust(p_illicit_id uuid, p_reviewer uuid, p_status text, p_note text, p_override numeric, p_override_reason text)` records a human review (`cleared`, `confirmed`, `pending`, `none`). `sql/trust-cases.sql` grants `EXECUTE` to `trust_checker`. The desk passes `TRUST_DESK_ADMIN_ID` as `p_reviewer`; that uuid has to already exist in `core.accounts`. The checker never inserts an account. Disputed has no database status, so a granted call stores `pending` and prefixes the note. The desk still keeps disputed on the case row.
 
 The job also reads:
 
@@ -42,7 +42,9 @@ select illicit_id, external_id from core.external_ids where kind = 'steam'
 select source_key, kind, display_name, base_url, reliability, enabled from core.ban_sources
 ```
 
-Those grants already exist, and row security is on without a policy, so the selects return nothing until `sql/enable-reads.sql` is applied by the table owner. That script also inserts the GOKZ and approved SourceBans source rows. It does not grant any new function.
+Those grants already exist, and row security is on without a policy, so the selects return nothing until `sql/enable-reads.sql` is applied by the table owner. That script refuses to insert source rows unless the `ban_sources.kind` check already allows `other` and `sourcebans`. It does not grant any function.
+
+`sql/trust-cases.sql` adds `core.trust_cases`, `core.trust_sessions`, `core.trust_cache`, and `core.trust_cursors`. Row security is on. `trust_checker` can select, insert, and update cases, but an update policy only matches a row that is still `pending`, and inserts have to be `pending`. There is no delete grant on cases. Sessions can be inserted and deleted, which is how logout invalidates a cookie on every replica. Cache and cursor rows are how a run covers more than `TRUST_FETCH_LIMIT` accounts without a volume. Apply that script as the core owner before the first desk or cron start.
 
 `core.compute_trust` uses the live `trust_weights` keys (`base`, `severity_points`, `half_life_days`, `band_trusted` 80 / `band_normal` 50 / `band_watch` 30). The checker does not overwrite those. If the login can `INSERT` into `core.trust_weights`, the job adds `checker_*` keys with `ON CONFLICT DO NOTHING`.
 
@@ -73,7 +75,7 @@ Each source stays off until its flag is `1`. Order is Steam, SteamHistory, GOKZ,
 4. CommunityBanList stays off. `/search/` on that host is refused. No default URL is called.
 5. SourceBans HTML only for an enabled `core.ban_sources` row whose host is one of: `bans.houseofclimb.com`, `bans.snksrv.com`, `bans.blackwonder.tf`, `bans.panda-community.com`, `sb.looscommunity.com`, `bans.gmodgaming.com`. The lookup is `{base}/index.php?p=banlist&searchText={id}&Submit=Search&advSearch={id}&advType=steamid` for `STEAM_0:Y:Z`, `[U:1:N]`, and the 64-bit id. `lazypurple.com`, `bans.edan.gg`, `gamrs.co`, csiservers, Skial, and any host containing `vandam` are refused. A Cloudflare challenge stops that host for the run. Nothing tries to solve it.
 
-Politeness: user agent `IllicitTrustChecker/0.1 (+TRUST_CHECKER_CONTACT)`, `robots.txt` cached 24 hours and obeyed, at most one request per five seconds per host, exponential backoff on 429 and 5xx, Steam responses cached 24 hours, other results cached 7 days. HTML lookups fail closed when `robots.txt` cannot be fetched. Official API hosts (`api.steampowered.com`, `kztimerglobal.com`) still run if that fetch fails, and they still stop when a fetched `robots.txt` disallows the path.
+Politeness: user agent `IllicitTrustChecker/0.1 (+TRUST_CHECKER_CONTACT)`, `robots.txt` cached 24 hours and obeyed, at most one request per five seconds per host, exponential backoff on 429 and 5xx, Steam responses cached 24 hours, other results cached 7 days. Fetches use a 15 second timeout, a 2 MB body cap, and `redirect: manual`. Each hop has to stay on HTTPS, on the host allowlist, and inside `robots.txt`. HTML lookups fail closed when `robots.txt` cannot be fetched. Official API hosts (`api.steampowered.com`, `kztimerglobal.com`) still run if that fetch fails, and they still stop when a fetched `robots.txt` disallows the path. The rotation cursor and the cache live in the database, so a later run continues past `TRUST_FETCH_LIMIT`.
 
 ## Environment
 
@@ -84,36 +86,41 @@ Politeness: user agent `IllicitTrustChecker/0.1 (+TRUST_CHECKER_CONTACT)`, `robo
 | `STEAMHISTORY_API_KEY` | no | blank skips the source |
 | `STEAMHISTORY_API_URL` | no | leave blank until the shape is known |
 | `TRUST_CHECKER_CONTACT` | before any fetch | role address in the user agent |
-| `TRUST_ADMIN_HASH` | desk | bcrypt (`$2a$`/`$2b$`/`$2y$`) or argon2 (`$argon2`) |
+| `TRUST_DB_CA_CERT` | whenever the URL uses TLS | PEM of the database CA, or a path to that file. `rejectUnauthorized` stays on |
+| `TRUST_ADMIN_HASH` | desk | bcrypt (`$2a$`/`$2b$`/`$2y$`) or argon2 (`$argon2`). Password check only |
+| `TRUST_SESSION_SECRET` | desk | random 32 bytes. Signs the session cookie. Not the password hash |
+| `TRUST_DESK_ADMIN_ID` | desk | `core.accounts.illicit_id` of the desk admin, passed as `p_reviewer` |
+| `TRUST_INGEST_TOKEN` | private port | random 32 bytes. Bearer for `/internal/*` only |
+| `TRUST_PRIVATE_PORT` | no | second listen port for `/internal/*`. Do not attach a public domain |
 | `TRUST_SOURCE_STEAM` | no | `1` to enable |
 | `TRUST_SOURCE_STEAMHISTORY` | no | `1` to enable |
 | `TRUST_SOURCE_GOKZ` | no | `1` to enable |
 | `TRUST_SOURCE_COMMUNITYBANLIST` | no | leave `0` until permission |
 | `TRUST_CBL_API_URL` | no | leave blank |
 | `TRUST_SOURCE_SOURCEBANS` | no | `1` to enable |
-| `TRUST_CASE_FILE` | no | desk queue, default `data/cases.json` |
-| `TRUST_CACHE_DIR` | no | default `.cache` |
 | `TRUST_CASE_WEBHOOK_URL` | no | receives `{ event, case_url, band }` only |
 | `TRUST_ADMIN_PUBLIC_URL` | with the webhook | public origin of the desk, no trailing path |
-| `TRUST_ADMIN_INGEST_URL` | no | private URL of `GET`/`POST /internal/cases` |
-| `TRUST_FETCH_LIMIT` | no | players per slow host per run, default 20 |
+| `TRUST_FETCH_LIMIT` | no | players per slow host per run, default 20. The cursor keeps going on the next run |
 | `TRUST_STEAM_LIMIT` | no | Steam IDs per run, default 500 |
-| `PORT` | desk | Railway sets this |
+| `PORT` | desk | public listen port. Railway sets this. `/internal/*` is 404 here |
 | `TRUST_COOKIE_SECURE` | no | `1` behind HTTPS outside production |
 | `NODE_ENV` | no | `production` marks the session cookie Secure |
 
-Generate the desk hash from `trust-checker/`:
+Generate the desk hash and the two random secrets from `trust-checker/`:
 
 ```bash
 npm install
 node -e "const {bcrypt}=require('hash-wasm');const c=require('crypto');bcrypt({password:process.argv[1],salt:c.randomBytes(16),costFactor:12,outputType:'encoded'}).then(h=>console.log(h))" 'a long passphrase'
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
+
+Run the second command twice. One value is `TRUST_SESSION_SECRET`. The other is `TRUST_INGEST_TOKEN`. The cron does not need the hash, the session secret, or the ingest token.
 
 ## Railway
 
 Create two services from this repo. Set the root directory of both to `trust-checker`. Do not point them at the repository root; that root is the corporation site.
 
-Railway volumes are per service, so the cron and the desk do not share a disk. Give the desk a volume mounted at `/data` and set `TRUST_CASE_FILE=/data/cases.json` on the desk. On the cron, set `TRUST_ADMIN_INGEST_URL` to the desk's private address, for example `http://<desk-service>.railway.internal:<port>/internal/cases`. The cron pulls decisions before it plans, then posts the queue back. The bearer token is `TRUST_ADMIN_HASH`. Keep that URL on the private network: the body has Steam IDs, the public webhook does not.
+Cases, the fetch cache, and the rotation cursor are rows in Postgres. The cron and the desk do not share a disk and do not post a case file to each other. A pending case is inserted or refreshed. A confirmed, dismissed, or disputed row is left as it is. The cron writes those rows itself, so it does not call the desk and it does not need `TRUST_ADMIN_HASH`.
 
 Cron service:
 
@@ -122,15 +129,17 @@ Cron service:
 3. Cron schedule `15 */6 * * *` (UTC, every six hours at minute 15). The minimum gap is five minutes.
 4. Restart policy `NEVER`, already set in the config file.
 5. No public domain.
-6. Apply `sql/enable-reads.sql` once, as the core schema owner, before the first run that should see linked Steam IDs.
+6. Set `TRUST_DB_CA_CERT` to the Supabase database CA (PEM, or a file path).
+7. Apply `sql/enable-reads.sql` and `sql/trust-cases.sql` once, as the core schema owner, before the first run that should see linked Steam IDs.
 
 Desk service:
 
 1. Config file `railway.web.json`.
 2. Start command `npm start`.
-3. Health check `/healthz`.
-4. Generate a public domain and set `TRUST_ADMIN_PUBLIC_URL` to it.
-5. Set `TRUST_ADMIN_HASH`, `PORT` (Railway injects it), and the volume path above.
+3. Health check `/healthz` on the public port.
+4. Generate one public domain for `PORT` and set `TRUST_ADMIN_PUBLIC_URL` to it.
+5. Set `TRUST_ADMIN_HASH`, `TRUST_SESSION_SECRET`, `TRUST_DESK_ADMIN_ID`, `TRUST_DB_CA_CERT`, and `PORT` (Railway injects the public port).
+6. Optional: set `TRUST_PRIVATE_PORT` and `TRUST_INGEST_TOKEN`. That port serves `/internal/cases` and nothing else, and only for `Host` ending in `.railway.internal` (or loopback). Do not attach a public domain or TCP proxy to it. The public port answers 404 for `/internal/*`. The cron does not use this port.
 
 `railway.cron.json` includes the cron schedule. A service that uses `railway.web.json` does not. If both services are left on the default `railway.json` lookup they will not find a file; set the config path explicitly on each service.
 

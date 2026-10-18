@@ -2,10 +2,14 @@
 -- function. trust_checker already has GRANT SELECT on core.external_ids and
 -- core.ban_sources, and RLS is enabled with no policy, so those selects
 -- currently return no rows. The policies below open only that existing read.
+-- Desk cases, sessions, cache, and review_trust are in sql/trust-cases.sql.
 --
 -- The inserts add source rows the checker is allowed to record against.
 -- Existing steam_api / steamhistory / internal rows are left untouched.
 -- CommunityBanList is inserted disabled. Excluded sites are not inserted.
+-- Inserts run only when ban_sources.kind already allows other and sourcebans.
+
+begin;
 
 do $$
 begin
@@ -36,6 +40,21 @@ begin
   end if;
 end $$;
 
+do $$
+declare
+  def text;
+begin
+  select pg_get_constraintdef(oid) into def
+  from pg_constraint
+  where conname = 'ban_sources_kind_check'
+    and conrelid = 'core.ban_sources'::regclass;
+  if def is null
+     or def !~ '''other'''
+     or def !~ '''sourcebans''' then
+    raise exception 'ban_sources.kind must allow other and sourcebans before source rows are inserted';
+  end if;
+end $$;
+
 insert into core.ban_sources (source_key, kind, display_name, base_url, reliability, enabled)
 values
   ('gokz', 'other', 'GOKZ GlobalAPI', 'https://kztimerglobal.com', 0.90, true),
@@ -47,3 +66,5 @@ values
   ('sb_loos', 'sourcebans', 'loos community', 'https://sb.looscommunity.com', 0.60, true),
   ('sb_gmodgaming', 'sourcebans', 'gmod gaming', 'https://bans.gmodgaming.com', 0.60, true)
 on conflict (source_key) do nothing;
+
+commit;
