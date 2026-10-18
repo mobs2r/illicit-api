@@ -15403,6 +15403,15 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
     const requestedEndsAt = new Date(Date.now() + durationMinutes * 60 * 1000);
     const chasterEndsAt = chasterLock?.endsAt ? new Date(chasterLock.endsAt) : null;
     const endsAt = chasterRequired ? chasterEndsAt : requestedEndsAt;
+    let classicRules = null;
+    if (game.classicBridge === true) {
+      const { normalizeRules, defaultRules } = require('./support/css/rules');
+      const savedRules = await client.query(
+        'SELECT config FROM chasterstrike.locked_launch_rules WHERE account_id = $1 AND game_id = $2 LIMIT 1',
+        [req.steamId, game.id]
+      );
+      classicRules = normalizeRules(savedRules.rows[0]?.config || defaultRules());
+    }
     await client.query(
       `INSERT INTO locked_launch_sessions (
          id, account_id, game_id, steam_app_id, status, chaster_lock_id, chaster_required,
@@ -15426,6 +15435,12 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
         JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: game.classicBridge === true })
       ]
     );
+    if (classicRules) {
+      await client.query(
+        'UPDATE locked_launch_sessions SET classic_rules = $2::jsonb WHERE id = $1',
+        [sessionId, JSON.stringify(classicRules)]
+      );
+    }
     if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId, row.chaster_lock_id || null);
     await recordLockedLaunchEvent(client, sessionId, 'session_started', {
       gameId: game.id,
@@ -15694,7 +15709,6 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
 });
 
 const { resolveReliefAuthority, linkedChasterId } = require('./support/chasterstrike/keyholder');
-const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const classicChasterClient = {
   async getLock(accountId, lockId) {
     const accessToken = await getProviderAccessToken(accountId, 'chaster');

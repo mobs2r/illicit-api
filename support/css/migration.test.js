@@ -72,4 +72,9 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(keyholder, /isAdmin/);
   assert.match(keyholder, /deleted_at IS NULL/);
   assert.match(keyholder, /approverAccountId === wearerAccountId/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS classic_rules jsonb/);
+  assert.match(migration, /classic_keyholder_id IS NULL OR char_length\(classic_keyholder_id\) BETWEEN 1 AND 160/);
+  assert.match(server, /UPDATE locked_launch_sessions SET classic_rules = \$2::jsonb WHERE id = \$1/);
+  assert.match(service, /sessionRules\(session\)/);
+  assert.doesNotMatch(prepare, /classic_rules/);
 });

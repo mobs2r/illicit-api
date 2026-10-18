@@ -85,6 +85,28 @@ CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_bridge_token
   ON public.locked_launch_sessions(bridge_token_hash)
   WHERE bridge_token_hash IS NOT NULL;
 
+ALTER TABLE public.locked_launch_sessions
+  ADD COLUMN IF NOT EXISTS classic_rules jsonb,
+  ADD COLUMN IF NOT EXISTS classic_keyholder_id text;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint WHERE conname = 'locked_launch_sessions_classic_rules_object'
+  ) THEN
+    ALTER TABLE public.locked_launch_sessions
+      ADD CONSTRAINT locked_launch_sessions_classic_rules_object
+      CHECK (classic_rules IS NULL OR pg_catalog.jsonb_typeof(classic_rules) = 'object');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint WHERE conname = 'locked_launch_sessions_classic_keyholder_len'
+  ) THEN
+    ALTER TABLE public.locked_launch_sessions
+      ADD CONSTRAINT locked_launch_sessions_classic_keyholder_len
+      CHECK (classic_keyholder_id IS NULL OR char_length(classic_keyholder_id) BETWEEN 1 AND 160);
+  END IF;
+END $$;
+
 DO $$
 DECLARE
   table_name text;

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { PRESETS } = require('../chasterstrike/rules');
-const { scoreClassicEvent, roundLossSeconds, normalizeRules, classicAutoPenaltiesEnabled } = require('./rules');
+const { scoreClassicEvent, roundLossSeconds, normalizeRules, classicAutoPenaltiesEnabled, rulesAreAsStrict } = require('./rules');
 
 test('deaths, headshot deaths, bomb outcomes, and round losses reuse CS2 preset amounts', () => {
   const balanced = { preset: 'balanced' };
@@ -49,4 +49,9 @@ test('keyholder toggles remove the matching CS2 consequence', () => {
   assert.throws(() => normalizeRules({ preset: 'cruel' }), /preset/);
   assert.equal(classicAutoPenaltiesEnabled({ CLASSIC_CS_AUTO_PENALTIES: 'off' }), false);
   assert.equal(classicAutoPenaltiesEnabled({}), true);
+  assert.equal(rulesAreAsStrict({ preset: 'strict' }, { preset: 'balanced' }), true);
+  assert.equal(rulesAreAsStrict({ preset: 'merciful' }, { preset: 'balanced' }), false);
+  assert.equal(rulesAreAsStrict({ deathEnabled: false }, { deathEnabled: true }), false);
+  assert.equal(rulesAreAsStrict({ bombEnabled: true }, { bombEnabled: false }), false);
+  assert.equal(rulesAreAsStrict({ autoPenalties: false }, { autoPenalties: true }), false);
 });

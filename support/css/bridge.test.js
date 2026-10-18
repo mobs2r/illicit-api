@@ -493,6 +493,111 @@ test('the applying sweep runs at most once a minute', async () => {
   assert.equal(store.judgements[1].disposition, 'apply_unknown');
 });
 
+test('a keyholder lock freezes the wearer rules, and the snapshot survives a later edit', async () => {
+  const held = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId),
+    linkedChasterId: async accountId => accountId === 'holder-omerta' ? 'holder-chaster' : null,
+    isAdmin: async () => true
+  });
+  const registered = await held.service.registerServer('admin', { gameId: 'css', label: 'Held rules' });
+  held.store.sessions.push(session());
+  await held.service.optIn(session().account_id, { sessionId: session().id, serverId: registered.serverId });
+  assert.equal(held.store.sessions[0].classic_rules.preset, 'balanced');
+  await assert.rejects(
+    held.service.saveRules(session().account_id, { gameId: 'css', preset: 'merciful', deathEnabled: false }),
+    error => error.statusCode === 403
+  );
+  await assert.rejects(
+    held.service.saveRules(session().account_id, { gameId: 'css', sessionId: session().id, preset: 'merciful' }),
+    error => error.statusCode === 403
+  );
+  await held.store.saveRules(session().account_id, 'css', { preset: 'merciful', deathEnabled: false });
+  await held.service.ingest('personal-token', { events: [
+    { eventId: 'css-death-snapshot', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
+  ] });
+  assert.equal(held.store.judgements[0].seconds, 180);
+
+  const self = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => selfLockAuthority(approverAccountId)
+  });
+  const selfServer = await self.service.registerServer('admin', { gameId: 'css', label: 'Self rules' });
+  self.store.sessions.push(session());
+  await self.service.optIn(session().account_id, { sessionId: session().id, serverId: selfServer.serverId });
+  await self.service.saveRules(session().account_id, { gameId: 'css', preset: 'merciful' });
+  await self.service.ingest('personal-token', { events: [
+    { eventId: 'css-death-self-snapshot', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
+  ] });
+  assert.equal(self.store.sessions[0].classic_rules.preset, 'balanced');
+  assert.equal(self.store.judgements[0].seconds, 180);
+  const loosened = await self.service.saveRules(session().account_id, { gameId: 'css', sessionId: session().id, preset: 'merciful' });
+  assert.equal(loosened.rules.preset, 'merciful');
+  assert.equal(self.store.sessions[0].classic_rules.preset, 'merciful');
+});
+
+test('the keyholder can tighten a session, and an admin non-wearer cannot loosen it', async () => {
+  const { store, service } = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId),
+    linkedChasterId: async accountId => accountId === 'holder-omerta' ? 'holder-chaster' : null,
+    isAdmin: async accountId => accountId === 'staff-admin'
+  });
+  store.sessions.push(session());
+  store.sessions[0].classic_rules = {
+    preset: 'balanced',
+    deathEnabled: true,
+    headshotDeathEnabled: true,
+    bombEnabled: true,
+    hostageEnabled: true,
+    roundLossEnabled: true,
+    mvpEnabled: true,
+    autoPenalties: true
+  };
+  const tightened = await service.saveRules('holder-omerta', { gameId: 'css', sessionId: session().id, preset: 'strict' });
+  assert.equal(tightened.rules.preset, 'strict');
+  await assert.rejects(
+    service.saveRules('holder-omerta', { gameId: 'css', sessionId: session().id, preset: 'merciful' }),
+    error => error.statusCode === 403
+  );
+  await assert.rejects(
+    service.saveRules('staff-admin', { gameId: 'css', sessionId: session().id, preset: 'merciful', approveLoosening: true }),
+    error => error.statusCode === 403
+  );
+  assert.equal(store.sessions[0].classic_rules.preset, 'strict');
+  const approved = await service.saveRules('holder-omerta', {
+    gameId: 'css',
+    sessionId: session().id,
+    preset: 'merciful',
+    approveLoosening: true
+  });
+  assert.equal(approved.rules.preset, 'merciful');
+  await service.ingest('personal-token', { events: [
+    { eventId: 'css-death-loosened', type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
+  ] });
+  assert.equal(store.judgements[0].seconds, 120);
+});
+
+test('an unverifiable lock fails closed and a malformed session id is rejected', async () => {
+  const unverified = harness({
+    resolveReliefAuthority: async () => ({ ok: false, reason: 'keyholder_unverified' })
+  });
+  unverified.store.sessions.push(session());
+  await assert.rejects(
+    unverified.service.saveRules(session().account_id, { gameId: 'css', preset: 'merciful' }),
+    error => error.statusCode === 403
+  );
+  const down = harness({
+    resolveReliefAuthority: async () => ({ ok: false, reason: 'lock_fetch_failed' })
+  });
+  down.store.sessions.push(session());
+  await assert.rejects(
+    down.service.saveRules(session().account_id, { gameId: 'css', preset: 'strict' }),
+    error => error.statusCode === 503
+  );
+  await assert.rejects(
+    unverified.service.saveRules(session().account_id, { gameId: 'css', sessionId: 'not-a-session' }),
+    error => error.statusCode === 400
+  );
+});
+
 test('an account cannot register a sixth Counter-Strike server', async () => {
   const { service } = harness();
   for (let index = 0; index < 5; index += 1) {

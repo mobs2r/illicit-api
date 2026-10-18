@@ -55,6 +55,24 @@ function normalizeRules(value = {}) {
   return rules;
 }
 
+const PRESET_RANK = Object.freeze({ merciful: 0, balanced: 1, strict: 2 });
+const PENALTY_TOGGLES = Object.freeze(['deathEnabled', 'headshotDeathEnabled', 'roundLossEnabled']);
+const RELIEF_TOGGLES = Object.freeze(['bombEnabled', 'hostageEnabled', 'mvpEnabled']);
+
+function rulesAreAsStrict(next, previous) {
+  const candidate = normalizeRules(next);
+  const current = normalizeRules(previous);
+  if (PRESET_RANK[candidate.preset] < PRESET_RANK[current.preset]) return false;
+  for (const key of PENALTY_TOGGLES) {
+    if (current[key] === true && candidate[key] !== true) return false;
+  }
+  for (const key of RELIEF_TOGGLES) {
+    if (current[key] !== true && candidate[key] === true) return false;
+  }
+  if (current.autoPenalties === true && candidate.autoPenalties !== true) return false;
+  return true;
+}
+
 function roundLossSeconds(preset) {
   const rules = PRESETS[preset] || PRESETS.balanced;
   return Math.max(1, Math.round(rules.loss / 16));
@@ -144,6 +162,7 @@ module.exports = {
   classicAutoPenaltiesEnabled,
   defaultRules,
   normalizeRules,
+  rulesAreAsStrict,
   roundLossSeconds,
   cleanPayload,
   scoreClassicEvent
