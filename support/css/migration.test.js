@@ -8,6 +8,7 @@ const root = path.join(__dirname, '../..');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261018051000_chasterstrike_classic_counterstrike.sql'), 'utf8');
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
 const service = fs.readFileSync(path.join(__dirname, 'service.js'), 'utf8');
+const routes = fs.readFileSync(path.join(__dirname, 'routes.js'), 'utf8');
 
 test('classic CS tables live in the chasterstrike schema and are not created at boot', () => {
   assert.match(migration, /CREATE SCHEMA IF NOT EXISTS chasterstrike/);
@@ -26,6 +27,10 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(migration, /SET LOCAL statement_timeout = '60s'/);
   assert.match(migration, /idx_ll_servers_account[\s\S]*locked_launch_servers\(account_id, created_at DESC\)/);
   assert.match(migration, /idx_ll_judgements_server[\s\S]*locked_launch_judgements\(server_id\)/);
+  assert.match(migration, /idx_locked_launch_sessions_bridge_token[\s\S]*public\.locked_launch_sessions\(bridge_token_hash\)[\s\S]*WHERE bridge_token_hash IS NOT NULL/);
+  assert.match(migration, /SET search_path = ''/);
+  assert.match(migration, /pg_catalog\.pg_advisory_xact_lock\(pg_catalog\.hashtextextended\('classic-cs-servers:'/);
+  assert.doesNotMatch(migration, /GRANT EXECUTE/);
   assert.match(migration, /'applying'/);
   assert.match(migration, /char_length\(label\) <= 80/);
   assert.match(migration, /char_length\(event_key\) <= 128/);
@@ -33,7 +38,7 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(migration, /kind = 'penalty' AND seconds > 0/);
   assert.match(migration, /verified = true AND verified_at IS NOT NULL/);
   assert.match(migration, /REVOKE ALL ON SCHEMA chasterstrike FROM PUBLIC, anon, authenticated/);
-  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\('classic-cs-servers:'/);
+  assert.match(migration, /pg_catalog\.hashtextextended\('classic-cs-servers:'/);
   assert.match(service, /disposition = 'applying'/);
   assert.match(service, /disposition IN \('pending_approval', 'apply_failed'\)/);
   assert.match(service, /disposition = 'pending_approval'/);
@@ -47,4 +52,9 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.doesNotMatch(prepare, /chasterstrike\.locked_launch_servers|classic_counterstrike/);
   assert.doesNotMatch(service, /CREATE TABLE|ensureSchema|prepareAuthSchema/);
   assert.match(service, /chasterstrike\.locked_launch_judgements/);
+  assert.match(service, /j\.seconds > 0/);
+  assert.match(service, /Only this lock\\'s keyholder can approve time removal/);
+  assert.match(routes, /classic-cs-roster:\$\{clientAddress\(req\)\}/);
+  assert.match(routes, /classic-cs-events:\$\{clientAddress\(req\)\}/);
+  assert.doesNotMatch(routes, /token\.slice\(0,\s*12\)/);
 });

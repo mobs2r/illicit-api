@@ -47844,7 +47844,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';
       if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons are visual/event bridges while the API verifies Chaster state.';
       if (gameId === 'cs2') return 'Chaster-Strike syncs CS2 match tokens, analyzes one player, and applies the exact consequence automatically for extension locks unless manual verification is enabled.';
-      if (gameId === 'css' || gameId === 'cs16') return 'Participating servers report opted-in players. CS:S uses the SourceMod plugin. Counter-Strike 1.6 uses the AMX Mod X plugin with easy_http. There is no Valve share code and this page does not parse demos. Penalties may change the linked Chaster lock. Time removal waits for approval unless staff marked that server verified.';
+      if (gameId === 'css' || gameId === 'cs16') return 'Participating servers report opted-in players. CS:S uses the SourceMod plugin. Counter-Strike 1.6 uses the AMX Mod X plugin with easy_http. There is no Valve share code and this page does not parse demos. Penalties may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.';
       if (gameId === 'webfishing_lure') return 'ResupplyLocker links the active WEBFISHING cloud session to verified Chaster state. The mod receives status only, never Chaster credentials.';
       return 'Read-only Chaster tracking with an audited game bridge.';
     }
@@ -47959,7 +47959,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           <div class="item-meta" id="classicCsServers"></div>
           <div class="item-meta" id="classicCsPending"></div>` : '';
       const launchStatus = classicGame
-        ? 'Penalties from a participating server may change the linked Chaster lock. Time removal waits for approval unless staff marked that server verified.'
+        ? 'Penalties from a participating server may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.'
         : 'Locked Launch tracking is read-only. Chaster-Strike consequences below require a separate confirmation.';
       return `
         <div class="locked-launch-panel" id="lockedLaunchPanel" data-locked-game="${escapeHtml(gameId)}">
@@ -48190,7 +48190,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       try {
         const data = await classicLockedLaunchRequest('/api/locked-launch/classic/opt-in', { method: 'POST', body: { sessionId: lockedLaunchActiveSession.id, serverId } });
         if (!data) return;
-        showToast(data.verified ? 'Opted in. This server is staff-verified.' : 'Opted in. Time removal waits for approval.', 'success');
+        showToast(data.verified ? 'Opted in. This server is staff-verified.' : 'Opted in. Time removal waits for the lock keyholder.', 'success');
       } catch (err) {
         showToast(err.message || 'Could not opt in.', 'warning');
       }
@@ -48254,7 +48254,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         }
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = gameId === 'css' || gameId === 'cs16'
-          ? 'Penalties from a participating server may change the linked Chaster lock. Time removal waits for approval unless staff marked that server verified.'
+          ? 'Penalties from a participating server may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.'
           : data.linked?.chasterToken
             ? 'Chaster API linked. Locked Launch stays read-only; Chaster-Strike requires explicit approval for every consequence.'
             : 'Link Chaster to verify a lock and apply approved Chaster-Strike consequences.';

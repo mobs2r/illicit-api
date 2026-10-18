@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createClassicService, createMemoryStore, hashToken } = require('./service');
+const { createClassicService, createMemoryStore, classifyFetchedLock, hashToken } = require('./service');
 
 function harness(options = {}) {
   const store = createMemoryStore();
@@ -17,7 +17,11 @@ function harness(options = {}) {
       if (options.failApply) throw new Error('Chaster rejected the action');
       applied.push(args);
     },
-    recordEvent: async (...args) => recorded.push(args)
+    recordEvent: async (...args) => recorded.push(args),
+    inspectLock: options.inspectLock,
+    chasterUserId: options.chasterUserId,
+    isStaffAdmin: options.isStaffAdmin,
+    keyholderAccountId: options.keyholderAccountId
   });
   return { store, service, applied, recorded };
 }
@@ -77,7 +81,7 @@ test('time removal waits unless the server is staff-verified', async () => {
     { eventId: 'cs16-plant-0001', type: 'bomb_planted', steamId: '[U:1:24691]', payload: { role: 'planter' } }
   ] });
   assert.equal(applied.length, 0);
-  assert.equal(store.judgements[0].disposition, 'pending_approval');
+  assert.equal(store.judgements[0].disposition, 'recorded');
   assert.equal(store.judgements[0].seconds, -60);
   await service.verifyServer(registered.serverId, true, 'staff');
   const verified = store.servers[0];
@@ -149,6 +153,88 @@ test('a second approve cannot apply the same judgement again', async () => {
   assert.equal(applied.length, 1);
   await assert.rejects(service.decide(session().account_id, id, 'approve'), /no longer/);
   assert.equal(applied.length, 1);
+});
+
+test('the wearer cannot approve relief on a keyholder lock, staff can, and a self-lock wearer can', async () => {
+  const holder = harness({
+    inspectLock: async () => ({ verified: true, selfLock: false, keyholderId: 'holder-chaster', wearerId: 'wearer-chaster' }),
+    chasterUserId: async accountId => {
+      if (accountId === session().account_id) return 'wearer-chaster';
+      if (accountId === 'holder-omerta') return 'holder-chaster';
+      return null;
+    },
+    isStaffAdmin: async accountId => accountId === 'staff-admin',
+    keyholderAccountId: async id => id === 'holder-chaster' ? 'holder-omerta' : null
+  });
+  holder.store.sessions.push(session());
+  await holder.service.ingest('personal-token', { events: [
+    { eventId: 'css-defuse-holder', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } }
+  ] });
+  const id = holder.store.judgements[0].id;
+  assert.equal(holder.store.judgements[0].disposition, 'pending_approval');
+  assert.equal(holder.store.judgements[0].keyholder_chaster_id, 'holder-chaster');
+  const wearerStatus = await holder.service.status(session().account_id, 'css');
+  assert.equal(wearerStatus.pending.some(item => item.id === id), false);
+  const holderStatus = await holder.service.status('holder-omerta', 'css');
+  assert.equal(holderStatus.pending.some(item => item.id === id), true);
+  await assert.rejects(holder.service.decide(session().account_id, id, 'approve'), /keyholder/);
+  assert.equal(holder.applied.length, 0);
+  assert.equal(holder.store.judgements[0].disposition, 'pending_approval');
+  await assert.rejects(holder.service.decide('stranger', id, 'approve'), /not found/);
+  const byHolder = await holder.service.decide('holder-omerta', id, 'approve');
+  assert.equal(byHolder.disposition, 'applied');
+  assert.equal(holder.applied[0][0], 'holder-omerta');
+  assert.equal(holder.applied[0][2].name, 'remove_time');
+  await holder.service.ingest('personal-token', { events: [
+    { eventId: 'css-plant-holder', type: 'bomb_planted', steamId: '76561197960290419', payload: { role: 'planter' } }
+  ] });
+  const staffId = holder.store.judgements[1].id;
+  const byStaff = await holder.service.decide('staff-admin', staffId, 'approve');
+  assert.equal(byStaff.disposition, 'applied');
+  assert.equal(holder.applied.at(-1)[0], 'holder-omerta');
+  assert.equal(holder.applied.at(-1)[2].name, 'remove_time');
+  assert.equal(holder.applied.length, 2);
+
+  const self = harness({
+    inspectLock: async () => ({ verified: true, selfLock: true, keyholderId: null, wearerId: 'wearer-chaster' }),
+    chasterUserId: async accountId => accountId === session().account_id ? 'wearer-chaster' : null
+  });
+  self.store.sessions.push(session());
+  await self.service.ingest('personal-token', { events: [
+    { eventId: 'css-defuse-self', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } }
+  ] });
+  assert.equal(self.store.judgements[0].disposition, 'pending_approval');
+  assert.equal(self.store.judgements[0].keyholder_chaster_id, null);
+  const own = await self.service.decide(session().account_id, self.store.judgements[0].id, 'approve');
+  assert.equal(own.disposition, 'applied');
+  assert.equal(self.applied[0][0], session().account_id);
+  assert.equal(self.applied[0][2].name, 'remove_time');
+});
+
+test('relief stays recorded when the lock keyholder cannot be verified', async () => {
+  const { store, service, applied } = harness();
+  store.sessions.push(session());
+  await service.ingest('personal-token', { events: [
+    { eventId: 'css-defuse-unknown', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } }
+  ] });
+  assert.equal(store.judgements[0].disposition, 'recorded');
+  await assert.rejects(service.decide(session().account_id, store.judgements[0].id, 'approve'), /could not be verified|no longer/);
+  assert.equal(applied.length, 0);
+  assert.notEqual(store.judgements[0].disposition, 'applied');
+});
+
+test('a fetched Chaster lock names the keyholder only when the wearer token matches', () => {
+  const lock = {
+    id: 'lock-1',
+    wearerProfile: { id: 'wearer-chaster' },
+    keyholderProfile: { id: 'holder-chaster' }
+  };
+  assert.equal(classifyFetchedLock('lock-1', lock, 'wearer-chaster').keyholderId, 'holder-chaster');
+  assert.equal(classifyFetchedLock('lock-1', lock, 'wearer-chaster').selfLock, false);
+  assert.equal(classifyFetchedLock('lock-1', { ...lock, keyholderProfile: {} }, 'wearer-chaster').selfLock, true);
+  assert.equal(classifyFetchedLock('lock-1', lock, 'someone-else').verified, false);
+  assert.equal(classifyFetchedLock('lock-1', { id: 'lock-1', wearerProfile: { id: 'wearer-chaster' }, keyholderProfile: { username: 'Holder' } }, 'wearer-chaster').verified, false);
+  assert.equal(classifyFetchedLock('other', lock, 'wearer-chaster').verified, false);
 });
 
 test('an account cannot register a sixth Counter-Strike server', async () => {

@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.locked_launch_judgements (
   disposition text NOT NULL CHECK (disposition IN ('recorded', 'pending_apply', 'pending_approval', 'applying', 'applied', 'apply_failed', 'rejected')),
   server_id text REFERENCES chasterstrike.locked_launch_servers(id) ON DELETE SET NULL,
   server_verified boolean NOT NULL DEFAULT false,
+  keyholder_chaster_id text CHECK (keyholder_chaster_id IS NULL OR char_length(keyholder_chaster_id) BETWEEN 1 AND 160),
   label text NOT NULL DEFAULT '' CHECK (char_length(label) <= 80),
   detail jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(detail) = 'object'),
   action_error text,
@@ -76,6 +77,10 @@ CREATE INDEX IF NOT EXISTS idx_locked_launch_judgements_pending
   WHERE disposition = 'pending_approval';
 CREATE INDEX IF NOT EXISTS idx_ll_judgements_server
   ON chasterstrike.locked_launch_judgements(server_id);
+
+CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_bridge_token
+  ON public.locked_launch_sessions(bridge_token_hash)
+  WHERE bridge_token_hash IS NOT NULL;
 
 DO $$
 DECLARE
@@ -104,9 +109,10 @@ END $$;
 CREATE OR REPLACE FUNCTION chasterstrike.limit_locked_launch_servers()
 RETURNS trigger
 LANGUAGE plpgsql
+SET search_path = ''
 AS $$
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtextextended('classic-cs-servers:' || NEW.account_id, 0));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('classic-cs-servers:' || NEW.account_id, 0));
   IF (
     SELECT COUNT(*) FROM chasterstrike.locked_launch_servers WHERE account_id = NEW.account_id
   ) >= 5 THEN
@@ -123,4 +129,3 @@ CREATE TRIGGER locked_launch_servers_cap
   EXECUTE FUNCTION chasterstrike.limit_locked_launch_servers();
 
 REVOKE ALL ON FUNCTION chasterstrike.limit_locked_launch_servers() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION chasterstrike.limit_locked_launch_servers() TO omerta_app;

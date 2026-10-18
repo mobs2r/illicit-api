@@ -15693,6 +15693,32 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   }
 });
 
+async function classicChasterUserId(accountId) {
+  const result = await pool.query(
+    `SELECT provider_user_id FROM auth_identities
+     WHERE provider = 'chaster' AND account_id = $1
+     LIMIT 2`,
+    [accountId]
+  );
+  if (result.rows.length !== 1) return null;
+  const id = String(result.rows[0].provider_user_id || '').trim();
+  return id || null;
+}
+
+async function classicCounterStrikeInspectLock(accountId, lockId) {
+  try {
+    const lock = await fetchChasterLock(accountId, lockId);
+    return require('./support/css/service').classifyFetchedLock(lockId, lock, await classicChasterUserId(accountId));
+  } catch {
+    return { verified: false };
+  }
+}
+
+async function classicCounterStrikeStaffAdmin(accountId) {
+  const result = await pool.query('SELECT is_admin FROM players WHERE steam_id = $1 LIMIT 1', [accountId]);
+  return result.rows[0]?.is_admin === true;
+}
+
 require('./support/css/routes').registerClassicCounterStrike(app, {
   pool,
   requireUser,
@@ -15702,7 +15728,11 @@ require('./support/css/routes').registerClassicCounterStrike(app, {
   setNoStore,
   getRequestAuthToken,
   recordEvent: recordLockedLaunchEvent,
-  applyLockTime: (accountId, lockId, action) => applyChasterStrikeAction(accountId, lockId, action)
+  applyLockTime: (accountId, lockId, action) => applyChasterStrikeAction(accountId, lockId, action),
+  inspectLock: classicCounterStrikeInspectLock,
+  chasterUserId: classicChasterUserId,
+  isStaffAdmin: classicCounterStrikeStaffAdmin,
+  keyholderAccountId: (chasterUserId, lockId) => chasterAccountIdForUser(pool, chasterUserId, lockId)
 });
 
 app.post('/api/logout', async (req, res) => {
