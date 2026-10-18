@@ -4,7 +4,13 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { migrationUrl, searchPathFor, PLAYER_SCHEMA_PROBE } = require('./migrate');
+const {
+  MIGRATE_LOCK_TIMEOUT_MS,
+  MIGRATE_STATEMENT_TIMEOUT_MS,
+  migrationUrl,
+  searchPathFor,
+  PLAYER_SCHEMA_PROBE
+} = require('./migrate');
 const { startupSqlWithTimeouts, STARTUP_LOCK_TIMEOUT, STARTUP_STATEMENT_TIMEOUT } = require('./schema-bootstrap');
 
 const root = path.join(__dirname, '..');
@@ -97,4 +103,13 @@ test('start-up.sql transactions get lock and statement timeouts', () => {
   assert.equal(STARTUP_LOCK_TIMEOUT, '5s');
   assert.equal(STARTUP_STATEMENT_TIMEOUT, '60s');
   assert.match(fs.readFileSync(path.join(__dirname, 'migrate.js'), 'utf8'), /MIGRATION_DATABASE_URL/);
+  assert.equal(MIGRATE_LOCK_TIMEOUT_MS, 5000);
+  assert.equal(MIGRATE_STATEMENT_TIMEOUT_MS, 60000);
+  const migrateSource = fs.readFileSync(path.join(__dirname, 'migrate.js'), 'utf8');
+  assert.match(migrateSource, /lock_timeout: MIGRATE_LOCK_TIMEOUT_MS/);
+  assert.match(migrateSource, /statement_timeout: MIGRATE_STATEMENT_TIMEOUT_MS/);
+  assert.match(startup, /acquired_at < TIMESTAMPTZ '2026-08-23 12:49:42-06'/);
+  assert.match(startup, /fdad8ab/);
+  const wearReset = startup.slice(startup.indexOf('randomized-wear vendor'), startup.indexOf('DO $$', startup.indexOf('randomized-wear vendor')));
+  assert.match(wearReset, /acquired_at IS NULL OR acquired_at < TIMESTAMPTZ '2026-08-23 12:49:42-06'/);
 });

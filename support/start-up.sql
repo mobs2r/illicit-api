@@ -2177,7 +2177,12 @@ CREATE TABLE IF NOT EXISTS pachinko_daily_activity (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Correct untouched copies minted by the former randomized-wear vendor flow.
+-- One-time correction for untouched copies from the randomized-wear vendor
+-- flow that this statement was written to retire (c028cb5, 2026-06-19).
+-- fdad8ab (2026-08-23 12:49:42-06) made the shop mint random wear again
+-- (Math.round(Math.random() * 3500) / 10000, acquisition_float = wear_float).
+-- The cutoff is that commit. Rows acquired later keep their roll. Re-running
+-- migrate must not zero them. Rows with no acquired_at are from before that mint.
 UPDATE user_inventory
 SET wear_float = 0,
     acquisition_float = 0,
@@ -2186,7 +2191,8 @@ WHERE source IN ('arcade_shop', 'shop_purchase')
   AND item_quality = 'standard'
   AND wear_class = 'wear'
   AND repair_count = 0
-  AND wear_float = acquisition_float;
+  AND wear_float = acquisition_float
+  AND (acquired_at IS NULL OR acquired_at < TIMESTAMPTZ '2026-08-23 12:49:42-06');
 
 DO $$
 DECLARE target record;

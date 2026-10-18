@@ -11,6 +11,11 @@ const PLAYER_SCHEMA_PROBE = `
          EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'omerta') AS omerta_schema
 `;
 
+// Session startup parameters, in milliseconds. They cover every statement on
+// the migrate connection, including the DDL that follows start-up.sql.
+const MIGRATE_LOCK_TIMEOUT_MS = 5000;
+const MIGRATE_STATEMENT_TIMEOUT_MS = 60000;
+
 function migrationUrl(env = process.env) {
   // Railway runs `npm start` only. The pre-deploy command is `npm run migrate`,
   // and that command needs this owner URL. DATABASE_URL stays the app role.
@@ -47,7 +52,9 @@ async function migrate(env = process.env) {
     connectionString,
     ssl: env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
     max: 1,
-    connectionTimeoutMillis: 10000
+    connectionTimeoutMillis: 10000,
+    lock_timeout: MIGRATE_LOCK_TIMEOUT_MS,
+    statement_timeout: MIGRATE_STATEMENT_TIMEOUT_MS
   });
   const client = await pool.connect();
   try {
@@ -72,6 +79,8 @@ if (require.main === module) {
 }
 
 module.exports = {
+  MIGRATE_LOCK_TIMEOUT_MS,
+  MIGRATE_STATEMENT_TIMEOUT_MS,
   PLAYER_SCHEMA_PROBE,
   migrate,
   migrationUrl,
