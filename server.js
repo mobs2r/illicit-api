@@ -2234,6 +2234,7 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/x-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/discord-schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'support/tf2/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261017120000_chat_bots.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
@@ -15841,6 +15842,22 @@ const strikeDisputes = require('./support/chasterstrike/disputes').createDispute
   queueMessage: strikeNotifications.queueMessage, applyResult: applyChasterStrikeResult
 });
 strikeDisputes.register(app, requireChasterExtensionMainSession);
+const peenFortress = require('./support/tf2/service').createPeenFortress({
+  pool,
+  ensureSchema: ensureAuthSchemaReady,
+  adult: accountHasAdultAccess,
+  applyAction: applyChasterStrikeAction,
+  locksFor: fetchChasterLocks,
+  rateLimit,
+  setNoStore,
+  enabled: () => dbConnected && process.env.PRODUCT_PROFILE !== 'atlantis' && !['0', 'false', 'no', 'off'].includes(String(process.env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase()),
+  parserOrigin: process.env.TF2_DEMO_PARSER_URL,
+  parserToken: process.env.TF2_DEMO_PARSER_TOKEN,
+  maxDemoBytes: process.env.TF2_MAX_DEMO_BYTES,
+  minIntervalMs: process.env.TF2_DISCOVERY_MIN_INTERVAL_MS,
+  cacheMs: process.env.TF2_DISCOVERY_CACHE_MS,
+  batchSize: process.env.TF2_DISCOVERY_BATCH
+});
 const strikeCommands = require('./support/chasterstrike/commands').createCommands({
   cards: strikeCards,
   saveSettings: strikeWorkspace.saveSettings, hydrate: strikeWorkspace.hydrate,
@@ -15848,7 +15865,9 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
   pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
   chasterApi: chasterExtensionApiJson,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
-  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
+  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN),
+  tf2Command: (command, steamId) => peenFortress.command(command, steamId),
+  tf2Status: steamId => peenFortress.statusLine(steamId)
 });
 const strikeXCommands = require('./support/chasterstrike/x-commands').createXCommands({
   pool, bot: strikeXBot, commands: strikeCommands, cards: strikeCards,
@@ -17769,6 +17788,12 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
     res.status(500).json({ error: 'Locked Launch bridge unavailable' });
   }
 });
+
+app.get('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesGet(req, res));
+app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesPut(req, res));
+app.get('/api/locked-launch/tf2/matches', requireUser, requireAdultAccess, (req, res) => peenFortress.matchesGet(req, res));
+app.post('/api/locked-launch/tf2/demo', requireUser, requireAdultAccess, (req, res) => peenFortress.demoPost(req, res));
+app.post('/api/locked-launch/tf2/matches/:id/approve', requireUser, requireAdultAccess, (req, res) => peenFortress.approvePost(req, res));
 
 app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   setNoStore(res);
@@ -30785,6 +30810,10 @@ const chasterStrikeCommandsInterval = setInterval(() => {
   strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
 }, 5000);
 chasterStrikeCommandsInterval.unref?.();
+const peenFortressInterval = setInterval(() => {
+  peenFortress.tick().catch(error => console.warn('TF2 discovery failed:', error.message));
+}, Math.max(30, Number(process.env.TF2_DISCOVERY_INTERVAL_SECONDS) || 120) * 1000);
+peenFortressInterval.unref?.();
 setTimeout(
   () => runChasterStrikeAutomation().catch(error => console.warn('Chaster-Strike automation failed:', error.message)),
   30_000
@@ -30856,6 +30885,7 @@ function shutdown(signal) {
   clearInterval(websocketHeartbeat);
   clearInterval(brokenInventoryPurgeInterval);
   clearInterval(chasterStrikeAutomationInterval);
+  clearInterval(peenFortressInterval);
   wss.clients.forEach((ws) => ws.close(1001, 'Server shutting down'));
   server.close(() => {
     pool.end(() => process.exit(0));

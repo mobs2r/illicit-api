@@ -1,0 +1,540 @@
+'use strict';
+
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { acceptBridgeEvent } = require('./bridge');
+const { listProfileDemos } = require('./demos-tf');
+const { listPlayerLogs, loadPlayerLog } = require('./logs-tf');
+const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules } = require('./rules');
+const { matchText, statsText, statusText } = require('./text');
+
+const STEAM_ID = /^7656119\d{10}$/;
+
+function enabledByEnv(env = process.env) {
+  if (env.PRODUCT_PROFILE === 'atlantis') return false;
+  return !['0', 'false', 'no', 'off'].includes(String(env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase());
+}
+
+function publicMatch(row) {
+  const stats = { ...(row.stats || {}) };
+  delete stats.chat;
+  delete stats.demoUrl;
+  return {
+    id: row.id,
+    source: row.source,
+    map: row.map_name || stats.map || '',
+    playedAt: row.played_at,
+    actionStatus: row.action_status,
+    netSeconds: Number(row.plan?.netSeconds) || 0,
+    lines: Array.isArray(row.plan?.lines) ? row.plan.lines : [],
+    kills: Number(stats.kills) || 0,
+    deaths: Number(stats.deaths) || 0,
+    assists: Number(stats.assists) || 0,
+    classes: stats.classes || {},
+    weaponDeaths: stats.weaponDeaths || {},
+    deathTimeline: Array.isArray(stats.deathTimeline) ? stats.deathTimeline.slice(0, 80) : []
+  };
+}
+
+function authority(locks, lockId) {
+  const lock = (Array.isArray(locks) ? locks : []).find(item => item && String(item.id) === String(lockId));
+  if (!lock) return { ok: false, selfLock: false };
+  const selfLock = lock.role === 'wearer' && lock.wearerProfile?.id && lock.wearerProfile.id === lock.keyholderProfile?.id;
+  return { ok: lock.role === 'keyholder' || selfLock === true, selfLock: selfLock === true, lock };
+}
+
+function createPeenFortress(deps) {
+  const now = () => deps.now?.() || Date.now();
+  const sleep = deps.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
+  const minIntervalMs = Math.max(250, Math.min(60_000, Number(deps.minIntervalMs || process.env.TF2_DISCOVERY_MIN_INTERVAL_MS) || 1500));
+  const cacheMs = Math.max(0, Math.min(30 * 60 * 1000, Number(deps.cacheMs || process.env.TF2_DISCOVERY_CACHE_MS) || 120_000));
+  const batchSize = Math.max(1, Math.min(10, Number(deps.batchSize || process.env.TF2_DISCOVERY_BATCH) || 4));
+  const maxDemoBytes = Math.min(200 * 1024 * 1024, Math.max(1024 * 1024, Number(deps.maxDemoBytes || process.env.TF2_MAX_DEMO_BYTES) || 80 * 1024 * 1024));
+  const cache = new Map();
+  let nextHttpAt = 0;
+  let backoffUntil = 0;
+  let ticking = false;
+
+  function httpEnabled() {
+    return deps.enabled ? deps.enabled() !== false : enabledByEnv();
+  }
+
+  async function pace() {
+    if (now() < backoffUntil) throw Object.assign(new Error('logs.tf or demos.tf asked us to slow down.'), { statusCode: 429 });
+    const wait = nextHttpAt - now();
+    if (wait > 0) await sleep(wait);
+    nextHttpAt = now() + minIntervalMs;
+  }
+
+  async function cached(key, load) {
+    const hit = cache.get(key);
+    if (hit && hit.expires > now()) return hit.value;
+    await pace();
+    try {
+      const value = await load();
+      cache.set(key, { value, expires: now() + cacheMs });
+      return value;
+    } catch (error) {
+      if (Number(error.statusCode) === 429) backoffUntil = now() + 60_000;
+      throw error;
+    }
+  }
+
+  async function query(sql, params) {
+    return deps.pool.query(sql, params);
+  }
+
+  async function rulesFor(accountId) {
+    const result = await query('SELECT config FROM peen_fortress_rules WHERE account_id = $1', [accountId]);
+    return normalizeRules(result.rows[0]?.config || {});
+  }
+
+  function actionStatus(plan, lockId) {
+    if (!plan?.actions?.length || !lockId) return plan?.actions?.length ? 'skipped' : (plan?.status || 'skipped');
+    return plan.autoActions?.length ? 'pending' : plan.status;
+  }
+
+  async function remember(match) {
+    const inserted = await query(
+      `INSERT INTO peen_fortress_matches (
+         session_id, account_id, steam_id, source, external_id, map_name, played_at, demo_sha256, stats, plan, action_status
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11)
+       ON CONFLICT (account_id, source, external_id) DO NOTHING
+       RETURNING id`,
+      [
+        match.sessionId, match.accountId, match.steamId, match.source, match.externalId,
+        match.map || null, match.playedAt ? new Date(match.playedAt * 1000) : null, match.sha256 || null,
+        JSON.stringify(match.stats || {}), JSON.stringify(match.plan || {}), match.status
+      ]
+    );
+    if (!inserted.rows.length) return null;
+    const id = inserted.rows[0].id;
+    if (match.status === 'pending' && match.plan.autoActions?.length && match.lockId) {
+      const applied = [];
+      try {
+        for (const action of match.plan.autoActions) {
+          await deps.applyAction(match.accountId, match.lockId, action);
+          applied.push(action);
+        }
+        const status = match.plan.heldActions?.length ? 'awaiting_approval' : 'applied';
+        await query(
+          `UPDATE peen_fortress_matches
+           SET action_status = $2, applied_actions = $3::jsonb, applied_at = CASE WHEN $2 = 'applied' THEN NOW() ELSE NULL END, action_error = NULL
+           WHERE id = $1`,
+          [id, status, JSON.stringify(applied)]
+        );
+      } catch (error) {
+        await query(
+          `UPDATE peen_fortress_matches SET action_status = $2, applied_actions = $3::jsonb, action_error = $4 WHERE id = $1`,
+          [id, applied.length ? 'partial' : 'failed', JSON.stringify(applied), String(error.message || 'Chaster rejected the action').slice(0, 180)]
+        );
+      }
+    }
+    return id;
+  }
+
+  async function sessions(limit) {
+    const result = await query(
+      `SELECT s.id, s.account_id, s.chaster_lock_id, s.started_at, s.ended_at, s.ends_at, s.status,
+              COALESCE(steam.provider_user_id, CASE WHEN s.account_id ~ '^7656119[0-9]{10}$' THEN s.account_id ELSE NULL END) AS steam_id
+       FROM locked_launch_sessions s
+       LEFT JOIN LATERAL (
+         SELECT provider_user_id FROM auth_identities
+         WHERE account_id = s.account_id AND provider = 'steam' AND provider_user_id ~ '^7656119[0-9]{10}$'
+         ORDER BY last_login_at DESC NULLS LAST LIMIT 1
+       ) steam ON true
+       WHERE s.game_id = 'tf2' AND s.status IN ('created', 'active')
+       ORDER BY s.started_at ASC
+       LIMIT $1`,
+      [limit]
+    );
+    return result.rows.filter(row => STEAM_ID.test(row.steam_id || ''));
+  }
+
+  async function sessionForSteam(steamId) {
+    const result = await query(
+      `SELECT s.id, s.account_id, s.chaster_lock_id, s.started_at, s.ended_at, s.ends_at, s.status,
+              COALESCE(steam.provider_user_id, CASE WHEN s.account_id ~ '^7656119[0-9]{10}$' THEN s.account_id ELSE NULL END) AS steam_id
+       FROM locked_launch_sessions s
+       LEFT JOIN LATERAL (
+         SELECT provider_user_id FROM auth_identities
+         WHERE account_id = s.account_id AND provider = 'steam' AND provider_user_id ~ '^7656119[0-9]{10}$'
+         ORDER BY last_login_at DESC NULLS LAST LIMIT 1
+       ) steam ON true
+       WHERE s.game_id = 'tf2' AND s.status IN ('created', 'active')
+         AND COALESCE(steam.provider_user_id, CASE WHEN s.account_id ~ '^7656119[0-9]{10}$' THEN s.account_id ELSE NULL END) = $1
+       ORDER BY s.started_at DESC LIMIT 1`,
+      [steamId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async function recent(accountId, limit = 5) {
+    const result = await query(
+      `SELECT id, source, map_name, played_at, stats, plan, action_status, applied_actions
+       FROM peen_fortress_matches
+       WHERE account_id = $1 AND action_status <> 'awaiting_parse'
+       ORDER BY created_at DESC LIMIT $2`,
+      [accountId, limit]
+    );
+    return result.rows;
+  }
+
+  async function discoverSession(session) {
+    if (deps.adult && await deps.adult(session.account_id) !== true) return;
+    const rules = await rulesFor(session.account_id);
+    const cursor = (await query('SELECT last_log_id, last_demo_id FROM peen_fortress_cursors WHERE steam_id = $1', [session.steam_id])).rows[0] || { last_log_id: 0, last_demo_id: 0 };
+    const logs = await cached(`logs:${session.steam_id}`, () => listPlayerLogs(session.steam_id, { fetchImpl: deps.fetchImpl, limit: 50 }));
+    let maxLog = Number(cursor.last_log_id) || 0;
+    for (const item of logs) maxLog = Math.max(maxLog, item.id);
+    for (const item of [...logs].reverse()) {
+      if (item.id <= Number(cursor.last_log_id)) continue;
+      if (!instantInSession(item.playedAt, session, now())) continue;
+      const loaded = await cached(`log:${item.id}`, () => loadPlayerLog(item.id, session.steam_id, { fetchImpl: deps.fetchImpl }));
+      const plan = buildPlan(loaded.stats, rules);
+      await remember({
+        sessionId: session.id, accountId: session.account_id, steamId: session.steam_id, lockId: session.chaster_lock_id,
+        source: 'logs_tf', externalId: `log:${item.id}`, map: loaded.stats.map, playedAt: loaded.stats.playedAt,
+        stats: loaded.stats, plan, status: actionStatus(plan, session.chaster_lock_id)
+      });
+    }
+    const demos = await cached(`demos:${session.steam_id}:${cursor.last_demo_id}`, () => listProfileDemos(session.steam_id, { fetchImpl: deps.fetchImpl, afterId: cursor.last_demo_id }));
+    let maxDemo = Number(cursor.last_demo_id) || 0;
+    for (const demo of demos) {
+      maxDemo = Math.max(maxDemo, demo.id);
+      if (demo.uploadedAt && !demoOverlapsSession(demo.uploadedAt, demo.duration, session, now())) continue;
+      const parserReady = Boolean(deps.parserOrigin && deps.parserToken);
+      if (!parserReady) {
+        await remember({
+          sessionId: session.id, accountId: session.account_id, steamId: session.steam_id,
+          source: 'demos_tf', externalId: `demo:${demo.id}`, map: demo.map, playedAt: demo.uploadedAt,
+          stats: { demoUrl: demo.url, demoId: demo.id, map: demo.map, source: 'demos_tf' },
+          plan: { lines: [], netSeconds: 0, actions: [], autoActions: [], heldActions: [], status: 'awaiting_parse' },
+          status: 'awaiting_parse'
+        });
+        continue;
+      }
+      const parsed = await requestParse({ demoUrl: demo.url, steamId: session.steam_id, source: 'demos_tf' });
+      const plan = buildPlan(parsed.stats, rules);
+      await remember({
+        sessionId: session.id, accountId: session.account_id, steamId: session.steam_id, lockId: session.chaster_lock_id,
+        source: 'demos_tf', externalId: `demo:${demo.id}`, map: parsed.map, playedAt: demo.uploadedAt, sha256: parsed.sha256,
+        stats: parsed.stats, plan, status: actionStatus(plan, session.chaster_lock_id)
+      });
+    }
+    await query(
+      `INSERT INTO peen_fortress_cursors (steam_id, last_log_id, last_demo_id, last_polled_at)
+       VALUES ($1, $2, $3, NOW())
+       ON CONFLICT (steam_id) DO UPDATE
+       SET last_log_id = GREATEST(peen_fortress_cursors.last_log_id, EXCLUDED.last_log_id),
+           last_demo_id = GREATEST(peen_fortress_cursors.last_demo_id, EXCLUDED.last_demo_id),
+           last_polled_at = NOW()`,
+      [session.steam_id, maxLog, maxDemo]
+    );
+  }
+
+  async function requestParse(body) {
+    const origin = String(deps.parserOrigin || process.env.TF2_DEMO_PARSER_URL || '').replace(/\/+$/, '');
+    const token = deps.parserToken || process.env.TF2_DEMO_PARSER_TOKEN;
+    if (!origin || !token) throw Object.assign(new Error('TF2 demo parser is not configured.'), { statusCode: 503 });
+    const response = await (deps.fetchImpl || fetch)(`${origin}/parse`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(String(payload.error || `Parser HTTP ${response.status}`).slice(0, 180)), { statusCode: response.status });
+    return { sha256: payload.sha256, map: payload.map, stats: { ...payload.stats, source: body.source || 'demos_tf' } };
+  }
+
+  async function bridge() {
+    const result = await query(
+      `SELECT e.id, e.event_type, e.payload, s.id AS session_id, s.account_id, s.chaster_lock_id, s.started_at, s.ended_at, s.ends_at,
+              COALESCE(steam.provider_user_id, CASE WHEN s.account_id ~ '^7656119[0-9]{10}$' THEN s.account_id ELSE NULL END) AS steam_id
+       FROM locked_launch_events e
+       JOIN locked_launch_sessions s ON s.id = e.session_id
+       LEFT JOIN LATERAL (
+         SELECT provider_user_id FROM auth_identities
+         WHERE account_id = s.account_id AND provider = 'steam' AND provider_user_id ~ '^7656119[0-9]{10}$'
+         ORDER BY last_login_at DESC NULLS LAST LIMIT 1
+       ) steam ON true
+       WHERE s.game_id = 'tf2' AND e.event_type LIKE 'tf2.%'
+         AND NOT EXISTS (SELECT 1 FROM peen_fortress_bridge_events b WHERE b.source_event_id = e.id)
+       ORDER BY e.id ASC LIMIT 40`,
+      []
+    );
+    for (const row of result.rows) {
+      if (deps.adult && await deps.adult(row.account_id) !== true) {
+        await query(
+          'INSERT INTO peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
+          [row.id, row.session_id, true]
+        );
+        continue;
+      }
+      const accepted = acceptBridgeEvent({ eventType: row.event_type, payload: row.payload }, row.steam_id);
+      await query(
+        'INSERT INTO peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
+        [row.id, row.session_id, !accepted]
+      );
+      if (!accepted) continue;
+      const rules = await rulesFor(row.account_id);
+      const plan = buildPlan(accepted.stats, rules);
+      await remember({
+        sessionId: row.session_id, accountId: row.account_id, steamId: row.steam_id, lockId: row.chaster_lock_id,
+        source: 'bridge', externalId: `bridge:${row.id}`, map: '', playedAt: accepted.stats.playedAt,
+        stats: accepted.stats, plan, status: actionStatus(plan, row.chaster_lock_id)
+      });
+    }
+  }
+
+  async function tick() {
+    if (ticking || !httpEnabled()) return;
+    ticking = true;
+    try {
+      await deps.ensureSchema?.();
+      const rows = await sessions(batchSize);
+      for (const session of rows) {
+        try { await discoverSession(session); } catch (error) {
+          if (Number(error.statusCode) === 429) break;
+          console.warn('TF2 discovery skipped a session:', String(error.message || error).slice(0, 160));
+        }
+      }
+      await bridge();
+    } finally {
+      ticking = false;
+    }
+  }
+
+  async function adultOrThrow(accountId) {
+    if (deps.adult && await deps.adult(accountId) !== true) {
+      throw Object.assign(new Error('Verified 18+ access is required.'), { statusCode: 403 });
+    }
+  }
+
+  async function command(kind, steamId) {
+    if (!STEAM_ID.test(steamId || '')) return 'Open the extension and reconnect Steam.';
+    if (deps.adult && await deps.adult(steamId) !== true) return 'Verify you are 18+ before TF2 lock tracking can answer.';
+    const session = await sessionForSteam(steamId);
+    if (!session) return 'No active TF2 session is linked to this Steam account.';
+    const rows = await recent(session.account_id, 5);
+    if (kind === 'tf2 stats') return statsText(rows);
+    if (!rows[0]) return 'No TF2 match recorded for this session yet. Send !status to check the session.';
+    return matchText(rows[0]);
+  }
+
+  async function statusLine(steamId) {
+    if (!STEAM_ID.test(steamId || '')) return null;
+    if (deps.adult && await deps.adult(steamId) !== true) return null;
+    const session = await sessionForSteam(steamId);
+    if (!session) return null;
+    const rows = await recent(session.account_id, 1);
+    const pending = await query(
+      `SELECT COUNT(*)::int AS total FROM peen_fortress_matches WHERE account_id = $1 AND action_status = 'awaiting_approval'`,
+      [session.account_id]
+    );
+    return statusText({ active: true, pendingApproval: Number(pending.rows[0]?.total) || 0, last: rows[0] || null });
+  }
+
+  async function rulesGet(req, res) {
+    deps.setNoStore?.(res);
+    try {
+      await adultOrThrow(req.steamId);
+      const own = await sessionForSteam(req.steamId);
+      let session = own;
+      let canEdit = false;
+      if (own) {
+        const locks = await deps.locksFor?.(req.steamId).catch(() => []);
+        canEdit = authority(locks, own.chaster_lock_id).ok;
+      } else if (deps.locksFor) {
+        const locks = await deps.locksFor(req.steamId);
+        for (const lock of locks || []) {
+          if (lock.role !== 'keyholder' && !(lock.wearerProfile?.id && lock.wearerProfile.id === lock.keyholderProfile?.id)) continue;
+          const found = await query(
+            `SELECT id, account_id, chaster_lock_id FROM locked_launch_sessions
+             WHERE game_id = 'tf2' AND status IN ('created', 'active') AND chaster_lock_id = $1 LIMIT 1`,
+            [lock.id]
+          );
+          if (found.rows[0]) {
+            session = found.rows[0];
+            canEdit = true;
+            break;
+          }
+        }
+      }
+      if (!session) return res.status(404).json({ error: 'No active TF2 session' });
+      res.json({ sessionId: session.id, canEdit, rules: await rulesFor(session.account_id) });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ error: error.statusCode === 403 ? error.message : 'Could not load TF2 rules' });
+    }
+  }
+
+  async function rulesPut(req, res) {
+    deps.setNoStore?.(res);
+    try {
+      await adultOrThrow(req.steamId);
+      const sessionId = String(req.body?.sessionId || '');
+      const own = await sessionForSteam(req.steamId);
+      const session = own || (sessionId ? (await query(
+        `SELECT id, account_id, chaster_lock_id FROM locked_launch_sessions WHERE id = $1 AND game_id = 'tf2' AND status IN ('created', 'active')`,
+        [sessionId]
+      )).rows[0] : null);
+      if (!session) return res.status(404).json({ error: 'No active TF2 session' });
+      const locks = await deps.locksFor?.(req.steamId);
+      if (!authority(locks, session.chaster_lock_id).ok) return res.status(403).json({ error: 'Only the keyholder can change TF2 rules.' });
+      const rules = normalizeRules(req.body?.rules || req.body || {});
+      await query(
+        `INSERT INTO peen_fortress_rules (account_id, config) VALUES ($1, $2::jsonb)
+         ON CONFLICT (account_id) DO UPDATE SET config = EXCLUDED.config, updated_at = NOW()`,
+        [session.account_id, JSON.stringify(rules)]
+      );
+      res.json({ success: true, rules });
+    } catch (error) {
+      const status = error.statusCode || (/TF2 rule|time rule|flag/.test(error.message) ? 400 : 500);
+      res.status(status).json({ error: status === 400 ? error.message : status === 403 ? error.message : 'Could not save TF2 rules' });
+    }
+  }
+
+  async function matchesGet(req, res) {
+    deps.setNoStore?.(res);
+    try {
+      await adultOrThrow(req.steamId);
+      const session = await sessionForSteam(req.steamId);
+      if (!session) return res.status(404).json({ error: 'No active TF2 session' });
+      const rows = await recent(session.account_id, 8);
+      res.json({ sessionId: session.id, matches: rows.map(publicMatch) });
+    } catch (error) {
+      res.status(error.statusCode || 500).json({ error: error.statusCode === 403 ? error.message : 'Could not load TF2 matches' });
+    }
+  }
+
+  async function approvePost(req, res) {
+    deps.setNoStore?.(res);
+    try {
+      await adultOrThrow(req.steamId);
+      const id = String(req.params.id || '');
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'Invalid match id' });
+      const result = await query(
+        `SELECT m.id, m.account_id, m.action_status, m.plan, m.applied_actions, s.chaster_lock_id
+         FROM peen_fortress_matches m
+         JOIN locked_launch_sessions s ON s.id = m.session_id
+         WHERE m.id = $1`,
+        [id]
+      );
+      const match = result.rows[0];
+      if (!match) return res.status(404).json({ error: 'TF2 match not found' });
+      if (match.action_status !== 'awaiting_approval') return res.status(409).json({ error: 'This match is not waiting for approval' });
+      const locks = await deps.locksFor?.(req.steamId);
+      if (!authority(locks, match.chaster_lock_id).ok) return res.status(403).json({ error: 'Only the keyholder can approve TF2 time removal.' });
+      const held = Array.isArray(match.plan?.heldActions) && match.plan.heldActions.length ? match.plan.heldActions : (match.plan?.actions || []).filter(action => action?.name === 'remove_time');
+      if (!held.length) return res.status(409).json({ error: 'There is no time removal to approve' });
+      const applied = Array.isArray(match.applied_actions) ? [...match.applied_actions] : [];
+      for (const action of held) {
+        await deps.applyAction(match.account_id, match.chaster_lock_id, action);
+        applied.push(action);
+      }
+      await query(
+        `UPDATE peen_fortress_matches SET action_status = 'applied', applied_actions = $2::jsonb, applied_at = NOW(), action_error = NULL WHERE id = $1`,
+        [id, JSON.stringify(applied)]
+      );
+      res.json({ success: true, remoteLockChanged: true, applied });
+    } catch (error) {
+      res.status(error.statusCode || 502).json({ error: error.statusCode === 403 ? error.message : 'Could not approve the TF2 time change' });
+    }
+  }
+
+  async function demoPost(req, res) {
+    deps.setNoStore?.(res);
+    try {
+      await adultOrThrow(req.steamId);
+      if (deps.rateLimit && !deps.rateLimit(`tf2-demo:${req.steamId}`, 10 * 60 * 1000, 6)) {
+        return res.status(429).json({ error: 'Too many TF2 demo uploads' });
+      }
+      const session = await sessionForSteam(req.steamId);
+      if (!session) return res.status(404).json({ error: 'No active TF2 session' });
+      const Busboy = require('busboy');
+      let parser;
+      try {
+        parser = Busboy({ headers: req.headers, limits: { files: 1, fileSize: maxDemoBytes, fields: 4, parts: 6 } });
+      } catch (_) {
+        return res.status(415).json({ error: 'Send the TF2 demo as multipart/form-data.' });
+      }
+      const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'peen-fortress-upload-'));
+      const filePath = path.join(directory, 'match.dem');
+      const hash = crypto.createHash('sha256');
+      try {
+      const uploaded = await new Promise((resolve, reject) => {
+        let fileDone = Promise.resolve();
+        let sawFile = false;
+        let tooBig = false;
+        let settled = false;
+        const finish = (error, value) => {
+          if (settled) return;
+          settled = true;
+          if (error) reject(error);
+          else resolve(value);
+        };
+        parser.on('file', (_name, file) => {
+          sawFile = true;
+          const output = fs.createWriteStream(filePath, { flags: 'wx', mode: 0o600 });
+          fileDone = new Promise((resolveFile, rejectFile) => {
+            output.on('finish', resolveFile);
+            output.on('error', rejectFile);
+            file.on('error', rejectFile);
+          });
+          file.on('limit', () => { tooBig = true; });
+          file.on('data', chunk => hash.update(chunk));
+          file.pipe(output);
+        });
+        parser.on('error', () => finish(Object.assign(new Error('The TF2 demo upload could not be read.'), { statusCode: 400 })));
+        parser.on('close', async () => {
+          try {
+            await fileDone;
+            if (!sawFile) throw Object.assign(new Error('Choose a TF2 demo file.'), { statusCode: 400 });
+            if (tooBig) throw Object.assign(new Error('The TF2 demo exceeds the configured size limit.'), { statusCode: 413 });
+            finish(null, true);
+          } catch (error) {
+            finish(error);
+          }
+        });
+        req.pipe(parser);
+      });
+      void uploaded;
+      const bytes = await fs.promises.readFile(filePath);
+      const origin = String(deps.parserOrigin || process.env.TF2_DEMO_PARSER_URL || '').replace(/\/+$/, '');
+      const token = deps.parserToken || process.env.TF2_DEMO_PARSER_TOKEN;
+      if (!origin || !token) return res.status(503).json({ error: 'TF2 demo parser is not configured.' });
+      const response = await (deps.fetchImpl || fetch)(`${origin}/parse/upload`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'X-Steam-Id': session.steam_id },
+        body: bytes,
+        signal: AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) return res.status(response.status === 422 ? 422 : 502).json({ error: String(payload.error || 'The demo could not be parsed.').slice(0, 180) });
+      const rules = await rulesFor(session.account_id);
+      const stats = { ...payload.stats, source: 'upload' };
+      const plan = buildPlan(stats, rules);
+      const sha = payload.sha256 || hash.digest('hex');
+      await remember({
+        sessionId: session.id, accountId: session.account_id, steamId: session.steam_id, lockId: session.chaster_lock_id,
+        source: 'upload', externalId: `upload:${sha}`, map: payload.map, playedAt: null, sha256: sha,
+        stats, plan, status: actionStatus(plan, session.chaster_lock_id)
+      });
+      res.json({ success: true, sha256: sha, needsApproval: plan.needsApproval === true, netSeconds: plan.netSeconds });
+      } finally {
+        await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+      }
+    } catch (error) {
+      const status = error.statusCode || 500;
+      const safe = status === 400 || status === 403 || status === 413 || status === 415;
+      res.status(status).json({ error: safe ? error.message : 'Could not accept the TF2 demo' });
+    }
+  }
+
+  return { approvePost, command, demoPost, matchesGet, rulesGet, rulesPut, statusLine, tick };
+}
+
+module.exports = { authority, createPeenFortress, enabledByEnv, publicMatch };

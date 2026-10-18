@@ -1,0 +1,235 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { PassThrough } = require('node:stream');
+const test = require('node:test');
+const { createPeenFortress, enabledByEnv, publicMatch } = require('./service');
+const { toSteamId3 } = require('./steam-id');
+
+const STEAM = '76561198024494988';
+const OTHER = '76561198000000001';
+
+function session(overrides = {}) {
+  const now = Date.now();
+  return {
+    id: 'sess-1',
+    account_id: STEAM,
+    chaster_lock_id: 'lock-1',
+    started_at: new Date(now - 3600_000).toISOString(),
+    ended_at: null,
+    ends_at: new Date(now + 3600_000).toISOString(),
+    status: 'active',
+    steam_id: STEAM,
+    ...overrides
+  };
+}
+
+function mockRes() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; }
+  };
+}
+
+function createDb(handlers) {
+  const calls = [];
+  return {
+    calls,
+    async query(sql, params) {
+      calls.push({ sql, params });
+      for (const [pattern, respond] of handlers) {
+        if (pattern.test(sql)) return respond(params);
+      }
+      return { rows: [] };
+    }
+  };
+}
+
+test('discovery stays inside the adult gate and applies an in-window logs.tf penalty', async () => {
+  assert.equal(enabledByEnv({ PRODUCT_PROFILE: 'atlantis', TF2_DISCOVERY_ENABLED: 'true' }), false);
+  const row = session();
+  const playedAt = Math.floor(Date.now() / 1000);
+  const key = toSteamId3(STEAM);
+  let fetches = 0;
+  const applied = [];
+  const db = createDb([
+    [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [row] })],
+    [/peen_fortress_rules/, () => ({ rows: [] })],
+    [/peen_fortress_cursors/, () => ({ rows: [{ last_log_id: 0, last_demo_id: 0 }] })],
+    [/INSERT INTO peen_fortress_matches/, () => ({ rows: [{ id: 'match-1' }] })],
+    [/UPDATE peen_fortress_matches/, () => ({ rows: [] })],
+    [/locked_launch_events/, () => ({ rows: [] })]
+  ]);
+  const fortress = createPeenFortress({
+    pool: db,
+    enabled: () => true,
+    adult: async () => true,
+    sleep: async () => {},
+    applyAction: async (...args) => applied.push(args),
+    fetchImpl: async url => {
+      fetches += 1;
+      const href = String(url);
+      if (href.includes('/api/v1/log?')) {
+        return { ok: true, json: async () => ({ logs: [{ id: 44, date: playedAt, map: 'cp_process' }] }) };
+      }
+      if (href.includes('/api/v1/log/44')) {
+        return { ok: true, json: async () => ({
+          info: { map: 'cp_process', date: playedAt },
+          names: { [key]: 'Wearer' },
+          players: { [key]: { kills: 0, deaths: 1, class_stats: [{ type: 'scout', total_time: 120, kills: 0, deaths: 1, dmg: 10 }] } },
+          chat: [{ steamid: '[U:1:1]', msg: 'secret-other' }]
+        }) };
+      }
+      if (href.includes('api.demos.tf')) return { ok: true, json: async () => [] };
+      throw new Error(href);
+    }
+  });
+  await fortress.tick();
+  const inserted = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_matches'));
+  assert.equal(inserted.params[3], 'logs_tf');
+  assert.equal(inserted.params[10], 'pending');
+  assert.equal(JSON.stringify(inserted.params).includes('secret-other'), false);
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0][2].name, 'add_time');
+  assert.ok(fetches >= 2);
+});
+
+test('a minor does not trigger logs.tf and an old log only moves the cursor', async () => {
+  let fetches = 0;
+  const quiet = createPeenFortress({
+    pool: createDb([
+      [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [session()] })],
+      [/locked_launch_events/, () => ({ rows: [] })]
+    ]),
+    enabled: () => true,
+    adult: async () => false,
+    fetchImpl: async () => { fetches += 1; throw new Error('should not fetch'); }
+  });
+  await quiet.tick();
+  assert.equal(fetches, 0);
+
+  const db = createDb([
+    [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [session()] })],
+    [/peen_fortress_rules/, () => ({ rows: [] })],
+    [/SELECT last_log_id/, () => ({ rows: [{ last_log_id: 0, last_demo_id: 0 }] })],
+    [/locked_launch_events/, () => ({ rows: [] })]
+  ]);
+  const fortress = createPeenFortress({
+    pool: db,
+    enabled: () => true,
+    adult: async () => true,
+    sleep: async () => {},
+    fetchImpl: async url => {
+      if (String(url).includes('/api/v1/log?')) return { ok: true, json: async () => ({ logs: [{ id: 9, date: 1, map: 'cp_badlands' }] }) };
+      if (String(url).includes('api.demos.tf')) return { ok: true, json: async () => [] };
+      throw new Error(String(url));
+    }
+  });
+  await fortress.tick();
+  assert.equal(db.calls.some(call => call.sql.startsWith('INSERT INTO peen_fortress_matches')), false);
+  const cursor = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_cursors'));
+  assert.equal(cursor.params[1], 9);
+});
+
+test('a logs.tf 429 backs off before the next request', async () => {
+  let fetches = 0;
+  const fortress = createPeenFortress({
+    pool: createDb([
+      [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [session()] })],
+      [/peen_fortress_rules/, () => ({ rows: [] })],
+      [/peen_fortress_cursors/, () => ({ rows: [] })],
+      [/locked_launch_events/, () => ({ rows: [] })]
+    ]),
+    enabled: () => true,
+    adult: async () => true,
+    fetchImpl: async () => {
+      fetches += 1;
+      return { ok: false, status: 429, json: async () => ({}) };
+    }
+  });
+  await fortress.tick();
+  await fortress.tick();
+  assert.equal(fetches, 1);
+});
+
+test('bridge rows for minors and non-participants are ignored without a payload', async () => {
+  const event = {
+    id: 5, event_type: 'tf2.death', session_id: 'sess-1', account_id: STEAM, chaster_lock_id: 'lock-1',
+    started_at: new Date().toISOString(), steam_id: STEAM,
+    payload: { steamId: OTHER, role: 'victim', weapon: 'knife' }
+  };
+  const db = createDb([
+    [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [] })],
+    [/FROM locked_launch_events/, () => ({ rows: [event] })]
+  ]);
+  const applied = [];
+  const fortress = createPeenFortress({
+    pool: db, enabled: () => true, adult: async () => true,
+    applyAction: async (...args) => applied.push(args)
+  });
+  await fortress.tick();
+  const ignored = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_bridge_events'));
+  assert.deepEqual(ignored.params, [5, 'sess-1', true]);
+  assert.equal(JSON.stringify(ignored.params).includes(OTHER), false);
+  assert.equal(applied.length, 0);
+
+  const minor = createDb([
+    [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [] })],
+    [/FROM locked_launch_events/, () => ({ rows: [{ ...event, payload: { steamId: STEAM, role: 'victim', weapon: 'knife' } }] })]
+  ]);
+  const minorFortress = createPeenFortress({
+    pool: minor, enabled: () => true, adult: async () => false, applyAction: async () => applied.push('minor')
+  });
+  await minorFortress.tick();
+  assert.equal(minor.calls.some(call => call.sql.startsWith('INSERT INTO peen_fortress_matches')), false);
+  assert.equal(applied.includes('minor'), false);
+  assert.equal(minor.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_bridge_events')).params[2], true);
+});
+
+test('a wearer cannot edit rules, and a self-upload reward waits for the keyholder', async () => {
+  const row = session();
+  const db = createDb([
+    [/LIMIT 1/, () => ({ rows: [row] })],
+    [/peen_fortress_rules/, () => ({ rows: [] })],
+    [/INSERT INTO peen_fortress_matches/, () => ({ rows: [{ id: 'upload-1' }] })]
+  ]);
+  const applied = [];
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    locksFor: async () => [{ id: 'lock-1', role: 'wearer', wearerProfile: { id: 'wearer' }, keyholderProfile: { id: 'keyholder' } }],
+    applyAction: async () => applied.push('apply'),
+    parserOrigin: 'https://parser.example',
+    parserToken: 'token',
+    rateLimit: () => true,
+    fetchImpl: async () => ({ ok: true, json: async () => ({ sha256: 'a'.repeat(64), map: 'pl_upward', stats: { kills: 4, deaths: 0, classes: {}, weaponDeaths: {}, chat: [] } }) })
+  });
+  const denied = mockRes();
+  await fortress.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 30 } } }, denied);
+  assert.equal(denied.statusCode, 403);
+  assert.equal(db.calls.some(call => call.sql.startsWith('INSERT INTO peen_fortress_rules')), false);
+
+  const req = new PassThrough();
+  req.steamId = STEAM;
+  req.headers = { 'content-type': 'multipart/form-data; boundary=----peen' };
+  const res = mockRes();
+  const pending = fortress.demoPost(req, res);
+  req.end(Buffer.concat([
+    Buffer.from('------peen\r\nContent-Disposition: form-data; name="demo"; filename="match.dem"\r\nContent-Type: application/octet-stream\r\n\r\n'),
+    Buffer.from('HL2DEMO\0demo-bytes'),
+    Buffer.from('\r\n------peen--\r\n')
+  ]));
+  await pending;
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.needsApproval, true);
+  assert.equal(applied.length, 0);
+  const inserted = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_matches'));
+  assert.equal(inserted.params[3], 'upload');
+  assert.equal(inserted.params[10], 'awaiting_approval');
+  const pub = publicMatch({ id: '1', source: 'upload', map_name: 'pl_upward', stats: { chat: ['secret'], demoUrl: 'https://secret.example/a.dem', kills: 1, deathTimeline: [{ role: 'victim', weapon: 'knife' }] }, plan: { netSeconds: -30, lines: [] }, action_status: 'awaiting_approval' });
+  assert.equal(pub.kills, 1);
+  assert.equal(JSON.stringify(pub).includes('secret'), false);
+  assert.equal(JSON.stringify(pub).includes('demoUrl'), false);
+});
