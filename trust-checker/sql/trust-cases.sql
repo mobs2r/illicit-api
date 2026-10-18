@@ -17,7 +17,8 @@ begin;
 
 do $$
 begin
-  if to_regprocedure('core.review_trust(uuid,uuid,text,text,numeric,text)') is null then
+  if to_regprocedure('core.review_trust(uuid,uuid,text,text,numeric,text)') is null
+     and to_regprocedure('core.review_trust(uuid,uuid,text,text,numeric,text,boolean)') is null then
     raise exception 'core.review_trust(uuid,uuid,text,text,numeric,text) is missing';
   end if;
 end $$;
@@ -122,12 +123,18 @@ revoke all on table core.trust_sessions from trust_checker;
 revoke all on table core.trust_cache from trust_desk;
 revoke all on table core.trust_cursors from trust_desk;
 
-grant select, insert, update on core.trust_cases to trust_checker;
+grant select on core.trust_cases to trust_checker;
+-- A previous apply may have granted INSERT and UPDATE on every column.
+revoke insert, update on core.trust_cases from trust_checker;
+grant insert (
+  id, illicit_id, steam_id64, status, score, band, db_score, note, signals, breakdown, audit
+) on core.trust_cases to trust_checker;
+grant update (
+  steam_id64, score, band, db_score, signals, breakdown, updated_at
+) on core.trust_cases to trust_checker;
 grant select on core.trust_cases to trust_desk;
--- A previous apply may have granted UPDATE on every column. Narrow it to the
--- decision columns the desk writes: status, note, updated_at, audit.
 revoke update on core.trust_cases from trust_desk;
-grant update (status, note, updated_at, audit) on core.trust_cases to trust_desk;
+grant update (status, note, audit) on core.trust_cases to trust_desk;
 grant select, insert, delete on core.trust_sessions to trust_desk;
 grant select, insert, update, delete on core.trust_cache to trust_checker;
 grant select, insert, update on core.trust_cursors to trust_checker;
@@ -157,14 +164,17 @@ begin
 end
 $fn$;
 
--- Keep the deployed review body and reject a reviewer who is not staff/admin.
+-- Same argument list as the deployed function, plus p_clear_override default
+-- false so a six-argument call still works. A null override does not erase a
+-- manual score. Pass p_clear_override to clear one.
 create or replace function core.review_trust(
   p_illicit_id uuid,
   p_reviewer uuid,
   p_status text,
   p_note text,
   p_override numeric default null,
-  p_override_reason text default null
+  p_override_reason text default null,
+  p_clear_override boolean default false
 ) returns void
 language plpgsql
 security definer
@@ -182,34 +192,68 @@ begin
     reviewed_by = p_reviewer,
     reviewed_at = now(),
     review_note = p_note,
-    override_score = p_override,
-    override_reason = p_override_reason
+    override_score = case
+      when p_clear_override then null
+      when p_override is not null then p_override
+      else override_score
+    end,
+    override_reason = case
+      when p_clear_override then null
+      when p_override_reason is not null then p_override_reason
+      else override_reason
+    end
   where illicit_id = p_illicit_id;
   perform core.audit(
     'core',
     p_reviewer,
     'trust_review:' || p_status,
     p_illicit_id,
-    jsonb_build_object('override', p_override)
+    jsonb_build_object(
+      'override', case when p_clear_override then null else p_override end,
+      'clear_override', p_clear_override
+    )
   );
 end
 $fn$;
 
--- EXECUTE is granted to trust_desk and taken from the public web roles
--- and the scraper. The owner keeps its existing privilege.
--- Omerta (this repo's server) and Mushrum (mushrum.ingest / trust_daily_counts)
--- do not call core.appeal_trust, so core_api loses EXECUTE on it.
--- core.review_trust stays trust_desk only.
+drop function if exists core.review_trust(uuid, uuid, text, text, numeric, text);
+
+-- EXECUTE is granted to trust_desk and taken from the public web roles,
+-- the scraper, and core_api. The owner keeps its privilege.
+-- Mushrum POST /v1/sharing/appeal calls core.appeal_trust_for_product, which
+-- calls core.appeal_trust. Revoking EXECUTE from core_api is safe only while
+-- that wrapper stays SECURITY DEFINER and owned by the same role as
+-- core.appeal_trust. core.review_trust stays trust_desk only.
 do $$
 declare
   fn regprocedure;
   role_name text;
 begin
-  if to_regprocedure('core.review_trust(uuid,uuid,text,text,numeric,text)') is null then
-    raise exception 'core.review_trust(uuid,uuid,text,text,numeric,text) is missing';
+  if to_regprocedure('core.review_trust(uuid,uuid,text,text,numeric,text,boolean)') is null then
+    raise exception 'core.review_trust(uuid,uuid,text,text,numeric,text,boolean) is missing';
   end if;
   if to_regprocedure('core.appeal_trust(uuid,text)') is null then
     raise exception 'core.appeal_trust(uuid,text) is missing';
+  end if;
+  if exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'core' and p.proname = 'appeal_trust_for_product'
+  ) and exists (
+    select 1
+    from pg_proc wrapper
+    join pg_namespace wn on wn.oid = wrapper.pronamespace
+    join pg_proc appeal on appeal.proname = 'appeal_trust'
+    join pg_namespace an on an.oid = appeal.pronamespace and an.nspname = 'core'
+    where wn.nspname = 'core'
+      and wrapper.proname = 'appeal_trust_for_product'
+      and (
+        wrapper.prosecdef is not true
+        or wrapper.proowner is distinct from appeal.proowner
+      )
+  ) then
+    raise exception 'core.appeal_trust_for_product must be security definer and owned by the same role as core.appeal_trust';
   end if;
 
   for fn in
@@ -230,6 +274,68 @@ begin
     execute format('alter function %s set search_path = core, pg_temp', fn);
   end loop;
 end $$;
+
+-- The desk cannot set updated_at, and it cannot replace the audit history.
+-- A before-update trigger stamps the clock and accepts only an appended audit.
+create or replace function core.trust_cases_guard()
+returns trigger
+language plpgsql
+set search_path = core, pg_temp
+as $fn$
+declare
+  old_audit jsonb;
+  old_len int;
+  prefix jsonb;
+begin
+  new.updated_at := now();
+  if tg_op <> 'UPDATE' then
+    return new;
+  end if;
+  if new.audit is null or jsonb_typeof(new.audit) <> 'array' then
+    raise exception 'audit must be a json array';
+  end if;
+  old_audit := coalesce(old.audit, '[]'::jsonb);
+  if jsonb_typeof(old_audit) <> 'array' then
+    raise exception 'audit must be a json array';
+  end if;
+  old_len := jsonb_array_length(old_audit);
+  if jsonb_array_length(new.audit) < old_len then
+    raise exception 'audit can only be appended';
+  end if;
+  select coalesce(
+    (
+      select jsonb_agg(elem order by ord)
+      from jsonb_array_elements(new.audit) with ordinality as t(elem, ord)
+      where ord <= old_len
+    ),
+    '[]'::jsonb
+  ) into prefix;
+  if prefix is distinct from old_audit then
+    raise exception 'audit can only be appended';
+  end if;
+  return new;
+end
+$fn$;
+
+drop trigger if exists trust_cases_guard on core.trust_cases;
+create trigger trust_cases_guard
+  before update on core.trust_cases
+  for each row
+  execute function core.trust_cases_guard();
+
+revoke all on function core.trust_cases_guard() from public;
+do $$
+declare
+  role_name text;
+begin
+  foreach role_name in array array['anon', 'authenticated', 'service_role']
+  loop
+    if exists (select 1 from pg_roles where rolname = role_name) then
+      execute format('revoke all on function core.trust_cases_guard() from %I', role_name);
+    end if;
+  end loop;
+end $$;
+grant execute on function core.trust_cases_guard() to trust_desk, trust_checker;
 
 do $$
 begin
@@ -265,8 +371,7 @@ begin
   end if;
 
   drop policy if exists trust_desk_update_cases on core.trust_cases;
-  -- Column privileges, not this policy, block writes to score, signals, and
-  -- the identity columns. The desk grant is UPDATE (status, note, updated_at, audit).
+  -- The desk may set status, note, and append audit. updated_at is trigger-owned.
   create policy trust_desk_update_cases
     on core.trust_cases for update to trust_desk
     using (status = 'pending')

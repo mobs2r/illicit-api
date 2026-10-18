@@ -295,6 +295,10 @@ async function main() {
     log("error", { msg: "TRUST_SESSION_SECRET must be at least 32 characters" });
     process.exit(1);
   }
+  if (!config.deskAdminId) {
+    log("error", { msg: "TRUST_DESK_ADMIN_ID is required" });
+    process.exit(1);
+  }
   if (!UUID.test(config.deskAdminId)) {
     log("error", { msg: "TRUST_DESK_ADMIN_ID must be the desk admin account uuid" });
     process.exit(1);

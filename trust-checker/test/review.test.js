@@ -10,7 +10,7 @@ const { scrub } = require("../src/log");
 const { connectionConfig } = require("../src/db/pool");
 const { sessionHash, readSession } = require("../src/auth");
 const { createAdapter } = require("../src/db/adapter");
-const { DESK_OWNER_ID, loadConfig } = require("../src/config");
+const { loadConfig } = require("../src/config");
 const { createMemoryStore, accountFromCases } = require("../src/cases/store");
 const { createServer, clientIp, noteFailure, loginBackoffMs, requireDeskReviewer } = require("../src/server");
 const { createHttp, MAX_BODY_BYTES } = require("../src/http/client");
@@ -407,10 +407,16 @@ test("shipped sql checks ban source kinds and grants the desk review", () => {
   assert.match(workflow, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
   assert.equal(/uses:\s*actions\/(?:checkout|setup-node)@v\d/.test(workflow), false);
   assert.match(cases, /revoke update on core\.trust_cases from trust_desk/i);
-  assert.match(cases, /grant update \(status, note, updated_at, audit\) on core\.trust_cases to trust_desk/i);
+  assert.match(cases, /grant update \(status, note, audit\) on core\.trust_cases to trust_desk/i);
   assert.equal(/grant select, update on core\.trust_cases to trust_desk/i.test(cases), false);
-  assert.match(cases, /do not call core\.appeal_trust/);
-  assert.match(cases, /review_trust stays trust_desk only|review_trust is trust_desk only/);
+  assert.match(cases, /grant update \(\s*steam_id64, score, band, db_score, signals, breakdown, updated_at\s*\) on core\.trust_cases to trust_checker/i);
+  assert.match(cases, /revoke insert, update on core\.trust_cases from trust_checker/i);
+  assert.match(cases, /appeal_trust_for_product must be security definer/);
+  assert.match(cases, /POST \/v1\/sharing\/appeal/);
+  assert.match(cases, /core\.review_trust stays trust_desk only/);
+  assert.match(cases, /new\.updated_at := now\(\)/);
+  assert.match(cases, /audit can only be appended/);
+  assert.match(cases, /execute function core\.trust_cases_guard\(\)/);
   assert.equal(cases.match(/create or replace function core\.review_trust/g).length, 1);
   assert.equal(cases.match(/create or replace function core\.trust_reviewer_is_admin/g).length, 1);
   assert.match(cases, /to_regprocedure\('core\.has_role\(text,uuid,text\)'\)/);
@@ -422,25 +428,56 @@ test("shipped sql checks ban source kinds and grants the desk review", () => {
   assert.match(cases, /raise exception 'reviewer is not staff'/);
   assert.match(cases, /'review_trust', 'appeal_trust', 'trust_reviewer_is_admin'/);
   const example = fs.readFileSync(path.join(__dirname, "..", ".env.example"), "utf8");
-  assert.match(example, new RegExp(`TRUST_DESK_ADMIN_ID=${DESK_OWNER_ID}`));
+  assert.match(example, /TRUST_DESK_ADMIN_ID=b306bd00-43e4-46a2-a6b2-919b192f6145/);
   const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
-  assert.match(readme, new RegExp(DESK_OWNER_ID));
+  assert.match(readme, /b306bd00-43e4-46a2-a6b2-919b192f6145/);
   assert.match(readme, /Omerta session/);
+  assert.equal(loadConfig.DESK_OWNER_ID, undefined);
 });
 
-test("the desk defaults to the owner and refuses a reviewer who is not admin", async () => {
-  assert.equal(loadConfig({}).deskAdminId, DESK_OWNER_ID);
-  assert.equal(loadConfig({ TRUST_DESK_ADMIN_ID: ILLICIT }).deskAdminId, ILLICIT);
+test("review_trust keeps a manual override when the desk passes none", () => {
+  const sql = fs.readFileSync(path.join(__dirname, "..", "sql", "trust-cases.sql"), "utf8");
+  const start = sql.indexOf("create or replace function core.review_trust");
+  const end = sql.indexOf("drop function if exists core.review_trust(uuid, uuid, text, text, numeric, text)");
+  const body = sql.slice(start, end);
+  assert.ok(start > 0 && end > start);
+  assert.match(body, /p_clear_override boolean default false/);
+  assert.match(body, /p_status not in \('cleared','confirmed','pending','none'\)/);
+  assert.match(body, /when p_clear_override then null/);
+  assert.match(body, /when p_override is not null then p_override/);
+  assert.match(body, /else override_score/);
+  assert.match(body, /when p_override_reason is not null then p_override_reason/);
+  assert.match(body, /else override_reason/);
+  assert.equal(/override_score = p_override/.test(body), false);
+  assert.equal(/override_reason = p_override_reason/.test(body), false);
+  const kept = (existing, passed, clear) => {
+    if (clear) return null;
+    if (passed != null) return passed;
+    return existing;
+  };
+  assert.equal(kept(42, null, false), 42);
+  assert.equal(kept("manual", null, false), "manual");
+  assert.equal(kept(42, 7, false), 7);
+  assert.equal(kept(42, null, true), null);
+  assert.equal(kept(42, 7, true), null);
+});
 
+test("the desk requires TRUST_DESK_ADMIN_ID and refuses a reviewer who is not admin", async () => {
+  assert.equal(loadConfig({}).deskAdminId, "");
+  assert.equal(loadConfig({ TRUST_DESK_ADMIN_ID: "  " }).deskAdminId, "");
+  assert.equal(loadConfig({ TRUST_DESK_ADMIN_ID: ILLICIT }).deskAdminId, ILLICIT);
+  assert.equal(require("../src/config").DESK_OWNER_ID, undefined);
+
+  const owner = "b306bd00-43e4-46a2-a6b2-919b192f6145";
   const calls = [];
   const db = {
     async reviewerIsAdmin(id) {
       calls.push(id);
-      return id === DESK_OWNER_ID;
+      return id === owner;
     },
   };
-  await requireDeskReviewer(db, DESK_OWNER_ID);
-  assert.deepEqual(calls, [DESK_OWNER_ID]);
+  await requireDeskReviewer(db, owner);
+  assert.deepEqual(calls, [owner]);
   await assert.rejects(
     () => requireDeskReviewer(db, ILLICIT),
     /TRUST_DESK_ADMIN_ID is not an omerta admin/,
@@ -450,7 +487,7 @@ test("the desk defaults to the owner and refuses a reviewer who is not admin", a
       async reviewerIsAdmin() {
         throw new Error("function core.trust_reviewer_is_admin does not exist");
       },
-    }, DESK_OWNER_ID),
+    }, owner),
     /could not verify TRUST_DESK_ADMIN_ID/,
   );
 });
