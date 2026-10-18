@@ -28272,6 +28272,10 @@ app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
 // Resolves core.has_role with product 'omerta' and this SteamID64. mobs2r is
 // mapped only as omerta/76561199041513241, so has_role('codcity', steamId) is false.
 app.get('/api/private/access-role/:steamid64', requireApiKey, async (req, res) => {
+  const keyId = crypto.createHash('sha256').update(String(req.headers['x-api-key'] || '')).digest('hex').slice(0, 16);
+  if (!rateLimit(`private-access-role:${keyId}`, 60 * 1000, 60)) {
+    return res.status(429).json({ error: 'Too many access-role lookups' });
+  }
   const steamId = String(req.params.steamid64 || '').trim();
   if (!/^\d{17}$/.test(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
   try {

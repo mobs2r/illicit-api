@@ -17,12 +17,13 @@ function createChatModeration(pool, { atlantis = process.env.PRODUCT_PROFILE ===
     const row = result.rows[0] || {};
     const admin = row.is_admin === true || granted === 'owner' || granted === 'admin';
     const configuredStaff = atlantis && result.rows.length > 0 && staffIds.includes(accountId);
-    // A core moderator with no chat_moderators row can moderate. A limited
-    // chat moderator keeps the flags already stored on the row.
+    // A core moderator can hide messages and open the staff tools. Timeouts,
+    // room bans, unbans, and the restriction list stay with admins (owner or
+    // admin), configured Atlantis staff, room owners, and chat_moderators.can_ban.
     const coreModerator = granted === 'moderator' && row.can_moderate !== true && row.can_ban !== true;
     return { admin, staff: admin || configuredStaff || coreModerator || row.can_moderate === true || row.can_ban === true,
       canModerate: admin || configuredStaff || coreModerator || row.can_moderate === true,
-      canBan: admin || configuredStaff || coreModerator || row.can_ban === true };
+      canBan: admin || configuredStaff || row.can_ban === true };
   }
 
   async function room(channel, db = pool) {

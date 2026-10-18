@@ -1,6 +1,7 @@
 -- Core account roles. Idempotent. Apply with an owner role; Omerta does not run this at boot.
--- The migration CLI wraps this file in a transaction, so these SET LOCAL values
--- cover the whole apply and there is no separate BEGIN/COMMIT here.
+-- Run this file inside a transaction so SET LOCAL applies. The migration CLI
+-- wraps the file. With psql: psql -1 -f supabase/migrations/20261018153000_core_account_roles.sql
+-- There is no separate BEGIN/COMMIT here.
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
@@ -56,6 +57,12 @@ CREATE POLICY account_roles_owner_only ON core.account_roles
 
 REVOKE ALL ON TABLE core.account_roles FROM PUBLIC;
 
+ALTER TABLE core.account_roles OWNER TO postgres;
+
+-- Truncate, trigger, and references stay with the table owner. PUBLIC is not
+-- a role, so it is revoked here; every other role is revoked in the DO block.
+REVOKE TRUNCATE, TRIGGER, REFERENCES ON TABLE core.account_roles FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION core.has_role(p_product text, p_account_id text, p_role text)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -69,16 +76,20 @@ BEGIN
   IF p_account_id IS NULL OR btrim(p_account_id) = '' THEN
     RETURN false;
   END IF;
-  IF p_role NOT IN ('owner', 'admin', 'moderator') THEN
+  -- NULL NOT IN (...) is NULL, so a missing role must be rejected on its own.
+  IF p_role IS NULL OR p_role NOT IN ('owner', 'admin', 'moderator') THEN
     RETURN false;
   END IF;
 
   -- Lookup only. A missing product account is not a role and is not created here.
+  -- The primary key is (product, product_account_id); linked_at keeps one row
+  -- if that key ever changes.
   SELECT pa.illicit_id
     INTO illicit
   FROM core.product_accounts pa
   WHERE pa.product = p_product
     AND pa.product_account_id = p_account_id
+  ORDER BY pa.linked_at
   LIMIT 1;
 
   IF illicit IS NULL THEN
@@ -115,6 +126,8 @@ $$;
 
 REVOKE ALL ON FUNCTION core.has_role(text, text, text) FROM PUBLIC;
 
+ALTER FUNCTION core.has_role(text, text, text) OWNER TO postgres;
+
 DO $$
 DECLARE
   target text;
@@ -137,10 +150,35 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION core.has_role(text, text, text) TO %I', target);
     END IF;
   END LOOP;
+
+  -- This repository and the mushrum branch do not UPDATE core.accounts or
+  -- core.product_accounts. Mapping writes stay in core.resolve_account and
+  -- core.link_external_id, so no writer function is added here. core_api may
+  -- still update core.accounts.status and must not set is_staff or remap a
+  -- Steam ID onto another illicit_id.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'core_api') THEN
+    EXECUTE 'REVOKE UPDATE ON TABLE core.accounts FROM core_api';
+    EXECUTE 'GRANT UPDATE (status) ON TABLE core.accounts TO core_api';
+    EXECUTE 'REVOKE UPDATE ON TABLE core.product_accounts FROM core_api';
+  END IF;
+
+  FOR target IN
+    SELECT rolname
+    FROM pg_roles
+    WHERE rolname <> 'postgres'
+      AND left(rolname, 3) <> 'pg_'
+  LOOP
+    EXECUTE format(
+      'REVOKE TRUNCATE, TRIGGER, REFERENCES ON TABLE core.account_roles FROM %I',
+      target
+    );
+  END LOOP;
 END;
 $$;
 
--- mobs2r. Omerta account 76561199041513241, uid 1. Product mapping is not created here.
+-- mobs2r. Omerta account 76561199041513241, uid 1. Product NULL means owner of
+-- every product. The live mapping is only omerta/76561199041513241 and is not
+-- created here.
 INSERT INTO core.account_roles (illicit_id, role, product, granted_by, granted_at)
 VALUES ('b306bd00-43e4-46a2-a6b2-919b192f6145', 'owner', NULL, NULL, now())
 ON CONFLICT (illicit_id, role, (COALESCE(product, '*'))) DO NOTHING;

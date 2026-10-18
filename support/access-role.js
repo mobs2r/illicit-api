@@ -22,6 +22,33 @@ function rank(role) {
   return null;
 }
 
+// Core lookups must not abort the caller's transaction. A missing function or
+// a missing EXECUTE privilege would otherwise poison account deletion and
+// chat moderation, which both pass the open transaction client. A savepoint
+// rolls the failure back. Outside a transaction the savepoint is skipped and
+// the statement runs on its own.
+async function coreQuery(db, sql, params) {
+  const name = 'access_role_core';
+  let savepoint = false;
+  try {
+    await db.query(`SAVEPOINT ${name}`);
+    savepoint = true;
+  } catch (err) {
+    if (/aborted/i.test(String(err && err.message))) throw err;
+  }
+  try {
+    const result = await db.query(sql, params);
+    if (savepoint) await db.query(`RELEASE SAVEPOINT ${name}`);
+    return result;
+  } catch (err) {
+    if (savepoint) {
+      await db.query(`ROLLBACK TO SAVEPOINT ${name}`);
+      await db.query(`RELEASE SAVEPOINT ${name}`);
+    }
+    throw err;
+  }
+}
+
 async function accessRole(accountId, db, env = process.env) {
   if (!accountId || !db) return null;
   const local = await db.query(
@@ -40,7 +67,8 @@ async function accessRole(accountId, db, env = process.env) {
   let coreAdmin = false;
   let coreModerator = false;
   try {
-    const core = await db.query(
+    const core = await coreQuery(
+      db,
       `SELECT core.has_role($1::text, $2::text, 'owner') AS owner,
               core.has_role($1::text, $2::text, 'admin') AS admin,
               core.has_role($1::text, $2::text, 'moderator') AS moderator`,
@@ -52,10 +80,12 @@ async function accessRole(accountId, db, env = process.env) {
   } catch (err) {
     console.warn(`core.has_role failed for ${accountId}; denying every role except ILLICIT_OWNER_IDS: ${err.message}`);
     try {
-      const mapped = await db.query(
+      const mapped = await coreQuery(
+        db,
         `SELECT illicit_id::text AS illicit_id
          FROM core.product_accounts
          WHERE product = $1 AND product_account_id = $2
+         ORDER BY linked_at
          LIMIT 1`,
         [PRODUCT, String(accountId)]
       );

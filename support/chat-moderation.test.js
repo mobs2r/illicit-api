@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const {createChatModeration,ROOM_CHANNEL}=require('./chat-moderation');
+const {accessRole}=require('./access-role');
 const source=fs.readFileSync(path.join(__dirname,'../server.js'),'utf8');
 const schema=fs.readFileSync(path.join(__dirname,'chat-moderation-schema.sql'),'utf8');
 const [ADMIN,MOD,BANNER,OWNER,OTHER,VIEWER,SPOOF,DELETED]=Array.from({length:8},(_,i)=>`7656119800000000${i+1}`);
@@ -307,7 +308,7 @@ test('a concurrent moderation hide cannot be undone by an already-started author
  await assert.rejects(update(VIEWER,1,'late edit',db),status(404));assert.equal(writes,1);assert.equal(hidden,true);
 });
 
-test('an owner grant is admin, and a limited chat moderator does not gain a ban',async()=>{
+test('an owner grant is admin, and a core moderator can hide but not ban',async()=>{
  const pg=fixture({accessRole:async id=>id===VIEWER?'owner':id===MOD?'moderator':null});
  const owner=await pg.moderation.role(VIEWER);
  assert.equal(owner.admin,true);assert.equal(owner.canBan,true);
@@ -315,7 +316,7 @@ test('an owner grant is admin, and a limited chat moderator does not gain a ban'
  assert.equal(limited.admin,false);assert.equal(limited.canModerate,true);assert.equal(limited.canBan,false);
  const coreModerator=fixture({accessRole:async id=>id===OTHER?'moderator':null});
  const granted=await coreModerator.moderation.role(OTHER);
- assert.equal(granted.admin,false);assert.equal(granted.canModerate,true);assert.equal(granted.canBan,true);
+ assert.equal(granted.admin,false);assert.equal(granted.staff,true);assert.equal(granted.canModerate,true);assert.equal(granted.canBan,false);
 });
 
 test('configured Atlantis staff are preserved without granting admin or Omerta permissions',async()=>{
@@ -333,4 +334,26 @@ test('new room data and legacy role/ban authority are private to the server with
  assert.match(schema,/PRIMARY KEY \(account_id, channel\)/);assert.match(schema,/UNIQUE \(provider, provider_user_id\)/);
  assert.match(schema,/action IN \('hide', 'restore', 'ban', 'timeout', 'unban'\)/);assert.doesNotMatch(schema,/SECURITY DEFINER|CREATE POLICY/i);
  assert.match(source,/readFileSync\(path\.join\(__dirname, 'support\/chat-moderation-schema\.sql'\)/);
+});
+
+test('a missing core.has_role does not abort the moderation role query',async()=>{
+ let aborted=false;
+ const db={async query(sql){
+  const text=sql.replace(/\s+/g,' ').trim();
+  if(text.startsWith('SAVEPOINT'))return {rows:[]};
+  if(text.startsWith('ROLLBACK TO SAVEPOINT')){aborted=false;return {rows:[]};}
+  if(text.startsWith('RELEASE SAVEPOINT'))return {rows:[]};
+  if(aborted)throw new Error('current transaction is aborted, commands ignored until end of transaction block');
+  if(text.includes('core.has_role')){aborted=true;throw new Error('function core.has_role(text, text, text) does not exist');}
+  if(text.includes('core.product_accounts'))return {rows:[]};
+  if(text.includes('AS moderator'))return {rows:[{is_admin:true,moderator:false}]};
+  if(text.startsWith('SELECT p.is_admin, m.can_moderate, m.can_ban'))return {rows:[{is_admin:true,can_moderate:false,can_ban:false}]};
+  throw new Error(`unexpected query: ${text}`);
+ }};
+ const moderation=createChatModeration({}, {accessRole});
+ const role=await moderation.role(ADMIN,db);
+ assert.equal(aborted,false);
+ assert.equal(role.admin,true);
+ assert.equal(role.canBan,true);
+ assert.equal(role.canModerate,true);
 });
