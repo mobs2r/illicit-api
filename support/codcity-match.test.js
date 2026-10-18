@@ -641,6 +641,7 @@ test('age reports only the adult boolean and the verification time', async () =>
     return true;
   }), { adult: true, checked_at: '2026-10-01T00:00:00.000Z' });
   assert.deepEqual(seen, ['765']);
+  assert.equal(adult.queries.some(query => /SAVEPOINT/i.test(query.sql)), false);
   const ageSql = adult.queries.map(query => query.sql).join('\n');
   assert.match(ageSql, /status = 'approved'/);
   assert.match(ageSql, /age_threshold >= 18/);
@@ -1176,6 +1177,229 @@ test('the Omerta owner cannot be banned and a failed role lookup stores nothing'
   assert.match(readme, /failed target role lookup is 503/);
 });
 
+const ILLICIT = 'b306bd00-43e4-46a2-a6b2-919b192f6145';
+const FORGED_ILLICIT = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const STEAM = '76561198000000001';
+
+function loadRequireCodcityKey(source, { secret, dbConnected }) {
+  const start = source.indexOf('function requireCodcityKey');
+  const end = source.indexOf('function requireCodcityMatchReport');
+  assert.ok(start !== -1 && end > start);
+  const body = source.slice(start, end);
+  return new Function('crypto', 'CODCITY_API_SECRET', 'dbConnected', `${body}\nreturn requireCodcityKey;`)(
+    crypto,
+    secret,
+    dbConnected
+  );
+}
+
+function runGate(gate, req) {
+  return new Promise((resolve) => {
+    let statusCode = 200;
+    const res = {
+      status(code) { statusCode = code; return this; },
+      json(value) { resolve({ status: statusCode, json: value, nexted: false }); return this; }
+    };
+    gate(req, res, () => resolve({ status: statusCode, json: null, nexted: true }));
+  });
+}
+
+test('illicit id is the core account uuid for a live link and fails closed', async () => {
+  const linked = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+    { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: ILLICIT.toUpperCase(), email: 'player@example.com', product_account_id: STEAM }] } }
+  ]);
+  const supplied = {
+    params: { link: LINK_A, illicit_id: FORGED_ILLICIT },
+    query: { illicit_id: FORGED_ILLICIT, link_id: LINK_B, account_id: '76561198999999999', steam_id: '76561198999999999' },
+    body: { illicit_id: FORGED_ILLICIT, link_id: LINK_B, email: 'forged@example.com', steam_id: '76561198999999999' },
+    headers: { 'x-illicit-id': FORGED_ILLICIT, cookie: 'session=browser' }
+  };
+  const hit = await codcityMatch.readIllicitId(supplied, linked);
+  assert.deepEqual(hit, { illicit_id: ILLICIT });
+  assert.deepEqual(Object.keys(hit), ['illicit_id']);
+  const core = linked.queries.find(query => query.sql.includes('core.active_illicit_id'));
+  assert.equal(core.params[0], STEAM);
+  assert.match(core.sql, /SELECT core\.active_illicit_id\('omerta', \$1::text\)::text AS illicit_id/);
+  assert.doesNotMatch(core.sql, /email|steam_id|username|FROM core\.accounts/);
+  assert.equal(linked.queries.some(query => /SAVEPOINT/i.test(query.sql)), false);
+  assert.equal(JSON.stringify(hit).includes(FORGED_ILLICIT), false);
+  assert.equal(JSON.stringify(hit).includes(STEAM), false);
+  assert.equal(JSON.stringify(hit).includes('player@example.com'), false);
+
+  const unknown = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.illicitForLink(unknown, '00000000-0000-4000-8000-000000000000'), { illicit_id: null });
+  assert.equal(unknown.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
+
+  const deletedPlayer = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: true }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.illicitForLink(deletedPlayer, LINK_A), { illicit_id: null });
+  assert.equal(deletedPlayer.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
+
+  const unlinked = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: false, deleted: false }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.illicitForLink(unlinked, LINK_A), { illicit_id: null });
+  assert.equal(unlinked.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
+
+  for (const status of ['suspended', 'deleted']) {
+    const inactive = scriptedDb([
+      { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+      { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: null }] } }
+    ]);
+    assert.deepEqual(await codcityMatch.illicitForLink(inactive, LINK_A), { illicit_id: null }, status);
+    const lookup = inactive.queries.find(query => query.sql.includes('core.active_illicit_id'));
+    assert.equal(lookup.params[0], STEAM);
+    assert.equal(JSON.stringify({ illicit_id: null }).includes(ILLICIT), false);
+  }
+
+  const unmapped = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+    { match: /core\.active_illicit_id/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.illicitForLink(unmapped, LINK_A), { illicit_id: null });
+
+  const broken = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+    { match: /core\.active_illicit_id/, error: new Error('permission denied for function active_illicit_id') }
+  ]);
+  assert.deepEqual(await codcityMatch.illicitForLink(broken, LINK_A), { illicit_id: null });
+  assert.deepEqual(await codcityMatch.illicitForLink(scriptedDb([]), 'not-a-link'), { illicit_id: null });
+  assert.deepEqual(await codcityMatch.readIllicitId({ params: {} }, scriptedDb([])), { illicit_id: null });
+});
+
+test('eligibility on the pool does not issue a savepoint', async () => {
+  const steps = [
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false, player_banned: false }] } },
+    { match: /FROM codcity_bans/, result: { rows: [] } },
+    { match: /core\.global_bans/, result: { rows: [{ banned: false }] } }
+  ];
+  const pool = scriptedDb(steps.map(step => ({ ...step })));
+  await codcityMatch.eligibility(pool, LINK_A);
+  assert.equal(pool.queries.some(query => /SAVEPOINT/i.test(query.sql)), false);
+
+  const client = scriptedDb(steps.map(step => ({ ...step, result: step.result })));
+  client.release = () => {};
+  await codcityMatch.eligibility(client, LINK_A);
+  assert.equal(client.queries.some(query => query.sql === 'SAVEPOINT codcity_global_ban'), true);
+});
+
+test('a transaction client still wraps the active illicit id lookup in a savepoint', async () => {
+  const client = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+    { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: ILLICIT }] } }
+  ]);
+  client.release = () => {};
+  assert.deepEqual(await codcityMatch.illicitForLink(client, LINK_A), { illicit_id: ILLICIT });
+  assert.equal(client.queries.some(query => query.sql === 'SAVEPOINT codcity_active_illicit'), true);
+  assert.equal(client.queries.some(query => query.sql === 'RELEASE SAVEPOINT codcity_active_illicit'), true);
+});
+
+test('active_illicit_id returns a uuid only when core.accounts.status is active', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018200500_core_active_illicit_id.sql'), 'utf8');
+  assert.match(sql, /psql -1 -v ON_ERROR_STOP=1/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION core\.active_illicit_id\(p_product text, p_account_id text\)/);
+  assert.match(sql, /RETURNS uuid/);
+  assert.match(sql, /SECURITY DEFINER/);
+  assert.match(sql, /SET search_path = ''/);
+  assert.doesNotMatch(sql, /SET search_path = core/);
+  assert.match(sql, /FROM core\.product_accounts pa/);
+  assert.match(sql, /JOIN core\.accounts a ON a\.illicit_id = pa\.illicit_id/);
+  assert.match(sql, /p_product = 'omerta'/);
+  assert.match(sql, /pa\.product = 'omerta'/);
+  assert.doesNotMatch(sql, /pa\.product = p_product/);
+  assert.match(sql, /a\.status = 'active'/);
+  assert.match(sql, /suspended/);
+  assert.match(sql, /deleted/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION core\.active_illicit_id\(text, text\) FROM PUBLIC/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.active_illicit_id\(text, text\) TO omerta_app/);
+  assert.match(sql, /OWNER TO postgres/);
+  assert.doesNotMatch(sql, /GRANT SELECT ON TABLE core\.accounts/);
+  assert.doesNotMatch(sql, /email|steam_id|is_staff/);
+  assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\s*;/im);
+  const readme = fs.readFileSync(path.join(__dirname, 'integrations/README.md'), 'utf8');
+  assert.match(readme, /PastPort must treat `illicit_id` only as a label, never as proof of identity/);
+  assert.match(readme, /core\.accounts\.status` is `active`/);
+  assert.match(readme, /Any other product, including `gknuckle`, returns null/);
+});
+
+test('a non-omerta product gets null', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018200500_core_active_illicit_id.sql'), 'utf8');
+  const body = sql.slice(sql.indexOf('AS $$'), sql.indexOf('$$;'));
+  assert.match(body, /p_product = 'omerta'/);
+  assert.match(body, /pa\.product = 'omerta'/);
+  assert.doesNotMatch(body, /pa\.product = p_product/);
+  const caller = fs.readFileSync(path.join(__dirname, 'codcity-match.js'), 'utf8');
+  const lookup = caller.slice(caller.indexOf('async function activeIllicitId'), caller.indexOf('function readIllicitId'));
+  assert.match(lookup, /core\.active_illicit_id\('omerta', \$1::text\)/);
+  assert.doesNotMatch(lookup, /active_illicit_id\('(?!omerta')/);
+});
+
+test('illicit id requires the Cod.City server key and ignores a client-supplied id', async () => {
+  const serverSource = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  const secret = 'codcity-server-secret';
+  const gate = loadRequireCodcityKey(serverSource, { secret, dbConnected: true });
+  const supplied = {
+    params: { link: LINK_A },
+    query: { illicit_id: FORGED_ILLICIT, link_id: LINK_B, account_id: '76561198999999999', steam_id: '76561198999999999', email: 'forged@example.com' },
+    body: { illicit_id: FORGED_ILLICIT, link_id: LINK_B, email: 'forged@example.com', steam_id: '76561198999999999' },
+    headers: { cookie: 'connect.sid=browser-session', authorization: 'Bearer browser-token' }
+  };
+  const db = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+    { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: ILLICIT, email: 'player@example.com' }] } }
+  ]);
+
+  const missing = await runGate(gate, supplied);
+  assert.equal(missing.status, 401);
+  assert.equal(missing.nexted, false);
+  assert.deepEqual(missing.json, { error: 'Invalid Cod.City key' });
+  assert.equal(JSON.stringify(missing.json).includes('illicit_id'), false);
+  assert.equal(db.queries.length, 0);
+
+  const invalid = await runGate(gate, { ...supplied, headers: { ...supplied.headers, 'x-codcity-key': 'wrong-secret' } });
+  assert.equal(invalid.status, 401);
+  assert.equal(invalid.nexted, false);
+  assert.deepEqual(invalid.json, { error: 'Invalid Cod.City key' });
+  assert.equal(db.queries.length, 0);
+
+  const closed = loadRequireCodcityKey(serverSource, { secret: '', dbConnected: true });
+  const unconfigured = await runGate(closed, { ...supplied, headers: { 'x-codcity-key': secret } });
+  assert.equal(unconfigured.status, 503);
+  assert.equal(unconfigured.nexted, false);
+  assert.equal(JSON.stringify(unconfigured.json).includes('illicit_id'), false);
+  assert.equal(db.queries.length, 0);
+
+  const authorized = await runGate(gate, { ...supplied, headers: { ...supplied.headers, 'x-codcity-key': secret } });
+  assert.equal(authorized.nexted, true);
+  const hit = await codcityMatch.readIllicitId(supplied, db);
+  assert.deepEqual(hit, { illicit_id: ILLICIT });
+  assert.deepEqual(Object.keys(hit), ['illicit_id']);
+  assert.equal(JSON.stringify(hit).includes(FORGED_ILLICIT), false);
+  assert.equal(JSON.stringify(hit).includes(STEAM), false);
+  assert.equal(JSON.stringify(hit).includes('player@example.com'), false);
+  assert.equal(db.queries.find(query => query.sql.includes('FROM codcity_links')).params[0], LINK_A);
+  assert.equal(db.queries.find(query => query.sql.includes('core.active_illicit_id')).params[0], STEAM);
+
+  const echoed = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [] } }
+  ]);
+  const echoedReq = {
+    params: { link: FORGED_ILLICIT, illicit_id: FORGED_ILLICIT },
+    query: { illicit_id: FORGED_ILLICIT },
+    body: { illicit_id: FORGED_ILLICIT },
+    headers: { 'x-codcity-key': secret }
+  };
+  const echoedGate = await runGate(gate, echoedReq);
+  assert.equal(echoedGate.nexted, true);
+  assert.deepEqual(await codcityMatch.readIllicitId(echoedReq, echoed), { illicit_id: null });
+  assert.equal(echoed.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
+  assert.equal(echoed.queries[0].params[0], FORGED_ILLICIT);
+});
+
 test('an audit event resolves links, ignores client time, and is idempotent', async () => {
   const EVENT = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const auditEnv = envFor(`alpha:2026-10=${keyPair().b64}`);
@@ -1441,7 +1665,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   );
   assert.match(legacy, /status\(410\)/);
   assert.doesNotMatch(legacy, /awardCodcityMatchProgress|INSERT INTO codcity_match_awards/);
-  for (const path of ['eligibility/:link', 'progress/:link', 'access-role/:link', 'age/probe', 'age/:link']) {
+  for (const path of ['eligibility/:link', 'progress/:link', 'access-role/:link', 'age/probe', 'age/:link', 'illicit-id/:link']) {
     assert.match(server, new RegExp(`app\\.get\\('/api/integrations/codcity/${path}', requireCodcityKey`));
   }
   assert.match(server, /app\.post\('\/api\/integrations\/codcity\/bans', requireCodcityKey/);
@@ -1461,18 +1685,25 @@ test('match reports are signed, the shared key cannot award, and the read routes
   assert.match(ageProbe, /requireCodcityKey/);
   assert.match(ageProbe, /status\(200\)\.json\(\{ ok: true \}\)/);
   assert.doesNotMatch(ageProbe, /ageForLink|account_id|status\(404\)/);
-  const ageRoute = server.slice(
-    linkAt,
-    server.indexOf("app.post('/api/integrations/codcity/bans'")
-  );
+  const illicitAt = server.indexOf("app.get('/api/integrations/codcity/illicit-id/:link'");
+  assert.ok(illicitAt > linkAt);
+  const ageRoute = server.slice(linkAt, illicitAt);
   assert.match(ageRoute, /accountHasAdultAccess\(accountId, pool\)/);
   assert.match(ageRoute, /status\(200\)\.json\(\{ adult: false, checked_at: null \}\)/);
   assert.doesNotMatch(ageRoute, /account_id|birthdate|username|status\(404\)/);
+  const illicitRoute = server.slice(
+    illicitAt,
+    server.indexOf("app.post('/api/integrations/codcity/bans'")
+  );
+  assert.match(illicitRoute, /requireCodcityKey/);
+  assert.match(illicitRoute, /readIllicitId\(req, pool\)/);
+  assert.match(illicitRoute, /status\(200\)\.json\(\{ illicit_id: null \}\)/);
+  assert.doesNotMatch(illicitRoute, /req\.(query|body)|account_id|email|steam|status\(404\)|requireUser/);
   const keyGate = server.slice(server.indexOf('function requireCodcityKey'), server.indexOf('function requireCodcityMatchReport'));
   assert.match(keyGate, /return res\.status\(401\)\.json\(\{ error: 'Invalid Cod\.City key' \}\)/);
   assert.doesNotMatch(keyGate, /account_id/);
   assert.ok(keyGate.indexOf('return res.status(401)') < keyGate.indexOf('next()'));
-  for (const path of ['eligibility/:link', 'access-role/:link', 'age/probe', 'age/:link']) {
+  for (const path of ['eligibility/:link', 'access-role/:link', 'age/probe', 'age/:link', 'illicit-id/:link']) {
     const line = server.match(new RegExp(`app\\.get\\('/api/integrations/codcity/${path}'[^\\n]*`));
     assert.ok(line);
     assert.match(line[0], /requireCodcityKey/);
