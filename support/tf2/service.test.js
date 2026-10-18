@@ -386,7 +386,7 @@ test('a locked wearer cannot approve or edit rules on a keyholder lock', async (
   assert.equal(db.calls.some(call => call.sql.includes("SET action_status = 'applying'")), false);
 });
 
-test('staff can approve held time removal and edit rules', async () => {
+test('staff can edit rules, and staff approval records relief without the wearer token', async () => {
   const id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   const db = reliefDb(id);
   const applied = [];
