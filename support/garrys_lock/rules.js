@@ -256,7 +256,8 @@ function reliefCapLoosened(nextCap, oldCap) {
 }
 
 function reliefNotWidened(next, previous) {
-  return next.event === previous.event
+  return next.id === previous.id
+    && next.event === previous.event
     && next.minutes <= previous.minutes
     && next.cooldown_s >= previous.cooldown_s
     && !reliefCapLoosened(next.cap_per_hour, previous.cap_per_hour)

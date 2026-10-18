@@ -233,9 +233,10 @@ function harness() {
       return { rows: state.lockConfig ? [{ chaster_lock_id: state.lockConfig }] : [] };
     }
     if (text.includes('keyholder_chaster_id IS NOT NULL')) {
-      const hit = state.consequences.some(row => row.session_id === params[0] && row.keyholder_chaster_id)
-        || Boolean(state.keyholders.get(params[0]));
-      return { rows: hit ? [{ '?column?': 1 }] : [] };
+      const keyholderId = state.keyholders.get(params[0])
+        || state.consequences.find(row => row.session_id === params[0] && row.keyholder_chaster_id)?.keyholder_chaster_id
+        || null;
+      return { rows: keyholderId ? [{ keyholder_chaster_id: keyholderId }] : [] };
     }
     if (text.includes('keyholder_chaster_id = $2')) {
       const hit = state.consequences.some(row => row.session_id === params[0] && row.keyholder_chaster_id === params[1])
@@ -1409,6 +1410,87 @@ test('a self-lock reading on the same lock keeps the prior keyholder id', async 
   await fromConsequence.service.seedParticipant(await fromConsequence.pool.connect(), nextId, owner);
   assert.equal(fromConsequence.state.snapshots.get(nextId)[0].minutes, 8);
   assert.equal(fromConsequence.state.keyholders.get(nextId), 'kh-1');
+});
+
+test('a stored keyholder id keeps edits strict after Chaster reports a self-lock', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service } = harness();
+  state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  state.snapshots.set(sessionId, [penaltyRule(5)]);
+  state.rules.set(sessionId, [penaltyRule(5)]);
+  state.keyholders.set(sessionId, 'kh-1');
+  state.admins.add(other);
+  const loosened = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(1)] }
+  }, loosened);
+  assert.equal(loosened.statusCode, 403);
+  assert.match(loosened.body.error, /stricter/);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
+  const tightened = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(8)] }
+  }, tightened);
+  assert.equal(tightened.statusCode, 200);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+  const quiet = res();
+  await service.httpPutRules({
+    steamId: holder,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(1)] }
+  }, quiet);
+  assert.equal(quiet.statusCode, 403);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+  const approved = res();
+  await service.httpPutRules({
+    steamId: holder,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(1)], approveLoosening: true }
+  }, approved);
+  assert.equal(approved.statusCode, 200);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 1);
+  assert.equal(state.keyholders.get(sessionId), 'kh-1');
+});
+
+test('renaming a relief is refused unless the stored keyholder approves it', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service } = harness();
+  state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  const relief = reliefRule();
+  state.snapshots.set(sessionId, [relief]);
+  state.rules.set(sessionId, [relief]);
+  state.keyholders.set(sessionId, 'kh-1');
+  state.admins.add(other);
+  const renamed = { ...relief, id: 'relief-renamed' };
+  const admin = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [renamed] }
+  }, admin);
+  assert.equal(admin.statusCode, 403);
+  assert.match(admin.body.error, /stricter/);
+  assert.equal(state.snapshots.get(sessionId)[0].id, 'relief');
+  const quiet = res();
+  await service.httpPutRules({
+    steamId: holder,
+    params: { id: sessionId },
+    body: { rules: [renamed] }
+  }, quiet);
+  assert.equal(quiet.statusCode, 403);
+  assert.equal(state.snapshots.get(sessionId)[0].id, 'relief');
+  const approved = res();
+  await service.httpPutRules({
+    steamId: holder,
+    params: { id: sessionId },
+    body: { rules: [renamed], approveLoosening: true }
+  }, approved);
+  assert.equal(approved.statusCode, 200);
+  assert.equal(state.snapshots.get(sessionId)[0].id, 'relief-renamed');
 });
 
 test('a linked stranger gets 404 before Chaster, and a missing rules row can be inserted', async () => {

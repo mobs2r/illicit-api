@@ -47,10 +47,10 @@ const SQL = {
                    SELECT 1 FROM chasterstrike.garrys_lock_consequences
                    WHERE session_id = $1 AND keyholder_chaster_id = $2
                    LIMIT 1`,
-  heldKeyholder: `SELECT 1 FROM chasterstrike.garrys_lock_rules
+  heldKeyholder: `SELECT keyholder_chaster_id FROM chasterstrike.garrys_lock_rules
                   WHERE session_id = $1 AND keyholder_chaster_id IS NOT NULL
                   UNION ALL
-                  SELECT 1 FROM chasterstrike.garrys_lock_consequences
+                  SELECT keyholder_chaster_id FROM chasterstrike.garrys_lock_consequences
                   WHERE session_id = $1 AND keyholder_chaster_id IS NOT NULL
                   LIMIT 1`,
   touchServer: `UPDATE chasterstrike.garrys_lock_servers
@@ -788,28 +788,27 @@ function createGarrysLockService(deps) {
     const result = await deps.pool.query(SQL.anySession, [id]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
-    if (write && session.account_id === req.steamId) {
+    let storedKeyholderId = null;
+    if (write) {
       const held = await deps.pool.query(SQL.heldKeyholder, [session.id]);
-      if (held.rows[0]) throw httpError(403, RULES_WEARER);
+      storedKeyholderId = String(held.rows[0]?.keyholder_chaster_id || '').trim() || null;
+      if (storedKeyholderId && session.account_id === req.steamId) throw httpError(403, RULES_WEARER);
     }
     const actor = await localActor(session, req.steamId);
     if (!actor) throw httpError(404, 'Locked Launch session not found');
     if (!write) return session;
     const authority = await reliefAuthority(session, req.steamId);
     if (authority?.reason === 'lock_fetch_failed') throw httpError(503, RULES_WAIT);
-    if (authority?.ok !== true) {
-      throw httpError(403, RULES_UNVERIFIED);
-    }
-    if (session.account_id === req.steamId && authority.selfLock !== true) {
-      throw httpError(403, RULES_WEARER);
-    }
-    if (!mayApprove(authority)) {
+    if (authority?.ok !== true) throw httpError(403, RULES_UNVERIFIED);
+    if (session.account_id === req.steamId && authority.selfLock !== true) throw httpError(403, RULES_WEARER);
+    const storedKeeper = actor === 'keyholder' && Boolean(storedKeyholderId) && authority.selfLock === true;
+    if (!mayApprove(authority) && !storedKeeper) {
       if (session.account_id === req.steamId) throw httpError(403, RULES_WEARER);
       throw httpError(404, 'Locked Launch session not found');
     }
-    session.rulesLock = authority.selfLock === true ? 'self' : 'keyholder';
-    session.approverRole = authority.approverRole;
-    session.storedKeyholderId = authority.selfLock === true ? null : (authority.keyholderId || null);
+    session.rulesLock = storedKeyholderId ? 'keyholder' : (authority.selfLock === true ? 'self' : 'keyholder');
+    session.approverRole = storedKeeper ? 'keyholder' : authority.approverRole;
+    session.storedKeyholderId = storedKeyholderId || (authority.selfLock === true ? null : (authority.keyholderId || null));
     return session;
   }
 

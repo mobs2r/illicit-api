@@ -164,6 +164,13 @@ test('turning relief approval off is looser and turning it on is not', () => {
   assert.equal(rules.rulesLoosen([{ ...relief, requires_approval: true }], [{ ...relief, requires_approval: false }]), false);
 });
 
+test('renaming a relief is a new relief because its counters follow the rule id', () => {
+  const relief = { id: 'r1', event: 'player.killed', action: 'remove_time', minutes: 5, cooldown_s: 600, cap_per_hour: 2 };
+  assert.equal(rules.rulesLoosen([{ ...relief, id: 'r2' }], [relief]), true);
+  assert.equal(rules.rulesLoosen([relief], [relief]), false);
+  assert.equal(rules.rulesLoosen([{ ...relief, minutes: 2 }], [relief]), false);
+});
+
 test('custom events are player-scoped only when they carry a SteamID', () => {
   assert.equal(rules.eventNeedsPlayer('custom.deathrun_finish', '76561198000000001'), true);
   assert.equal(rules.eventNeedsPlayer('custom.zs_wave_changed', ''), false);
