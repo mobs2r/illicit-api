@@ -317,9 +317,13 @@ BEGIN
   LOOP
     IF to_regclass(tbl) IS NULL THEN CONTINUE; END IF;
     EXECUTE format('REVOKE ALL ON TABLE %I FROM PUBLIC, anon, authenticated, service_role', tbl);
-    seq := pg_get_serial_sequence(tbl, 'id');
-    IF seq IS NOT NULL THEN
-      EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, anon, authenticated, service_role', seq);
+    -- pg_get_serial_sequence errors (42703) when the column is absent. Seven of
+    -- these tables have no id: commands, webhooks, secrets, dm_allows, welcomes, counters, members.
+    IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass(tbl) AND attname = 'id' AND NOT attisdropped) THEN
+      seq := pg_get_serial_sequence(tbl, 'id');
+      IF seq IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, anon, authenticated, service_role', seq);
+      END IF;
     END IF;
   END LOOP;
 END $$;
@@ -345,9 +349,11 @@ BEGIN
       ) THEN
         EXECUTE format('CREATE POLICY %I ON %I TO omerta_app USING (true) WITH CHECK (true)', tbl || '_app', tbl);
       END IF;
-      seq := pg_get_serial_sequence(tbl, 'id');
-      IF seq IS NOT NULL THEN
-        EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO omerta_app', seq);
+      IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass(tbl) AND attname = 'id' AND NOT attisdropped) THEN
+        seq := pg_get_serial_sequence(tbl, 'id');
+        IF seq IS NOT NULL THEN
+          EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO omerta_app', seq);
+        END IF;
       END IF;
     END LOOP;
   END IF;

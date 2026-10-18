@@ -596,6 +596,7 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   assert.match(sql, /ciphertext text NOT NULL/);
   assert.match(sql, /service_role/);
   assert.match(sql, /REVOKE ALL ON SEQUENCE/);
+  assert.equal((sql.match(/attrelid = to_regclass\(tbl\) AND attname = 'id' AND NOT attisdropped/g) || []).length, 2);
   assert.match(sql, /chat_bot_counters/);
   assert.match(sql, /chat_bot_counters_window ON chat_bot_counters \(window_start\)/);
   assert.match(sql, /chat_bot_members/);
