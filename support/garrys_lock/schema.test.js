@@ -30,8 +30,9 @@ test('Garry\'s Lock SQL stays in the chasterstrike schema and out of API boot', 
   assert.match(migration, /'apply_unknown'/);
   assert.doesNotMatch(migration, /'processing'/);
   const wired = server.slice(server.indexOf('createGarrysLockService'), server.indexOf('function garrysLockBridgeIpAllowed'));
-  assert.match(wired, /accessRoleIsAdmin\(await accessRole\(accountId, pool\)\)/);
-  assert.doesNotMatch(wired, /requireStaffOperator|trusted_partner|SELECT is_admin/);
+  assert.match(wired, /accessRole\(accountId, pool\)\) === 'owner'/);
+  assert.match(wired, /SELECT is_admin FROM players WHERE steam_id = \$1 AND deleted_at IS NULL/);
+  assert.doesNotMatch(wired, /accessRoleIsAdmin|requireStaffOperator|trusted_partner/);
   assert.match(server, /app\.post\('\/api\/locked-launch\/servers\/:serverKey\/verify', requireUser, requireAdultAccess, \(req, res\) => garrysLock\.httpVerifyServer\(req, res\)\)/);
   assert.match(migration, /CREATE ROLE omerta_app NOLOGIN NOBYPASSRLS/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);

@@ -65,6 +65,7 @@ function harness() {
     }
     failMissing(text);
     if (text.includes('timed out before Chaster')) {
+      state.expireCalls = (state.expireCalls || 0) + 1;
       const cutoff = Date.now() - 5 * 60 * 1000;
       for (const row of state.consequences) {
         if (row.status === 'applying' && row.updated_at.getTime() < cutoff) {
@@ -273,9 +274,15 @@ function harness() {
       state.applied.push(args);
     },
     findExtensionSession: async () => state.extension,
-    isAdmin: async steamId => state.admins.has(steamId),
+    isAdmin: async steamId => {
+      state.trace = state.trace || [];
+      state.trace.push('admin');
+      return state.admins.has(steamId);
+    },
     chasterClient: {
       async getLock(accountId, lockId) {
+        state.trace = state.trace || [];
+        state.trace.push('lock');
         state.lockCalls = state.lockCalls || [];
         state.lockCalls.push({ accountId, lockId });
         if (typeof state.onLock === 'function') state.onLock();
@@ -519,9 +526,11 @@ test('approving the same consequence twice applies it once', async () => {
   await service.httpApprove({ steamId: holder, params: { id: 'session-1', consequenceId } }, first);
   assert.equal(first.statusCode, 200);
   assert.equal(first.body.consequence.status, 'applied');
+  const callsAfterFirst = state.lockCalls.length;
   const second = res();
   await service.httpApprove({ steamId: holder, params: { id: 'session-1', consequenceId } }, second);
   assert.equal(second.statusCode, 409);
+  assert.equal(state.lockCalls.length, callsAfterFirst);
   assert.equal(state.applied.length, 1);
   const rejected = res();
   await service.httpReject({ steamId: holder, params: { id: 'session-1', consequenceId } }, rejected);
@@ -659,6 +668,60 @@ test('applying rows older than five minutes become apply_unknown and are not sen
   assert.equal(again.statusCode, 409);
   assert.equal(state.applied.length, 0);
   assert.equal(state.consequences[0].status, 'apply_unknown');
+});
+
+test('the stale applying sweep runs at most once a minute', async () => {
+  const { state, service } = harness();
+  await service.ingest(session(), { events: [] }, authed());
+  assert.equal(state.expireCalls, 1);
+  state.consequences.push({
+    id: '00000000-0000-4000-8000-000000000081',
+    session_id: 'session-1',
+    action: 'add_time',
+    minutes: 5,
+    status: 'applying',
+    reason: 'penalty',
+    event_name: 'player.died',
+    created_at: new Date(Date.now() - 6 * 60 * 1000),
+    updated_at: new Date(Date.now() - 6 * 60 * 1000)
+  });
+  await service.ingest(session(), { events: [] }, authed());
+  const response = res();
+  await service.httpApprove({
+    steamId: holder,
+    params: { id: 'session-1', consequenceId: '00000000-0000-4000-8000-000000000081' }
+  }, response);
+  assert.equal(state.expireCalls, 1);
+  assert.equal(response.statusCode, 409);
+  assert.equal(state.consequences[0].status, 'applying');
+});
+
+test('reject checks the actor before Chaster, and staff authority is not cached', async () => {
+  const { state, service } = harness();
+  state.rules.set('session-1', [reliefRule()]);
+  const pending = await service.ingest(session(), { events: [{ id: 'round-0018', event: 'round.ended' }] }, authed());
+  const consequenceId = pending.body.results[0].consequences[0].id;
+  const afterIngest = state.lockCalls.length;
+  state.lockError = 'down';
+  const wearer = res();
+  await service.httpReject({ steamId: owner, params: { id: 'session-1', consequenceId } }, wearer);
+  assert.equal(wearer.statusCode, 503);
+  assert.equal(state.lockCalls.length, afterIngest + 1);
+  assert.equal(state.consequences[0].status, 'pending_approval');
+  state.lockError = null;
+  state.trace = [];
+  state.admins.add(other);
+  const staff = res();
+  await service.httpReject({ steamId: other, params: { id: 'session-1', consequenceId } }, staff);
+  assert.equal(staff.statusCode, 200);
+  assert.equal(state.trace[0], 'admin');
+  assert.ok(state.trace.indexOf('admin') < state.trace.indexOf('lock'));
+  assert.equal(state.consequences[0].status, 'rejected');
+  const staffCalls = state.lockCalls.length;
+  const again = res();
+  await service.httpApprove({ steamId: other, params: { id: 'session-1', consequenceId } }, again);
+  assert.equal(again.statusCode, 409);
+  assert.equal(state.lockCalls.length, staffCalls + 1);
 });
 
 test('a lock fetch failure returns 503 and leaves the relief pending', async () => {

@@ -15476,10 +15476,10 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
       bridgeToken: game.supportsAddon ? bridgeToken : null,
       bridgeStatusUrl: game.supportsAddon ? `${API_ORIGIN}/api/locked-launch/bridge/${sessionId}` : null,
       notes: game.id === 'gmod'
-        ? 'Rules can add lock time from opted-in game events. Removing time needs keyholder approval unless an admin has verified this game server. Ending tracking does not unlock the Chaster lock.'
+        ? 'Rules can add lock time from opted-in game events. A verified server auto-applies time removal only on a self-lock. A keyholder-held lock still waits. Ending tracking does not unlock the Chaster lock.'
         : game.classicBridge
           ? 'Opt in with a participating server id. Penalties from server events may change the linked Chaster lock. Time removal waits for approval unless the lock is a self-lock and staff marked that server verified. The session bridge token reports only this account. Community servers use a separate server token.'
-        : 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
+          : 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
     });
   } catch (err) {
     try { if (client) await client.query('ROLLBACK'); } catch {}
@@ -15722,7 +15722,14 @@ const garrysLock = require('./support/garrys_lock/service').createGarrysLockServ
   pool,
   applyAction: applyChasterStrikeAction,
   findExtensionSession: findActiveChasterStrikeExtensionSession,
-  isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool)),
+  isAdmin: async accountId => {
+    if ((await accessRole(accountId, pool)) === 'owner') return true;
+    const found = await pool.query(
+      'SELECT is_admin FROM players WHERE steam_id = $1 AND deleted_at IS NULL LIMIT 1',
+      [accountId]
+    );
+    return found.rows[0]?.is_admin === true;
+  },
   chasterClient: {
     async getLock(accountId, lockId) {
       const accessToken = await getProviderAccessToken(accountId, 'chaster');

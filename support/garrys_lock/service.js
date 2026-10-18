@@ -172,6 +172,28 @@ const CHASTER_WAIT = 'Chaster could not be reached, so this time removal is stil
 
 function createGarrysLockService(deps) {
   const lockCache = new Map();
+  let lastSweepAt = 0;
+
+  async function sweepStaleApplies(db) {
+    const now = Date.now();
+    if (now - lastSweepAt < 60000) return;
+    lastSweepAt = now;
+    try {
+      await db.query(SQL.expire);
+    } catch (err) {
+      lastSweepAt = 0;
+      throw err;
+    }
+  }
+
+  async function approverIsStaff(approverAccountId) {
+    if (!approverAccountId || typeof deps.isAdmin !== 'function') return false;
+    try {
+      return await deps.isAdmin(approverAccountId) === true;
+    } catch {
+      return false;
+    }
+  }
 
   async function withSavepoint(client, name, fn) {
     if (!/^[a-z_]+$/.test(name)) throw new Error('Invalid savepoint');
@@ -215,10 +237,13 @@ function createGarrysLockService(deps) {
     if (!session?.chaster_lock_id || !chasterClient || typeof chasterClient.getLock !== 'function') {
       return { ok: false, reason: 'missing_authority_input' };
     }
+    const staffApprover = await approverIsStaff(approverAccountId);
     const cacheKey = `${session.account_id}\0${session.chaster_lock_id}\0${approverAccountId || ''}`;
     const clock = Date.now();
-    const hit = lockCache.get(cacheKey);
-    if (hit && clock - hit.at < 30000) return hit.value;
+    if (!staffApprover) {
+      const hit = lockCache.get(cacheKey);
+      if (hit && clock - hit.at < 30000) return hit.value;
+    }
     let value;
     try {
       value = await resolveReliefAuthority({
@@ -232,7 +257,7 @@ function createGarrysLockService(deps) {
     } catch {
       value = { ok: false, reason: 'lock_fetch_failed' };
     }
-    if (value?.reason !== 'lock_fetch_failed') {
+    if (!staffApprover && value?.reason !== 'lock_fetch_failed' && value?.approverRole !== 'staff') {
       if (lockCache.size >= 500) lockCache.clear();
       lockCache.set(cacheKey, { at: clock, value });
     }
@@ -372,12 +397,12 @@ function createGarrysLockService(deps) {
     try {
       await client.query('BEGIN');
       await client.query(SQL.lock, [`garrys-lock:${session.id}`]);
-      await client.query(SQL.expire);
       const server = await authenticateServer(client, meta);
       if (!server) {
         await client.query('ROLLBACK');
         return { status: 401, body: { error: "Invalid Garry's Lock server secret" } };
       }
+      await sweepStaleApplies(deps.pool);
       const lockId = session.chaster_lock_id;
       const authority = await reliefAuthority(session, null);
       const optedRows = await client.query(SQL.opted, [session.id]);
@@ -475,12 +500,17 @@ function createGarrysLockService(deps) {
     return session;
   }
 
-  async function requireVisibleSession(req) {
+  async function loadGmodSession(req) {
     const id = cleanSessionId(req.params?.id);
     if (!id) throw httpError(404, 'Locked Launch session not found');
     const result = await deps.pool.query(SQL.anySession, [id]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
+    return session;
+  }
+
+  async function requireVisibleSession(req) {
+    const session = await loadGmodSession(req);
     const lockId = session.chaster_lock_id;
     const actor = await judgementActor(session, req.steamId);
     if (actor === 'unavailable') throw httpError(503, CHASTER_WAIT);
@@ -623,7 +653,7 @@ function createGarrysLockService(deps) {
       }
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');
-      await deps.pool.query(SQL.expire);
+      await sweepStaleApplies(deps.pool);
       const item = { id, action: '', minutes: 0, status: 'pending_approval' };
       const claimed = await runApply({
         session,
@@ -645,11 +675,22 @@ function createGarrysLockService(deps) {
   async function httpReject(req, res) {
     begin(res);
     try {
-      const session = await requireVisibleSession(req);
-      const authority = await reliefAuthority(session, req.steamId);
-      if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
-      if (!mayApprove(authority)) {
-        throw httpError(403, 'Only the Chaster keyholder or an admin can approve time removal');
+      const session = await loadGmodSession(req);
+      const wearer = session.account_id === req.steamId;
+      const admin = !wearer && await approverIsStaff(req.steamId);
+      let authority;
+      if (!wearer && !admin) {
+        authority = await reliefAuthority(session, req.steamId);
+        if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
+        if (!(authority?.ok === true && authority.authorized === true && authority.approverRole === 'keyholder')) {
+          throw httpError(404, 'Locked Launch session not found');
+        }
+      } else {
+        authority = await reliefAuthority(session, req.steamId);
+        if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
+        if (!mayApprove(authority)) {
+          throw httpError(403, 'Only the Chaster keyholder or an admin can approve time removal');
+        }
       }
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');

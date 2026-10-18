@@ -47841,7 +47841,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     }
 
     function lockedLaunchGameCopy(gameId) {
-      if (gameId === 'gmod') return "Garry's Lock. Opted-in players report game events. Rules can add lock time; removing time needs keyholder approval unless an admin verified the server. The addon never receives Chaster credentials, and ending tracking does not unlock.";
+      if (gameId === 'gmod') return "Garry's Lock. Opted-in players report game events. Rules can add lock time. A verified server auto-applies time removal only on a self-lock; a keyholder-held lock still waits. The addon never receives Chaster credentials, and ending tracking does not unlock.";
       if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons are visual/event bridges while the API verifies Chaster state.';
       if (gameId === 'cs2') return 'Chaster-Strike syncs CS2 match tokens, analyzes one player, and applies the exact consequence automatically for extension locks unless manual verification is enabled.';
       if (gameId === 'css' || gameId === 'cs16') return 'Participating servers report opted-in players. CS:S uses the SourceMod plugin. Counter-Strike 1.6 uses the AMX Mod X plugin with easy_http. There is no Valve share code and this page does not parse demos. Penalties may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.';
@@ -47918,7 +47918,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         return `<div class="locked-launch-panel"><div class="item-name-small">Locked Launch</div><div class="item-meta">Sign in before using 18+ game integrations.</div></div>`;
       }
       const statusCopy = gameId === 'gmod'
-        ? 'Rules can add time for opted-in players. Removing time needs keyholder approval unless an admin verified the server. Ending tracking does not unlock.'
+        ? 'Rules can add time for opted-in players. A verified server auto-applies time removal only on a self-lock. A keyholder-held lock still waits. Ending tracking does not unlock.'
         : 'Locked Launch tracking is read-only. Chaster-Strike consequences below require a separate confirmation.';
       const gmodFields = gameId === 'gmod' ? `
           <div id="garrysLockPanel">
@@ -48282,7 +48282,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         }
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = gameId === 'gmod'
-          ? 'Rules can add time for opted-in players. Removing time needs keyholder approval unless an admin verified the server. Ending tracking does not unlock.'
+          ? 'Rules can add time for opted-in players. A verified server auto-applies time removal only on a self-lock. A keyholder-held lock still waits. Ending tracking does not unlock.'
           : (data.linked?.chasterToken
             ? 'Chaster API linked. Locked Launch stays read-only; Chaster-Strike requires explicit approval for every consequence.'
             : 'Link Chaster to verify a lock and apply approved Chaster-Strike consequences.');
