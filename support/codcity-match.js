@@ -24,11 +24,19 @@ const ROUND_XP = 100;
 const WIN_BONUS = 500;
 const LOSS_BONUS = 100;
 const FAST_MODES = new Set(['tdm', 'ffa']);
-const RESULTS = new Set(['win', 'loss', 'draw', 'abandoned', 'completed']);
+const RESULTS = new Set(['win', 'loss', 'draw', 'completed']);
+const REPORT_KEYS = new Set([
+  'v', 'server', 'match_id', 'authority', 'eligible', 'training', 'bot_fill',
+  'mode', 'map', 'started_at', 'ended_at', 'duration_seconds', 'completed_rounds',
+  'winner', 'players'
+]);
+const PLAYER_KEYS = new Set(['link_id', 'team', 'result', 'kills', 'deaths', 'headshots', 'score']);
 // docs/ban-reasons.md is not readable from this repo, so reason ids stay on the fallback pattern.
 const REASON_ID = /^[a-z_]{1,40}$/;
-const ACTION_ID = /^[a-z][a-z0-9_]{0,63}$/;
-const RESULT_ID = /^[a-z][a-z0-9_]{0,39}$/;
+const MAX_BAN_SECONDS = 365 * 24 * 60 * 60;
+const AUDIT_ACTION_MAX = 200;
+const AUDIT_TARGET_MAX = 200;
+const AUDIT_RESULT_MAX = 100;
 const SERVER_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const KEY_ID = /^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
 const NONCE_ID = /^[A-Za-z0-9_-]{22,43}$/;
@@ -131,11 +139,9 @@ function shortText(value, max) {
   return text;
 }
 
-function hasXpField(value) {
-  if (!value || typeof value !== 'object') return false;
-  if (Array.isArray(value)) return value.some(hasXpField);
-  if (Object.prototype.hasOwnProperty.call(value, 'xp')) return true;
-  return Object.values(value).some(hasXpField);
+function unknownKey(value, allowed) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return Object.keys(value).find(key => !allowed.has(key)) || null;
 }
 
 function zeroAwards(players) {
@@ -147,9 +153,21 @@ function zeroAwards(players) {
   }));
 }
 
+function reportWinner(value, playerIds) {
+  if (value === null) return { ok: true, winner: null };
+  if (value === 0 || value === 1) return { ok: true, winner: value };
+  if (typeof value === 'string') {
+    const text = value.trim().toLowerCase();
+    if (text === 'draw') return { ok: true, winner: 'draw' };
+    if (LINK_ID.test(text) && playerIds.has(text)) return { ok: true, winner: text };
+  }
+  return { ok: false };
+}
+
 function validateReport(body, keyId, now) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reject(400, 'Cod.City match report is invalid');
-  if (hasXpField(body)) return reject(400, 'Cod.City match report cannot include XP');
+  const extra = unknownKey(body, REPORT_KEYS);
+  if (extra) return reject(400, 'Cod.City match report field is not allowed');
   if (body.v !== 1) return reject(400, 'Cod.City match report version is not supported');
   const server = shortText(body.server, 32);
   const keyServer = String(keyId).split(':')[0];
@@ -177,9 +195,6 @@ function validateReport(body, keyId, now) {
   const duration = integer(body.duration_seconds, 24 * 60 * 60);
   const rounds = integer(body.completed_rounds, 1000);
   if (duration === null || rounds === null) return reject(400, 'Cod.City match report duration or rounds are invalid');
-  if (body.winner !== null && body.winner !== undefined && shortText(body.winner, 32) === null) {
-    return reject(400, 'Cod.City match report winner is invalid');
-  }
   if (!Array.isArray(body.players) || body.players.length < 1 || body.players.length > 10) {
     return reject(400, 'Cod.City match report must include 1 to 10 players');
   }
@@ -189,6 +204,7 @@ function validateReport(body, keyId, now) {
     if (!player || typeof player !== 'object' || Array.isArray(player)) {
       return reject(400, 'Cod.City match report player is invalid');
     }
+    if (unknownKey(player, PLAYER_KEYS)) return reject(400, 'Cod.City match report field is not allowed');
     const linkId = String(player.link_id || '').trim().toLowerCase();
     if (!LINK_ID.test(linkId) || seen.has(linkId)) return reject(400, 'Cod.City match report link_id values must be unique');
     seen.add(linkId);
@@ -206,6 +222,8 @@ function validateReport(body, keyId, now) {
     if (team === null) return reject(400, 'Cod.City match report team is invalid');
     players.push({ link_id: linkId, team, result, kills, deaths, headshots, score });
   }
+  const winner = reportWinner(body.winner, seen);
+  if (!winner.ok) return reject(400, 'Cod.City match report winner is invalid');
   if (endedAt < now - PLAYED_MAX_AGE_MS || endedAt > now + PLAYED_MAX_FUTURE_MS) {
     return reject(400, 'Cod.City match report is outside the played-at window');
   }
@@ -222,7 +240,7 @@ function validateReport(body, keyId, now) {
     ended_at: new Date(endedAt).toISOString(),
     duration_seconds: duration,
     completed_rounds: rounds,
-    winner: body.winner == null ? null : shortText(body.winner, 32),
+    winner: winner.winner,
     players
   };
   if (!report.eligible) return reject(422, 'This match is not eligible for XP', zeroAwards(players));
@@ -231,6 +249,8 @@ function validateReport(body, keyId, now) {
   return { ok: true, report };
 }
 
+// Signature first. Nothing in this function writes, and the route must not
+// write until authenticateReport returns ok.
 function authenticateReport({ headers, rawBody, env = process.env, now = Date.now() } = {}) {
   const body = rawBytes(rawBody);
   if (body.length > MAX_BODY_BYTES) return reject(400, 'Cod.City match report is too large');
@@ -357,17 +377,23 @@ async function globallyBanned(db, accountId) {
   return result.rows[0]?.banned === true;
 }
 
-async function codcityBanned(db, accountId, server = null) {
-  const result = await db.query(
-    `SELECT 1
-     FROM codcity_bans
-     WHERE target_account_id = $1
-       AND (expires_at IS NULL OR expires_at > now())
-       AND (scope = 'all' OR ($2::text IS NOT NULL AND scope = 'server' AND server = $2))
-     LIMIT 1`,
-    [accountId, server]
-  );
-  return result.rows.length > 0;
+async function codcityBanned(db, accountId, server = null, options = {}) {
+  try {
+    const result = await db.query(
+      `SELECT 1
+       FROM codcity_bans
+       WHERE target_account_id = $1
+         AND (expires_at IS NULL OR expires_at > now())
+         AND (scope = 'all' OR ($2::text IS NOT NULL AND scope = 'server' AND server = $2))
+       LIMIT 1`,
+      [accountId, server]
+    );
+    return result.rows.length > 0;
+  } catch (err) {
+    // Eligibility stays up before the bans table exists. Awarding XP does not.
+    if (err.code === '42P01' && options.missingTable === 'allow') return false;
+    throw err;
+  }
 }
 
 async function progressStats(db, accountId) {
@@ -554,7 +580,7 @@ async function eligibility(db, linkId, options = {}) {
   if (!link?.account_id || link.deleted === true) return { linked: false, banned: false, account_id: null };
   let banned = link.player_banned === true;
   try {
-    if (!banned) banned = await codcityBanned(db, link.account_id, server);
+    if (!banned) banned = await codcityBanned(db, link.account_id, server, { missingTable: 'allow' });
     if (!banned) banned = await globallyBanned(db, link.account_id);
   } catch (err) {
     throw unavailable(`Cod.City ban check failed: ${err.message}`);
@@ -590,6 +616,7 @@ async function codcityStaff(db, linkId) {
   try {
     const link = await db.query(
       `SELECT l.account_id,
+              (l.linked_at IS NOT NULL AND l.unlinked_at IS NULL AND p.deleted_at IS NULL) AS linked,
               (p.is_admin IS TRUE AND p.deleted_at IS NULL) AS local_admin
        FROM codcity_links l
        JOIN players p ON p.steam_id = l.account_id
@@ -597,7 +624,7 @@ async function codcityStaff(db, linkId) {
       [id]
     );
     const row = link.rows[0];
-    if (!row?.account_id) return denied;
+    if (!row?.account_id || row.linked !== true) return denied;
     let owner = false;
     try {
       const core = await withSavepoint(db, 'codcity_access_owner', () => db.query(
@@ -662,6 +689,13 @@ function requireObject(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw httpError(400, 'Invalid JSON body');
 }
 
+function boundedText(value, max, label) {
+  if (typeof value !== 'string') throw httpError(400, `Invalid ${label}`);
+  const text = value.trim();
+  if (!text || text.length > max || text.includes('\u0000')) throw httpError(400, `Invalid ${label}`);
+  return text;
+}
+
 async function linkedAccount(db, linkId) {
   const link = await resolveLink(db, linkId);
   if (!link?.account_id) throw httpError(409, 'This Cod.City link is no longer active');
@@ -684,24 +718,34 @@ async function recordBan(db, body) {
   if (!reason || reason.length > 160) throw httpError(400, 'Invalid ban reason');
   let duration = null;
   if (body.duration_seconds !== null) {
-    duration = integer(body.duration_seconds, 315360000);
+    duration = integer(body.duration_seconds, MAX_BAN_SECONDS);
     if (!duration) throw httpError(400, 'Invalid ban duration');
   }
-  const actorAccountId = actorLink ? await linkedAccount(db, actorLink) : null;
+  let actorAccountId = null;
+  if (duration === null) {
+    if (!actorLink) throw httpError(403, 'A permanent Cod.City ban requires an owner or admin');
+    const staff = await codcityStaff(db, actorLink);
+    if (staff.role !== 'owner' && staff.role !== 'admin') {
+      throw httpError(403, 'A permanent Cod.City ban requires an owner or admin');
+    }
+    actorAccountId = staff.accountId;
+  } else if (actorLink) {
+    actorAccountId = await linkedAccount(db, actorLink);
+  }
   const targetAccountId = await linkedAccount(db, targetLink);
   const actorIllicit = actorAccountId ? await illicitId(db, actorAccountId) : null;
   const targetIllicit = await illicitId(db, targetAccountId);
   const inserted = await db.query(
     `INSERT INTO codcity_bans (
-       event_id, actor_account_id, target_account_id, server, scope,
+       event_id, actor_account_id, actor_illicit_id, target_account_id, server, scope,
        reason_id, reason, duration_seconds, created_at, expires_at
      ) VALUES (
-       $1, $2, $3, $4, $5, $6, $7, $8, now(),
-       CASE WHEN $8::integer IS NULL THEN NULL ELSE now() + make_interval(secs => $8::integer) END
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, now(),
+       CASE WHEN $9::integer IS NULL THEN NULL ELSE now() + make_interval(secs => $9::integer) END
      )
      ON CONFLICT (event_id) DO NOTHING
      RETURNING event_id`,
-    [id, actorAccountId, targetAccountId, server, body.scope, body.reason_id, reason, duration]
+    [id, actorAccountId, actorIllicit, targetAccountId, server, body.scope, body.reason_id, reason, duration]
   );
   if (!inserted.rows.length) return { ok: true, duplicate: true };
   await db.query(
@@ -725,14 +769,11 @@ async function recordAuditEvent(db, body) {
   if (seen.rows.length) return { ok: true, duplicate: true };
   const actorLink = optionalLink(body.actor_link_id, 'actor_link_id');
   const targetLink = optionalLink(body.target_link_id, 'target_link_id');
-  const action = typeof body.action === 'string' ? body.action.trim() : '';
-  const targetName = typeof body.target === 'string' ? body.target.trim() : '';
-  const result = typeof body.result === 'string' ? body.result.trim() : '';
-  if (!ACTION_ID.test(action)) throw httpError(400, 'Invalid audit action');
-  if (!targetName || targetName.length > 80) throw httpError(400, 'Invalid audit target');
+  const action = boundedText(body.action, AUDIT_ACTION_MAX, 'audit action');
+  const targetName = boundedText(body.target, AUDIT_TARGET_MAX, 'audit target');
   const server = namedServer(body.server);
   if (!server) throw httpError(400, 'Invalid server');
-  if (!RESULT_ID.test(result)) throw httpError(400, 'Invalid audit result');
+  const result = boundedText(body.result, AUDIT_RESULT_MAX, 'audit result');
   const actorAccountId = actorLink ? await linkedAccount(db, actorLink) : null;
   const targetAccountId = targetLink ? await linkedAccount(db, targetLink) : null;
   const actorIllicit = actorAccountId ? await illicitId(db, actorAccountId) : null;
@@ -772,6 +813,10 @@ module.exports = {
   LOSS_BONUS,
   TIMESTAMP_SKEW_SECONDS,
   NONCE_TTL_SECONDS,
+  MAX_BAN_SECONDS,
+  AUDIT_ACTION_MAX,
+  AUDIT_TARGET_MAX,
+  AUDIT_RESULT_MAX,
   signingKeys,
   signedPayload,
   authenticateReport,

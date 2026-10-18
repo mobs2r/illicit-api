@@ -29936,6 +29936,7 @@ app.get('/api/integrations/codcity/progress/:link', requireCodcityKey, async (re
   }
 });
 
+// Unknown and unlinked links answer 200. cod.city treats 404 as "route not deployed".
 app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async (req, res) => {
   try {
     res.json(await codcityMatch.accessForLink(pool, req.params.link));
@@ -29963,6 +29964,11 @@ app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) =
 });
 
 app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) => {
+  const serverName = typeof req.body?.server === 'string' ? req.body.server.trim() : '';
+  const auditBucket = /^[a-z][a-z0-9-]{0,31}$/.test(serverName) ? serverName : 'invalid';
+  if (!rateLimit(`codcity-audit:${auditBucket}`, 60 * 1000, 60)) {
+    return res.status(429).json({ error: 'Too many Cod.City audit events' });
+  }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

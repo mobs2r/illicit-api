@@ -45,18 +45,29 @@ ALTER TABLE public.codcity_matches
   CHECK (result IN ('win', 'loss', 'draw', 'abandoned', 'completed'));
 
 -- One row per ban event. A null duration is permanent. Idempotent on event_id.
+-- scope 'all' covers every Cod.City server. It is not a core.global_bans row.
+-- duration_seconds null is permanent. Anything else is at most 365 days.
 CREATE TABLE IF NOT EXISTS public.codcity_bans (
   event_id uuid PRIMARY KEY,
   actor_account_id text REFERENCES public.players(steam_id) ON DELETE SET NULL,
+  actor_illicit_id uuid,
   target_account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
   server text NOT NULL,
   scope text NOT NULL CHECK (scope IN ('server', 'all')),
   reason_id text NOT NULL CHECK (reason_id ~ '^[a-z_]{1,40}$'),
   reason text NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 160),
-  duration_seconds integer CHECK (duration_seconds IS NULL OR duration_seconds > 0),
+  duration_seconds integer,
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz
 );
+
+ALTER TABLE public.codcity_bans
+  ADD COLUMN IF NOT EXISTS actor_illicit_id uuid;
+
+ALTER TABLE public.codcity_bans DROP CONSTRAINT IF EXISTS codcity_bans_duration_seconds_check;
+ALTER TABLE public.codcity_bans
+  ADD CONSTRAINT codcity_bans_duration_seconds_check
+  CHECK (duration_seconds IS NULL OR (duration_seconds >= 1 AND duration_seconds <= 31536000));
 
 CREATE INDEX IF NOT EXISTS codcity_bans_target_active
   ON public.codcity_bans (target_account_id, scope, server, expires_at);
@@ -73,6 +84,21 @@ CREATE TABLE IF NOT EXISTS public.codcity_audit_events (
   result text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_action_check;
+ALTER TABLE public.codcity_audit_events
+  ADD CONSTRAINT codcity_audit_events_action_check
+  CHECK (char_length(action) BETWEEN 1 AND 200);
+
+ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_target_check;
+ALTER TABLE public.codcity_audit_events
+  ADD CONSTRAINT codcity_audit_events_target_check
+  CHECK (char_length(target) BETWEEN 1 AND 200);
+
+ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_result_check;
+ALTER TABLE public.codcity_audit_events
+  ADD CONSTRAINT codcity_audit_events_result_check
+  CHECK (char_length(result) BETWEEN 1 AND 100);
 
 ALTER TABLE public.codcity_match_report_nonces OWNER TO postgres;
 ALTER TABLE public.codcity_bans OWNER TO postgres;
