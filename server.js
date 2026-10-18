@@ -29905,10 +29905,12 @@ app.post('/api/integrations/codcity/match-reports', requireCodcityMatchReport, a
     } catch (err) {
       logEndpointError(req, err, 'Cod.City match follow-up failed after commit');
     }
-    res.json({ ok: true, awards: result.awards });
+    res.status(200).json({ ok: true, awards: result.awards });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    const status = Number(err.statusCode) || 500;
+    let status = Number(err.statusCode) || 500;
+    // cod.city treats 409 as a replayed nonce and commits ticket spends.
+    if (status === 409) status = 400;
     if (status >= 500) logEndpointError(req, err, 'Cod.City match report failed');
     res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City match' : err.message });
   } finally {
@@ -29918,9 +29920,10 @@ app.post('/api/integrations/codcity/match-reports', requireCodcityMatchReport, a
 
 app.get('/api/integrations/codcity/eligibility/:link', requireCodcityKey, async (req, res) => {
   try {
-    res.json(await codcityMatch.eligibility(pool, req.params.link, { server: req.query.server }));
+    res.status(200).json(await codcityMatch.eligibility(pool, req.params.link, { server: req.query.server }));
   } catch (err) {
     const status = Number(err.statusCode) || 500;
+    if (status === 404) return res.status(200).json({ linked: false, banned: false, account_id: null });
     if (status >= 500) logEndpointError(req, err, 'Cod.City eligibility lookup failed');
     res.status(status).json({ error: status >= 500 ? 'Could not check Cod.City eligibility' : err.message });
   }
@@ -29939,10 +29942,10 @@ app.get('/api/integrations/codcity/progress/:link', requireCodcityKey, async (re
 // Unknown and unlinked links answer 200. cod.city treats 404 as "route not deployed".
 app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async (req, res) => {
   try {
-    res.json(await codcityMatch.accessForLink(pool, req.params.link));
+    res.status(200).json(await codcityMatch.accessForLink(pool, req.params.link));
   } catch (err) {
     logEndpointError(req, err, 'Cod.City access role lookup failed');
-    res.json({ allowed: false, role: null });
+    res.status(200).json({ allowed: false, role: null });
   }
 });
 

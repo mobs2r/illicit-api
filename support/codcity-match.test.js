@@ -321,7 +321,36 @@ test('a repeated account and match is a duplicate worth zero XP', async () => {
   });
   assert.equal(result.awards[0].duplicate, true);
   assert.equal(result.awards[0].xp, 0);
+  assert.equal(result.replay, false);
   assert.equal(result.followUps.length, 0);
+});
+
+test('cod.city match reports take a 22-43 char nonce, a completed result, and a roster FFA winner', () => {
+  const alpha = keyPair();
+  const env = envFor(`alpha:2026-10=${alpha.b64}`);
+  const accept = (nonce, patch = {}) => codcityMatch.authenticateReport({
+    ...signedRequest(alpha.privateKey, reportBody(patch), { nonce }),
+    env,
+    now: NOW
+  });
+  assert.equal(accept('a'.repeat(22)).ok, true);
+  assert.equal(accept('a'.repeat(43)).ok, true);
+  assert.equal(accept('a'.repeat(21)).status, 401);
+  assert.equal(accept('a'.repeat(44)).status, 401);
+  assert.equal(accept('a'.repeat(22), {
+    mode: 'zombies',
+    winner: null,
+    players: [{ ...reportBody().players[0], result: 'completed' }]
+  }).report.players[0].result, 'completed');
+  const ffa = accept('b'.repeat(22), { mode: 'ffa', winner: LINK_A });
+  assert.equal(ffa.ok, true);
+  assert.equal(ffa.report.winner, LINK_A);
+  assert.equal(accept('c'.repeat(22), { mode: 'ffa', winner: LINK_B }).status, 400);
+  assert.equal(accept('d'.repeat(22), { xp: 50 }).status, 400);
+  assert.equal(accept('e'.repeat(22), { note: 'extra' }).status, 400);
+  assert.equal(codcityMatch.DAILY_XP_CAP, 50000);
+  assert.equal(codcityMatch.matchXpCap(10), 80);
+  assert.equal(codcityMatch.matchXpCap(1000), 2500);
 });
 
 test('eligibility covers a global ban and a persisted Cod.City ban', async () => {
@@ -365,6 +394,17 @@ test('eligibility covers a global ban and a persisted Cod.City ban', async () =>
     banned: false,
     account_id: '765'
   });
+
+  const probe = '00000000-0000-4000-8000-000000000000';
+  const probeDb = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.eligibility(probeDb, probe), {
+    linked: false,
+    banned: false,
+    account_id: null
+  });
+  assert.equal(probeDb.queries[0].params[0], probe);
 });
 
 test('access role uses has_role owner or players.is_admin and fails closed', async () => {
@@ -630,6 +670,42 @@ test('an audit event resolves links, ignores client time, and is idempotent', as
   }), { ok: true, duplicate: true });
   assert.equal(raced.queries.some(query => query.sql.includes('core.audit')), false);
 
+  const timed = scriptedDb([
+    { match: /FROM codcity_bans WHERE event_id/, result: { rows: [] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', linked: true, deleted: false }] } },
+    { match: /core\.product_accounts/, result: { rows: [{ illicit_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }] } },
+    { match: /INSERT INTO codcity_bans/, result: { rows: [{ event_id: EVENT }] } },
+    { match: /core\.audit\('codcity'/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.recordBan(timed, {
+    event_id: 'abababab-abab-4aba-8aba-abababababab',
+    actor_link_id: null,
+    target_link_id: LINK_A,
+    server: 'alpha',
+    scope: 'server',
+    reason_id: 'cheating',
+    reason: 'aimbot',
+    duration_seconds: 900
+  }), { ok: true, duplicate: false });
+  const timedSql = timed.queries.map(query => query.sql).join('\n');
+  assert.match(timedSql, /INSERT INTO codcity_bans/);
+  assert.doesNotMatch(timedSql, /global_bans|core\.bans/);
+  assert.equal(timed.queries.find(query => query.sql.includes('INSERT INTO codcity_bans')).params.at(-1), 900);
+  const repeated = scriptedDb([
+    { match: /FROM codcity_bans WHERE event_id/, result: { rows: [{ '?': 1 }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.recordBan(repeated, {
+    event_id: 'abababab-abab-4aba-8aba-abababababab',
+    actor_link_id: null,
+    target_link_id: LINK_A,
+    server: 'bravo',
+    scope: 'all',
+    reason_id: 'cheating',
+    reason: 'aimbot',
+    duration_seconds: 900
+  }), { ok: true, duplicate: true });
+  assert.equal(repeated.queries.length, 1);
+
   await assert.rejects(
     () => codcityMatch.recordAuditEvent(scriptedDb([
       { match: /FROM codcity_audit_events/, result: { rows: [] } }
@@ -712,20 +788,23 @@ test('match reports are signed, the shared key cannot award, and the read routes
     server.indexOf("app.post('/api/integrations/codcity/bans'")
   );
   assert.match(accessRoute, /accessForLink\(pool, req\.params\.link\)/);
-  assert.match(accessRoute, /res\.json\(\{ allowed: false, role: null \}\)/);
-  assert.doesNotMatch(accessRoute, /accessRole|status\(404\)/);
+  assert.match(accessRoute, /status\(200\)\.json\(\{ allowed: false, role: null \}\)/);
+  assert.doesNotMatch(accessRoute, /accessRole|has_role\([\s\S]*'admin'|status\(404\)/);
   const eligibilityRoute = server.slice(
     server.indexOf("app.get('/api/integrations/codcity/eligibility/:link'"),
     server.indexOf("app.get('/api/integrations/codcity/progress/:link'")
   );
   assert.match(eligibilityRoute, /codcityMatch\.eligibility\(/);
+  assert.match(eligibilityRoute, /status\(200\)/);
+  assert.match(eligibilityRoute, /status === 404/);
   assert.doesNotMatch(eligibilityRoute, /status\(404\)/);
   const banRoute = server.slice(
     server.indexOf("app.post('/api/integrations/codcity/bans'"),
     server.indexOf("app.post('/api/integrations/codcity/audit'")
   );
   assert.match(banRoute, /recordBan\(client, req\.body\)/);
-  assert.doesNotMatch(banRoute, /codcityStaff|accessRole/);
+  assert.match(banRoute, /res\.json\(result\)/);
+  assert.doesNotMatch(banRoute, /codcityStaff|accessRole|global_bans|status\(404\)/);
   const auditRoute = server.slice(
     server.indexOf("app.post('/api/integrations/codcity/audit'"),
     server.indexOf("app.post('/api/integrations/codcity/status'")
@@ -745,6 +824,10 @@ test('match reports are signed, the shared key cannot award, and the read routes
     server.indexOf("app.get('/api/integrations/codcity/eligibility/:link'")
   );
   assert.ok(reportRoute.indexOf('requireCodcityMatchReport') < reportRoute.indexOf('recordMatchReport'));
+  assert.ok(reportRoute.indexOf("query('BEGIN')") < reportRoute.indexOf('recordMatchReport'));
+  assert.equal((reportRoute.match(/status\(409\)/g) || []).length, 1);
+  assert.match(reportRoute, /if \(result\.replay\)/);
+  assert.match(reportRoute, /if \(status === 409\) status = 400/);
   assert.match(server, /codcity_purge_match_report_nonces/);
   assert.doesNotMatch(server, /DELETE FROM codcity_match_awards/);
 });
