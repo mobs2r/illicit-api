@@ -52,6 +52,7 @@ const codcity = require('./support/codcity');
 const codcityItems = require('./support/codcity-items');
 const codcityPills = require('./support/codcity-pills');
 const codcityDeveloper = require('./support/codcity-developer');
+const codcityMatch = require('./support/codcity-match');
 const { prestigeAccount } = require('./support/codcity-prestige');
 const {
   EXCLUDED_FIELDS: WEBFISHING_CLOUD_SAVE_EXCLUDED_FIELDS,
@@ -1004,7 +1005,10 @@ app.post('/webhooks/kick', express.raw({ type: 'application/json', limit: '256kb
   }
 });
 
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({
+  limit: '256kb',
+  verify: (req, _res, buf) => { req.rawBody = Buffer.from(buf); }
+}));
 
 function makeApiRateLimiter(options) {
   if (rateLimitMiddlewareFactory) {
@@ -1377,6 +1381,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['codcity_pill_rolls', 'account_id'],
   ['codcity_pill_offers', 'account_id'],
   ['codcity_match_awards', 'account_id'],
+  ['codcity_bans', 'target_account_id'],
   ['rhythm_charts', 'owner_id'],
   ['rhythm_scores', 'steam_id']
 ];
@@ -29017,6 +29022,29 @@ function requireCodcityKey(req, res, next) {
   next();
 }
 
+// Ed25519 match reports. The shared Cod.City key is not enough to award XP.
+function requireCodcityMatchReport(req, res, next) {
+  const verdict = codcityMatch.authenticateReport({
+    headers: req.headers,
+    rawBody: req.rawBody,
+    now: Date.now()
+  });
+  if (!verdict.ok) {
+    const body = { error: verdict.error };
+    if (verdict.awards) {
+      body.ok = false;
+      body.awards = verdict.awards;
+    }
+    return res.status(verdict.status).json(body);
+  }
+  if (!rateLimit(`codcity-match-report:${verdict.keyId}`, 60 * 1000, 120)) {
+    return res.status(429).json({ error: 'Too many Cod.City match reports' });
+  }
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  req.codcityMatchReport = verdict;
+  next();
+}
+
 async function loadCodcityLink(accountId, db = pool) {
   const result = await db.query(
     `SELECT account_id, link_id, codcity_player_id, privacy, linked_at, last_launch_at, last_seen_at, unlinked_at
@@ -29922,78 +29950,165 @@ app.put('/api/integrations/codcity/profile', requireCodcityKey, async (req, res)
   }
 });
 
-app.post('/api/integrations/codcity/matches', requireCodcityKey, async (req, res) => {
-  let match;
-  try {
-    match = codcity.sanitizeMatch(req.body);
-  } catch (err) {
-    return res.status(err.statusCode || 400).json({ error: err.message });
-  }
+app.post('/api/integrations/codcity/matches', requireCodcityKey, (req, res) => {
+  res.status(410).json({ error: 'Cod.City match XP uses POST /api/integrations/codcity/match-reports' });
+});
+
+app.post('/api/integrations/codcity/match-reports', requireCodcityMatchReport, async (req, res) => {
+  const client = await pool.connect();
   try {
     await ensureAuthSchemaReady();
-    const link = await codcityAccountForLink(req, res);
-    if (!link) return;
-    // The match, its XP and any level-up drops land together or not at all.
-    let reward = null;
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      // The award ledger, not the trimmed history, decides whether a match is new.
-      const awarded = await client.query(
-        `INSERT INTO codcity_match_awards (account_id, match_id) VALUES ($1, $2)
-         ON CONFLICT (account_id, match_id) DO NOTHING
-         RETURNING match_id`,
-        [link.accountId, match.match_id]
-      );
-      if (awarded.rows.length) {
-        await client.query(
-          `INSERT INTO codcity_matches (account_id, match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-           ON CONFLICT (account_id, match_id) DO NOTHING`,
-          [link.accountId, match.match_id, match.mode, match.map, match.result, match.placement, match.score,
-            match.kills, match.deaths, match.assists, match.xp, match.duration_seconds, match.played_at]
-        );
-        reward = await awardCodcityMatchProgress(client, link.accountId, match);
-      }
-      await client.query('COMMIT');
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
+    await client.query('BEGIN');
+    const result = await codcityMatch.recordMatchReport(client, {
+      keyId: req.codcityMatchReport.keyId,
+      nonce: req.codcityMatchReport.nonce,
+      signedAt: req.codcityMatchReport.signedAt,
+      report: req.codcityMatchReport.report,
+      grantLevel: (db, accountId, match) => awardCodcityMatchProgress(db, accountId, match)
+    });
+    if (result.replay) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Cod.City match report was already used' });
     }
-    const duplicate = !reward;
+    await client.query('COMMIT');
     // The reward is committed; follow-up bookkeeping must not turn it into an
     // error, or a retry would read as a duplicate and the drops would never show.
-    if (!duplicate) try {
-      await addCodcityNotifications(link.accountId, link.privacy, [
-        codcity.matchNotification(match, reward.gained),
-        ...reward.weapons_unlocked.map(codcityItems.weaponNotification),
-        ...reward.drops.map(drop => codcityItems.dropNotification({ level: drop.level, item_id: drop.item?.id, float: drop.float }))
-      ]);
-      await pool.query(
-        `DELETE FROM codcity_matches WHERE account_id = $1 AND match_id NOT IN (
-           SELECT match_id FROM codcity_matches WHERE account_id = $1 ORDER BY played_at DESC LIMIT 200
-         )`,
-        [link.accountId]
-      );
-      clearPublicProfileCache(link.accountId);
-      if (reward.drops.length) invalidatePublicEconomyCache();
+    if (result.followUps.length) try {
+      for (const item of result.followUps) {
+        await addCodcityNotifications(item.accountId, codcity.normalizePrivacy(item.privacy), [
+          codcity.matchNotification(item.match, item.gained),
+          ...item.weapons.map(codcityItems.weaponNotification),
+          ...item.drops.map(drop => codcityItems.dropNotification({ level: drop.level, item_id: drop.item?.id, float: drop.float }))
+        ]);
+        await pool.query(
+          `DELETE FROM codcity_matches WHERE account_id = $1 AND match_id NOT IN (
+             SELECT match_id FROM codcity_matches WHERE account_id = $1 ORDER BY played_at DESC LIMIT 200
+           )`,
+          [item.accountId]
+        );
+        clearPublicProfileCache(item.accountId);
+        if (item.drops.length) invalidatePublicEconomyCache();
+      }
     } catch (err) {
       logEndpointError(req, err, 'Cod.City match follow-up failed after commit');
     }
-    // Cod.City shows these on its end-of-match screen.
-    res.json({
-      success: true,
-      duplicate,
-      xp_gained: reward?.gained || 0,
-      progress: reward?.progress || null,
-      drops: reward?.drops || [],
-      weapons_unlocked: reward?.weapons_unlocked || []
-    });
+    res.status(200).json({ ok: true, awards: result.awards });
   } catch (err) {
-    logEndpointError(req, err, 'Cod.City match report failed');
-    res.status(500).json({ error: 'Could not record Cod.City match' });
+    await client.query('ROLLBACK').catch(() => {});
+    let status = Number(err.statusCode) || 500;
+    // cod.city treats 409 as a replayed nonce and commits ticket spends.
+    if (status === 409) status = 400;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City match report failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City match' : err.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/integrations/codcity/eligibility/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.eligibility(pool, req.params.link, { server: req.query.server }));
+  } catch (err) {
+    const status = Number(err.statusCode) || 500;
+    if (status === 404) return res.status(200).json({ linked: false, banned: false, account_id: null });
+    if (status >= 500) logEndpointError(req, err, 'Cod.City eligibility lookup failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not check Cod.City eligibility' : err.message });
+  }
+});
+
+app.get('/api/integrations/codcity/progress/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.json(await codcityMatch.progress(pool, req.params.link));
+  } catch (err) {
+    const status = Number(err.statusCode) || 500;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City progress lookup failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not load Cod.City progress' : err.message });
+  }
+});
+
+// Unknown and unlinked links answer 200. cod.city treats 404 as "route not deployed".
+app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.accessForLink(pool, req.params.link));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City access role lookup failed');
+    res.status(200).json({ allowed: false, role: null });
+  }
+});
+
+// Literal path. Registered before /age/:link so "probe" is not a link id.
+app.get('/api/integrations/codcity/age/probe', requireCodcityKey, (req, res) => {
+  res.status(200).json({ ok: true });
+});
+
+// Same account check requireAdultAccess uses. No birthdate, account id, or other PII.
+app.get('/api/integrations/codcity/age/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.ageForLink(
+      pool,
+      req.params.link,
+      accountId => accountHasAdultAccess(accountId, pool)
+    ));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City age lookup failed');
+    res.status(200).json({ adult: false, checked_at: null });
+  }
+});
+
+// core.accounts uuid for a live link whose core status is active.
+// The path link is the only input. PastPort must treat illicit_id as a label.
+// Unknown, unlinked, suspended, and deleted accounts are 200 { illicit_id: null }.
+app.get('/api/integrations/codcity/illicit-id/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.readIllicitId(req, pool));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City illicit id lookup failed');
+    res.status(200).json({ illicit_id: null });
+  }
+});
+
+app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await codcityMatch.recordBan(client, req.body);
+    await client.query('COMMIT');
+    res.json(result);
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    const status = Number(err.statusCode) || 500;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City ban failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City ban' : err.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) => {
+  const serverName = typeof req.body?.server === 'string' ? req.body.server.trim() : '';
+  const auditBucket = /^[a-z][a-z0-9-]{0,31}$/.test(serverName) ? serverName : 'invalid';
+  // One bucket for the shared x-codcity-key, on top of the per-server bucket.
+  // Denied-attempt logs must not flood core.audit_log by rotating server names.
+  const auditCredential = crypto.createHash('sha256').update(String(req.headers['x-codcity-key'] || '')).digest('hex').slice(0, 32);
+  if (!rateLimit(`codcity-audit:credential:${auditCredential}`, 60 * 1000, 240)) {
+    return res.status(429).json({ error: 'Too many Cod.City audit events' });
+  }
+  if (!rateLimit(`codcity-audit:${auditBucket}`, 60 * 1000, 60)) {
+    return res.status(429).json({ error: 'Too many Cod.City audit events' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await codcityMatch.recordAuditEvent(client, req.body);
+    await client.query('COMMIT');
+    res.json(result);
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    const status = Number(err.statusCode) || 500;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City audit failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City audit' : err.message });
+  } finally {
+    client.release();
   }
 });
 
@@ -30805,6 +30920,18 @@ async function snapshotWeeklyLeaderboard() {
 
 if (cron) {
   cron.schedule('0 0 * * 1', snapshotWeeklyLeaderboard, { timezone: 'America/Regina' });
+  let codcityNoncePurgeWarned = false;
+  cron.schedule('* * * * *', async () => {
+    try {
+      await pool.query('SELECT public.codcity_purge_match_report_nonces()');
+      codcityNoncePurgeWarned = false;
+    } catch (err) {
+      if (!codcityNoncePurgeWarned) {
+        console.error('Cod.City match nonce purge failed:', err.message);
+        codcityNoncePurgeWarned = true;
+      }
+    }
+  });
 }
 
 server.listen(PORT, '0.0.0.0', () => {
