@@ -117,8 +117,9 @@ function createChatBots(deps) {
     await requireAdmin(actorId);
     if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
     const rotated = await transaction(async db => {
-      const found = (await db.query('SELECT id, account_id, slug, display_name, enabled FROM chat_bots WHERE id = $1', [botId])).rows[0];
+      const found = (await db.query('SELECT id, account_id, slug, display_name, enabled, admin_disabled_at FROM chat_bots WHERE id = $1', [botId])).rows[0];
       if (!found) throw fail(404, 'Unknown bot.');
+      if (found.admin_disabled_at) throw fail(403, 'An administrator disabled this bot.');
       await db.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
       await db.query('UPDATE chat_bot_webhooks SET enabled = false, updated_at = NOW() WHERE bot_id = $1', [botId]);
       const issued = await issue(db, botId, actorId);
@@ -131,8 +132,13 @@ function createChatBots(deps) {
   async function setEnabled({ actorId, botId, enabled }) {
     await requireAdmin(actorId);
     if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
-    const updated = (await pool.query(`UPDATE chat_bots SET enabled = $2 WHERE id = $1
-      RETURNING id, account_id, slug, display_name, enabled`, [botId, enabled === true])).rows[0];
+    const turningOn = enabled === true;
+    const updated = (await pool.query(turningOn
+      ? `UPDATE chat_bots SET enabled = true, admin_disabled_at = NULL, admin_disabled_by = NULL, admin_disabled_reason = NULL WHERE id = $1
+        RETURNING id, account_id, slug, display_name, enabled, admin_disabled_at`
+      : `UPDATE chat_bots SET enabled = false, admin_disabled_at = NOW(), admin_disabled_by = $2, admin_disabled_reason = $3 WHERE id = $1
+        RETURNING id, account_id, slug, display_name, enabled, admin_disabled_at`,
+    turningOn ? [botId] : [botId, String(actorId), 'admin'])).rows[0];
     if (!updated) throw fail(404, 'Unknown bot.');
     await pool.query(`SELECT pg_notify('omerta_bot_cut', $1)`, [`${enabled === true ? 'enable' : 'disable'}:${updated.id}`]);
     if (enabled === true) await deps.onEnabled?.(updated.id);
@@ -152,10 +158,10 @@ function createChatBots(deps) {
   }
   async function authenticate(token, scope) {
     if (blocked() || !TOKEN.test(String(token || ''))) return null;
-    const row = (await pool.query(`SELECT t.id AS token_id, t.scopes, b.id, b.account_id, b.slug, b.display_name, b.enabled
+    const row = (await pool.query(`SELECT t.id AS token_id, t.scopes, b.id, b.account_id, b.slug, b.display_name, b.enabled, b.admin_disabled_at
       FROM chat_bot_tokens t JOIN chat_bots b ON b.id = t.bot_id
       WHERE t.token_hash = $1 AND t.revoked_at IS NULL`, [hashToken(token)])).rows[0];
-    if (!row || row.enabled !== true) return null;
+    if (!row || row.enabled !== true || row.admin_disabled_at) return null;
     const scopes = Array.isArray(row.scopes) ? row.scopes : [];
     if (scope && !scopes.includes(scope)) return null;
     await pool.query('UPDATE chat_bot_tokens SET last_used_at = NOW() WHERE id = $1', [row.token_id]).catch(() => {});
@@ -173,7 +179,7 @@ function createChatBots(deps) {
     catch { return false; }
   }
   async function enabledBots() {
-    const result = await pool.query(`SELECT id, account_id, slug, display_name FROM chat_bots WHERE enabled = true`);
+    const result = await pool.query(`SELECT id, account_id, slug, display_name FROM chat_bots WHERE enabled = true AND admin_disabled_at IS NULL`);
     return result.rows;
   }
   async function observe(message) {

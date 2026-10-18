@@ -74,7 +74,14 @@ async function readPayload(response) {
   try { return JSON.parse(raw.toString('utf8') || '{}'); } catch { return {}; }
 }
 
-async function completeModel({ provider, model, baseUrl, apiKey, system, prompt, temperature, maxTokens, requestImpl, lookup, signal, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES }) {
+const ZERO_USAGE_STATUS = new Set([400, 401, 403, 404, 429]);
+
+function isZeroUsageProviderError(provider, error) {
+  if (!provider || provider === 'compatible' || !PROVIDERS[provider]) return false;
+  return ZERO_USAGE_STATUS.has(Number(error?.providerStatus || 0));
+}
+
+async function completeModel({ provider, model, baseUrl, apiKey, system, prompt, temperature, maxTokens, requestImpl, lookup, signal, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES, onRequestSent }) {
   if (!apiKey) throw fail(400, 'Attach your own model key.');
   const spec = PROVIDERS[provider];
   if (!spec) throw fail(400, 'Choose a model provider.');
@@ -118,7 +125,8 @@ async function completeModel({ provider, model, baseUrl, apiKey, system, prompt,
       requestImpl,
       signal,
       timeoutMs,
-      maxBytes
+      maxBytes,
+      onRequestSent
     });
   } catch (error) {
     if (error.statusCode) throw error;
@@ -127,10 +135,14 @@ async function completeModel({ provider, model, baseUrl, apiKey, system, prompt,
   }
   if (response.status >= 300 && response.status < 400) throw fail(502, 'The model refused a redirect.');
   const payload = await readPayload(response);
-  if (response.status && response.status >= 400 || response.ok === false) throw fail(502, 'The model refused the call.');
+  if (response.status && response.status >= 400 || response.ok === false) {
+    const error = fail(502, 'The model refused the call.');
+    error.providerStatus = Number(response.status || 0);
+    throw error;
+  }
   const reply = redact(textFrom(target.style, payload), apiKey).slice(0, 2000);
   if (!reply) throw fail(502, 'The model returned an empty reply.');
   return { reply, model: chosenModel, maxTokens: tokens };
 }
 
-module.exports = { PROVIDERS, platformKey, completeModel, textFrom, MAX_BYTES, TIMEOUT_MS };
+module.exports = { PROVIDERS, platformKey, completeModel, textFrom, isZeroUsageProviderError, MAX_BYTES, TIMEOUT_MS };

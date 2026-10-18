@@ -2234,6 +2234,7 @@ async function prepareAuthSchema() {
   // Same boot apply as the chat bot tables. Names in this file are unqualified.
   // If boot DDL moves into `npm run migrate`, take this readFileSync with the others.
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261018140000_bot_developer.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261018200000_bot_admin_disable_and_ai_claims.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));

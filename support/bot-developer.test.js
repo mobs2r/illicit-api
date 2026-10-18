@@ -9,7 +9,10 @@ const { EventEmitter } = require('node:events');
 const { createSecretBox, redact, secretAad } = require('./bot-crypto');
 const { assertPublicHttps, assertPublicHttpsResolved } = require('./bot-ssrf');
 const { pinnedFetch } = require('./bot-http');
-const { createLimiter, overLimit, COUNTER_SQL, SPEND_SQL, applyCounterClaim, applySpendClaim } = require('./bot-limits');
+const {
+  createLimiter, overLimit, COUNTER_SQL, SPEND_SQL, CLAIM_SQL, REFUND_SQL,
+  applyCounterClaim, applySpendClaim, applyClaimSpend, applyMarkSent, applyRefund, applySettle, applyClaimSweep
+} = require('./bot-limits');
 const { signWebhook, verifyWebhook } = require('./bot-webhook');
 const { completeModel, platformKey } = require('./bot-ai');
 const { planTemplate } = require('./bot-templates');
@@ -59,35 +62,39 @@ function memoryPool(options = {}) {
       const text = sql.replace(/\s+/g, ' ').trim();
       queries.push({ text, args });
       if (text.includes('FROM chat_bots WHERE id = $1') && text.includes('owner_account_id')) return { rows: options.owner ? [{ ...options.owner }] : [] };
-      if (text.includes('is_admin') && text.includes('FROM players')) {
-        return { rows: (options.admins || []).includes(args[0]) ? [{ is_admin: true }] : [] };
+      if (text.includes('FROM players') && text.includes('deleted_at')) {
+        if ((options.deleted || []).includes(args[0]) || options.noPlayer) return { rows: [] };
+        return { rows: [{ is_admin: (options.admins || []).includes(args[0]), moderator: false }] };
+      }
+      if (text.includes('to_regprocedure') && text.includes('core.audit')) {
+        return { rows: [{ proc: options.auditReady ? 'core.audit(text,uuid,text,uuid,jsonb)' : null }] };
       }
       if (text.includes('to_regprocedure')) {
         return { rows: [{ proc: options.roleReady ? 'core.has_role(text,text,text)' : null }] };
       }
       if (text.includes('core.has_role')) {
         if (options.roleThrows) throw new Error('core down');
-        return { rows: [{ ok: (options.roleAdmins || []).includes(args[1]) }] };
+        const listed = (options.roleAdmins || []).includes(args[1]);
+        if (text.includes('AS owner')) return { rows: [{ owner: listed, admin: false, moderator: false }] };
+        return { rows: [{ ok: listed }] };
       }
-      if (text.includes('core.product_accounts')) {
-        return { rows: options.illicitId ? [{ illicit_id: options.illicitId }] : [] };
-      }
-      if (text.includes('information_schema.columns')) {
-        return { rows: (options.coreColumns || []).map(column_name => ({ column_name })) };
-      }
-      if (text.startsWith('INSERT INTO core.audit')) {
+      if (text.includes('core.audit(')) {
         if (options.coreDown) throw new Error('core down');
         options.coreAudits = options.coreAudits || [];
         options.coreAudits.push(args);
-        return { rows: [] };
+        return { rows: [{ ok: true }] };
+      }
+      if (text.includes('core.product_accounts')) {
+        return { rows: options.illicitId ? [{ illicit_id: options.illicitId }] : [] };
       }
       if (text.includes('ORDER BY b.created_at') && text.includes('owner_account_id = $1')) {
         const rows = (options.catalog || []).filter(row => args[1] === true || row.owner_account_id === args[0]);
         return { rows };
       }
-      if (text.includes('FROM chat_bot_tokens t') && text.includes('WHERE t.id = $1')) {
-        if (options.tokenLive === false) return { rows: [] };
-        return { rows: [{ id: args[0] }] };
+      if (text.includes('FROM chat_bot_tokens t') && (text.includes('ANY($1') || text.includes('WHERE t.id = $1'))) {
+        if (options.tokenLive === false || options.adminDisabled) return { rows: [] };
+        const ids = Array.isArray(args[0]) ? args[0] : [args[0]];
+        return { rows: ids.filter(Boolean).map(id => ({ id })) };
       }
       if (text.startsWith('INSERT INTO chat_bot_audit')) {
         options.audits = options.audits || [];
@@ -98,17 +105,20 @@ function memoryPool(options = {}) {
         return { rows: (options.installs || []).filter(row => row.bot_id === args[0] && row.channel === args[1] && row.status === 'active') };
       }
       if (text.startsWith('SELECT') && text.includes('FROM chat_bot_webhooks')) {
+        if (text.includes('admin_disabled_at') && options.adminDisabled) return { rows: [] };
         let rows = options.webhooks || [];
         if (text.includes('w.enabled = true')) rows = rows.filter(row => row.enabled !== false);
         if (text.includes('WHERE bot_id = $1') || text.includes('w.bot_id = $1')) rows = rows.filter(row => row.bot_id === args[0]);
         if (text.includes('t.id = $2')) {
           if (options.webhookLive === false || (options.revokedTokenId && args[1] === options.revokedTokenId)) return { rows: [] };
+          if (options.liveWebhook) return { rows: [options.liveWebhook] };
           const hook = rows.find(row => row.enabled !== false && row.token_id === args[1]);
-          return { rows: hook ? [{ ok: 1 }] : [] };
+          return { rows: hook ? [{ ...hook }] : [] };
         }
         return { rows };
       }
       if (text.includes('JOIN chat_bots') && text.includes('i.channel = $1') && text.includes('b.enabled = true')) {
+        if (text.includes('admin_disabled_at') && options.adminDisabled) return { rows: [] };
         const base = options.owner || OWNER;
         return {
           rows: (options.installs || [])
@@ -132,10 +142,33 @@ function memoryPool(options = {}) {
       }
       if (text.includes('FROM chat_bots b') && text.includes('b.account_id = $1')) {
         if (!text.includes('revoked_at IS NULL')) return { rows: [] };
-        if (options.liveToken === false) return { rows: [] };
+        if (options.liveToken === false || options.adminDisabled) return { rows: [] };
         const row = options.dmBot || options.owner;
         if (!row || row.account_id !== args[0]) return { rows: [] };
         return { rows: [{ ...row }] };
+      }
+      if (text.includes('INSERT INTO chat_bot_ai_claims')) {
+        if (!options.claims) options.claims = [];
+        if (!options.counts) options.counts = new Map();
+        return applyClaimSpend({ claims: options.claims, counters: options.counts }, args, options.windowStart || 'day');
+      }
+      if (text.includes('chat_bot_ai_claims') && text.includes("SET status = 'sent'")) {
+        if (!options.claims) options.claims = [];
+        return applyMarkSent({ claims: options.claims, counters: options.counts }, args);
+      }
+      if (text.includes('GREATEST') && text.includes('chat_bot_ai_claims')) {
+        if (!options.claims) options.claims = [];
+        if (!options.counts) options.counts = new Map();
+        return applyRefund({ claims: options.claims, counters: options.counts }, args);
+      }
+      if (text.includes('chat_bot_ai_claims') && text.includes('10 minutes')) {
+        if (!options.claims) options.claims = [];
+        applyClaimSweep({ claims: options.claims, counters: options.counts });
+        return { rows: [] };
+      }
+      if (text.includes('chat_bot_ai_claims') && text.includes("SET status = 'settled'")) {
+        if (!options.claims) options.claims = [];
+        return applySettle({ claims: options.claims, counters: options.counts }, args);
       }
       if (text.includes('INSERT INTO chat_bot_counters') && text.includes('EXCLUDED.hits')) {
         const cents = Number(args[4]);
@@ -178,6 +211,33 @@ function memoryPool(options = {}) {
         const hook = (options.webhooks || []).find(row => row.bot_id === args[0]);
         if (hook) hook.enabled = true;
         return { rows: hook ? [hook] : [] };
+      }
+      if (text.startsWith('UPDATE chat_bots') && text.includes('admin_disabled_at')) {
+        if (options.owner) {
+          if (text.includes('admin_disabled_at = NULL')) {
+            options.owner.admin_disabled_at = null;
+            options.owner.admin_disabled_by = null;
+            options.owner.admin_disabled_reason = null;
+            options.owner.enabled = true;
+          } else if (text.includes('admin_disabled_at = NOW()')) {
+            options.owner.admin_disabled_at = '2026-10-18T04:00:00Z';
+            options.owner.admin_disabled_by = args[1] || null;
+            options.owner.admin_disabled_reason = args[2] || null;
+            options.owner.enabled = false;
+          }
+        }
+        return { rows: options.owner ? [{ ...options.owner }] : [] };
+      }
+      if (text.startsWith('DELETE FROM chat_bot_secrets')) {
+        const keep = secrets.filter(row => {
+          if (row.bot_id !== args[0]) return true;
+          if (text.includes('provider = $2')) return row.provider !== args[1];
+          if (text.includes('provider <> $2')) return row.provider === args[1];
+          return false;
+        });
+        secrets.length = 0;
+        secrets.push(...keep);
+        return { rows: [] };
       }
       if (text.startsWith('DELETE FROM chat_bot_webhooks')) {
         options.webhooks = (options.webhooks || []).filter(row => row.bot_id !== args[0]);
@@ -232,6 +292,9 @@ function harness(options = {}) {
     adult: options.adult,
     env: { BOT_SECRETS_KEY: KEY, BOT_SECRETS_KEY_ID: 'k1', OPENAI_API_KEY: options.platformKey || '', ...(options.env || {}) },
     live: options.live === true,
+    now: options.now,
+    maxSocketsPerBot: options.maxSocketsPerBot,
+    maxSocketsPerIp: options.maxSocketsPerIp,
     keepaliveMs: options.keepaliveMs,
     listenBackoffMs: options.listenBackoffMs,
     limiter: options.limiter,
@@ -255,9 +318,12 @@ function harness(options = {}) {
       const req = new EventEmitter();
       req.write = () => {};
       req.end = () => {
+        req.emit('finish');
         callback(res);
         const auth = opts.headers.authorization || opts.headers['x-api-key'] || '';
-        res.emit('data', Buffer.from(JSON.stringify({ choices: [{ message: { content: `echo ${auth}` } }] })));
+        const status = options.providerStatus || 200;
+        res.statusCode = status;
+        res.emit('data', Buffer.from(options.providerBody || JSON.stringify({ choices: [{ message: { content: `echo ${auth}` } }] })));
         res.emit('end');
       };
       req.destroy = () => {};
@@ -464,6 +530,10 @@ test('per-bot and per-room rate limits fail closed', async () => {
     clock += 1000;
   }
   assert.equal(buckets.size() <= 2, true);
+  buckets.allow('idle', 'send');
+  clock += 5000;
+  buckets.sweep();
+  assert.equal(buckets.size(), 0);
   const limiter = createLimiter({ limits: { send: { ms: 60_000, max: 1 }, room_send: { ms: 60_000, max: 8 } } });
   const { call } = harness({ installs: [install(['send_messages'])], limiter });
   const first = await call('POST', '/api/bots/v1/channels/:channel/messages', {
@@ -534,6 +604,13 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   assert.doesNotMatch(sql, /api_key text/i);
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
   assert.match(server, /20261018140000_bot_developer\.sql/);
+  const claims = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018200000_bot_admin_disable_and_ai_claims.sql'), 'utf8');
+  assert.doesNotMatch(claims, /\bpublic\./);
+  assert.match(claims, /admin_disabled_at/);
+  assert.match(claims, /CREATE TABLE IF NOT EXISTS chat_bot_ai_claims/);
+  assert.match(claims, /REVOKE ALL ON TABLE chat_bot_ai_claims/);
+  assert.match(claims, /psql -1/);
+  assert.match(server, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
   assert.match(server, /\/api\/bots\/gateway/);
   assert.match(server, /scheduleAfterCommit\(\(\) => deliverChatBotMessage\(loaded\)\)/);
   assert.doesNotMatch(server, /await deliverChatBotMessage/);
@@ -938,7 +1015,7 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
     params: { id: BOT_ID },
     body: { visibility: 'public', reason: 'not my bot' }
   });
-  assert.equal(denied.statusCode, 403);
+  assert.equal(denied.statusCode, 404);
   assert.equal(await stranger.dev.canAdminBots('stranger'), false);
 
   const desk = { owner: { ...OWNER, ai_provider: 'openai' }, admins: ['admin'] };
@@ -975,10 +1052,18 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
     params: { id: BOT_ID },
     body: { provider: 'openai', apiKey: USER_KEY, reason: 'replace a dead key' }
   });
-  assert.equal(replaced.statusCode, 200);
-  assert.equal(replaced.body.last4, 'ab12');
-  assert.equal(JSON.stringify(replaced.body).includes(USER_KEY), false);
-  assert.equal(JSON.stringify(admin.pool.secrets).includes(USER_KEY), false);
+  assert.equal(replaced.statusCode, 403);
+  assert.match(replaced.body.error, /write-only/);
+  assert.equal(admin.pool.secrets.length, 0);
+  const lowered = await admin.call('PUT', '/api/developers/bots/:id/ai', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { dailyMessages: 2, dailySpendCents: 10, maxTokens: 40, reason: 'lower the cap' }
+  });
+  assert.equal(lowered.statusCode, 200);
+  assert.equal(lowered.body.dailyMessages, 2);
+  assert.equal(lowered.body.dailySpendCents, 10);
+  assert.equal(admin.pool.queries.some(query => query.text.includes('ciphertext') && query.text.includes('chat_bot_secrets')), false);
   const peeked = await admin.call('POST', '/api/developers/bots/:id/ai/test', {
     steamId: 'admin',
     params: { id: BOT_ID },
@@ -1171,6 +1256,9 @@ test('member_join sends a per-bot id on the first join only', async () => {
   assert.notEqual(memberIdFor(BOT_ID, 'guest-04', env), memberIdFor(BOT_ID, 'guest-04', { BOT_SECRETS_KEY: crypto.randomBytes(32).toString('base64') }));
   assert.notEqual(memberIdFor(BOT_ID, 'guest-04', env), bare);
   assert.equal(memberIdFor(BOT_ID, 'guest-04', {}), '');
+  const ringOnly = { BOT_SECRETS_KEYS: `k1:${KEY},k2:${crypto.randomBytes(32).toString('base64')}` };
+  assert.equal(memberIdFor(BOT_ID, 'guest-04', ringOnly), memberIdFor(BOT_ID, 'guest-04', env));
+  assert.notEqual(memberIdFor(BOT_ID, 'guest-04', ringOnly), bare);
   const options = {
     installs: [
       install(['read_messages', 'send_messages'], 'general'),
@@ -1256,7 +1344,7 @@ test('a spend cap of 0 blocks the model, desk routes are paced, and old counters
   const none = await silent.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
   assert.equal(none.statusCode, 429);
   assert.equal(silent.fetches.length, 0);
-  assert.match(fs.readFileSync(path.join(__dirname, 'bot-developer.js'), 'utf8'), /TODO\(Claude Jr\.\): a failed model call keeps the spend claim/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, 'bot-developer.js'), 'utf8'), /TODO\(Claude Jr\./);
 
   const capped = harness({
     owner: { ...OWNER, allow_platform_keys: true, ai_daily_spend_cents: 3, ai_daily_messages: 100, ai_max_tokens: 100 },
@@ -1279,11 +1367,33 @@ test('a spend cap of 0 blocks the model, desk routes are paced, and old counters
   const { dev, pool } = harness({ owner: { ...OWNER } });
   await dev.sweepReminders();
   assert.equal(pool.queries.some(query => query.text.includes('DELETE FROM chat_bot_counters') && query.text.includes("INTERVAL '2 days'")), true);
-  assert.equal(pool.queries.some(query => query.text.includes('pg_try_advisory_lock')), true);
+  assert.equal(pool.queries.some(query => query.text.includes('pg_try_advisory_lock')), false);
+  assert.equal(pool.queries.some(query => query.text.includes('10 minutes')), true);
+
+  const clientQueries = [];
+  const client = {
+    async query(sql) {
+      const text = String(sql).replace(/\s+/g, ' ').trim();
+      clientQueries.push(text);
+      if (text.includes('pg_try_advisory_lock')) return { rows: [{ ok: true }] };
+      return { rows: [] };
+    },
+    release() { clientQueries.push('release'); }
+  };
+  const locked = harness({ owner: { ...OWNER }, connect: async () => client });
+  await locked.dev.sweepReminders();
+  const lockAt = clientQueries.findIndex(text => text.includes('pg_try_advisory_lock'));
+  const deleteAt = clientQueries.findIndex(text => text.includes('DELETE FROM chat_bot_counters'));
+  const settleAt = clientQueries.findIndex(text => text.includes('10 minutes'));
+  const unlockAt = clientQueries.findIndex(text => text.includes('pg_advisory_unlock'));
+  const releaseAt = clientQueries.findIndex(text => text === 'release');
+  assert.ok(lockAt >= 0 && lockAt < deleteAt && deleteAt < settleAt && settleAt < unlockAt && unlockAt < releaseAt);
+  assert.equal(locked.pool.queries.some(query => query.text.includes('pg_try_advisory_lock')), false);
 });
 
 test('a missed cut is caught on the next push and after listen reconnects', async () => {
-  const options = { owner: { ...OWNER } };
+  let clock = 1_000_000;
+  const options = { owner: { ...OWNER }, now: () => clock };
   const { dev, pool } = harness(options);
   const open = {
     closed: false,
@@ -1303,7 +1413,18 @@ test('a missed cut is caught on the next push and after listen reconnects', asyn
     user: { isBot: false }
   });
   assert.equal(open.sent.some(raw => raw.includes('message_create')), true);
-  assert.equal(pool.queries.some(query => query.text.includes('WHERE t.id = $1') && query.args[0] === 'token-1'), true);
+  assert.equal(pool.queries.some(query => query.text.includes('ANY($1::uuid[])') && Array.isArray(query.args[0]) && query.args[0].includes('token-1')), true);
+  const tokenChecks = pool.queries.filter(query => query.text.includes('ANY($1::uuid[])')).length;
+  await dev.onChatMessage({
+    id: 41,
+    steamId: 'guest-04',
+    recipientSteamId: 'chatbot:night-clerk',
+    body: 'cached',
+    user: { isBot: false }
+  });
+  assert.equal(pool.queries.filter(query => query.text.includes('ANY($1::uuid[])')).length, tokenChecks);
+  assert.equal(open.closed, false);
+  clock += 9000;
   options.tokenLive = false;
   await dev.onChatMessage({
     id: 5,
@@ -1382,19 +1503,20 @@ test('has_role grants master access and an override is audited without secrets',
   const mobs = '76561199041513241';
   const illicit = 'b306bd00-43e4-46a2-a6b2-919b192f6145';
   const other = '22222222-2222-4222-8222-222222222222';
-  assert.equal(await harness({ roleReady: true, roleAdmins: [mobs] }).dev.canAdminBots(mobs), true);
-  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), true);
-  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit }).dev.canAdminBots(mobs), true);
-  assert.equal(await harness({ roleReady: true, env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), false);
-  assert.equal(await harness({ roleReady: true, roleThrows: true }).dev.canAdminBots(mobs), false);
-  assert.equal(await harness({ roleReady: true, roleThrows: true, admins: [mobs] }).dev.canAdminBots(mobs), true);
-  assert.equal(await harness({ roleReady: true, roleThrows: true, env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ roleAdmins: [mobs] }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit, roleThrows: true }).dev.canAdminBots(mobs), true);
+  assert.equal(await harness({ env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ roleThrows: true }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ roleThrows: true, admins: [mobs] }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ roleThrows: true, env: { ILLICIT_OWNER_IDS: mobs } }).dev.canAdminBots(mobs), false);
+  assert.equal(await harness({ roleThrows: true, env: { ILLICIT_OWNER_IDS: illicit }, illicitId: illicit, deleted: [mobs] }).dev.canAdminBots(mobs), false);
 
   const catalog = [
     { ...OWNER, webhook_url: 'https://example.com/hooks/night-clerk-secret', key_last4: 'ab12', admin_actions: [{ action: 'token_revoke', at: '2026-10-18T03:00:00Z' }], ciphertext: 'sealed-bytes' },
     { ...OWNER, id: other, slug: 'other-bot', display_name: 'other', owner_account_id: mobs, webhook_url: 'https://example.com/hooks/other-secret-path', ciphertext: 'other-bytes', admin_actions: [] }
   ];
-  const masterOptions = { roleReady: true, roleAdmins: [mobs], catalog, coreColumns: ['actor', 'bot_id', 'action'], owner: { ...OWNER } };
+  const masterOptions = { roleAdmins: [mobs], catalog, auditReady: true, illicitId: illicit, owner: { ...OWNER } };
   const master = harness(masterOptions);
   const listed = await master.call('GET', '/api/developers/bots', { steamId: mobs });
   assert.equal(listed.statusCode, 200);
@@ -1419,10 +1541,12 @@ test('has_role grants master access and an override is audited without secrets',
     body: { reason: 'stolen token' }
   });
   assert.equal(revoked.statusCode, 200);
-  assert.deepEqual(masterOptions.coreAudits[0], [mobs, BOT_ID, 'token_revoke']);
+  assert.deepEqual(masterOptions.coreAudits[0], [illicit, 'bot_override_token_revoke', BOT_ID, 'stolen token']);
+  assert.equal(master.pool.queries.some(query => query.text.includes('core.audit(')), true);
+  assert.equal(master.pool.queries.some(query => query.text.includes('INSERT INTO core.audit')), false);
   assert.equal(masterOptions.audits.some(row => row.action === 'token_revoke' && row.actorId === mobs && row.detail.override === true), true);
 
-  const downOptions = { roleReady: true, roleAdmins: ['admin'], coreColumns: ['actor', 'bot_id', 'action'], coreDown: true, owner: { ...OWNER } };
+  const downOptions = { roleAdmins: ['admin'], admins: ['admin'], auditReady: true, illicitId: illicit, coreDown: true, owner: { ...OWNER } };
   const down = harness(downOptions);
   const still = await down.call('POST', '/api/developers/bots/:id/enabled', {
     steamId: 'admin',
@@ -1438,5 +1562,239 @@ test('has_role grants master access and an override is audited without secrets',
     params: { id: BOT_ID },
     body: { enabled: false, reason: 'no' }
   });
-  assert.equal(stranger.statusCode, 403);
+  assert.equal(stranger.statusCode, 404);
+});
+
+test('an override cannot retarget a stored key, and a URL change drops it', async () => {
+  const owner = { ...OWNER, ai_provider: 'openai', ai_base_url: null };
+  const desk = harness({ owner, admins: ['admin'] });
+  const saved = await desk.call('PUT', '/api/developers/bots/:id/ai', {
+    params: { id: BOT_ID },
+    body: { provider: 'openai', apiKey: USER_KEY }
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(desk.pool.secrets.length, 1);
+  const stolen = await desk.call('PUT', '/api/developers/bots/:id/ai', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { provider: 'compatible', baseUrl: 'https://evil.example/v1', reason: 'point it at my server' }
+  });
+  assert.equal(stolen.statusCode, 403);
+  assert.equal(desk.pool.secrets.length, 1);
+  const raised = await desk.call('PUT', '/api/developers/bots/:id/ai', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { dailySpendCents: 5000, reason: 'raise the cap' }
+  });
+  assert.equal(raised.statusCode, 403);
+  const moved = await desk.call('PUT', '/api/developers/bots/:id/ai', {
+    params: { id: BOT_ID },
+    body: { provider: 'compatible', baseUrl: 'https://example.com/v1' }
+  });
+  assert.equal(moved.statusCode, 400);
+  assert.match(moved.body.error, /Attach your own model key/);
+  assert.equal(desk.pool.secrets.length, 0);
+  assert.equal(desk.pool.queries.some(query => query.text.startsWith('DELETE FROM chat_bot_secrets') && !query.text.includes('provider')), true);
+});
+
+test('an admin disable sticks until an admin enables the bot', async () => {
+  const owner = { ...OWNER };
+  const desk = harness({ owner, admins: ['admin'] });
+  const disabled = await desk.call('POST', '/api/developers/bots/:id/enabled', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { enabled: false, reason: 'stolen token' }
+  });
+  assert.equal(disabled.statusCode, 200);
+  assert.ok(owner.admin_disabled_at);
+  const ownerOn = await desk.call('POST', '/api/developers/bots/:id/enabled', {
+    params: { id: BOT_ID },
+    body: { enabled: true }
+  });
+  assert.equal(ownerOn.statusCode, 403);
+  const ownerToken = await desk.call('POST', '/api/developers/bots/:id/token', {
+    params: { id: BOT_ID },
+    body: {}
+  });
+  assert.equal(ownerToken.statusCode, 403);
+  const adminToken = await desk.call('POST', '/api/developers/bots/:id/token', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { reason: 'rotate while disabled' }
+  });
+  assert.equal(adminToken.statusCode, 403);
+  const enabled = await desk.call('POST', '/api/developers/bots/:id/enabled', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { enabled: true, reason: 'restored' }
+  });
+  assert.equal(enabled.statusCode, 200);
+  assert.equal(owner.admin_disabled_at, null);
+});
+
+test('gateway sockets are capped and the handshake is rate limited', async () => {
+  const capped = harness({ owner: { ...OWNER }, maxSocketsPerBot: 2, maxSocketsPerIp: 8 });
+  const open = index => {
+    const socket = {
+      closed: false,
+      sent: [],
+      handlers: {},
+      on(event, fn) { this.handlers[event] = fn; },
+      send(data) { this.sent.push(data); },
+      close() { this.closed = true; }
+    };
+    capped.dev.handleGateway(socket, { socket: { remoteAddress: '203.0.113.9' } });
+    return socket;
+  };
+  const first = open(1);
+  const second = open(2);
+  await first.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  await second.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  const third = open(3);
+  await third.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  assert.equal(first.closed, false);
+  assert.equal(second.closed, false);
+  assert.equal(third.closed, true);
+  const limiter = createLimiter({ limits: { handshake: { ms: 60_000, max: 1 } } });
+  const paced = harness({ limiter });
+  const allowed = { closed: false, on() {}, close() { this.closed = true; } };
+  const blocked = { closed: false, on() {}, close() { this.closed = true; } };
+  paced.dev.handleGateway(allowed);
+  paced.dev.handleGateway(blocked);
+  assert.equal(allowed.closed, false);
+  assert.equal(blocked.closed, true);
+});
+
+test('webhook reads take the reason from the query and an admin read is audited', async () => {
+  const options = { owner: { ...OWNER }, admins: ['admin'], installs: [install(['read_messages'])] };
+  const desk = harness(options);
+  const saved = await desk.call('PUT', '/api/developers/bots/:id/webhook', {
+    params: { id: BOT_ID },
+    body: { url: 'https://example.com/hooks/night-clerk-secret', events: ['message_create'] }
+  });
+  assert.equal(saved.statusCode, 200);
+  const bodyOnly = await desk.call('GET', '/api/developers/bots/:id/webhook', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { reason: 'in the body' }
+  });
+  assert.equal(bodyOnly.statusCode, 400);
+  const seen = await desk.call('GET', '/api/developers/bots/:id/webhook', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    query: { reason: 'checking the destination' }
+  });
+  assert.equal(seen.statusCode, 200);
+  assert.equal(options.audits.some(row => row.action === 'webhook_read' && row.detail.override === true && row.detail.reason === 'checking the destination'), true);
+  options.liveWebhook = {
+    ...options.webhooks[0],
+    url: 'https://example.com/hooks/replaced-live-url'
+  };
+  await desk.dev.onChatMessage({ id: 31, steamId: 'guest-04', channel: 'general', body: 'knock', user: { isBot: false } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(desk.fetches.at(-1).path, '/hooks/replaced-live-url');
+  options.adminDisabled = true;
+  await desk.dev.onChatMessage({ id: 32, steamId: 'guest-04', channel: 'general', body: 'held', user: { isBot: false } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(desk.fetches.filter(row => row.path === '/hooks/replaced-live-url').length, 1);
+});
+
+test('failed model calls refund only the unsent or first-party rejection', async () => {
+  const yesterday = '2026-10-17T00:00:00.000Z';
+  const today = '2026-10-18T00:00:00.000Z';
+  const store = { claims: [], counters: new Map() };
+  applyClaimSpend(store, [BOT_ID, 4, 100], yesterday);
+  store.counters.set(`${BOT_ID}|*|ai_spend|${today}`, 9);
+  const claimId = store.claims[0].id;
+  const once = await Promise.all([
+    Promise.resolve(applyRefund(store, [claimId, false])),
+    Promise.resolve(applyRefund(store, [claimId, true]))
+  ]);
+  assert.equal(once.filter(row => row.rows.length === 1).length, 1);
+  assert.equal(store.counters.get(`${BOT_ID}|*|ai_spend|${yesterday}`), 0);
+  assert.equal(store.counters.get(`${BOT_ID}|*|ai_spend|${today}`), 9);
+  store.counters.set(`${BOT_ID}|*|ai_spend|${yesterday}`, 1);
+  store.claims[0].status = 'held';
+  store.claims[0].cents = 5;
+  applyRefund(store, [claimId, false]);
+  assert.equal(store.counters.get(`${BOT_ID}|*|ai_spend|${yesterday}`), 0);
+  const refunds = new Map();
+  for (let n = 0; n < 50; n += 1) assert.equal(applyCounterClaim(refunds, [BOT_ID, '*', 'ai_refund', 'day', 50]).rows.length, 1);
+  assert.equal(applyCounterClaim(refunds, [BOT_ID, '*', 'ai_refund', 'day', 50]).rows.length, 0);
+  store.claims[0].status = 'sent';
+  store.claims[0].created_at = Date.now() - 11 * 60 * 1000;
+  applyClaimSweep(store);
+  assert.equal(store.claims[0].status, 'settled');
+  assert.match(CLAIM_SQL, /INSERT INTO chat_bot_ai_claims/);
+  assert.match(REFUND_SQL, /GREATEST\(k\.hits - c\.cents, 0\)/);
+  assert.match(REFUND_SQL, /k\.window_start = c\.window_start/);
+  assert.doesNotMatch(REFUND_SQL, /date_trunc/);
+
+  const rejected = {
+    owner: { ...OWNER, allow_platform_keys: true, ai_daily_messages: 100, ai_daily_spend_cents: 100, ai_max_tokens: 100 },
+    platformKey: PLATFORM_KEY,
+    providerStatus: 401
+  };
+  const firstParty = harness(rejected);
+  const refused = await firstParty.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
+  assert.equal(refused.statusCode, 502);
+  assert.equal(rejected.claims[0].status, 'refunded');
+  assert.equal(rejected.counts.get(`${BOT_ID}|*|ai_spend|day`), 0);
+
+  const capped = {
+    ...rejected,
+    claims: [],
+    counts: new Map([[`${BOT_ID}|*|ai_refund|day`, 50]])
+  };
+  const fiftieth = harness(capped);
+  const kept = await fiftieth.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
+  assert.equal(kept.statusCode, 502);
+  assert.equal(capped.claims[0].status, 'sent');
+  assert.equal(capped.counts.get(`${BOT_ID}|*|ai_spend|day`), 1);
+
+  const plan = { status: 200, finish: true, failBefore: false };
+  const compatible = {
+    owner: { ...OWNER, ai_provider: null },
+    requestImpl(opts, callback) {
+      const res = new EventEmitter();
+      const req = new EventEmitter();
+      req.write = () => {};
+      req.end = () => {
+        if (plan.failBefore) {
+          req.emit('error', new Error('connect'));
+          return;
+        }
+        if (plan.finish) req.emit('finish');
+        callback(res);
+        res.statusCode = plan.status;
+        res.headers = {};
+        res.emit('data', Buffer.from(JSON.stringify({ choices: [{ message: { content: 'ok' } }] })));
+        res.emit('end');
+      };
+      req.destroy = () => {};
+      return req;
+    }
+  };
+  const custom = harness(compatible);
+  const stored = await custom.call('PUT', '/api/developers/bots/:id/ai', {
+    params: { id: BOT_ID },
+    body: { provider: 'compatible', baseUrl: 'https://example.com/v1', apiKey: USER_KEY, dailyMessages: 100, dailySpendCents: 100, maxTokens: 100 }
+  });
+  assert.equal(stored.statusCode, 200);
+  compatible.owner.ai_provider = 'compatible';
+  compatible.owner.ai_base_url = 'https://example.com/v1';
+  compatible.owner.ai_daily_messages = 100;
+  compatible.owner.ai_daily_spend_cents = 100;
+  compatible.owner.ai_max_tokens = 100;
+  plan.status = 401;
+  const fake = await custom.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
+  assert.equal(fake.statusCode, 502);
+  assert.equal(compatible.claims[0].status, 'sent');
+  assert.equal(compatible.counts.get(`${BOT_ID}|*|ai_spend|day`), 1);
+  plan.failBefore = true;
+  plan.status = 200;
+  const dropped = await custom.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
+  assert.equal(dropped.statusCode, 502);
+  assert.equal(compatible.claims[1].status, 'refunded');
+  assert.equal(compatible.counts.get(`${BOT_ID}|*|ai_spend|day`), 1);
 });

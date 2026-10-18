@@ -27,12 +27,13 @@ function hostHeader(url) {
   return url.port ? `${hostname}:${url.port}` : hostname;
 }
 
-function requestOnce({ url, method, headers, body, requestImpl, timeoutMs, signal, maxBytes }) {
+function requestOnce({ url, method, headers, body, requestImpl, timeoutMs, signal, maxBytes, onRequestSent }) {
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const address = url.address;
   const family = url.family === 6 ? 6 : 4;
   return new Promise((resolve, reject) => {
     let settled = false;
+    let sentPromise = null;
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
@@ -69,13 +70,17 @@ function requestOnce({ url, method, headers, body, requestImpl, timeoutMs, signa
           }
           chunks.push(buf);
         });
-        res.on('end', () => finish(null, {
-          status: Number(res.statusCode || 0),
-          headers: res.headers || {},
-          body: Buffer.concat(chunks),
-          address,
-          family
-        }));
+        res.on('end', () => {
+          const done = () => finish(null, {
+            status: Number(res.statusCode || 0),
+            headers: res.headers || {},
+            body: Buffer.concat(chunks),
+            address,
+            family
+          });
+          if (sentPromise) Promise.resolve(sentPromise).then(done, error => finish(error));
+          else done();
+        });
         res.on('error', error => finish(error.code === 'BODY_CAP' ? error : fail(502, 'The response failed.', 'BODY')));
       });
     } catch (error) {
@@ -96,6 +101,10 @@ function requestOnce({ url, method, headers, body, requestImpl, timeoutMs, signa
     }
     req.on?.('timeout', abort);
     req.on?.('error', () => finish(fail(502, 'The host could not be reached.', 'CONNECT')));
+    req.on?.('finish', () => {
+      if (sentPromise || typeof onRequestSent !== 'function') return;
+      sentPromise = Promise.resolve().then(() => onRequestSent());
+    });
     if (body) req.write?.(body);
     req.end?.();
   });
@@ -129,7 +138,8 @@ async function pinnedFetch({
   signal,
   timeoutMs = TIMEOUT_MS,
   maxBytes = MAX_BYTES,
-  maxRedirects = MAX_REDIRECTS
+  maxRedirects = MAX_REDIRECTS,
+  onRequestSent
 } = {}) {
   let current = String(url || '');
   let currentMethod = method;
@@ -150,7 +160,8 @@ async function pinnedFetch({
       requestImpl,
       timeoutMs,
       signal: linked,
-      maxBytes
+      maxBytes,
+      onRequestSent
     });
     const location = header(response.headers, 'location');
     const redirect = response.status >= 300 && response.status < 400;

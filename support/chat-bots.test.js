@@ -51,8 +51,8 @@ function memory() {
     if (text.includes('FROM chat_bots b')) {
       return { rows: state.bots.map(row => ({ ...row, token_prefix: state.tokens.find(token => token.bot_id === row.id && !token.revoked_at)?.token_prefix || null })) };
     }
-    if (text.startsWith('SELECT id, account_id, slug, display_name, enabled FROM chat_bots WHERE id')) {
-      return { rows: state.bots.filter(row => row.id === args[0]) };
+    if (text.includes('FROM chat_bots WHERE id = $1') && text.includes('display_name')) {
+      return { rows: state.bots.filter(row => row.id === args[0]).map(row => ({ ...row })) };
     }
     if (text.startsWith('UPDATE chat_bot_tokens SET revoked_at')) {
       state.tokens.forEach(token => { if (token.bot_id === args[0] && !token.revoked_at) token.revoked_at = new Date().toISOString(); });
@@ -70,7 +70,19 @@ function memory() {
     if (text.startsWith('UPDATE chat_bots SET enabled')) {
       const row = state.bots.find(bot => bot.id === args[0]);
       if (!row) return { rows: [] };
-      row.enabled = args[1] === true;
+      if (text.includes('admin_disabled_at = NULL')) {
+        row.enabled = true;
+        row.admin_disabled_at = null;
+        row.admin_disabled_by = null;
+        row.admin_disabled_reason = null;
+      } else if (text.includes('admin_disabled_at = NOW()')) {
+        row.enabled = false;
+        row.admin_disabled_at = new Date().toISOString();
+        row.admin_disabled_by = args[1];
+        row.admin_disabled_reason = args[2];
+      } else {
+        row.enabled = args[1] === true;
+      }
       return { rows: [{ ...row }] };
     }
     if (text.includes('owner_account_id') && text.includes('WHERE slug')) {
@@ -87,7 +99,7 @@ function memory() {
       return { rows: state.prompts.some(row => row[0] === args[0] && row[1] === args[1]) ? [{ ok: 1 }] : [] };
     }
     if (text.includes('FROM chat_bots WHERE enabled = true')) {
-      return { rows: state.bots.filter(row => row.enabled) };
+      return { rows: state.bots.filter(row => row.enabled && !row.admin_disabled_at) };
     }
     if (text.startsWith('INSERT INTO chat_bot_prompts')) {
       if (!state.prompts.some(row => row[0] === args[0] && row[1] === args[1])) state.prompts.push([args[0], args[1]]);
@@ -293,4 +305,18 @@ test('disabling or rotating a bot tells the desk to drop live sessions', async (
   assert.deepEqual(rotated, [created.bot.id]);
   assert.deepEqual(state.notices, [`disable:${created.bot.id}`, `enable:${created.bot.id}`, `rotate:${created.bot.id}`]);
   assert.equal(state.webhookPauses, 1);
+
+  const held = service();
+  const made = await held.bots.create({ actorId: 'admin', slug: 'held', displayName: 'Held' });
+  await held.bots.setEnabled({ actorId: 'admin', botId: made.bot.id, enabled: false });
+  const row = held.state.bots.find(bot => bot.id === made.bot.id);
+  assert.ok(row.admin_disabled_at);
+  row.enabled = true;
+  assert.equal(await held.bots.authenticate(made.token, 'inbox'), null);
+  await assert.rejects(held.bots.rotate({ actorId: 'admin', botId: made.bot.id }), error => error.statusCode === 403);
+  await held.bots.setEnabled({ actorId: 'admin', botId: made.bot.id, enabled: true });
+  const restored = held.state.bots.find(bot => bot.id === made.bot.id);
+  assert.equal(restored.admin_disabled_at, null);
+  assert.equal(restored.enabled, true);
+  assert.equal((await held.bots.authenticate(made.token, 'inbox')).accountId, 'chatbot:held');
 });
