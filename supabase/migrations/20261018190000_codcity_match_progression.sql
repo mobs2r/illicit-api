@@ -90,15 +90,30 @@ ALTER TABLE public.codcity_audit_events
   ADD CONSTRAINT codcity_audit_events_action_check
   CHECK (char_length(action) BETWEEN 1 AND 200);
 
+ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_action_value_check;
+ALTER TABLE public.codcity_audit_events
+  ADD CONSTRAINT codcity_audit_events_action_value_check
+  CHECK (action IN ('players', 'kick', 'ban', 'end', 'announce'));
+
 ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_target_check;
 ALTER TABLE public.codcity_audit_events
   ADD CONSTRAINT codcity_audit_events_target_check
-  CHECK (char_length(target) BETWEEN 1 AND 200);
+  CHECK (char_length(target) <= 200);
+
+ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_server_check;
+ALTER TABLE public.codcity_audit_events
+  ADD CONSTRAINT codcity_audit_events_server_check
+  CHECK (char_length(server) <= 32);
 
 ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_result_check;
 ALTER TABLE public.codcity_audit_events
   ADD CONSTRAINT codcity_audit_events_result_check
   CHECK (char_length(result) BETWEEN 1 AND 100);
+
+ALTER TABLE public.codcity_audit_events DROP CONSTRAINT IF EXISTS codcity_audit_events_result_value_check;
+ALTER TABLE public.codcity_audit_events
+  ADD CONSTRAINT codcity_audit_events_result_value_check
+  CHECK (result IN ('ok', 'refused', 'denied'));
 
 ALTER TABLE public.codcity_match_report_nonces OWNER TO postgres;
 ALTER TABLE public.codcity_bans OWNER TO postgres;
@@ -143,6 +158,10 @@ CREATE POLICY codcity_audit_events_app ON public.codcity_audit_events
   TO omerta_app
   USING (true)
   WITH CHECK (true);
+
+REVOKE ALL ON TABLE public.codcity_match_report_nonces FROM PUBLIC, omerta_app;
+REVOKE ALL ON TABLE public.codcity_bans FROM PUBLIC, omerta_app;
+REVOKE ALL ON TABLE public.codcity_audit_events FROM PUBLIC, omerta_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.codcity_match_report_nonces TO omerta_app;
 GRANT SELECT, INSERT, DELETE ON TABLE public.codcity_bans TO omerta_app;

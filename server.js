@@ -29988,6 +29988,12 @@ app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) =
 app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) => {
   const serverName = typeof req.body?.server === 'string' ? req.body.server.trim() : '';
   const auditBucket = /^[a-z][a-z0-9-]{0,31}$/.test(serverName) ? serverName : 'invalid';
+  // One bucket for the shared x-codcity-key, on top of the per-server bucket.
+  // Denied-attempt logs must not flood core.audit_log by rotating server names.
+  const auditCredential = crypto.createHash('sha256').update(String(req.headers['x-codcity-key'] || '')).digest('hex').slice(0, 32);
+  if (!rateLimit(`codcity-audit:credential:${auditCredential}`, 60 * 1000, 240)) {
+    return res.status(429).json({ error: 'Too many Cod.City audit events' });
+  }
   if (!rateLimit(`codcity-audit:${auditBucket}`, 60 * 1000, 60)) {
     return res.status(429).json({ error: 'Too many Cod.City audit events' });
   }

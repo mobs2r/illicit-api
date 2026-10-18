@@ -37,6 +37,8 @@ const MAX_BAN_SECONDS = 365 * 24 * 60 * 60;
 const AUDIT_ACTION_MAX = 200;
 const AUDIT_TARGET_MAX = 200;
 const AUDIT_RESULT_MAX = 100;
+const AUDIT_ACTIONS = new Set(['players', 'kick', 'ban', 'end', 'announce']);
+const AUDIT_RESULTS = new Set(['ok', 'refused', 'denied']);
 const SERVER_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const KEY_ID = /^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
 const NONCE_ID = /^[A-Za-z0-9_-]{22,43}$/;
@@ -132,6 +134,18 @@ function integer(value, max) {
   return value;
 }
 
+// cod.city omits these or sends null. A present non-integer is still rejected.
+function countOrZero(value, max) {
+  if (value === undefined || value === null) return 0;
+  return integer(value, max);
+}
+
+function playerTeam(value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (value === 0 || value === 1) return String(value);
+  return shortText(value, 32);
+}
+
 function shortText(value, max) {
   if (typeof value !== 'string') return null;
   const text = value.trim();
@@ -193,7 +207,7 @@ function validateReport(body, keyId, now) {
     return reject(400, 'Cod.City match report times are invalid');
   }
   const duration = integer(body.duration_seconds, 24 * 60 * 60);
-  const rounds = integer(body.completed_rounds, 1000);
+  const rounds = countOrZero(body.completed_rounds, 1000);
   if (duration === null || rounds === null) return reject(400, 'Cod.City match report duration or rounds are invalid');
   if (!Array.isArray(body.players) || body.players.length < 1 || body.players.length > 10) {
     return reject(400, 'Cod.City match report must include 1 to 10 players');
@@ -210,15 +224,15 @@ function validateReport(body, keyId, now) {
     seen.add(linkId);
     const result = typeof player.result === 'string' ? player.result.trim().toLowerCase() : '';
     if (!RESULTS.has(result)) return reject(400, 'Cod.City match report result is invalid');
-    const kills = integer(player.kills, 100000);
-    const deaths = integer(player.deaths, 100000);
-    const headshots = integer(player.headshots, 100000);
-    const score = integer(player.score, 10000000);
+    const kills = countOrZero(player.kills, 100000);
+    const deaths = countOrZero(player.deaths, 100000);
+    const headshots = countOrZero(player.headshots, 100000);
+    const score = countOrZero(player.score, 10000000);
     if (kills === null || deaths === null || headshots === null || score === null) {
       return reject(400, 'Cod.City match report player stats are invalid');
     }
     if (headshots > kills) return reject(400, 'Cod.City match report headshots cannot exceed kills');
-    const team = player.team === undefined || player.team === null || player.team === '' ? '' : shortText(player.team, 32);
+    const team = playerTeam(player.team);
     if (team === null) return reject(400, 'Cod.City match report team is invalid');
     players.push({ link_id: linkId, team, result, kills, deaths, headshots, score });
   }
@@ -577,7 +591,10 @@ async function eligibility(db, linkId, options = {}) {
   const id = linkOrThrow(linkId);
   const server = namedServer(options.server);
   const link = await loadLink(db, id);
-  if (!link?.account_id || link.deleted === true) return { linked: false, banned: false, account_id: null };
+  // account_id is the Steam id. Return it only for a live link.
+  if (!link?.account_id || link.deleted === true || link.linked !== true) {
+    return { linked: false, banned: false, account_id: null };
+  }
   let banned = link.player_banned === true;
   try {
     if (!banned) banned = await codcityBanned(db, link.account_id, server, { missingTable: 'allow' });
@@ -586,7 +603,7 @@ async function eligibility(db, linkId, options = {}) {
     throw unavailable(`Cod.City ban check failed: ${err.message}`);
   }
   return {
-    linked: link.linked === true,
+    linked: true,
     banned: banned === true,
     account_id: link.account_id
   };
@@ -654,38 +671,35 @@ function accessDecision(role) {
 // on a live row. has_role(..., 'admin') is not used, because that counts
 // core.accounts.is_staff. A thrown lookup denies access and does not fall
 // through to is_admin.
-async function codcityStaff(db, linkId) {
+async function lookupStaff(db, linkId) {
   const denied = { accountId: null, role: null };
   const id = linkOrThrow(linkId);
+  const link = await db.query(
+    `SELECT l.account_id,
+            (l.linked_at IS NOT NULL AND l.unlinked_at IS NULL AND p.deleted_at IS NULL) AS linked,
+            (p.is_admin IS TRUE AND p.deleted_at IS NULL) AS local_admin
+     FROM codcity_links l
+     JOIN players p ON p.steam_id = l.account_id
+     WHERE l.link_id = $1`,
+    [id]
+  );
+  const row = link.rows[0];
+  if (!row?.account_id || row.linked !== true) return denied;
+  const core = await withSavepoint(db, 'codcity_access_owner', () => db.query(
+    `SELECT core.has_role('omerta', $1::text, 'owner') AS owner`,
+    [row.account_id]
+  ));
+  if (core.rows[0]?.owner === true) return { accountId: row.account_id, role: 'owner' };
+  if (row.local_admin === true) return { accountId: row.account_id, role: 'admin' };
+  return { accountId: row.account_id, role: null };
+}
+
+async function codcityStaff(db, linkId) {
   try {
-    const link = await db.query(
-      `SELECT l.account_id,
-              (l.linked_at IS NOT NULL AND l.unlinked_at IS NULL AND p.deleted_at IS NULL) AS linked,
-              (p.is_admin IS TRUE AND p.deleted_at IS NULL) AS local_admin
-       FROM codcity_links l
-       JOIN players p ON p.steam_id = l.account_id
-       WHERE l.link_id = $1`,
-      [id]
-    );
-    const row = link.rows[0];
-    if (!row?.account_id || row.linked !== true) return denied;
-    let owner = false;
-    try {
-      const core = await withSavepoint(db, 'codcity_access_owner', () => db.query(
-        `SELECT core.has_role('omerta', $1::text, 'owner') AS owner`,
-        [row.account_id]
-      ));
-      owner = core.rows[0]?.owner === true;
-    } catch (err) {
-      console.warn(`Cod.City access role lookup failed closed: ${err.message}`);
-      return denied;
-    }
-    if (owner) return { accountId: row.account_id, role: 'owner' };
-    if (row.local_admin === true) return { accountId: row.account_id, role: 'admin' };
-    return { accountId: row.account_id, role: null };
+    return await lookupStaff(db, linkId);
   } catch (err) {
     console.warn(`Cod.City access role lookup failed closed: ${err.message}`);
-    return denied;
+    return { accountId: null, role: null };
   }
 }
 
@@ -740,10 +754,49 @@ function boundedText(value, max, label) {
   return text;
 }
 
-async function linkedAccount(db, linkId) {
+function isCodcityStaff(role) {
+  return role === 'owner' || role === 'admin';
+}
+
+// A stale or unknown link is not a 409. cod.city reads 409 as "recorded".
+async function liveAccount(db, linkId) {
   const link = await resolveLink(db, linkId);
-  if (!link?.account_id) throw httpError(409, 'This Cod.City link is no longer active');
+  if (!link?.account_id || link.linked !== true) return null;
   return link.account_id;
+}
+
+function configuredAuditServers(env = process.env) {
+  const servers = new Set(['web']);
+  for (const keyId of signingKeys(env).keys()) servers.add(keyId.split(':')[0]);
+  return servers;
+}
+
+function auditChoice(value, allowed, max, label) {
+  const text = boundedText(value, max, label);
+  if (!allowed.has(text)) throw httpError(400, `Invalid ${label}`);
+  return text;
+}
+
+function blankText(value) {
+  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+}
+
+function auditTarget(value, allowEmpty) {
+  if (blankText(value)) {
+    if (allowEmpty) return '';
+    throw httpError(400, 'Invalid audit target');
+  }
+  return boundedText(value, AUDIT_TARGET_MAX, 'audit target');
+}
+
+function auditServer(value, allowEmpty, env) {
+  if (blankText(value)) {
+    if (allowEmpty) return '';
+    throw httpError(400, 'Invalid server');
+  }
+  const server = namedServer(value);
+  if (!server || !configuredAuditServers(env).has(server)) throw httpError(400, 'Invalid server');
+  return server;
 }
 
 async function recordBan(db, body) {
@@ -765,18 +818,21 @@ async function recordBan(db, body) {
     duration = integer(body.duration_seconds, MAX_BAN_SECONDS);
     if (!duration) throw httpError(400, 'Invalid ban duration');
   }
-  let actorAccountId = null;
-  if (duration === null) {
-    if (!actorLink) throw httpError(403, 'A permanent Cod.City ban requires an owner or admin');
-    const staff = await codcityStaff(db, actorLink);
-    if (staff.role !== 'owner' && staff.role !== 'admin') {
-      throw httpError(403, 'A permanent Cod.City ban requires an owner or admin');
-    }
-    actorAccountId = staff.accountId;
-  } else if (actorLink) {
-    actorAccountId = await linkedAccount(db, actorLink);
+  // lookupStaff throws on a database error. A missing link is a null actor, never 409.
+  const actor = actorLink ? await lookupStaff(db, actorLink) : { accountId: null, role: null };
+  if (duration === null && !isCodcityStaff(actor.role)) {
+    throw httpError(403, 'A permanent Cod.City ban requires an owner or admin');
   }
-  const targetAccountId = await linkedAccount(db, targetLink);
+  if (body.scope === 'all' && !isCodcityStaff(actor.role)) {
+    throw httpError(403, 'A Cod.City ban for every server requires an owner or admin');
+  }
+  const target = await lookupStaff(db, targetLink);
+  if (!target.accountId) throw httpError(422, 'This Cod.City link is no longer active');
+  if (isCodcityStaff(target.role) && actor.role !== 'owner') {
+    throw httpError(403, 'Only an owner can ban an owner or admin');
+  }
+  const actorAccountId = actor.accountId;
+  const targetAccountId = target.accountId;
   const actorIllicit = actorAccountId ? await illicitId(db, actorAccountId) : null;
   const targetIllicit = await illicitId(db, targetAccountId);
   const inserted = await db.query(
@@ -806,20 +862,20 @@ async function recordBan(db, body) {
   return { ok: true, duplicate: false };
 }
 
-async function recordAuditEvent(db, body) {
+async function recordAuditEvent(db, body, options = {}) {
   requireObject(body);
   const id = eventId(body.event_id);
   const seen = await db.query('SELECT 1 FROM codcity_audit_events WHERE event_id = $1', [id]);
   if (seen.rows.length) return { ok: true, duplicate: true };
   const actorLink = optionalLink(body.actor_link_id, 'actor_link_id');
   const targetLink = optionalLink(body.target_link_id, 'target_link_id');
-  const action = boundedText(body.action, AUDIT_ACTION_MAX, 'audit action');
-  const targetName = boundedText(body.target, AUDIT_TARGET_MAX, 'audit target');
-  const server = namedServer(body.server);
-  if (!server) throw httpError(400, 'Invalid server');
-  const result = boundedText(body.result, AUDIT_RESULT_MAX, 'audit result');
-  const actorAccountId = actorLink ? await linkedAccount(db, actorLink) : null;
-  const targetAccountId = targetLink ? await linkedAccount(db, targetLink) : null;
+  const action = auditChoice(body.action, AUDIT_ACTIONS, AUDIT_ACTION_MAX, 'audit action');
+  const result = auditChoice(body.result, AUDIT_RESULTS, AUDIT_RESULT_MAX, 'audit result');
+  const denied = result === 'denied';
+  const targetName = auditTarget(body.target, denied);
+  const server = auditServer(body.server, denied, options.env || process.env);
+  const actorAccountId = actorLink ? await liveAccount(db, actorLink) : null;
+  const targetAccountId = targetLink ? await liveAccount(db, targetLink) : null;
   const actorIllicit = actorAccountId ? await illicitId(db, actorAccountId) : null;
   const targetIllicit = targetAccountId ? await illicitId(db, targetAccountId) : null;
   const inserted = await db.query(
