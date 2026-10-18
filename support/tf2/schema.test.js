@@ -45,8 +45,10 @@ test('peen fortress tables are locked down and the adult routes are wired', () =
   const service = fs.readFileSync(path.join(__dirname, 'service.js'), 'utf8');
   assert.match(server, /tf2\/sources\/verify', requireUser, requireAdultAccess, \(req, res\) => peenFortress\.verifySource/);
   assert.doesNotMatch(server, /tf2\/sources\/verify', requireUser, requireAdultAccess, requireStaffOperator/);
-  assert.match(server, /isAdmin: async accountId => accessRoleIsAdmin\(await accessRole\(accountId, pool\)\)/);
-  assert.match(server, /isReliefAdmin: accountId => isReliefAdmin\(accountId, pool\)/);
+  const factory = server.slice(server.indexOf('const peenFortress'), server.indexOf('const strikeCommands'));
+  assert.doesNotMatch(factory, /isAdmin:/);
+  assert.match(factory, /isReliefAdmin: accountId => isReliefAdmin\(accountId, pool\)/);
+  assert.doesNotMatch(service, /deps\.isAdmin/);
   assert.match(service, /chaster_lock_id = \$3/);
   assert.match(service, /action_status NOT IN \('apply_unknown', 'apply_failed'\)/);
   assert.match(service, /INTERVAL '5 minutes'/);

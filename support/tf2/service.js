@@ -429,10 +429,6 @@ function createPeenFortress(deps) {
     return statusText({ active: true, pendingApproval: Number(pending.rows[0]?.total) || 0, last: rows[0] || null });
   }
 
-  async function isAdmin(accountId) {
-    try { return await deps.isAdmin?.(accountId) === true; } catch (_) { return false; }
-  }
-
   async function reliefAdmin(accountId) {
     if (typeof deps.isReliefAdmin === 'function') return await deps.isReliefAdmin(accountId) === true;
     return await isReliefAdmin(accountId, deps.pool) === true;
@@ -452,10 +448,13 @@ function createPeenFortress(deps) {
 
   async function reliefAuthority(wearerAccountId, approverAccountId, lockId) {
     if (!wearerAccountId || !lockId) return { ok: false, reason: 'missing_authority_input' };
+    const cacheable = !approverAccountId;
     const cacheKey = `${wearerAccountId}\0${lockId}\0${approverAccountId || ''}`;
     const clock = now();
-    const hit = lockCache.get(cacheKey);
-    if (hit && clock - hit.at < 30000) return hit.value;
+    if (cacheable) {
+      const hit = lockCache.get(cacheKey);
+      if (hit && clock - hit.at < 30000) return hit.value;
+    }
     if (!deps.chasterClient || typeof deps.chasterClient.getLock !== 'function') {
       return { ok: false, reason: 'missing_authority_input' };
     }
@@ -472,7 +471,7 @@ function createPeenFortress(deps) {
     } catch (_) {
       value = { ok: false, reason: 'lock_fetch_failed' };
     }
-    if (value?.reason !== 'lock_fetch_failed' && value?.approverRole !== 'staff') {
+    if (cacheable && value?.reason !== 'lock_fetch_failed' && value?.approverRole !== 'staff') {
       if (lockCache.size >= 500) lockCache.clear();
       lockCache.set(cacheKey, { at: clock, value });
     }
@@ -506,15 +505,17 @@ function createPeenFortress(deps) {
   }
 
   async function canEditRules(session, approverAccountId) {
-    if (await isAdmin(approverAccountId)) return true;
+    if (session?.account_id === approverAccountId) {
+      if (await heldKeyholderId(session.id)) return false;
+      const classified = await reliefAuthority(session.account_id, null, session.chaster_lock_id);
+      if (classified?.ok === true && classified.selfLock === false) return false;
+    }
+    try { if (await reliefAdmin(approverAccountId) === true) return true; } catch (_) { return false; }
     const stored = await heldKeyholderId(session?.id);
-    if (stored) {
-      if (session.account_id === approverAccountId) return false;
+    if (stored && session?.account_id !== approverAccountId) {
       let linked = null;
       try { linked = await linkedChasterId(deps.pool, approverAccountId); } catch (_) { linked = null; }
-      if (linked !== stored) {
-        try { if (await reliefAdmin(approverAccountId) !== true) return false; } catch (_) { return false; }
-      }
+      if (linked !== stored) return false;
     }
     const auth = await reliefAuthority(session.account_id, approverAccountId, session.chaster_lock_id);
     return auth.ok === true && auth.authorized === true;
@@ -534,7 +535,7 @@ function createPeenFortress(deps) {
       if (own) {
         canEdit = await canEditRules(own, req.steamId);
       } else {
-        if (req.query?.sessionId && await isAdmin(req.steamId)) {
+        if (req.query?.sessionId && await reliefAdmin(req.steamId).catch(() => false)) {
           const found = await query(
             `SELECT id, account_id, chaster_lock_id FROM locked_launch_sessions
              WHERE id = $1 AND game_id = 'tf2' AND status IN ('created', 'active') LIMIT 1`,
@@ -542,7 +543,7 @@ function createPeenFortress(deps) {
           );
           if (found.rows[0]) {
             session = found.rows[0];
-            canEdit = true;
+            canEdit = await canEditRules(session, req.steamId);
           }
         }
         if (!session && typeof deps.locksFor === 'function') {
@@ -575,12 +576,16 @@ function createPeenFortress(deps) {
     deps.setNoStore?.(res);
     try {
       await adultOrThrow(req.steamId);
-      const sessionId = String(req.body?.sessionId || '');
-      const own = await sessionForSteam(req.steamId);
-      const session = own || (sessionId ? (await query(
-        `SELECT id, account_id, chaster_lock_id FROM locked_launch_sessions WHERE id = $1 AND game_id = 'tf2' AND status IN ('created', 'active')`,
-        [sessionId]
-      )).rows[0] : null);
+      const sessionId = String(req.body?.sessionId || '').trim();
+      if (sessionId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
+        return res.status(400).json({ error: 'Invalid session id' });
+      }
+      const session = sessionId
+        ? (await query(
+          `SELECT id, account_id, chaster_lock_id FROM locked_launch_sessions WHERE id = $1 AND game_id = 'tf2' AND status IN ('created', 'active')`,
+          [sessionId]
+        )).rows[0]
+        : await sessionForSteam(req.steamId);
       if (!session) return res.status(404).json({ error: 'No active TF2 session' });
       if (!await canEditRules(session, req.steamId)) return res.status(403).json({ error: 'Only the keyholder can change TF2 rules.' });
       const rules = normalizeRules(req.body?.rules || req.body || {});
@@ -624,12 +629,12 @@ function createPeenFortress(deps) {
       );
       const match = result.rows[0];
       if (!match) return res.status(404).json({ error: 'TF2 match not found' });
-      if (match.action_status !== 'awaiting_approval') return res.status(409).json({ error: 'This match is not waiting for approval' });
-      if (!removalActions(match.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
+      if (!await actorMayAct(match, req.steamId)) return res.status(404).json({ error: 'TF2 match not found' });
       if (match.account_id === req.steamId && match.keyholder_chaster_id) {
         return res.status(403).json({ error: 'Only this lock\'s keyholder can approve TF2 time removal.' });
       }
-      if (!await actorMayAct(match, req.steamId)) return res.status(404).json({ error: 'TF2 match not found' });
+      if (match.action_status !== 'awaiting_approval') return res.status(409).json({ error: 'This match is not waiting for approval' });
+      if (!removalActions(match.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
       const auth = await reliefAuthority(match.account_id, req.steamId, match.chaster_lock_id);
       if (auth?.reason === 'lock_fetch_failed') {
         return res.status(503).json({ error: 'Chaster could not be reached, so this time removal is still waiting' });
@@ -732,14 +737,14 @@ function createPeenFortress(deps) {
         req.pipe(parser);
       });
       void uploaded;
-      const bytes = await fs.promises.readFile(filePath);
       const origin = String(deps.parserOrigin || process.env.TF2_DEMO_PARSER_URL || '').replace(/\/+$/, '');
       const token = deps.parserToken || process.env.TF2_DEMO_PARSER_TOKEN;
       if (!origin || !token) return res.status(503).json({ error: 'TF2 demo parser is not configured.' });
       const response = await (deps.fetchImpl || fetch)(`${origin}/parse/upload`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'X-Steam-Id': session.steam_id },
-        body: bytes,
+        body: fs.createReadStream(filePath),
+        duplex: 'half',
         signal: AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined
       });
       const payload = await response.json().catch(() => ({}));

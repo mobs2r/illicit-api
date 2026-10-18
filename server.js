@@ -15854,7 +15854,6 @@ const peenFortress = require('./support/tf2/service').createPeenFortress({
       return chasterApiJson(accessToken, `/locks/${encodeURIComponent(lockId)}`);
     }
   },
-  isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool)),
   isReliefAdmin: accountId => isReliefAdmin(accountId, pool),
   rateLimit,
   setNoStore,
