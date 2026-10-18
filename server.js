@@ -15853,6 +15853,7 @@ const peenFortress = require('./support/tf2/service').createPeenFortress({
       return chasterApiJson(accessToken, `/locks/${encodeURIComponent(lockId)}`);
     }
   },
+  isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool)),
   rateLimit,
   setNoStore,
   enabled: () => dbConnected && process.env.PRODUCT_PROFILE !== 'atlantis' && !['0', 'false', 'no', 'off'].includes(String(process.env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase()),
@@ -17799,6 +17800,7 @@ app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, r
 app.get('/api/locked-launch/tf2/matches', requireUser, requireAdultAccess, (req, res) => peenFortress.matchesGet(req, res));
 app.post('/api/locked-launch/tf2/demo', requireUser, requireAdultAccess, (req, res) => peenFortress.demoPost(req, res));
 app.post('/api/locked-launch/tf2/matches/:id/approve', requireUser, requireAdultAccess, (req, res) => peenFortress.approvePost(req, res));
+app.post('/api/locked-launch/tf2/sources/verify', requireUser, requireAdultAccess, (req, res) => peenFortress.verifySource(req, res));
 
 app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   setNoStore(res);

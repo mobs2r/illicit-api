@@ -28,9 +28,11 @@ CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_matches (
   demo_sha256 text,
   stats jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(stats) = 'object'),
   plan jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(plan) = 'object'),
-  action_status text NOT NULL DEFAULT 'pending' CHECK (action_status IN ('pending', 'awaiting_parse', 'awaiting_approval', 'applying', 'applied', 'partial', 'failed', 'skipped')),
+  action_status text NOT NULL DEFAULT 'pending' CHECK (action_status IN ('pending', 'awaiting_parse', 'awaiting_approval', 'applying', 'applied', 'partial', 'failed', 'apply_failed', 'apply_unknown', 'skipped')),
+  keyholder_chaster_id text,
   applied_actions jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(applied_actions) = 'array'),
   action_error text,
+  claimed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   applied_at timestamptz,
   UNIQUE (account_id, source, external_id)
@@ -63,6 +65,18 @@ ALTER TABLE chasterstrike.peen_fortress_bridge_events FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON chasterstrike.peen_fortress_bridge_events FROM PUBLIC, anon, authenticated;
 CREATE INDEX IF NOT EXISTS peen_fortress_bridge_events_session ON chasterstrike.peen_fortress_bridge_events(session_id);
 
+CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_verified_sources (
+  account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  source text NOT NULL CHECK (source IN ('logs_tf', 'demos_tf', 'bridge')),
+  verified_by text NOT NULL,
+  verified boolean NOT NULL DEFAULT true,
+  verified_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, source)
+);
+ALTER TABLE chasterstrike.peen_fortress_verified_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.peen_fortress_verified_sources FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON chasterstrike.peen_fortress_verified_sources FROM PUBLIC, anon, authenticated;
+
 -- The login role may already exist when the app-role migration has run.
 -- Create a NOLOGIN placeholder otherwise so these policies have a target.
 DO $$
@@ -77,7 +91,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   chasterstrike.peen_fortress_rules,
   chasterstrike.peen_fortress_matches,
   chasterstrike.peen_fortress_cursors,
-  chasterstrike.peen_fortress_bridge_events
+  chasterstrike.peen_fortress_bridge_events,
+  chasterstrike.peen_fortress_verified_sources
 TO omerta_app;
 
 DROP POLICY IF EXISTS omerta_app_all ON chasterstrike.peen_fortress_rules;
@@ -91,4 +106,7 @@ CREATE POLICY omerta_app_all ON chasterstrike.peen_fortress_cursors
   FOR ALL TO omerta_app USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS omerta_app_all ON chasterstrike.peen_fortress_bridge_events;
 CREATE POLICY omerta_app_all ON chasterstrike.peen_fortress_bridge_events
+  FOR ALL TO omerta_app USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS omerta_app_all ON chasterstrike.peen_fortress_verified_sources;
+CREATE POLICY omerta_app_all ON chasterstrike.peen_fortress_verified_sources
   FOR ALL TO omerta_app USING (true) WITH CHECK (true);

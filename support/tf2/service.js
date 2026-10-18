@@ -8,7 +8,7 @@ const { acceptBridgeEvent } = require('./bridge');
 const { listProfileDemos } = require('./demos-tf');
 const { listPlayerLogs, loadPlayerLog } = require('./logs-tf');
 const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules } = require('./rules');
-const { resolveReliefAuthority } = require('../chasterstrike/keyholder');
+const { linkedChasterId, resolveReliefAuthority } = require('../chasterstrike/keyholder');
 const { matchText, statsText, statusText } = require('./text');
 
 const STEAM_ID = /^7656119\d{10}$/;
@@ -47,6 +47,7 @@ function createPeenFortress(deps) {
   const batchSize = Math.max(1, Math.min(10, Number(deps.batchSize || process.env.TF2_DISCOVERY_BATCH) || 4));
   const maxDemoBytes = Math.min(200 * 1024 * 1024, Math.max(1024 * 1024, Number(deps.maxDemoBytes || process.env.TF2_MAX_DEMO_BYTES) || 80 * 1024 * 1024));
   const cache = new Map();
+  const lockCache = new Map();
   let nextHttpAt = 0;
   let backoffUntil = 0;
   let ticking = false;
@@ -95,16 +96,30 @@ function createPeenFortress(deps) {
     return (Array.isArray(plan?.actions) ? plan.actions : []).filter(action => action?.name === 'remove_time');
   }
 
-  async function claimMatch(id, states) {
+  async function claimMatch(id, states, lockId) {
+    const cleanLockId = String(lockId || '').trim();
+    if (!cleanLockId) return null;
+    const allowed = (Array.isArray(states) ? states : []).filter(state => state !== 'apply_unknown' && state !== 'apply_failed');
+    if (!allowed.length) return null;
     const result = await query(
       `UPDATE chasterstrike.peen_fortress_matches AS m
-       SET action_status = 'applying'
+       SET action_status = 'applying', claimed_at = NOW()
        FROM locked_launch_sessions s
-       WHERE m.id = $1 AND m.session_id = s.id AND m.action_status = ANY($2::text[])
-       RETURNING m.id, m.account_id, m.plan, m.applied_actions, s.chaster_lock_id`,
-      [id, states]
+       WHERE m.id = $1 AND m.session_id = s.id
+         AND s.chaster_lock_id = $3
+         AND m.action_status = ANY($2::text[])
+         AND m.action_status NOT IN ('apply_unknown', 'apply_failed')
+       RETURNING m.id, m.account_id, m.plan, m.applied_actions, m.keyholder_chaster_id, s.chaster_lock_id`,
+      [id, allowed, cleanLockId]
     );
     return result.rows[0] || null;
+  }
+
+  function applyFailureStatus(error, appliedCount) {
+    if (appliedCount) return 'partial';
+    const code = Number(error?.statusCode) || 0;
+    if (code === 502 || code === 503 || code === 504 || ['ETIMEDOUT', 'ECONNRESET', 'ABORT_ERR'].includes(error?.code)) return 'apply_unknown';
+    return 'apply_failed';
   }
 
   async function writeOutcome(id, status, applied, errorText) {
@@ -123,29 +138,29 @@ function createPeenFortress(deps) {
   async function remember(match) {
     const inserted = await query(
       `INSERT INTO chasterstrike.peen_fortress_matches (
-         session_id, account_id, steam_id, source, external_id, map_name, played_at, demo_sha256, stats, plan, action_status
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11)
+         session_id, account_id, steam_id, source, external_id, map_name, played_at, demo_sha256, stats, plan, action_status, keyholder_chaster_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12)
        ON CONFLICT (account_id, source, external_id) DO NOTHING
        RETURNING id`,
       [
         match.sessionId, match.accountId, match.steamId, match.source, match.externalId,
         match.map || null, match.playedAt ? new Date(match.playedAt * 1000) : null, match.sha256 || null,
-        JSON.stringify(match.stats || {}), JSON.stringify(match.plan || {}), match.status
+        JSON.stringify(match.stats || {}), JSON.stringify(match.plan || {}), match.status, match.keyholderChasterId || null
       ]
     );
     if (!inserted.rows.length) return null;
     const id = inserted.rows[0].id;
+    const relief = (match.plan.autoActions || []).some(action => action?.name === 'remove_time');
+    if (match.status === 'pending' && relief && match.selfLock !== true) {
+      await query(
+        `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'awaiting_approval'
+         WHERE id = $1 AND action_status = 'pending'`,
+        [id]
+      );
+      return id;
+    }
     if (match.status === 'pending' && match.plan.autoActions?.length && match.lockId) {
-      const unverifiedRelief = match.verified !== true && match.plan.autoActions.some(action => action?.name === 'remove_time');
-      if (unverifiedRelief) {
-        await query(
-          `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'awaiting_approval'
-           WHERE id = $1 AND action_status = 'pending'`,
-          [id]
-        );
-        return id;
-      }
-      const claimed = await claimMatch(id, ['pending']);
+      const claimed = await claimMatch(id, ['pending'], match.lockId);
       if (!claimed) return id;
       const applied = [];
       try {
@@ -156,7 +171,7 @@ function createPeenFortress(deps) {
         const status = match.plan.heldActions?.length ? 'awaiting_approval' : 'applied';
         await writeOutcome(id, status, applied, null);
       } catch (error) {
-        await writeOutcome(id, applied.length ? 'partial' : 'failed', applied, String(error.message || 'Chaster rejected the action').slice(0, 180)).catch(() => {});
+        await writeOutcome(id, applyFailureStatus(error, applied.length), applied, String(error.message || 'Chaster rejected the action').slice(0, 180)).catch(() => {});
       }
     }
     return id;
@@ -209,9 +224,41 @@ function createPeenFortress(deps) {
     return result.rows;
   }
 
+  function selfLockOf(classified) {
+    return classified?.ok === true && classified.selfLock === true;
+  }
+
+  function storedKeyholder(classified) {
+    if (!selfLockOf(classified) && classified?.ok === true) return classified.keyholderId || null;
+    return null;
+  }
+
+  async function sourceIsVerified(source, session) {
+    if (source === 'upload') return false;
+    let mark = false;
+    if (typeof deps.sourceVerified === 'function') {
+      try { mark = await deps.sourceVerified(source, session); } catch (_) { return false; }
+    } else {
+      try {
+        const found = await query(
+          `SELECT verified_by FROM chasterstrike.peen_fortress_verified_sources
+           WHERE account_id = $1 AND source = $2 AND verified = true
+           LIMIT 1`,
+          [session.account_id, source]
+        );
+        const verifiedBy = found.rows[0]?.verified_by;
+        mark = verifiedBy ? { verified: true, verifiedBy } : false;
+      } catch (_) { return false; }
+    }
+    if (!mark || mark.verified !== true || !mark.verifiedBy) return false;
+    try { return await deps.isAdmin?.(mark.verifiedBy) === true; } catch (_) { return false; }
+  }
+
   async function discoverSession(session) {
     if (deps.adult && await deps.adult(session.account_id) !== true) return;
     const rules = await rulesFor(session.account_id);
+    const classified = await reliefAuthority(session.account_id, null, session.chaster_lock_id);
+    const selfLock = selfLockOf(classified);
     const cursor = (await query('SELECT last_log_id, last_demo_id FROM chasterstrike.peen_fortress_cursors WHERE steam_id = $1', [session.steam_id])).rows[0] || { last_log_id: 0, last_demo_id: 0 };
     const logs = await cached(`logs:${session.steam_id}`, () => listPlayerLogs(session.steam_id, { fetchImpl: deps.fetchImpl, limit: 50 }));
     let maxLog = Number(cursor.last_log_id) || 0;
@@ -220,12 +267,13 @@ function createPeenFortress(deps) {
       if (item.id <= Number(cursor.last_log_id)) continue;
       if (!instantInSession(item.playedAt, session, now())) continue;
       const loaded = await cached(`log:${item.id}`, () => loadPlayerLog(item.id, session.steam_id, { fetchImpl: deps.fetchImpl }));
-      const verified = deps.sourceVerified?.('logs_tf', session) === true;
-      const plan = buildPlan(loaded.stats, rules, { verified });
+      const verified = await sourceIsVerified('logs_tf', session);
+      const plan = buildPlan(loaded.stats, rules, { verified, selfLock });
       await remember({
         sessionId: session.id, accountId: session.account_id, steamId: session.steam_id, lockId: session.chaster_lock_id,
         source: 'logs_tf', externalId: `log:${item.id}`, map: loaded.stats.map, playedAt: loaded.stats.playedAt,
-        stats: loaded.stats, plan, verified, status: actionStatus(plan, session.chaster_lock_id)
+        stats: loaded.stats, plan, verified, selfLock, keyholderChasterId: storedKeyholder(classified),
+        status: actionStatus(plan, session.chaster_lock_id)
       });
     }
     const demos = await cached(`demos:${session.steam_id}:${cursor.last_demo_id}`, () => listProfileDemos(session.steam_id, { fetchImpl: deps.fetchImpl, afterId: cursor.last_demo_id }));
@@ -245,12 +293,13 @@ function createPeenFortress(deps) {
         continue;
       }
       const parsed = await requestParse({ demoUrl: demo.url, steamId: session.steam_id, source: 'demos_tf' });
-      const verified = deps.sourceVerified?.('demos_tf', session) === true;
-      const plan = buildPlan(parsed.stats, rules, { verified });
+      const verified = await sourceIsVerified('demos_tf', session);
+      const plan = buildPlan(parsed.stats, rules, { verified, selfLock });
       await remember({
         sessionId: session.id, accountId: session.account_id, steamId: session.steam_id, lockId: session.chaster_lock_id,
         source: 'demos_tf', externalId: `demo:${demo.id}`, map: parsed.map, playedAt: demo.uploadedAt, sha256: parsed.sha256,
-        stats: parsed.stats, plan, verified, status: actionStatus(plan, session.chaster_lock_id)
+        stats: parsed.stats, plan, verified, selfLock, keyholderChasterId: storedKeyholder(classified),
+        status: actionStatus(plan, session.chaster_lock_id)
       });
     }
     await query(
@@ -280,6 +329,7 @@ function createPeenFortress(deps) {
   }
 
   async function bridge() {
+    const classifiedBySession = new Map();
     const result = await query(
       `SELECT e.id, e.event_type, e.payload, s.id AS session_id, s.account_id, s.chaster_lock_id, s.started_at, s.ended_at, s.ends_at,
               COALESCE(steam.provider_user_id, CASE WHEN s.account_id ~ '^7656119[0-9]{10}$' THEN s.account_id ELSE NULL END) AS steam_id
@@ -310,20 +360,29 @@ function createPeenFortress(deps) {
       );
       if (!accepted) continue;
       const rules = await rulesFor(row.account_id);
-      const verified = deps.sourceVerified?.('bridge', row) === true;
-      const plan = buildPlan(accepted.stats, rules, { verified });
+      const classKey = `${row.account_id}\0${row.chaster_lock_id || ''}`;
+      if (!classifiedBySession.has(classKey)) {
+        classifiedBySession.set(classKey, await reliefAuthority(row.account_id, null, row.chaster_lock_id));
+      }
+      const classified = classifiedBySession.get(classKey);
+      const selfLock = selfLockOf(classified);
+      const verified = await sourceIsVerified('bridge', row);
+      const plan = buildPlan(accepted.stats, rules, { verified, selfLock });
       await remember({
         sessionId: row.session_id, accountId: row.account_id, steamId: row.steam_id, lockId: row.chaster_lock_id,
         source: 'bridge', externalId: `bridge:${row.id}`, map: '', playedAt: accepted.stats.playedAt,
-        stats: accepted.stats, plan, verified, status: actionStatus(plan, row.chaster_lock_id)
+        stats: accepted.stats, plan, verified, selfLock, keyholderChasterId: storedKeyholder(classified),
+        status: actionStatus(plan, row.chaster_lock_id)
       });
     }
   }
 
   async function tick() {
-    if (ticking || !httpEnabled()) return;
+    if (ticking) return;
     ticking = true;
     try {
+      await sweepStaleApplying().catch(() => {});
+      if (!httpEnabled()) return;
       await deps.ensureSchema?.();
       const rows = await sessions(batchSize);
       for (const session of rows) {
@@ -368,30 +427,55 @@ function createPeenFortress(deps) {
     return statusText({ active: true, pendingApproval: Number(pending.rows[0]?.total) || 0, last: rows[0] || null });
   }
 
-  async function approverIsStaff(accountId) {
-    try {
-      const result = await query('SELECT is_admin FROM public.players WHERE steam_id = $1 LIMIT 1', [accountId]);
-      return result.rows[0]?.is_admin === true;
-    } catch (_) {
-      return false;
-    }
+  async function isAdmin(accountId) {
+    try { return await deps.isAdmin?.(accountId) === true; } catch (_) { return false; }
   }
 
-  async function authorityFor(wearerAccountId, approverAccountId, lockId) {
+  async function sweepStaleApplying() {
+    await query(
+      `UPDATE chasterstrike.peen_fortress_matches
+       SET action_status = 'apply_unknown', action_error = 'apply_timeout'
+       WHERE action_status = 'applying'
+         AND (claimed_at IS NULL OR claimed_at < NOW() - INTERVAL '5 minutes')`
+    );
+  }
+
+  async function reliefAuthority(wearerAccountId, approverAccountId, lockId) {
+    if (!wearerAccountId || !lockId) return { ok: false, reason: 'missing_authority_input' };
+    const cacheKey = `${wearerAccountId}\0${lockId}\0${approverAccountId || ''}`;
+    const clock = now();
+    const hit = lockCache.get(cacheKey);
+    if (hit && clock - hit.at < 30000) return hit.value;
     if (!deps.chasterClient || typeof deps.chasterClient.getLock !== 'function') {
       return { ok: false, reason: 'missing_authority_input' };
     }
+    let value;
     try {
-      return await resolveReliefAuthority({
+      value = await resolveReliefAuthority({
         db: deps.pool,
         chasterClient: deps.chasterClient,
         wearerAccountId,
-        approverAccountId,
-        lockId
+        approverAccountId: approverAccountId || null,
+        lockId,
+        isAdmin: deps.isAdmin
       });
     } catch (_) {
-      return { ok: false, reason: 'lock_fetch_failed' };
+      value = { ok: false, reason: 'lock_fetch_failed' };
     }
+    if (value?.reason !== 'lock_fetch_failed') {
+      if (lockCache.size >= 500) lockCache.clear();
+      lockCache.set(cacheKey, { at: clock, value });
+    }
+    return value;
+  }
+
+  async function actorMayAct(match, accountId) {
+    if (match?.account_id === accountId) return true;
+    try {
+      const linked = await linkedChasterId(deps.pool, accountId);
+      if (linked && match?.keyholder_chaster_id && linked === match.keyholder_chaster_id) return true;
+    } catch (_) {}
+    return isAdmin(accountId);
   }
 
   function canApplyRelief(auth) {
@@ -401,8 +485,8 @@ function createPeenFortress(deps) {
   }
 
   async function canEditRules(session, approverAccountId) {
-    if (await approverIsStaff(approverAccountId)) return true;
-    const auth = await authorityFor(session.account_id, approverAccountId, session.chaster_lock_id);
+    if (await isAdmin(approverAccountId)) return true;
+    const auth = await reliefAuthority(session.account_id, approverAccountId, session.chaster_lock_id);
     return auth.ok === true && auth.authorized === true;
   }
 
@@ -420,7 +504,7 @@ function createPeenFortress(deps) {
       if (own) {
         canEdit = await canEditRules(own, req.steamId);
       } else {
-        if (req.query?.sessionId && await approverIsStaff(req.steamId)) {
+        if (req.query?.sessionId && await isAdmin(req.steamId)) {
           const found = await query(
             `SELECT id, account_id, chaster_lock_id FROM locked_launch_sessions
              WHERE id = $1 AND game_id = 'tf2' AND status IN ('created', 'active') LIMIT 1`,
@@ -502,7 +586,7 @@ function createPeenFortress(deps) {
       const id = String(req.params.id || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'Invalid match id' });
       const result = await query(
-        `SELECT m.id, m.account_id, m.action_status, m.plan, m.applied_actions, s.chaster_lock_id
+        `SELECT m.id, m.account_id, m.action_status, m.plan, m.applied_actions, m.keyholder_chaster_id, s.chaster_lock_id
          FROM chasterstrike.peen_fortress_matches m
          JOIN locked_launch_sessions s ON s.id = m.session_id
          WHERE m.id = $1`,
@@ -512,17 +596,32 @@ function createPeenFortress(deps) {
       if (!match) return res.status(404).json({ error: 'TF2 match not found' });
       if (match.action_status !== 'awaiting_approval') return res.status(409).json({ error: 'This match is not waiting for approval' });
       if (!removalActions(match.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
-      const auth = await authorityFor(match.account_id, req.steamId, match.chaster_lock_id);
-      if (!canApplyRelief(auth)) return recordedRelief(res);
-      const claimed = await claimMatch(id, ['awaiting_approval']);
+      if (!await actorMayAct(match, req.steamId)) return res.status(404).json({ error: 'TF2 match not found' });
+      const auth = await reliefAuthority(match.account_id, req.steamId, match.chaster_lock_id);
+      if (auth?.reason === 'lock_fetch_failed') {
+        return res.status(503).json({ error: 'Chaster could not be reached, so this time removal is still waiting' });
+      }
+      if (!canApplyRelief(auth)) {
+        if (auth?.ok === true && auth.authorized !== true) {
+          return res.status(403).json({ error: 'Only this lock\'s keyholder can approve TF2 time removal.' });
+        }
+        return recordedRelief(res);
+      }
+      const claimed = await claimMatch(id, ['awaiting_approval'], match.chaster_lock_id);
       if (!claimed) return res.status(409).json({ error: 'This match is not waiting for approval' });
-      const claimedAuth = await authorityFor(claimed.account_id, req.steamId, claimed.chaster_lock_id);
-      if (!canApplyRelief(claimedAuth) || !removalActions(claimed.plan).length) {
+      const claimedAuth = await reliefAuthority(claimed.account_id, req.steamId, claimed.chaster_lock_id);
+      if (claimedAuth?.reason === 'lock_fetch_failed' || !canApplyRelief(claimedAuth) || !removalActions(claimed.plan).length) {
         await query(
-          `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'awaiting_approval' WHERE id = $1 AND action_status = 'applying'`,
+          `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'awaiting_approval', claimed_at = NULL WHERE id = $1 AND action_status = 'applying'`,
           [id]
         );
+        if (claimedAuth?.reason === 'lock_fetch_failed') {
+          return res.status(503).json({ error: 'Chaster could not be reached, so this time removal is still waiting' });
+        }
         if (!removalActions(claimed.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
+        if (claimedAuth?.ok === true && claimedAuth.authorized !== true) {
+          return res.status(403).json({ error: 'Only this lock\'s keyholder can approve TF2 time removal.' });
+        }
         return recordedRelief(res);
       }
       const held = removalActions(claimed.plan);
@@ -533,7 +632,7 @@ function createPeenFortress(deps) {
           applied.push(action);
         }
       } catch (error) {
-        await writeOutcome(id, applied.length ? 'partial' : 'failed', applied, String(error.message || 'Chaster rejected the action').slice(0, 180)).catch(() => {});
+        await writeOutcome(id, applyFailureStatus(error, applied.length), applied, String(error.message || 'Chaster rejected the action').slice(0, 180)).catch(() => {});
         throw error;
       }
       if (!await writeOutcome(id, 'applied', applied, null)) return res.status(409).json({ error: 'This match is not waiting for approval' });
@@ -614,13 +713,15 @@ function createPeenFortress(deps) {
       if (!response.ok) return res.status(response.status === 422 ? 422 : 502).json({ error: String(payload.error || 'The demo could not be parsed.').slice(0, 180) });
       const rules = await rulesFor(session.account_id);
       const stats = { ...payload.stats, source: 'upload' };
-      const verified = deps.sourceVerified?.('upload', session) === true;
-      const plan = buildPlan(stats, rules, { verified });
+      const classified = await reliefAuthority(session.account_id, null, session.chaster_lock_id);
+      const verified = false;
+      const plan = buildPlan(stats, rules, { verified, selfLock: selfLockOf(classified) });
       const sha = payload.sha256 || hash.digest('hex');
       await remember({
         sessionId: session.id, accountId: session.account_id, steamId: session.steam_id, lockId: session.chaster_lock_id,
         source: 'upload', externalId: `upload:${sha}`, map: payload.map, playedAt: null, sha256: sha,
-        stats, plan, verified, status: actionStatus(plan, session.chaster_lock_id)
+        stats, plan, verified, selfLock: selfLockOf(classified), keyholderChasterId: storedKeyholder(classified),
+        status: actionStatus(plan, session.chaster_lock_id)
       });
       res.json({ success: true, sha256: sha, needsApproval: plan.needsApproval === true, netSeconds: plan.netSeconds });
       } finally {
@@ -633,7 +734,34 @@ function createPeenFortress(deps) {
     }
   }
 
-  return { approvePost, command, demoPost, matchesGet, rulesGet, rulesPut, statusLine, tick };
+  async function verifySource(req, res) {
+    deps.setNoStore?.(res);
+    try {
+      await adultOrThrow(req.steamId);
+      const source = String(req.body?.source || '');
+      if (!['logs_tf', 'demos_tf', 'bridge'].includes(source)) return res.status(400).json({ error: 'Unknown TF2 source' });
+      const accountId = String(req.body?.accountId || req.steamId || '');
+      if (!STEAM_ID.test(accountId)) return res.status(400).json({ error: 'Unknown TF2 account' });
+      let admin = false;
+      try { admin = await deps.isAdmin?.(req.steamId) === true; }
+      catch (_) { return res.status(503).json({ error: 'Admin authorization is temporarily unavailable' }); }
+      if (admin !== true) return res.status(403).json({ error: 'Only an admin can verify a TF2 source' });
+      const verified = req.body?.verified !== false;
+      await query(
+        `INSERT INTO chasterstrike.peen_fortress_verified_sources (account_id, source, verified_by, verified)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (account_id, source) DO UPDATE
+         SET verified_by = EXCLUDED.verified_by, verified = EXCLUDED.verified, verified_at = NOW()`,
+        [accountId, source, req.steamId, verified]
+      );
+      res.json({ success: true, source, accountId, verified });
+    } catch (error) {
+      const status = error.statusCode || 500;
+      res.status(status).json({ error: status === 403 ? error.message : 'Could not verify the TF2 source' });
+    }
+  }
+
+  return { approvePost, command, demoPost, matchesGet, rulesGet, rulesPut, statusLine, tick, verifySource };
 }
 
 module.exports = { createPeenFortress, enabledByEnv, publicMatch };

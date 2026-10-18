@@ -280,10 +280,10 @@ function decideDisposition(source, net, rules, options = {}) {
   const penalty = net > 0;
   const verified = options.verified === true;
   if (reward) {
-    // Upload relief always waits. Other relief auto-applies only for a source
-    // an admin has verified. logs.tf, demos.tf, and a session SourceMod bridge
-    // are not that source, even when communityRewardsAutoApply is on.
-    if (source === 'upload' || !verified) return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
+    // Upload relief always waits. Other relief auto-applies only for a
+    // self-lock (raw keyholder null) and a source an admin has verified.
+    // A keyholder lock always waits, even when the source is verified.
+    if (source === 'upload' || !verified || options.selfLock !== true) return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
     if (source === 'demos_tf' && !rules.demoAutoApply) return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
     if (rules.communityRewardsAutoApply) return { autoApply: true, needsApproval: false, status: 'pending' };
     return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };

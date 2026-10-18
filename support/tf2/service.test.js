@@ -298,12 +298,13 @@ test('two approvals cannot apply the same time removal', async () => {
         selects += 1;
         if (selects === 2) releaseReads();
         if (selects < 2) await bothRead;
-        return { rows: [{ id, account_id: STEAM, action_status: seen, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+        return { rows: [{ id, account_id: STEAM, action_status: seen, plan, applied_actions: [], chaster_lock_id: 'lock-1', keyholder_chaster_id: 'holder' }] };
       }
       if (sql.includes("SET action_status = 'applying'")) {
-        if (status !== 'awaiting_approval') return { rows: [] };
+        if (!['awaiting_approval', 'pending'].includes(status)) return { rows: [] };
+        if (params[2] !== 'lock-1') return { rows: [] };
         status = 'applying';
-        return { rows: [{ id, account_id: STEAM, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+        return { rows: [{ id, account_id: STEAM, plan, applied_actions: [], chaster_lock_id: 'lock-1', keyholder_chaster_id: 'holder' }] };
       }
       if (sql.includes('action_status = $2') && sql.includes("action_status = 'applying'")) {
         if (status !== 'applying') return { rows: [] };
@@ -319,12 +320,15 @@ test('two approvals cannot apply the same time removal', async () => {
     }
   };
   const fortress = createPeenFortress({
-    pool: withIdentities(db, { identities: [{ account_id: STEAM, provider_user_id: 'holder' }] }),
+    pool: withIdentities(db, { identities: [
+      { account_id: STEAM, provider_user_id: 'wearer-chaster' },
+      { account_id: OTHER, provider_user_id: 'holder' }
+    ] }),
     adult: async () => true,
-    chasterClient: lockClient(heldLock({ _id: 'holder' }, 'holder')),
+    chasterClient: lockClient(heldLock({ _id: 'holder' })),
     applyAction: async () => { applies += 1; }
   });
-  const req = { steamId: STEAM, params: { id } };
+  const req = { steamId: OTHER, params: { id } };
   const first = mockRes();
   const second = mockRes();
   await Promise.all([fortress.approvePost(req, first), fortress.approvePost(req, second)]);
@@ -345,12 +349,13 @@ test('a Chaster rejection is recorded only while the approval is still applying'
   const db = {
     async query(sql, params) {
       if (sql.includes('SELECT m.id')) {
-        return { rows: [{ id, account_id: STEAM, action_status: status, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+        return { rows: [{ id, account_id: STEAM, action_status: status, plan, applied_actions: [], chaster_lock_id: 'lock-1', keyholder_chaster_id: 'holder' }] };
       }
       if (sql.includes("SET action_status = 'applying'")) {
         if (status !== 'awaiting_approval') return { rows: [] };
+        if (params[2] !== 'lock-1') return { rows: [] };
         status = 'applying';
-        return { rows: [{ id, account_id: STEAM, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+        return { rows: [{ id, account_id: STEAM, plan, applied_actions: [], chaster_lock_id: 'lock-1', keyholder_chaster_id: 'holder' }] };
       }
       if (sql.includes('action_status = $2') && sql.includes("action_status = 'applying'")) {
         if (status !== 'applying') return { rows: [] };
@@ -361,23 +366,26 @@ test('a Chaster rejection is recorded only while the approval is still applying'
     }
   };
   const fortress = createPeenFortress({
-    pool: withIdentities(db, { identities: [{ account_id: STEAM, provider_user_id: 'holder' }] }),
+    pool: withIdentities(db, { identities: [
+      { account_id: STEAM, provider_user_id: 'wearer-chaster' },
+      { account_id: OTHER, provider_user_id: 'holder' }
+    ] }),
     adult: async () => true,
-    chasterClient: lockClient(heldLock({ _id: 'holder' }, 'holder')),
+    chasterClient: lockClient(heldLock({ _id: 'holder' })),
     applyAction: async () => { applies += 1; throw new Error('Chaster rejected the action'); }
   });
   const res = mockRes();
-  await fortress.approvePost({ steamId: STEAM, params: { id } }, res);
+  await fortress.approvePost({ steamId: OTHER, params: { id } }, res);
   assert.equal(res.statusCode, 502);
-  assert.equal(status, 'failed');
+  assert.equal(status, 'apply_failed');
   assert.equal(applies, 1);
   const retry = mockRes();
-  await fortress.approvePost({ steamId: STEAM, params: { id } }, retry);
+  await fortress.approvePost({ steamId: OTHER, params: { id } }, retry);
   assert.equal(retry.statusCode, 409);
   assert.equal(applies, 1);
 });
 
-function reliefDb(matchId) {
+function reliefDb(matchId, options = {}) {
   let status = 'awaiting_approval';
   const calls = [];
   const plan = { heldActions: [{ name: 'remove_time', seconds: -60 }], actions: [{ name: 'remove_time', seconds: -60 }] };
@@ -387,7 +395,7 @@ function reliefDb(matchId) {
     async query(sql, params) {
       calls.push({ sql, params });
       if (sql.includes('SELECT m.id')) {
-        return { rows: [{ id: matchId, account_id: STEAM, action_status: status, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+        return { rows: [{ id: matchId, account_id: STEAM, action_status: status, plan, applied_actions: [], chaster_lock_id: 'lock-1', keyholder_chaster_id: options.keyholderChasterId || null }] };
       }
       if (sql.includes("SET action_status = 'applying'")) {
         if (status !== 'awaiting_approval') return { rows: [] };
@@ -427,12 +435,32 @@ test('a locked wearer cannot edit rules, and approval is recorded without applyi
   assert.equal(rules.statusCode, 403);
   const res = mockRes();
   await fortress.approvePost({ steamId: STEAM, params: { id } }, res);
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.recorded, true);
-  assert.equal(res.body.remoteLockChanged, false);
+  assert.equal(res.statusCode, 403);
   assert.equal(applied.length, 0);
   assert.equal(db.status(), 'awaiting_approval');
   assert.equal(db.calls.some(call => call.sql.includes("SET action_status = 'applying'")), false);
+});
+
+test('an admin wearer cannot approve relief on their own keyholder lock', async () => {
+  const id = '33333333-3333-4333-8333-333333333333';
+  let adminChecks = 0;
+  const db = withIdentities(reliefDb(id), {
+    identities: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }]
+  });
+  const applied = [];
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    isAdmin: async () => { adminChecks += 1; return true; },
+    chasterClient: lockClient(heldLock({ _id: 'holder' })),
+    applyAction: async () => applied.push('admin-wearer')
+  });
+  const res = mockRes();
+  await fortress.approvePost({ steamId: STEAM, params: { id } }, res);
+  assert.equal(res.statusCode, 403);
+  assert.equal(applied.length, 0);
+  assert.equal(db.status(), 'awaiting_approval');
+  assert.equal(adminChecks, 0);
 });
 
 test('an empty keyholder is not a self-lock, so relief is recorded and not applied', async () => {
@@ -468,6 +496,7 @@ test('staff can edit rules, and staff approval records relief unless a staff pat
   const fortress = createPeenFortress({
     pool: db,
     adult: async () => true,
+    isAdmin: async steamId => steamId === OTHER,
     chasterClient: lockClient(heldLock({ _id: 'holder' })),
     applyAction: async (...args) => applied.push(args)
   });
@@ -491,6 +520,7 @@ test('staff can edit rules, and staff approval records relief unless a staff pat
   const staffFortress = createPeenFortress({
     pool: staffPathDb,
     adult: async () => true,
+    isAdmin: async steamId => steamId === OTHER,
     chasterClient: lockClient(heldLock({ _id: 'holder' }), { staff: true }),
     applyAction: async (...args) => staffApplied.push(args)
   });
@@ -551,25 +581,194 @@ test('a failed authority check records relief and does not apply it', async () =
   }
 });
 
-test('a failed re-check after the claim puts relief back to awaiting approval', async () => {
+test('approval fetches the lock once and claims that verified lock', async () => {
   const id = '22222222-2222-4222-8222-222222222222';
-  const db = withIdentities(reliefDb(id), {
-    identities: [{ account_id: STEAM, provider_user_id: 'holder' }]
+  const db = withIdentities(reliefDb(id, { keyholderChasterId: 'holder' }), {
+    identities: [
+      { account_id: STEAM, provider_user_id: 'wearer-chaster' },
+      { account_id: OTHER, provider_user_id: 'holder' }
+    ]
+  });
+  const applied = [];
+  const client = lockClient(heldLock({ _id: 'holder' }));
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    chasterClient: client,
+    applyAction: async (...args) => applied.push(args)
+  });
+  const res = mockRes();
+  await fortress.approvePost({ steamId: OTHER, params: { id } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.remoteLockChanged, true);
+  assert.equal(client.calls, 1);
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0][0], OTHER);
+  const claim = db.calls.find(call => call.sql.includes("SET action_status = 'applying'"));
+  assert.equal(claim.params[2], 'lock-1');
+  assert.equal(db.status(), 'applied');
+});
+
+test('someone who is not the wearer, stored keyholder, or admin gets 404', async () => {
+  const id = '44444444-4444-4444-8444-444444444444';
+  const db = withIdentities(reliefDb(id, { keyholderChasterId: 'holder' }), {
+    identities: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }]
   });
   const applied = [];
   const fortress = createPeenFortress({
     pool: db,
     adult: async () => true,
-    chasterClient: lockClient(heldLock({ _id: 'holder' }, 'holder'), { failAt: 2 }),
-    applyAction: async () => applied.push('late')
+    isAdmin: async () => false,
+    chasterClient: lockClient(heldLock({ _id: 'holder' })),
+    applyAction: async () => applied.push('stranger')
+  });
+  const res = mockRes();
+  await fortress.approvePost({ steamId: OTHER, params: { id } }, res);
+  assert.equal(res.statusCode, 404);
+  assert.equal(applied.length, 0);
+  assert.equal(db.status(), 'awaiting_approval');
+  assert.equal(db.calls.some(call => call.sql.includes("SET action_status = 'applying'")), false);
+});
+
+test('a lock fetch failure leaves relief pending', async () => {
+  const id = '55555555-5555-4555-8555-555555555555';
+  const db = withIdentities(reliefDb(id), {
+    identities: [{ account_id: STEAM, provider_user_id: 'same' }]
+  });
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    chasterClient: lockClient(heldLock(null, 'same'), { failAt: 1 }),
+    applyAction: async () => { throw new Error('should not apply'); }
   });
   const res = mockRes();
   await fortress.approvePost({ steamId: STEAM, params: { id } }, res);
-  assert.equal(res.body.recorded, true);
-  assert.equal(res.body.remoteLockChanged, false);
-  assert.equal(applied.length, 0);
+  assert.equal(res.statusCode, 503);
   assert.equal(db.status(), 'awaiting_approval');
-  assert.equal(db.calls.some(call => call.sql.includes("SET action_status = 'applying'")), true);
+});
+
+test('applying rows older than five minutes become apply_unknown and are not claimed', async () => {
+  let status = 'applying';
+  const db = {
+    async query(sql, params) {
+      if (sql.includes("action_error = 'apply_timeout'") && sql.includes("INTERVAL '5 minutes'")) {
+        if (status === 'applying') status = 'apply_unknown';
+        return { rows: [] };
+      }
+      if (sql.includes("SET action_status = 'applying'")) {
+        assert.equal(params[1].includes('apply_unknown'), false);
+        assert.equal(params[1].includes('apply_failed'), false);
+        if (status !== 'awaiting_approval') return { rows: [] };
+        status = 'applying';
+        return { rows: [{ id: 'stale', account_id: STEAM, plan: { heldActions: [{ name: 'remove_time', seconds: -1 }] }, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+      }
+      return { rows: [] };
+    }
+  };
+  const fortress = createPeenFortress({ pool: db, enabled: () => false, adult: async () => true });
+  await fortress.tick();
+  assert.equal(status, 'apply_unknown');
+});
+
+test('only an admin can mark a TF2 source verified', async () => {
+  const deniedDb = createDb([]);
+  const denied = createPeenFortress({
+    pool: deniedDb,
+    adult: async () => true,
+    isAdmin: async () => false
+  });
+  const partner = mockRes();
+  await denied.verifySource({ steamId: OTHER, body: { source: 'logs_tf', accountId: STEAM } }, partner);
+  assert.equal(partner.statusCode, 403);
+  assert.equal(deniedDb.calls.some(call => call.sql.includes('peen_fortress_verified_sources')), false);
+
+  const db = createDb([]);
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    isAdmin: async steamId => steamId === OTHER
+  });
+  const res = mockRes();
+  await fortress.verifySource({ steamId: OTHER, body: { source: 'logs_tf', accountId: STEAM, verified: true } }, res);
+  assert.equal(res.statusCode, 200);
+  const saved = db.calls.find(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_verified_sources'));
+  assert.deepEqual(saved.params, [STEAM, 'logs_tf', OTHER, true]);
+});
+
+test('verified relief auto-applies only for a self-lock', async () => {
+  const playedAt = Math.floor(Date.now() / 1000);
+  const key = toSteamId3(STEAM);
+  async function run(lock) {
+    const applied = [];
+    const db = withIdentities(createDb([
+      [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [session()] })],
+      [/peen_fortress_rules/, () => ({ rows: [] })],
+      [/peen_fortress_cursors/, () => ({ rows: [{ last_log_id: 0, last_demo_id: 0 }] })],
+      [/INSERT INTO chasterstrike.peen_fortress_matches/, () => ({ rows: [{ id: 'match-verified' }] })],
+      [/SET action_status = 'applying'/, () => ({ rows: [{ id: 'match-verified', account_id: STEAM, chaster_lock_id: 'lock-1', plan: {}, applied_actions: [] }] })],
+      [/action_status = 'applying'/, () => ({ rows: [{ id: 'match-verified' }] })],
+      [/locked_launch_events/, () => ({ rows: [] })]
+    ]), { identities: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] });
+    const fortress = createPeenFortress({
+      pool: db,
+      enabled: () => true,
+      adult: async () => true,
+      sleep: async () => {},
+      isAdmin: async steamId => steamId === OTHER,
+      sourceVerified: async () => ({ verified: true, verifiedBy: OTHER }),
+      chasterClient: lockClient(lock),
+      applyAction: async (...args) => applied.push(args),
+      fetchImpl: async url => {
+        const href = String(url);
+        if (href.includes('/api/v1/log?')) return { ok: true, json: async () => ({ logs: [{ id: 7, date: playedAt, map: 'cp_process' }] }) };
+        if (href.includes('/api/v1/log/7')) return { ok: true, json: async () => ({
+          info: { map: 'cp_process', date: playedAt },
+          names: { [key]: 'Wearer' },
+          players: { [key]: { kills: 1, deaths: 0, class_stats: [{ type: 'scout', total_time: 120, kills: 1, deaths: 0, dmg: 10 }] } }
+        }) };
+        if (href.includes('api.demos.tf')) return { ok: true, json: async () => [] };
+        throw new Error(href);
+      }
+    });
+    await fortress.tick();
+    const inserted = db.calls.find(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_matches'));
+    return { applied, status: inserted.params[10] };
+  }
+  const held = await run(heldLock({ _id: 'holder' }));
+  assert.equal(held.status, 'awaiting_approval');
+  assert.equal(held.applied.length, 0);
+  const self = await run(heldLock(null));
+  assert.equal(self.status, 'pending');
+  assert.equal(self.applied.length, 1);
+  assert.equal(self.applied[0][2].name, 'remove_time');
+});
+
+test('several bridge events for one session fetch the lock once', async () => {
+  const events = [1, 2].map(id => ({
+    id, event_type: 'tf2.death', session_id: 'sess-1', account_id: STEAM, chaster_lock_id: 'lock-1',
+    started_at: new Date().toISOString(), steam_id: STEAM,
+    payload: { steamId: STEAM, role: 'victim', weapon: 'knife' }
+  }));
+  let eventReads = 0;
+  const db = withIdentities(createDb([
+    [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [] })],
+    [/peen_fortress_rules/, () => ({ rows: [] })],
+    [/FROM locked_launch_events/, () => {
+      eventReads += 1;
+      return { rows: eventReads === 1 ? events : [] };
+    }],
+    [/INSERT INTO chasterstrike.peen_fortress_matches/, () => ({ rows: [{ id: 'bridge-1' }] })],
+    [/SET action_status = 'applying'/, () => ({ rows: [{ id: 'bridge-1', account_id: STEAM, chaster_lock_id: 'lock-1', plan: {}, applied_actions: [] }] })],
+    [/action_status = 'applying'/, () => ({ rows: [{ id: 'bridge-1' }] })]
+  ]), { identities: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] });
+  const client = lockClient(heldLock({ _id: 'holder' }));
+  const fortress = createPeenFortress({
+    pool: db, enabled: () => true, adult: async () => true, sleep: async () => {},
+    chasterClient: client,
+    applyAction: async () => {}
+  });
+  await fortress.tick();
+  assert.equal(client.calls, 1);
 });
 
 test('a session bridge kill is recorded and does not remove lock time', async () => {

@@ -99,7 +99,9 @@ test('disposition follows the source and a missing lock stores a skipped judgeme
   const demoOn = buildPlan({ ...stats('demos_tf'), kills: 1 }, { demoAutoApply: true });
   assert.equal(demoOn.status, 'awaiting_approval');
   const demoVerified = buildPlan({ ...stats('demos_tf'), kills: 1 }, { demoAutoApply: true }, { verified: true });
-  assert.equal(demoVerified.status, 'pending');
+  assert.equal(demoVerified.status, 'awaiting_approval');
+  const demoSelf = buildPlan({ ...stats('demos_tf'), kills: 1 }, { demoAutoApply: true }, { verified: true, selfLock: true });
+  assert.equal(demoSelf.status, 'pending');
 
   const bridge = buildPlan({ ...stats('bridge'), kills: 1 }, {});
   assert.equal(bridge.status, 'awaiting_approval');
@@ -108,8 +110,11 @@ test('disposition follows the source and a missing lock stores a skipped judgeme
   const logsReward = buildPlan({ ...stats('logs_tf'), kills: 1 }, { communityRewardsAutoApply: true });
   assert.equal(logsReward.status, 'awaiting_approval');
   const verifiedReward = buildPlan({ ...stats('bridge'), kills: 1 }, {}, { verified: true });
-  assert.equal(verifiedReward.status, 'pending');
-  assert.equal(verifiedReward.autoActions[0].name, 'remove_time');
+  assert.equal(verifiedReward.status, 'awaiting_approval');
+  assert.equal(verifiedReward.autoActions.length, 0);
+  const verifiedSelf = buildPlan({ ...stats('bridge'), kills: 1 }, {}, { verified: true, selfLock: true });
+  assert.equal(verifiedSelf.status, 'pending');
+  assert.equal(verifiedSelf.autoActions[0].name, 'remove_time');
   const verifiedPenalty = buildPlan({ ...stats('logs_tf'), deaths: 1 }, {}, { verified: false });
   assert.equal(verifiedPenalty.status, 'pending');
   assert.equal(verifiedPenalty.autoActions[0].name, 'add_time');
