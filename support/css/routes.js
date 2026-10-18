@@ -11,7 +11,7 @@ function bridgeToken(req, getRequestAuthToken) {
 }
 
 function registerClassicCounterStrike(app, deps) {
-  const { accessRole, accessRoleIsAdmin, pool } = deps;
+  const { isReliefAdmin, pool } = deps;
   const service = createClassicService({
     store: createPgStore(deps.pool),
     applyLockTime: deps.applyLockTime,
@@ -50,7 +50,7 @@ function registerClassicCounterStrike(app, deps) {
     done(req, res, async () => {
       let admin = false;
       try {
-        admin = req.staffOperator?.isAdmin === true || accessRoleIsAdmin(await accessRole(req.steamId, pool));
+        admin = await isReliefAdmin(req.steamId, pool);
       } catch {
         const error = new Error('Classic Counter-Strike bridge unavailable');
         error.statusCode = 503;

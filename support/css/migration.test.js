@@ -65,7 +65,10 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(service, /disposition = 'apply_unknown', action_error = 'apply_timeout'/);
   assert.match(service, /INTERVAL '5 minutes'/);
   assert.doesNotMatch(service, /staffApplyLockTime/);
-  assert.match(routes, /req\.staffOperator\?\.isAdmin === true \|\| accessRoleIsAdmin\(await accessRole\(req\.steamId, pool\)\)/);
+  assert.match(routes, /await isReliefAdmin\(req\.steamId, pool\)/);
+  assert.match(migration, /idx_ll_judgements_applying[\s\S]*locked_launch_judgements\(decided_at\)[\s\S]*WHERE disposition = 'applying'/);
+  assert.match(service, /clock - sweptAt < 60 \* 1000/);
+  assert.match(service, /approverRole !== 'staff'/);
   assert.match(keyholder, /isAdmin/);
   assert.match(keyholder, /deleted_at IS NULL/);
   assert.match(keyholder, /approverAccountId === wearerAccountId/);

@@ -529,15 +529,19 @@ function createClassicService(options) {
     } catch {
       value = { ok: false, reason: 'lock_unverified' };
     }
-    if (value?.reason !== 'lock_fetch_failed') {
+    if (value?.reason !== 'lock_fetch_failed' && value?.approverRole !== 'staff') {
       if (lockCache.size >= 500) lockCache.clear();
       lockCache.set(cacheKey, { at: clock, value });
     }
     return value;
   }
 
+  let sweptAt = Number.NEGATIVE_INFINITY;
   async function sweepStaleApplying() {
-    if (typeof store.sweepStaleApplying === 'function') await store.sweepStaleApplying(now() - 5 * 60 * 1000);
+    const clock = now();
+    if (clock - sweptAt < 60 * 1000) return;
+    sweptAt = clock;
+    if (typeof store.sweepStaleApplying === 'function') await store.sweepStaleApplying(clock - 5 * 60 * 1000);
   }
 
   async function reliefActorAllowed(existing, accountId) {
@@ -783,6 +787,7 @@ function createClassicService(options) {
           }
           return { id: rejected.id, disposition: 'rejected' };
         }
+        if (!(await reliefActorAllowed(existing, accountId))) throw fail(404, 'Counter-Strike judgement not found');
         const authority = await reliefAuthority(existing, accountId);
         const allowed = existing.account_id === accountId || (authority?.ok === true && authority.authorized === true);
         if (!allowed) throw fail(404, 'Counter-Strike judgement not found');

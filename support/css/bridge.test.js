@@ -10,7 +10,7 @@ function harness(options = {}) {
   let sequence = 0;
   const service = createClassicService({
     store,
-    now: () => Date.parse('2026-10-18T00:00:00Z'),
+    now: options.now || (() => Date.parse('2026-10-18T00:00:00Z')),
     randomId: () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`,
     autoPenaltiesEnabled: () => options.autoPenalties !== false,
     applyLockTime: options.applyLockTime || (async (...args) => {
@@ -418,6 +418,79 @@ test('one request fetches a lock once for repeated relief on the same session', 
   assert.equal(applied.length, 0);
   assert.equal(store.judgements[0].disposition, 'pending_approval');
   assert.equal(store.judgements[1].disposition, 'pending_approval');
+});
+
+test('a stranger reject does not fetch the lock', async () => {
+  let calls = 0;
+  const id = '00000000-0000-4000-8000-000000000066';
+  const { store, service } = harness({
+    resolveReliefAuthority: async () => {
+      calls += 1;
+      return { ok: false, reason: 'lock_fetch_failed' };
+    },
+    linkedChasterId: async () => null,
+    isAdmin: async () => false
+  });
+  store.sessions.push(session());
+  store.judgements.push({
+    id,
+    session_id: session().id,
+    disposition: 'pending_approval',
+    seconds: -90,
+    kind: 'relief',
+    game_id: 'css',
+    keyholder_chaster_id: 'holder-chaster'
+  });
+  await assert.rejects(service.decide('stranger', id, 'reject'), error => error.statusCode === 404);
+  assert.equal(calls, 0);
+  assert.equal(store.judgements[0].disposition, 'pending_approval');
+});
+
+test('staff relief approval is not served from the lock cache', async () => {
+  let calls = 0;
+  const { store, service } = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => {
+      calls += 1;
+      return heldAuthority(approverAccountId);
+    },
+    linkedChasterId: async accountId => accountId === 'holder-omerta' ? 'holder-chaster' : null,
+    isAdmin: async accountId => accountId === 'staff-admin'
+  });
+  store.sessions.push(session());
+  await service.ingest('personal-token', { events: [
+    { eventId: 'css-defuse-staff-cache-1', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } }
+  ] });
+  await service.decide('staff-admin', store.judgements[0].id, 'approve');
+  await service.ingest('personal-token', { events: [
+    { eventId: 'css-defuse-staff-cache-2', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } }
+  ] });
+  await service.decide('staff-admin', store.judgements[1].id, 'approve');
+  assert.equal(calls, 3);
+});
+
+test('the applying sweep runs at most once a minute', async () => {
+  let clock = Date.parse('2026-10-18T00:00:00Z');
+  const { store, service } = harness({ now: () => clock });
+  store.sessions.push(session());
+  const stale = (id) => ({
+    id,
+    session_id: session().id,
+    disposition: 'applying',
+    seconds: -90,
+    decided_at: '2026-10-17T23:50:00.000Z',
+    kind: 'relief',
+    game_id: 'css'
+  });
+  store.judgements.push(stale('00000000-0000-4000-8000-000000000071'));
+  await service.status(session().account_id, 'css');
+  assert.equal(store.judgements[0].disposition, 'apply_unknown');
+  store.judgements.push(stale('00000000-0000-4000-8000-000000000072'));
+  clock += 30 * 1000;
+  await service.status(session().account_id, 'css');
+  assert.equal(store.judgements[1].disposition, 'applying');
+  clock += 31 * 1000;
+  await service.status(session().account_id, 'css');
+  assert.equal(store.judgements[1].disposition, 'apply_unknown');
 });
 
 test('an account cannot register a sixth Counter-Strike server', async () => {

@@ -15450,7 +15450,7 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
       bridgeToken: game.supportsAddon ? bridgeToken : null,
       bridgeStatusUrl: game.supportsAddon ? `${API_ORIGIN}/api/locked-launch/bridge/${sessionId}` : null,
       notes: game.classicBridge
-        ? 'Opt in with a participating server id. Penalties from server events may change the linked Chaster lock. Time removal waits for approval unless staff marked that server verified. The session bridge token reports only this account. Community servers use a separate server token.'
+        ? 'Opt in with a participating server id. Penalties from server events may change the linked Chaster lock. Time removal waits for approval unless the lock is a self-lock and staff marked that server verified. The session bridge token reports only this account. Community servers use a separate server token.'
         : 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
     });
   } catch (err) {
@@ -15694,6 +15694,7 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
 });
 
 const { resolveReliefAuthority, linkedChasterId } = require('./support/chasterstrike/keyholder');
+const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const classicChasterClient = {
   async getLock(accountId, lockId) {
     const accessToken = await getProviderAccessToken(accountId, 'chaster');
@@ -15716,12 +15717,11 @@ require('./support/css/routes').registerClassicCounterStrike(app, {
     db: pool,
     chasterClient: classicChasterClient,
     ...args,
-    isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool))
+    isAdmin: accountId => isReliefAdmin(accountId, pool)
   }),
   linkedChasterId: accountId => linkedChasterId(pool, accountId),
-  isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool)),
-  accessRole,
-  accessRoleIsAdmin
+  isAdmin: accountId => isReliefAdmin(accountId, pool),
+  isReliefAdmin
 });
 
 app.post('/api/logout', async (req, res) => {

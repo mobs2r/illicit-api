@@ -77,6 +77,9 @@ CREATE INDEX IF NOT EXISTS idx_locked_launch_judgements_pending
   WHERE disposition = 'pending_approval';
 CREATE INDEX IF NOT EXISTS idx_ll_judgements_server
   ON chasterstrike.locked_launch_judgements(server_id);
+CREATE INDEX IF NOT EXISTS idx_ll_judgements_applying
+  ON chasterstrike.locked_launch_judgements(decided_at)
+  WHERE disposition = 'applying';
 
 CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_bridge_token
   ON public.locked_launch_sessions(bridge_token_hash)

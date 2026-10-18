@@ -13,10 +13,12 @@
 // function, is a staff credential path. This module never calls it and never
 // reads the keyholder's stored token.
 //
-// isAdmin(accountId) is optional and returns whether that account is an admin
-// or the owner. Wire it to accessRoleIsAdmin(await accessRole(accountId, db)).
-// When it is omitted, the fallback reads players.is_admin for a row with
-// deleted_at IS NULL. A thrown isAdmin is not an admin.
+// isAdmin(accountId) is optional. Wire it to isReliefAdmin(accountId, db) from
+// support/chasterstrike/is-relief-admin.js. That is true for the owner role or
+// for players.is_admin on a row with deleted_at IS NULL. It is not true for
+// every accessRole admin, because core.has_role treats core.accounts.is_staff
+// as admin. When isAdmin is omitted, the fallback reads players.is_admin for a
+// row with deleted_at IS NULL. A thrown isAdmin is not an admin.
 //
 // linkedChasterId(db, accountId) returns the account's single public.auth_identities
 // provider_user_id for provider 'chaster', or null when the count is not exactly one.
