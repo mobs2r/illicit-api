@@ -151,21 +151,25 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- core.resolve_account(text, text) and core.link_external_id(uuid, text, text)
-  -- are SECURITY DEFINER, owned by postgres, and insert with ON CONFLICT DO
-  -- NOTHING. core_api needs no direct write on the identity tables. INSERT on
-  -- product_accounts or external_ids could point a Steam ID at the owner's
-  -- illicit_id, and INSERT on accounts could set is_staff.
+  -- core.resolve_account(text, text) and
+  -- core.link_external_id(uuid, text, text, text) are SECURITY DEFINER, owned
+  -- by postgres, and insert with ON CONFLICT DO NOTHING. core_api needs no
+  -- direct write on the identity tables. INSERT on product_accounts or
+  -- external_ids could point a Steam ID at the owner's illicit_id, and INSERT
+  -- on accounts could set is_staff. Either missing function aborts before the
+  -- revoke, so core_api is not left without a write path.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'core_api') THEN
+    IF to_regprocedure('core.resolve_account(text, text)') IS NULL THEN
+      RAISE EXCEPTION 'core.resolve_account(text, text) is missing; refusing to revoke core_api writes';
+    END IF;
+    IF to_regprocedure('core.link_external_id(uuid, text, text, text)') IS NULL THEN
+      RAISE EXCEPTION 'core.link_external_id(uuid, text, text, text) is missing; refusing to revoke core_api writes';
+    END IF;
     EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE core.accounts, core.product_accounts, core.external_ids FROM core_api';
     EXECUTE 'GRANT SELECT ON TABLE core.accounts, core.product_accounts, core.external_ids TO core_api';
     EXECUTE 'GRANT UPDATE (status) ON TABLE core.accounts TO core_api';
-    IF to_regprocedure('core.resolve_account(text, text)') IS NOT NULL THEN
-      EXECUTE 'GRANT EXECUTE ON FUNCTION core.resolve_account(text, text) TO core_api';
-    END IF;
-    IF to_regprocedure('core.link_external_id(uuid, text, text)') IS NOT NULL THEN
-      EXECUTE 'GRANT EXECUTE ON FUNCTION core.link_external_id(uuid, text, text) TO core_api';
-    END IF;
+    EXECUTE 'GRANT EXECUTE ON FUNCTION core.resolve_account(text, text) TO core_api';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION core.link_external_id(uuid, text, text, text) TO core_api';
   END IF;
 
   FOR target IN

@@ -197,10 +197,15 @@ test('the migration is the role source and Omerta only reads it', () => {
   assert.match(sql, /REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE core\.accounts, core\.product_accounts, core\.external_ids FROM core_api/);
   assert.match(sql, /GRANT SELECT ON TABLE core\.accounts, core\.product_accounts, core\.external_ids TO core_api/);
   assert.match(sql, /GRANT UPDATE \(status\) ON TABLE core\.accounts TO core_api/);
-  assert.match(sql, /to_regprocedure\('core\.resolve_account\(text, text\)'\)/);
+  assert.match(sql, /to_regprocedure\('core\.resolve_account\(text, text\)'\) IS NULL/);
+  assert.match(sql, /RAISE EXCEPTION 'core\.resolve_account\(text, text\) is missing/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.resolve_account\(text, text\) TO core_api/);
-  assert.match(sql, /to_regprocedure\('core\.link_external_id\(uuid, text, text\)'\)/);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.link_external_id\(uuid, text, text\) TO core_api/);
+  assert.match(sql, /to_regprocedure\('core\.link_external_id\(uuid, text, text, text\)'\) IS NULL/);
+  assert.match(sql, /RAISE EXCEPTION 'core\.link_external_id\(uuid, text, text, text\) is missing/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.link_external_id\(uuid, text, text, text\) TO core_api/);
+  const revokeAt = sql.indexOf('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE core.accounts');
+  const linkCheckAt = sql.indexOf("to_regprocedure('core.link_external_id(uuid, text, text, text)')");
+  assert.ok(linkCheckAt > 0 && linkCheckAt < revokeAt);
   assert.doesNotMatch(sql, /CREATE (OR REPLACE )?FUNCTION core\.\w*(set_staff|remap|link_product)/i);
   assert.match(sql, /REVOKE TRUNCATE, TRIGGER, REFERENCES ON TABLE core\.account_roles FROM PUBLIC/);
   assert.match(sql, /rolname <> 'postgres'/);
