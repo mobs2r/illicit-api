@@ -587,7 +587,7 @@ async function eligibility(db, linkId, options = {}) {
   }
   return {
     linked: link.linked === true,
-    banned,
+    banned: banned === true,
     account_id: link.account_id
   };
 }

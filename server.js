@@ -29949,6 +29949,11 @@ app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async 
   }
 });
 
+// Literal path. Registered before /age/:link so "probe" is not a link id.
+app.get('/api/integrations/codcity/age/probe', requireCodcityKey, (req, res) => {
+  res.status(200).json({ ok: true });
+});
+
 // Same account check requireAdultAccess uses. No birthdate, account id, or other PII.
 app.get('/api/integrations/codcity/age/:link', requireCodcityKey, async (req, res) => {
   try {

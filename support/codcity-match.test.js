@@ -399,11 +399,13 @@ test('eligibility covers a global ban and a persisted Cod.City ban', async () =>
   const probeDb = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [] } }
   ]);
-  assert.deepEqual(await codcityMatch.eligibility(probeDb, probe), {
+  const probeResult = await codcityMatch.eligibility(probeDb, probe);
+  assert.deepEqual(probeResult, {
     linked: false,
     banned: false,
     account_id: null
   });
+  assert.equal(typeof probeResult.banned, 'boolean');
   assert.equal(probeDb.queries[0].params[0], probe);
 });
 
@@ -841,7 +843,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   );
   assert.match(legacy, /status\(410\)/);
   assert.doesNotMatch(legacy, /awardCodcityMatchProgress|INSERT INTO codcity_match_awards/);
-  for (const path of ['eligibility/:link', 'progress/:link', 'access-role/:link', 'age/:link']) {
+  for (const path of ['eligibility/:link', 'progress/:link', 'access-role/:link', 'age/probe', 'age/:link']) {
     assert.match(server, new RegExp(`app\\.get\\('/api/integrations/codcity/${path}', requireCodcityKey`));
   }
   assert.match(server, /app\.post\('\/api\/integrations\/codcity\/bans', requireCodcityKey/);
@@ -854,8 +856,15 @@ test('match reports are signed, the shared key cannot award, and the read routes
   assert.match(accessRoute, /accessForLink\(pool, req\.params\.link\)/);
   assert.match(accessRoute, /status\(200\)\.json\(\{ allowed: false, role: null \}\)/);
   assert.doesNotMatch(accessRoute, /accessRole|has_role\([\s\S]*'admin'|status\(404\)/);
+  const probeAt = server.indexOf("app.get('/api/integrations/codcity/age/probe'");
+  const linkAt = server.indexOf("app.get('/api/integrations/codcity/age/:link'");
+  assert.ok(probeAt !== -1 && probeAt < linkAt);
+  const ageProbe = server.slice(probeAt, linkAt);
+  assert.match(ageProbe, /requireCodcityKey/);
+  assert.match(ageProbe, /status\(200\)\.json\(\{ ok: true \}\)/);
+  assert.doesNotMatch(ageProbe, /ageForLink|account_id|status\(404\)/);
   const ageRoute = server.slice(
-    server.indexOf("app.get('/api/integrations/codcity/age/:link'"),
+    linkAt,
     server.indexOf("app.post('/api/integrations/codcity/bans'")
   );
   assert.match(ageRoute, /accountHasAdultAccess\(accountId, pool\)/);
@@ -865,7 +874,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   assert.match(keyGate, /return res\.status\(401\)\.json\(\{ error: 'Invalid Cod\.City key' \}\)/);
   assert.doesNotMatch(keyGate, /account_id/);
   assert.ok(keyGate.indexOf('return res.status(401)') < keyGate.indexOf('next()'));
-  for (const path of ['eligibility/:link', 'access-role/:link', 'age/:link']) {
+  for (const path of ['eligibility/:link', 'access-role/:link', 'age/probe', 'age/:link']) {
     const line = server.match(new RegExp(`app\\.get\\('/api/integrations/codcity/${path}'[^\\n]*`));
     assert.ok(line);
     assert.match(line[0], /requireCodcityKey/);
@@ -876,6 +885,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   );
   assert.match(eligibilityRoute, /codcityMatch\.eligibility\(/);
   assert.match(eligibilityRoute, /status\(200\)/);
+  assert.match(eligibilityRoute, /banned: false/);
   assert.match(eligibilityRoute, /status === 404/);
   assert.doesNotMatch(eligibilityRoute, /status\(404\)/);
   const banRoute = server.slice(
