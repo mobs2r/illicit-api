@@ -11539,8 +11539,17 @@ async function fetchChasterLocks(accountId) {
   const merged = new Map();
   for (const rawLock of [...personalRows, ...keyholderRows]) {
     const isKeyholderLock = keyholderRows.includes(rawLock);
+    const source = rawLock?.lock || rawLock?.data || rawLock || {};
     const lock = normalizeChasterLock(rawLock, null, isKeyholderLock ? 'keyholder' : null);
     if (!lock.id) continue;
+    const wearerId = lock.wearerProfile?.id || '';
+    const holderId = lock.keyholderProfile?.id || '';
+    // The wearer list is not proof of keyholder authority. Only a lock returned
+    // by the keyholder search, which requires the keyholder OAuth scope, is.
+    lock.verifiedKeyholder = isKeyholderLock === true;
+    lock.keyholderAbsent = source.keyholder === null;
+    lock.selfLock = !isKeyholderLock && Boolean(wearerId) && (source.keyholder === null || (Boolean(holderId) && holderId === wearerId));
+    if (!isKeyholderLock && lock.role === 'keyholder') lock.role = 'wearer';
     merged.set(lock.id, lock);
   }
   const locks = [...merged.values()];
@@ -15847,6 +15856,7 @@ const peenFortress = require('./support/tf2/service').createPeenFortress({
   adult: accountHasAdultAccess,
   applyAction: applyChasterStrikeAction,
   locksFor: fetchChasterLocks,
+  isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
   rateLimit,
   setNoStore,
   enabled: () => dbConnected && process.env.PRODUCT_PROFILE !== 'atlantis' && !['0', 'false', 'no', 'off'].includes(String(process.env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase()),

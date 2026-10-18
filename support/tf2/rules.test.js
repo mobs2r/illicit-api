@@ -97,11 +97,22 @@ test('disposition follows the source and a missing lock stores a skipped judgeme
   const demo = buildPlan({ ...stats('demos_tf'), deaths: 1 }, {});
   assert.equal(demo.status, 'awaiting_approval');
   const demoOn = buildPlan({ ...stats('demos_tf'), kills: 1 }, { demoAutoApply: true });
-  assert.equal(demoOn.status, 'pending');
+  assert.equal(demoOn.status, 'awaiting_approval');
+  const demoVerified = buildPlan({ ...stats('demos_tf'), kills: 1 }, { demoAutoApply: true }, { verified: true });
+  assert.equal(demoVerified.status, 'pending');
 
   const bridge = buildPlan({ ...stats('bridge'), kills: 1 }, {});
-  assert.equal(bridge.status, 'pending');
+  assert.equal(bridge.status, 'awaiting_approval');
   assert.equal(bridge.actions[0].name, 'remove_time');
+  assert.equal(bridge.autoActions.length, 0);
+  const logsReward = buildPlan({ ...stats('logs_tf'), kills: 1 }, { communityRewardsAutoApply: true });
+  assert.equal(logsReward.status, 'awaiting_approval');
+  const verifiedReward = buildPlan({ ...stats('bridge'), kills: 1 }, {}, { verified: true });
+  assert.equal(verifiedReward.status, 'pending');
+  assert.equal(verifiedReward.autoActions[0].name, 'remove_time');
+  const verifiedPenalty = buildPlan({ ...stats('logs_tf'), deaths: 1 }, {}, { verified: false });
+  assert.equal(verifiedPenalty.status, 'pending');
+  assert.equal(verifiedPenalty.autoActions[0].name, 'add_time');
 
   const huge = stats();
   huge.deaths = 100;

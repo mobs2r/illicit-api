@@ -183,7 +183,7 @@ function perMinute(total, seconds) {
   return total / (seconds / 60);
 }
 
-function buildPlan(stats, saved = {}) {
+function buildPlan(stats, saved = {}, options = {}) {
   const rules = normalizeRules(saved);
   const lines = [];
   const add = (label, seconds) => {
@@ -268,24 +268,32 @@ function buildPlan(stats, saved = {}) {
   const actions = [];
   if (net > 0) actions.push({ name: 'add_time', seconds: net, reason: 'TF2 performance penalty' });
   if (net < 0) actions.push({ name: 'remove_time', seconds: Math.abs(net), reason: 'TF2 performance reward' });
-  const disposition = decideDisposition(stats?.source, net, rules);
+  const disposition = decideDisposition(stats?.source, net, rules, options);
   const autoActions = disposition.autoApply ? actions : [];
   const heldActions = disposition.autoApply ? [] : actions;
   return { rules, lines, netSeconds: net, actions, autoActions, heldActions, ...disposition };
 }
 
-function decideDisposition(source, net, rules) {
+function decideDisposition(source, net, rules, options = {}) {
   if (!net) return { autoApply: false, needsApproval: false, status: 'skipped' };
   const reward = net < 0;
   const penalty = net > 0;
+  const verified = options.verified === true;
+  if (reward) {
+    // Upload relief always waits. Other relief auto-applies only for a source
+    // an admin has verified. logs.tf, demos.tf, and a session SourceMod bridge
+    // are not that source, even when communityRewardsAutoApply is on.
+    if (source === 'upload' || !verified) return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
+    if (source === 'demos_tf' && !rules.demoAutoApply) return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
+    if (rules.communityRewardsAutoApply) return { autoApply: true, needsApproval: false, status: 'pending' };
+    return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
+  }
   if (source === 'upload') {
-    if (reward) return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
     if (penalty && rules.uploadPenaltiesAutoApply) return { autoApply: true, needsApproval: false, status: 'pending' };
     return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
   }
   if (source === 'demos_tf' && !rules.demoAutoApply) return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
   if (penalty && rules.penaltiesAutoApply) return { autoApply: true, needsApproval: false, status: 'pending' };
-  if (reward && rules.communityRewardsAutoApply) return { autoApply: true, needsApproval: false, status: 'pending' };
   return { autoApply: false, needsApproval: true, status: 'awaiting_approval' };
 }
 

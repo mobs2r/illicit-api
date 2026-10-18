@@ -61,9 +61,9 @@ Defaults live in `rules.js`. Positive seconds add time. Negative seconds remove 
 | Class time over `maxSeconds` | +120s per started minute |
 | Chat phrase, substring, wearer text only | +300s, at most 5 hits |
 
-`penaltiesAutoApply` defaults on for logs.tf and the live bridge. `communityRewardsAutoApply` defaults on for those same sources. `demoAutoApply` defaults off. `uploadPenaltiesAutoApply` defaults off. `uploadReliefRequiresApproval` is always on and cannot be turned off. A session with no Chaster lock stores the judgement as skipped and does not call Chaster.
+`penaltiesAutoApply` defaults on for logs.tf and the live bridge. `communityRewardsAutoApply` defaults on, but relief auto-applies only when the source is admin-verified. logs.tf, demos.tf, a self-uploaded demo, and the session SourceMod bridge are not admin-verified, so their time removal is stored and waits. `demoAutoApply` defaults off. `uploadPenaltiesAutoApply` defaults off. `uploadReliefRequiresApproval` is always on and cannot be turned off. A session with no Chaster lock stores the judgement as skipped and does not call Chaster.
 
-Damage and heals per minute apply only after 60 seconds on that class. Airshots use the soldier or demoman rate for whichever of those classes has more time. The keyholder, or a self-locked wearer, edits rules and approves held time removal. A wearer who is not the keyholder gets 403.
+Damage and heals per minute apply only after 60 seconds on that class. Airshots use the soldier or demoman rate for whichever of those classes has more time. Held time removal and rule edits require the lock's Chaster keyholder, or an Illicit admin. The keyholder is verified only when that person's stored Chaster token includes the `keyholder` scope and `POST /keyholder/locks/search` returns the lock. A lock from the wearer's own `GET /locks` list is never treated as keyholder authority, even if its payload says `keyholder`. A self-lock, where that wearer list shows no keyholder or the same profile as both wearer and keyholder, may be approved by the wearer. If neither check succeeds, unverified relief stays recorded and is not applied.
 
 ## Bot commands
 
