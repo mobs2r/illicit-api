@@ -547,13 +547,37 @@ async function progress(db, linkId) {
   return { progress: await progressStats(db, link.account_id) };
 }
 
-async function accessForLink(db, linkId, lookupRole) {
-  const id = linkOrThrow(linkId);
-  const link = await loadLink(db, id);
-  if (!link?.account_id || link.deleted === true) return { allowed: false, role: null };
-  const role = await lookupRole(link.account_id, db);
-  const allowed = role === 'owner' || role === 'admin' || role === 'moderator';
-  return { allowed, role: allowed ? role : null };
+// Owner or admin on core.account_roles, product NULL or cod.city, reached
+// through the Omerta product mapping. has_role and accessRole are not used:
+// both treat is_staff as admin, and has_role('cod.city', steamId) misses an
+// account that is only mapped as omerta. Any failure denies access.
+async function accessForLink(db, linkId) {
+  let id;
+  try {
+    id = linkOrThrow(linkId);
+  } catch {
+    return { allowed: false };
+  }
+  try {
+    const link = await loadLink(db, id);
+    if (!link?.account_id || link.deleted === true) return { allowed: false };
+    const result = await withSavepoint(db, 'codcity_access_role', () => db.query(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM core.product_accounts pa
+         JOIN core.account_roles ar ON ar.illicit_id = pa.illicit_id
+         WHERE pa.product = 'omerta'
+           AND pa.product_account_id = $1
+           AND ar.role IN ('owner', 'admin')
+           AND (ar.product IS NULL OR ar.product = 'cod.city')
+       ) AS allowed`,
+      [link.account_id]
+    ));
+    return { allowed: result.rows[0]?.allowed === true };
+  } catch (err) {
+    console.warn(`Cod.City access role lookup failed closed: ${err.message}`);
+    return { allowed: false };
+  }
 }
 
 async function illicitId(db, accountId) {

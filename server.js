@@ -29938,11 +29938,10 @@ app.get('/api/integrations/codcity/progress/:link', requireCodcityKey, async (re
 
 app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async (req, res) => {
   try {
-    res.json(await codcityMatch.accessForLink(pool, req.params.link, accessRole));
+    res.json(await codcityMatch.accessForLink(pool, req.params.link));
   } catch (err) {
-    const status = Number(err.statusCode) || 500;
-    if (status >= 500) logEndpointError(req, err, 'Cod.City access role lookup failed');
-    res.status(status).json({ error: status >= 500 ? 'Could not load Cod.City access role' : err.message });
+    logEndpointError(req, err, 'Cod.City access role lookup failed');
+    res.json({ allowed: false });
   }
 });
 
