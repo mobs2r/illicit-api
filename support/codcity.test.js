@@ -125,13 +125,17 @@ test('a match pays XP and drops at most once, even after history is trimmed', ()
   const path = require('node:path');
   const root = path.join(__dirname, '..');
   const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-  const route = server.slice(server.indexOf("app.post('/api/integrations/codcity/matches'"), server.indexOf("app.post('/api/integrations/codcity/status'"));
-  // The award ledger is checked first and the award only runs for a new ledger row.
-  assert.ok(route.indexOf('INSERT INTO codcity_match_awards') < route.indexOf('awardCodcityMatchProgress'));
-  assert.match(route, /if \(awarded\.rows\.length\) \{[\s\S]*awardCodcityMatchProgress/);
-  // History is still trimmed; the ledger never is, and erase leaves it alone.
+  const legacy = server.slice(server.indexOf("app.post('/api/integrations/codcity/matches'"), server.indexOf("app.post('/api/integrations/codcity/match-reports'"));
+  assert.match(legacy, /status\(410\)/);
+  assert.doesNotMatch(legacy, /awardCodcityMatchProgress/);
+  const route = server.slice(server.indexOf("app.post('/api/integrations/codcity/match-reports'"), server.indexOf("app.post('/api/integrations/codcity/status'"));
+  assert.match(route, /recordMatchReport/);
+  assert.match(route, /grantLevel: \(db, accountId, match\) => awardCodcityMatchProgress/);
   assert.match(route, /DELETE FROM codcity_matches/);
   assert.doesNotMatch(server, /DELETE FROM codcity_match_awards/);
+  const awards = fs.readFileSync(path.join(root, 'support/codcity-match.js'), 'utf8');
+  assert.ok(awards.indexOf('SELECT 1 FROM codcity_match_awards') < awards.indexOf('grantLevel('));
+  assert.match(awards, /INSERT INTO codcity_match_awards \(account_id, match_id, xp, training/);
   const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8');
   assert.match(migration, /PRIMARY KEY \(account_id, match_id\)/);
   assert.match(migration, /INSERT INTO codcity_match_awards[\s\S]*FROM codcity_matches/);
@@ -168,7 +172,7 @@ test('deleting or banning an account closes Cod.City and its data goes with the 
   const path = require('node:path');
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const columns = server.slice(server.indexOf('const ACCOUNT_ID_COLUMNS = ['), server.indexOf('];', server.indexOf('const ACCOUNT_ID_COLUMNS = [')));
-  for (const table of ['codcity_links', 'codcity_launch_tickets', 'codcity_profiles', 'codcity_matches', 'codcity_notifications', 'codcity_progress', 'codcity_drops', 'codcity_loadout', 'codcity_match_awards', 'rhythm_charts', 'rhythm_scores']) {
+  for (const table of ['codcity_links', 'codcity_launch_tickets', 'codcity_profiles', 'codcity_matches', 'codcity_notifications', 'codcity_progress', 'codcity_drops', 'codcity_loadout', 'codcity_match_awards', 'codcity_bans', 'rhythm_charts', 'rhythm_scores']) {
     assert.match(columns, new RegExp(`\\['${table}', '`), table);
   }
   const link = server.slice(server.indexOf('async function codcityAccountForLink('), server.indexOf('async function addCodcityNotifications('));
@@ -180,8 +184,8 @@ test('the Cosmetics switch hides Cod.City pieces from the public backpack, and f
   const path = require('node:path');
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(server, /!codcity\.normalizePrivacy\(codcityLinkRows\[0\]\?\.privacy\)\.publicCosmetics\) \{\s*inventoryRows = inventoryRows\.filter\(row => !codcityItems\.isCodcityItemId\(row\.item_id\)\)/);
-  const route = server.slice(server.indexOf("app.post('/api/integrations/codcity/matches'"), server.indexOf("app.post('/api/integrations/codcity/status'"));
-  assert.match(route, /if \(!duplicate\) try \{[\s\S]*\} catch \(err\) \{\s*logEndpointError\(req, err, 'Cod\.City match follow-up failed after commit'\)/);
+  const route = server.slice(server.indexOf("app.post('/api/integrations/codcity/match-reports'"), server.indexOf("app.post('/api/integrations/codcity/status'"));
+  assert.match(route, /if \(result\.followUps\.length\) try \{[\s\S]*\} catch \(err\) \{\s*logEndpointError\(req, err, 'Cod\.City match follow-up failed after commit'\)/);
   const seen = server.slice(server.indexOf("app.post('/api/me/codcity/drops/seen'"), server.indexOf("app.get('/api/integrations/codcity/loadout/:linkId'"));
   assert.match(seen, /supplied\.length && !ids\.length\) return res\.status\(400\)/);
 });
