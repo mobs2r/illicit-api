@@ -1,6 +1,6 @@
 # Garry's Lock
 
-18+ server addon. It reports Garry's Mod events for players who opted into a Locked Launch session, and the keyholder's rules can add Chaster lock time from those events. On a keyholder-held lock, removing time always waits for that keyholder or a staff admin. A self-lock can remove time immediately only when the event is signed by a verified server that somebody else owns. Ending tracking does not unlock the lock. The addon never receives Chaster credentials.
+18+ server addon. It reports Garry's Mod events for players who opted into a Locked Launch session, and the keyholder's rules can add Chaster lock time from those events. On a keyholder-held lock, removing time always waits for that keyholder or an admin. A self-lock can remove time immediately only when the event is signed by a verified server that somebody else owns. Ending tracking does not unlock the lock. The addon never receives Chaster credentials.
 
 ## Install
 
@@ -72,7 +72,7 @@ Rules are a JSON array, at most 40. The panel also accepts one rule per line: `e
 ```
 
 - `add_time` applies immediately unless `requires_approval` is true.
-- On a keyholder-held lock, `remove_time` stays `pending_approval` until the keyholder or a staff admin approves it. It never auto-applies, including when the server is verified.
+- On a keyholder-held lock, `remove_time` stays `pending_approval` until the keyholder or an admin approves it. It never auto-applies, including when the server is verified.
 - A self-lock is only a live Chaster lock whose `keyholder` field is `null`. The wearer may approve that relief. A verified server owned by a different account may apply it when the rule does not require approval.
 - If `resolveReliefAuthority` returns `ok: false`, relief is stored as `skipped` and is never sent. A keyholder-held lock (`selfLock` false) stays `pending_approval` on server events and never auto-applies.
 - Omitted `cap_per_hour` means 30. An explicit `0` is unlimited. The cap counts the rule across the whole session for the rolling hour.
@@ -86,7 +86,7 @@ Rules are a JSON array, at most 40. The panel also accepts one rule per line: `e
 
 Events are posted in batches with a client id. The server stores that id in `chasterstrike.garrys_lock_events` and will not apply the same id twice. Transport failures retry. `409` means the session is inactive and the addon clears its queue.
 
-Penalties use the same Chaster path as Chaster-Strike: the active extension session when one exists, otherwise the session owner's OAuth `update-time` call. Relief uses `tokenAccountId` from `resolveReliefAuthority`: the wearer for a self-lock or a staff admin, and the keyholder's own account when they approve. Chaster is called only after a conditional update claims the row from `pending_approval` to `processing`. A second approve, a retry, or a row that is already applied, rejected, or failed gets 409 and is not sent. A call that times out is marked `failed` and is not retried. Rows left in `processing` for more than 10 minutes are marked failed and are not sent again.
+Penalties use the same Chaster path as Chaster-Strike: the active extension session when one exists, otherwise the session owner's OAuth `update-time` call. Relief uses `tokenAccountId` from `resolveReliefAuthority`: the wearer for a self-lock or an admin, and the keyholder's own account when they approve. Chaster is called only after a conditional update claims the row from `pending_approval` to `applying`. A second approve, a retry, or a row that is already applied, rejected, failed, or `apply_unknown` gets 409 and is not sent. A call that times out is marked `failed` and is not retried. Rows left in `applying` for more than 5 minutes are marked `apply_unknown` and are not sent again. Only the wearer, the keyholder, or an admin can open a consequence; everyone else gets 404. Verifying a game server requires `accessRoleIsAdmin`. Partner staff cannot verify one.
 
 The public `locked_launch_events` table still receives a best-effort audit row. If that insert starts failing under row level security, the rules write still commits.
 

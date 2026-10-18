@@ -26,6 +26,13 @@ test('Garry\'s Lock SQL stays in the chasterstrike schema and out of API boot', 
   assert.match(migration, /garrys_lock_consequences_event_fk/);
   assert.match(migration, /CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_bridge_token ON public\.locked_launch_sessions\(bridge_token_hash\) WHERE bridge_token_hash IS NOT NULL/);
   assert.match(migration, /minutes > 0 AND minutes <= 1440/);
+  assert.match(migration, /'applying'/);
+  assert.match(migration, /'apply_unknown'/);
+  assert.doesNotMatch(migration, /'processing'/);
+  const wired = server.slice(server.indexOf('createGarrysLockService'), server.indexOf('function garrysLockBridgeIpAllowed'));
+  assert.match(wired, /accessRoleIsAdmin\(await accessRole\(accountId, pool\)\)/);
+  assert.doesNotMatch(wired, /requireStaffOperator|trusted_partner|SELECT is_admin/);
+  assert.match(server, /app\.post\('\/api\/locked-launch\/servers\/:serverKey\/verify', requireUser, requireAdultAccess, \(req, res\) => garrysLock\.httpVerifyServer\(req, res\)\)/);
   assert.match(migration, /CREATE ROLE omerta_app NOLOGIN NOBYPASSRLS/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
   assert.match(migration, /GRANT USAGE, SELECT ON SEQUENCE chasterstrike\.garrys_lock_events_id_seq TO omerta_app/);

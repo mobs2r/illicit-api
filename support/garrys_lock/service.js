@@ -27,8 +27,8 @@ const SQL = {
          ON CONFLICT (session_id, steam_id) DO UPDATE SET opted_in = true`,
   lock: 'SELECT pg_advisory_xact_lock(hashtext($1))',
   expire: `UPDATE chasterstrike.garrys_lock_consequences
-           SET status = 'failed', reason = 'timed out before Chaster confirmed', updated_at = NOW()
-           WHERE status = 'processing' AND updated_at < NOW() - INTERVAL '10 minutes'`,
+           SET status = 'apply_unknown', reason = 'timed out before Chaster confirmed', updated_at = NOW()
+           WHERE status = 'applying' AND updated_at < NOW() - INTERVAL '5 minutes'`,
   serverByHash: `SELECT server_key, account_id, secret_hash, verified
                   FROM chasterstrike.garrys_lock_servers
                   WHERE secret_hash = $1
@@ -45,7 +45,7 @@ const SQL = {
                     FROM chasterstrike.garrys_lock_consequences c
                     LEFT JOIN chasterstrike.garrys_lock_events e ON e.id = c.event_id
                     WHERE c.session_id = $1
-                      AND c.status IN ('applied', 'pending_approval', 'processing', 'failed')
+                      AND c.status IN ('applied', 'pending_approval', 'applying', 'apply_unknown', 'failed')
                     ORDER BY c.created_at DESC
                     LIMIT 1`,
   insertEvent: `INSERT INTO chasterstrike.garrys_lock_events
@@ -55,16 +55,16 @@ const SQL = {
                 RETURNING id`,
   cooldown: `SELECT 1 FROM chasterstrike.garrys_lock_consequences
              WHERE session_id = $1 AND rule_id = $2 AND COALESCE(steam_id, '') = $3
-               AND status IN ('applied', 'processing', 'pending_approval')
+               AND status IN ('applied', 'applying', 'apply_unknown', 'pending_approval')
                AND created_at > NOW() - make_interval(secs => $4)
              LIMIT 1`,
   ruleCount: `SELECT COUNT(*)::int AS count FROM chasterstrike.garrys_lock_consequences
               WHERE session_id = $1 AND rule_id = $2
-                AND status IN ('applied', 'processing', 'pending_approval')
+                AND status IN ('applied', 'applying', 'apply_unknown', 'pending_approval')
                 AND created_at > NOW() - INTERVAL '1 hour'`,
   hourSum: `SELECT COALESCE(SUM(minutes), 0)::int AS minutes FROM chasterstrike.garrys_lock_consequences
             WHERE session_id = $1 AND action = $2
-              AND status IN ('applied', 'processing', 'pending_approval')
+              AND status IN ('applied', 'applying', 'apply_unknown', 'pending_approval')
               AND created_at > NOW() - INTERVAL '1 hour'`,
   insertConsequence: `INSERT INTO chasterstrike.garrys_lock_consequences
                        (session_id, event_id, rule_id, action, minutes, seconds, status, reason, steam_id, updated_at)
@@ -72,7 +72,7 @@ const SQL = {
                      RETURNING id, status`,
   finishConsequence: `UPDATE chasterstrike.garrys_lock_consequences
                       SET status = $2, reason = $3, updated_at = NOW()
-                      WHERE id = $1 AND status = 'processing'
+                      WHERE id = $1 AND status = 'applying'
                       RETURNING id`,
   upsertRules: `INSERT INTO chasterstrike.garrys_lock_rules (session_id, rules, updated_at)
                 VALUES ($1, $2::jsonb, NOW())
@@ -91,7 +91,7 @@ const SQL = {
                      LIMIT 40`,
   loadConsequence: 'SELECT * FROM chasterstrike.garrys_lock_consequences WHERE id = $1 AND session_id = $2',
   claim: `UPDATE chasterstrike.garrys_lock_consequences
-          SET status = 'processing',
+          SET status = 'applying',
               decided_by = COALESCE($3, decided_by),
               decided_at = CASE WHEN $3 IS NULL THEN decided_at ELSE NOW() END,
               updated_at = NOW()
@@ -310,7 +310,7 @@ function createGarrysLockService(deps) {
     if (!row) return false;
     item.action = row.action;
     item.minutes = Number(row.minutes) || 0;
-    item.status = 'processing';
+    item.status = 'applying';
     const relief = item.action === 'remove_time';
     if (!session.chaster_lock_id || (relief && !tokenAccountId)) {
       await deps.pool.query(SQL.finishConsequence, [item.id, 'failed', session.chaster_lock_id ? 'no chaster token' : 'no chaster lock']).catch(() => {});
@@ -428,6 +428,14 @@ function createGarrysLockService(deps) {
     return authority?.ok === true && authority.authorized === true && Boolean(authority.tokenAccountId);
   }
 
+  async function judgementActor(session, accountId) {
+    if (session.account_id === accountId) return 'wearer';
+    if (typeof deps.isAdmin === 'function' && await deps.isAdmin(accountId) === true) return 'admin';
+    const authority = await reliefAuthority(session, accountId);
+    if (authority?.ok === true && authority.authorized === true && authority.approverRole === 'keyholder') return 'keyholder';
+    return '';
+  }
+
   async function requireOwnerSession(req) {
     const id = cleanSessionId(req.params?.id);
     if (!id) throw httpError(404, 'Locked Launch session not found');
@@ -443,9 +451,8 @@ function createGarrysLockService(deps) {
     const result = await deps.pool.query(SQL.anySession, [id]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
-    if (session.account_id === req.steamId) return session;
-    if (mayApprove(await reliefAuthority(session, req.steamId))) return session;
-    throw httpError(404, 'Locked Launch session not found');
+    if (!await judgementActor(session, req.steamId)) throw httpError(404, 'Locked Launch session not found');
+    return session;
   }
 
   function sendError(res, err, fallback) {
@@ -472,7 +479,7 @@ function createGarrysLockService(deps) {
     if (!write && session.account_id === req.steamId) return session;
     if (mayApprove(await reliefAuthority(session, req.steamId))) return session;
     if (session.account_id === req.steamId) {
-      throw httpError(403, 'Only the Chaster keyholder or a staff admin can edit these rules');
+      throw httpError(403, 'Only the Chaster keyholder or an admin can edit these rules');
     }
     throw httpError(404, 'Locked Launch session not found');
   }
@@ -573,7 +580,7 @@ function createGarrysLockService(deps) {
       const session = await requireVisibleSession(req);
       const authority = await reliefAuthority(session, req.steamId);
       if (!mayApprove(authority)) {
-        throw httpError(403, 'Only the Chaster keyholder or a staff admin can approve time removal');
+        throw httpError(403, 'Only the Chaster keyholder or an admin can approve time removal');
       }
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');
@@ -600,7 +607,7 @@ function createGarrysLockService(deps) {
     try {
       const session = await requireVisibleSession(req);
       if (!mayApprove(await reliefAuthority(session, req.steamId))) {
-        throw httpError(403, 'Only the Chaster keyholder or a staff admin can approve time removal');
+        throw httpError(403, 'Only the Chaster keyholder or an admin can approve time removal');
       }
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');

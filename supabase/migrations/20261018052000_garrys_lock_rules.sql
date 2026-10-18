@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_consequences (
   action text NOT NULL CHECK (action IN ('add_time', 'remove_time')),
   minutes integer NOT NULL CHECK (minutes > 0 AND minutes <= 1440),
   seconds integer NOT NULL CHECK (seconds > 0 AND seconds <= 86400),
-  status text NOT NULL CHECK (status IN ('pending_approval', 'processing', 'applied', 'failed', 'skipped', 'rejected')),
+  status text NOT NULL CHECK (status IN ('pending_approval', 'applying', 'applied', 'failed', 'apply_unknown', 'skipped', 'rejected')),
   reason text CHECK (reason IS NULL OR char_length(reason) <= 180),
   steam_id text CHECK (steam_id IS NULL OR steam_id ~ '^7656119[0-9]{10}$'),
   decided_by text CHECK (decided_by IS NULL OR char_length(decided_by) <= 80),

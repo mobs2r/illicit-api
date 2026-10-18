@@ -39,7 +39,8 @@ end
 local CONSEQUENCE_STATUS = {
   applied = "applied",
   pending_approval = "awaiting approval",
-  processing = "processing",
+  applying = "applying",
+  apply_unknown = "unconfirmed",
   failed = "failed",
   skipped = "skipped",
   rejected = "rejected"

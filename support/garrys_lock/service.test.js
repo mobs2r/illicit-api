@@ -65,10 +65,10 @@ function harness() {
     }
     failMissing(text);
     if (text.includes('timed out before Chaster')) {
-      const cutoff = Date.now() - 10 * 60 * 1000;
+      const cutoff = Date.now() - 5 * 60 * 1000;
       for (const row of state.consequences) {
-        if (row.status === 'processing' && row.updated_at.getTime() < cutoff) {
-          row.status = 'failed';
+        if (row.status === 'applying' && row.updated_at.getTime() < cutoff) {
+          row.status = 'apply_unknown';
           row.reason = 'timed out before Chaster confirmed';
           row.updated_at = new Date();
         }
@@ -126,7 +126,7 @@ function harness() {
       return { rows: [] };
     }
     if (text.startsWith('SELECT c.action, c.minutes')) {
-      const row = [...state.consequences].reverse().find(item => item.session_id === params[0] && ['applied', 'pending_approval', 'processing', 'failed'].includes(item.status));
+      const row = [...state.consequences].reverse().find(item => item.session_id === params[0] && ['applied', 'pending_approval', 'applying', 'apply_unknown', 'failed'].includes(item.status));
       return { rows: row ? [{ action: row.action, minutes: row.minutes, status: row.status, event_name: row.event_name }] : [] };
     }
     if (text.startsWith('INSERT INTO chasterstrike.garrys_lock_events')) {
@@ -142,21 +142,21 @@ function harness() {
       const cutoff = Date.now() - params[3] * 1000;
       const hit = state.consequences.some(row => row.session_id === params[0] && row.rule_id === params[1]
         && (row.steam_id || '') === params[2]
-        && ['applied', 'processing', 'pending_approval'].includes(row.status)
+        && ['applied', 'applying', 'apply_unknown', 'pending_approval'].includes(row.status)
         && row.created_at.getTime() > cutoff);
       return { rows: hit ? [{ '?column?': 1 }] : [] };
     }
     if (text.startsWith('SELECT COUNT(*)')) {
       const cutoff = Date.now() - 60 * 60 * 1000;
       const count = state.consequences.filter(row => row.session_id === params[0] && row.rule_id === params[1]
-        && ['applied', 'processing', 'pending_approval'].includes(row.status)
+        && ['applied', 'applying', 'apply_unknown', 'pending_approval'].includes(row.status)
         && row.created_at.getTime() > cutoff).length;
       return { rows: [{ count }] };
     }
     if (text.startsWith('SELECT COALESCE(SUM(minutes)')) {
       const cutoff = Date.now() - 60 * 60 * 1000;
       const minutes = state.consequences.filter(row => row.session_id === params[0] && row.action === params[1]
-        && ['applied', 'processing', 'pending_approval'].includes(row.status)
+        && ['applied', 'applying', 'apply_unknown', 'pending_approval'].includes(row.status)
         && row.created_at.getTime() > cutoff)
         .reduce((sum, row) => sum + row.minutes, 0);
       return { rows: [{ minutes }] };
@@ -187,16 +187,16 @@ function harness() {
       row.updated_at = new Date();
       return { rows: [{ id: row.id, status: 'rejected' }] };
     }
-    if (text.includes("SET status = 'processing'")) {
+    if (text.includes("SET status = 'applying'")) {
       const row = state.consequences.find(item => item.id === params[0] && item.session_id === params[1] && item.status === 'pending_approval');
       if (!row) return { rows: [] };
-      row.status = 'processing';
+      row.status = 'applying';
       row.decided_by = params[2];
       row.updated_at = new Date();
       return { rows: [{ ...row }] };
     }
     if (text.startsWith('UPDATE chasterstrike.garrys_lock_consequences')) {
-      const row = state.consequences.find(item => item.id === params[0] && item.status === 'processing');
+      const row = state.consequences.find(item => item.id === params[0] && item.status === 'applying');
       if (!row) return { rows: [] };
       row.status = params[1];
       row.reason = params[2];
@@ -606,27 +606,38 @@ test('a live lock that does not match the wearer is recorded and never applied',
     steamId: other,
     params: { id: 'session-1', consequenceId: state.consequences[0].id }
   }, staff);
-  assert.equal(staff.statusCode, 404);
+  assert.equal(staff.statusCode, 403);
   assert.equal(state.applied.length, 0);
   assert.equal(state.consequences[0].status, 'skipped');
 });
 
-test('processing rows older than ten minutes are failed and not sent to Chaster again', async () => {
+test('applying rows older than five minutes become apply_unknown and are not sent again', async () => {
   const { state, service } = harness();
   state.consequences.push({
     id: '00000000-0000-4000-8000-000000000077',
     session_id: 'session-1',
     action: 'add_time',
     minutes: 5,
-    status: 'processing',
+    status: 'applying',
     reason: 'penalty',
     event_name: 'player.died',
-    created_at: new Date(Date.now() - 11 * 60 * 1000),
-    updated_at: new Date(Date.now() - 11 * 60 * 1000)
+    created_at: new Date(Date.now() - 6 * 60 * 1000),
+    updated_at: new Date(Date.now() - 6 * 60 * 1000)
+  }, {
+    id: '00000000-0000-4000-8000-000000000078',
+    session_id: 'session-1',
+    action: 'add_time',
+    minutes: 1,
+    status: 'applying',
+    reason: 'penalty',
+    event_name: 'player.died',
+    created_at: new Date(Date.now() - 4 * 60 * 1000),
+    updated_at: new Date(Date.now() - 4 * 60 * 1000)
   });
   await service.ingest(session(), { events: [] }, authed());
-  assert.equal(state.consequences[0].status, 'failed');
+  assert.equal(state.consequences[0].status, 'apply_unknown');
   assert.match(state.consequences[0].reason, /timed out before Chaster confirmed/);
+  assert.equal(state.consequences[1].status, 'applying');
   assert.equal(state.applied.length, 0);
   const again = res();
   await service.httpApprove({
@@ -635,5 +646,34 @@ test('processing rows older than ten minutes are failed and not sent to Chaster 
   }, again);
   assert.equal(again.statusCode, 409);
   assert.equal(state.applied.length, 0);
-  assert.equal(state.consequences[0].status, 'failed');
+  assert.equal(state.consequences[0].status, 'apply_unknown');
+});
+
+test('only the wearer, keyholder, or an admin can act on a consequence', async () => {
+  const { state, service } = harness();
+  state.rules.set('session-1', [reliefRule()]);
+  const pending = await service.ingest(session(), { events: [{ id: 'round-0014', event: 'round.ended' }] }, authed());
+  const consequenceId = pending.body.results[0].consequences[0].id;
+  const stranger = res();
+  await service.httpApprove({ steamId: other, params: { id: 'session-1', consequenceId } }, stranger);
+  assert.equal(stranger.statusCode, 404);
+  const rejected = res();
+  await service.httpReject({ steamId: other, params: { id: 'session-1', consequenceId } }, rejected);
+  assert.equal(rejected.statusCode, 404);
+  const hidden = res();
+  await service.httpGetConsequences({ steamId: other, params: { id: 'session-1' } }, hidden);
+  assert.equal(hidden.statusCode, 404);
+  const wearer = res();
+  await service.httpGetConsequences({ steamId: owner, params: { id: 'session-1' } }, wearer);
+  assert.equal(wearer.statusCode, 200);
+  assert.equal(wearer.body.consequences.length, 1);
+  const keyholder = res();
+  await service.httpGetConsequences({ steamId: holder, params: { id: 'session-1' } }, keyholder);
+  assert.equal(keyholder.statusCode, 200);
+  state.admins.add(other);
+  const admin = res();
+  await service.httpGetConsequences({ steamId: other, params: { id: 'session-1' } }, admin);
+  assert.equal(admin.statusCode, 200);
+  assert.equal(state.applied.length, 0);
+  assert.equal(state.consequences[0].status, 'pending_approval');
 });
