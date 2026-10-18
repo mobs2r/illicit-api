@@ -5,6 +5,7 @@ const {RULES,USAGE,parseSetting,changeSetting}=require('./command-settings');
 const HELP = [
   '• !status — connections and processing',
   '• !last [pet] — latest playercard (e.g. !last mobs2r)',
+  '• !tf2 — last TF2 match. Use !tf2 stats for recent totals.',
   '• !match 1–5 — recent card (1 = newest)',
   '• !matches — five recent matches',
   '• !result — result and confirmed time change',
@@ -48,6 +49,11 @@ function createCommands(deps) {
     if (!/^7656119\d{10}$/.test(steamId || '')) return 'Open the extension and reconnect Steam.';
     if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
     if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nBot: https://steamcommunity.com/id/ChasterStrike/\nX: https://x.com/ChasterStrike\nDiscord: open Chaster-Strike and choose Link Discord, then DM the bot.';
+    if (command === 'tf2' || command === 'tf2 last' || command === 'tf2 stats') {
+      if (!deps.tf2Command) return 'No active TF2 session is linked to this Steam account.';
+      try { return await deps.tf2Command(command, steamId); }
+      catch { return 'TF2 status is temporarily unavailable.'; }
+    }
     const selection=/^match ([1-5])$/.exec(command);
     const pet=/^last ([a-z0-9_.-]{1,80})$/i.exec(command)?.[1]?.toLowerCase();
     if(pet)command='last';
@@ -66,7 +72,15 @@ function createCommands(deps) {
       valid.push({ row, lock, recipient, wearerSteam, live });
       if (valid.length > 1 && command!=='last') return 'More than one active session is linked. Open the extension on the lock you want to inspect.';
     }
-    if (!valid.length) return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
+    if (!valid.length) {
+      if (command === 'status' && deps.tf2Status) {
+        try {
+          const extra = await deps.tf2Status(steamId);
+          if (extra) return extra;
+        } catch { return 'TF2: status is temporarily unavailable.'; }
+      }
+      return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
+    }
     const selected=pet?valid.filter(item=>String(item.lock.user?.username||'').toLowerCase()===pet):valid;
     if(!selected.length)return 'No active linked pet matches that name. Use their Chaster username, for example !last mobs2r.';
     if(selected.length>1){
@@ -141,6 +155,12 @@ function createCommands(deps) {
       else if (error) lines.push('Last attempt: upstream service unavailable. Queued matches will retry automatically.');
       const last = await deps.pool.query(LATEST,[row.lock_id,wearerSteam,row.session_id]);
       lines.push(last.rows[0] ? 'A match report is available. Send !last.' : 'No analyzed match yet for this session.');
+    }
+    if (command === 'status' && deps.tf2Status) {
+      try {
+        const extra = await deps.tf2Status(steamId);
+        if (extra) lines.push(extra);
+      } catch { lines.push('TF2: status is temporarily unavailable.'); }
     }
     if(command==='queue')return lines.filter(line=>line.startsWith('Processing:')||line.startsWith('Last attempt:')||line.startsWith('Blocked:')).concat('Queued jobs retry after at least five minutes; this command does not force a retry.').join('\n');
     return lines.join('\n');

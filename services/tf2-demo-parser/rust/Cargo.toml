@@ -1,0 +1,15 @@
+[package]
+name = "peen-fortress-parse"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "TF2 demo summary for Peen Fortress Locked Launch"
+
+[[bin]]
+name = "peen-fortress-parse"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+tf-demo-parser = { git = "https://codeberg.org/demostf/parser.git", rev = "b01bd5262cfdb0bad6a8bd24715aa86b9c57f3c3" }
