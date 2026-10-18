@@ -71,3 +71,69 @@ test('SAR bonus is displayed separately from the combined arcade bonus', () => {
   assert.match(html, /SAR bonus/);
   assert.match(html, /Total bonus/);
 });
+
+function extractBlock(source, name) {
+  const start = source.search(new RegExp('^(?:async )?function ' + name + '\\(', 'm'));
+  assert.ok(start >= 0, name);
+  let i = source.indexOf('(', start);
+  let depth = 0;
+  for (; i < source.length; i += 1) {
+    if (source[i] === '(') depth += 1;
+    else if (source[i] === ')') {
+      depth -= 1;
+      if (depth === 0) { i += 1; break; }
+    }
+  }
+  while (source[i] === ' ' || source[i] === '\n') i += 1;
+  assert.equal(source[i], '{', name);
+  let brace = 0;
+  for (; i < source.length; i += 1) {
+    if (source[i] === '{') brace += 1;
+    else if (source[i] === '}') {
+      brace -= 1;
+      if (brace === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error('unclosed ' + name);
+}
+
+test('SAR level refresh broadcasts the refreshed payload level', async () => {
+  const broadcasts = [];
+  const context = vm.createContext({
+    console, Date, Math, Number, parseInt, String,
+    dbConnected: true,
+    isValidPlayerId: () => true,
+    isValidSteamId: () => true,
+    SAR_LEVEL_CACHE_MS: 60 * 60 * 1000,
+    SAR_LEVEL_BONUS_PER_LEVEL_VALUE: 0.0001,
+    sarLevelRefreshes: new Map(),
+    readStoredSarLevel: async () => ({ level: 1, syncedAt: null, status: 'pending', source: 'royale.pet' }),
+    fetchSarLevel: async () => 877,
+    invalidatePublicEconomyCache() {},
+    clearPublicProfileCache() {},
+    readStoredB1Count: async () => 0,
+    b1MultiplierFromCount: () => 1,
+    broadcastToUser(_id, message) { broadcasts.push(message); },
+    pool: {
+      query: async (sql, args) => (String(sql).includes('RETURNING')
+        ? { rows: [{ sar_level: args[0], sar_level_synced_at: '2026-10-17T18:00:00.000Z', sar_level_sync_status: 'success', sar_level_source: 'royale.pet' }] }
+        : { rows: [] })
+    }
+  });
+  vm.runInContext([
+    extractBlock(server, 'bonusPercentFromMultiplier'),
+    extractBlock(server, 'sarLevelMultiplier'),
+    extractBlock(server, 'sarBonusPercentForLevel'),
+    extractBlock(server, 'emptySarLevelPayload'),
+    extractBlock(server, 'refreshSarLevel')
+  ].join('\n'), context);
+  const result = await context.refreshSarLevel('account', '76561198000000000', { force: true });
+  assert.equal(result.level, 877);
+  assert.equal(result.refreshed, true);
+  assert.equal(result.status, 'success');
+  assert.equal(broadcasts.length, 1);
+  assert.equal(broadcasts[0].type, 'sar_level_update');
+  assert.equal(broadcasts[0].sar_level, 877);
+  assert.equal(broadcasts[0].sar_bonus_percent, 8.77);
+  assert.equal(broadcasts[0].status, 'success');
+});

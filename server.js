@@ -610,7 +610,7 @@ const CHASTER_EFFECTIVE_SCOPE = [...new Set(['openid', 'profile', 'offline_acces
 const SAR_STATS_API_ORIGIN = String(SAR_STATS_API_BASE_URL || 'https://sar.fisk.cc/api').replace(/\/+$/, '');
 const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
   2048 * 1024 * 1024,
-  Math.max(1024 * 1024, Number(MAX_CS2_DEMO_BYTES) || 160 * 1024 * 1024)
+  Math.max(1024 * 1024, Number(MAX_CS2_DEMO_BYTES) || 512 * 1024 * 1024)
 );
 const CHASTER_STRIKE_AUTOMATION_INTERVAL_MS = positiveInteger(CHASTER_STRIKE_AUTOMATION_INTERVAL_SECONDS, 90, 3600) * 1000;
 const CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE = positiveInteger(CHASTER_STRIKE_AUTOMATION_BATCH_SIZE, 4, 20);
@@ -8183,7 +8183,7 @@ async function refreshSarLevel(accountId, steamInventoryId, options = {}) {
       broadcastToUser(accountId, {
         type: 'sar_level_update',
         sar_level: payload.level,
-        sar_bonus_percent: sarBonusPercentForLevel(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
+        sar_bonus_percent: sarBonusPercentForLevel(payload.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
         coin_bonus_percent: bonusPercentFromMultiplier(b1Multiplier + sarMultiplier - 1),
         status: payload.status
       });
@@ -23622,9 +23622,9 @@ app.post('/api/commodity-market/orders/:id/cancel', requireUser, async (req, res
 });
 
 app.get('/api/public/economy-dashboard', async (req, res) => {
-  setPublicReadCache(res, 60);
-  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
+    setPublicCache(res, 60);
+    if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
     const [flow, reasons, treasury, market, lottery] = await Promise.all([
       pool.query(`SELECT
         COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '24 hours' AND amount > 0 THEN amount ELSE 0 END),0) AS sources_24h,
@@ -23645,8 +23645,8 @@ app.get('/api/public/economy-dashboard', async (req, res) => {
     ]);
     res.json({ flow: flow.rows[0], reasons: reasons.rows, treasury: treasury.rows[0] || { balance: 0 }, commodity_market: market.rows[0], lottery: lottery.rows[0] || null });
   } catch (err) {
-    logEndpointError(req, err, 'Public economy dashboard failed');
-    res.status(500).json({ error: 'Failed to load economy dashboard' });
+    try { logEndpointError(req, err, 'Public economy dashboard failed'); } catch (_) {}
+    if (!res.headersSent) res.status(500).json({ error: 'Failed to load economy dashboard' });
   }
 });
 
