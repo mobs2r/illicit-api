@@ -68,6 +68,7 @@ const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
 const { scheduleAfterCommit } = require('./support/bot-queue');
+const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -15884,6 +15885,29 @@ const strikeDisputes = require('./support/chasterstrike/disputes').createDispute
   queueMessage: strikeNotifications.queueMessage, applyResult: applyChasterStrikeResult
 });
 strikeDisputes.register(app, requireChasterExtensionMainSession);
+const peenFortress = require('./support/tf2/service').createPeenFortress({
+  pool,
+  ensureSchema: ensureAuthSchemaReady,
+  adult: accountHasAdultAccess,
+  applyAction: applyChasterStrikeAction,
+  locksFor: fetchChasterLocks,
+  chasterClient: {
+    async getLock(accountId, lockId) {
+      const accessToken = await getProviderAccessToken(accountId, 'chaster');
+      return chasterApiJson(accessToken, `/locks/${encodeURIComponent(lockId)}`);
+    }
+  },
+  isReliefAdmin: accountId => isReliefAdmin(accountId, pool),
+  rateLimit,
+  setNoStore,
+  enabled: () => dbConnected && process.env.PRODUCT_PROFILE !== 'atlantis' && !['0', 'false', 'no', 'off'].includes(String(process.env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase()),
+  parserOrigin: process.env.TF2_DEMO_PARSER_URL,
+  parserToken: process.env.TF2_DEMO_PARSER_TOKEN,
+  maxDemoBytes: process.env.TF2_MAX_DEMO_BYTES,
+  minIntervalMs: process.env.TF2_DISCOVERY_MIN_INTERVAL_MS,
+  cacheMs: process.env.TF2_DISCOVERY_CACHE_MS,
+  batchSize: process.env.TF2_DISCOVERY_BATCH
+});
 const strikeCommands = require('./support/chasterstrike/commands').createCommands({
   cards: strikeCards,
   saveSettings: strikeWorkspace.saveSettings, hydrate: strikeWorkspace.hydrate,
@@ -15891,7 +15915,9 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
   pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
   chasterApi: chasterExtensionApiJson,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
-  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
+  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN),
+  tf2Command: (command, steamId) => peenFortress.command(command, steamId),
+  tf2Status: steamId => peenFortress.statusLine(steamId)
 });
 const strikeXCommands = require('./support/chasterstrike/x-commands').createXCommands({
   pool, bot: strikeXBot, commands: strikeCommands, cards: strikeCards,
@@ -17609,6 +17635,7 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
         JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: false })
       ]
     );
+    if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId, row.chaster_lock_id || null);
     await recordLockedLaunchEvent(client, sessionId, 'session_started', {
       gameId: game.id,
       chasterRequired,
@@ -17636,6 +17663,9 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
   } catch (err) {
     try { if (client) await client.query('ROLLBACK'); } catch {}
     console.error('/api/locked-launch/session failed:', err.message);
+    if (Number(err.statusCode) === 503) {
+      return res.status(503).json({ error: 'Chaster could not be reached, so this session was not started.' });
+    }
     res.status(500).json({ error: 'Failed to start Locked Launch session' });
   } finally {
     client?.release();
@@ -17842,6 +17872,13 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
     res.status(500).json({ error: 'Locked Launch bridge unavailable' });
   }
 });
+
+app.get('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesGet(req, res));
+app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesPut(req, res));
+app.get('/api/locked-launch/tf2/matches', requireUser, requireAdultAccess, (req, res) => peenFortress.matchesGet(req, res));
+app.post('/api/locked-launch/tf2/demo', requireUser, requireAdultAccess, (req, res) => peenFortress.demoPost(req, res));
+app.post('/api/locked-launch/tf2/matches/:id/approve', requireUser, requireAdultAccess, (req, res) => peenFortress.approvePost(req, res));
+app.post('/api/locked-launch/tf2/sources/verify', requireUser, requireAdultAccess, (req, res) => peenFortress.verifySource(req, res));
 
 app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   setNoStore(res);
@@ -30075,10 +30112,12 @@ app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) =
     await client.query('COMMIT');
     res.json(result);
   } catch (err) {
+    // 403 refuses an owner target. 503 is a failed target role lookup.
+    // Either throw rolls back, so nothing is stored.
     await client.query('ROLLBACK').catch(() => {});
     const status = Number(err.statusCode) || 500;
     if (status >= 500) logEndpointError(req, err, 'Cod.City ban failed');
-    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City ban' : err.message });
+    res.status(status).json(codcityMatch.banErrorBody(err));
   } finally {
     client.release();
   }
@@ -30872,6 +30911,10 @@ const chasterStrikeCommandsInterval = setInterval(() => {
   strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
 }, 5000);
 chasterStrikeCommandsInterval.unref?.();
+const peenFortressInterval = setInterval(() => {
+  peenFortress.tick().catch(error => console.warn('TF2 discovery failed:', error.message));
+}, Math.max(30, Number(process.env.TF2_DISCOVERY_INTERVAL_SECONDS) || 120) * 1000);
+peenFortressInterval.unref?.();
 setTimeout(
   () => runChasterStrikeAutomation().catch(error => console.warn('Chaster-Strike automation failed:', error.message)),
   30_000
@@ -30943,6 +30986,7 @@ function shutdown(signal) {
   clearInterval(websocketHeartbeat);
   clearInterval(brokenInventoryPurgeInterval);
   clearInterval(chasterStrikeAutomationInterval);
+  clearInterval(peenFortressInterval);
   wss.clients.forEach((ws) => ws.close(1001, 'Server shutting down'));
   server.close(() => {
     pool.end(() => process.exit(0));
