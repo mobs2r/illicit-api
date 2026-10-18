@@ -1,19 +1,19 @@
--- Apply as the owner of the core schema, in one transaction. This is not a
--- supabase/migrations file: Atlantis does not have these functions.
---
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
+
 -- trust_checker is the scraper. It writes external bans (already granted),
 -- pending case rows, the fetch cache, and the rotation cursor. It cannot
 -- decide a case and it cannot EXECUTE review or appeal.
 -- trust_desk reads cases, updates a pending row to a decision, stores session
--- hashes, and is the only role this script grants EXECUTE on
+-- hashes, and is the only role this migration grants EXECUTE on
 -- core.review_trust and core.appeal_trust.
 -- The reviewer argument has to be an existing core.accounts illicit_id that
 -- is an Omerta admin. When core.has_role(text, uuid, text) exists, that is
 -- core.has_role('omerta', p_reviewer, 'admin'). The owner account satisfies
 -- every role. Until that function exists, core.accounts.is_staff must be true.
 -- Set the trust_desk password outside this file.
-
-begin;
+-- Depends on the core schema. Reads for the scraper are in
+-- supabase/migrations/20261018170000_trust_enable_reads.sql.
 
 do $$
 begin
@@ -218,6 +218,19 @@ $fn$;
 
 drop function if exists core.review_trust(uuid, uuid, text, text, numeric, text);
 
+-- The new 7-arg function is the only review_trust. Grant it to trust_desk
+-- when that role exists; a database that has not created the role yet skips
+-- the grant instead of failing.
+do $$
+begin
+  if to_regprocedure('core.review_trust(uuid,uuid,text,text,numeric,text,boolean)') is null then
+    raise exception 'core.review_trust(uuid,uuid,text,text,numeric,text,boolean) is missing';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'trust_desk') then
+    grant execute on function core.review_trust(uuid, uuid, text, text, numeric, text, boolean) to trust_desk;
+  end if;
+end $$;
+
 -- EXECUTE is granted to trust_desk and taken from the public web roles,
 -- the scraper, and core_api. The owner keeps its privilege.
 -- Mushrum POST /v1/sharing/appeal calls core.appeal_trust_for_product, which
@@ -270,7 +283,13 @@ begin
         execute format('revoke all on function %s from %I', fn, role_name);
       end if;
     end loop;
-    execute format('grant execute on function %s to trust_desk', fn);
+    if exists (select 1 from pg_roles where rolname = 'trust_desk') then
+      if fn::text like 'core.review_trust(%' then
+        execute 'grant execute on function core.review_trust(uuid,uuid,text,text,numeric,text,boolean) to trust_desk';
+      else
+        execute format('grant execute on function %s to trust_desk', fn);
+      end if;
+    end if;
     execute format('alter function %s set search_path = core, pg_temp', fn);
   end loop;
 end $$;
@@ -437,5 +456,3 @@ begin
       on core.trust_cursors for update to trust_checker using (true) with check (true);
   end if;
 end $$;
-
-commit;

@@ -22,7 +22,7 @@ const { accountFromCases, signalsFrom } = require("../cases/store");
 //   p_clear_override boolean default false
 // ) returns void
 //
-// sql/trust-cases.sql grants EXECUTE on review_trust and appeal_trust to
+// supabase/migrations/20261018171000_trust_cases.sql grants EXECUTE on review_trust and appeal_trust to
 // trust_desk only. The scraper role does not get those functions. It adds:
 //   core.trust_cases, core.trust_sessions, core.trust_cache, core.trust_cursors
 // A pending case can be refreshed. A decided case is not updated again.

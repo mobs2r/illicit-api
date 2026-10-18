@@ -43,7 +43,7 @@ async function runTrustCheck({
   const banSources = await db.listBanSources();
   summary.targets = targets.length;
   if (!targets.length) {
-    log("info", { msg: "no linked steam ids visible; apply sql/enable-reads.sql if rows exist" });
+    log("info", { msg: "no linked steam ids visible; apply supabase/migrations/20261018170000_trust_enable_reads.sql if rows exist" });
   }
   const ctx = { config, http, cache, cursor, now, targets, banSources };
   const grouped = new Map();
