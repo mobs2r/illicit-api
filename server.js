@@ -67,6 +67,7 @@ const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
+const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -15854,6 +15855,7 @@ const peenFortress = require('./support/tf2/service').createPeenFortress({
     }
   },
   isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool)),
+  isReliefAdmin: accountId => isReliefAdmin(accountId, pool),
   rateLimit,
   setNoStore,
   enabled: () => dbConnected && process.env.PRODUCT_PROFILE !== 'atlantis' && !['0', 'false', 'no', 'off'].includes(String(process.env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase()),

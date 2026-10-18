@@ -9,6 +9,7 @@ const { listProfileDemos } = require('./demos-tf');
 const { listPlayerLogs, loadPlayerLog } = require('./logs-tf');
 const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules } = require('./rules');
 const { linkedChasterId, resolveReliefAuthority } = require('../chasterstrike/keyholder');
+const { isReliefAdmin } = require('../chasterstrike/is-relief-admin');
 const { matchText, statsText, statusText } = require('./text');
 
 const STEAM_ID = /^7656119\d{10}$/;
@@ -251,7 +252,7 @@ function createPeenFortress(deps) {
       } catch (_) { return false; }
     }
     if (!mark || mark.verified !== true || !mark.verifiedBy) return false;
-    try { return await deps.isAdmin?.(mark.verifiedBy) === true; } catch (_) { return false; }
+    try { return await reliefAdmin(mark.verifiedBy) === true; } catch (_) { return false; }
   }
 
   async function discoverSession(session) {
@@ -431,6 +432,11 @@ function createPeenFortress(deps) {
     try { return await deps.isAdmin?.(accountId) === true; } catch (_) { return false; }
   }
 
+  async function reliefAdmin(accountId) {
+    if (typeof deps.isReliefAdmin === 'function') return await deps.isReliefAdmin(accountId) === true;
+    return await isReliefAdmin(accountId, deps.pool) === true;
+  }
+
   async function sweepStaleApplying() {
     await query(
       `UPDATE chasterstrike.peen_fortress_matches
@@ -457,12 +463,12 @@ function createPeenFortress(deps) {
         wearerAccountId,
         approverAccountId: approverAccountId || null,
         lockId,
-        isAdmin: deps.isAdmin
+        isAdmin: accountId => reliefAdmin(accountId)
       });
     } catch (_) {
       value = { ok: false, reason: 'lock_fetch_failed' };
     }
-    if (value?.reason !== 'lock_fetch_failed') {
+    if (value?.reason !== 'lock_fetch_failed' && value?.approverRole !== 'staff') {
       if (lockCache.size >= 500) lockCache.clear();
       lockCache.set(cacheKey, { at: clock, value });
     }
@@ -475,7 +481,7 @@ function createPeenFortress(deps) {
       const linked = await linkedChasterId(deps.pool, accountId);
       if (linked && match?.keyholder_chaster_id && linked === match.keyholder_chaster_id) return true;
     } catch (_) {}
-    return isAdmin(accountId);
+    try { return await reliefAdmin(accountId) === true; } catch (_) { return false; }
   }
 
   function canApplyRelief(auth) {
@@ -484,8 +490,28 @@ function createPeenFortress(deps) {
     return true;
   }
 
+  async function heldKeyholderId(sessionId) {
+    if (!sessionId) return null;
+    const found = await query(
+      `SELECT keyholder_chaster_id FROM chasterstrike.peen_fortress_matches
+       WHERE session_id = $1 AND keyholder_chaster_id IS NOT NULL
+       LIMIT 1`,
+      [sessionId]
+    );
+    return found.rows[0]?.keyholder_chaster_id || null;
+  }
+
   async function canEditRules(session, approverAccountId) {
     if (await isAdmin(approverAccountId)) return true;
+    const stored = await heldKeyholderId(session?.id);
+    if (stored) {
+      if (session.account_id === approverAccountId) return false;
+      let linked = null;
+      try { linked = await linkedChasterId(deps.pool, approverAccountId); } catch (_) { linked = null; }
+      if (linked !== stored) {
+        try { if (await reliefAdmin(approverAccountId) !== true) return false; } catch (_) { return false; }
+      }
+    }
     const auth = await reliefAuthority(session.account_id, approverAccountId, session.chaster_lock_id);
     return auth.ok === true && auth.authorized === true;
   }
@@ -596,6 +622,9 @@ function createPeenFortress(deps) {
       if (!match) return res.status(404).json({ error: 'TF2 match not found' });
       if (match.action_status !== 'awaiting_approval') return res.status(409).json({ error: 'This match is not waiting for approval' });
       if (!removalActions(match.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
+      if (match.account_id === req.steamId && match.keyholder_chaster_id) {
+        return res.status(403).json({ error: 'Only this lock\'s keyholder can approve TF2 time removal.' });
+      }
       if (!await actorMayAct(match, req.steamId)) return res.status(404).json({ error: 'TF2 match not found' });
       const auth = await reliefAuthority(match.account_id, req.steamId, match.chaster_lock_id);
       if (auth?.reason === 'lock_fetch_failed') {
@@ -743,7 +772,7 @@ function createPeenFortress(deps) {
       const accountId = String(req.body?.accountId || req.steamId || '');
       if (!STEAM_ID.test(accountId)) return res.status(400).json({ error: 'Unknown TF2 account' });
       let admin = false;
-      try { admin = await deps.isAdmin?.(req.steamId) === true; }
+      try { admin = await reliefAdmin(req.steamId) === true; }
       catch (_) { return res.status(503).json({ error: 'Admin authorization is temporarily unavailable' }); }
       if (admin !== true) return res.status(403).json({ error: 'Only an admin can verify a TF2 source' });
       const verified = req.body?.verified !== false;
