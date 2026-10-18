@@ -8,6 +8,7 @@ export function utcDay(now, offsetDays) {
 export async function runTrustRollup(db, now = new Date()) {
   const days = [utcDay(now, -1), utcDay(now, 0)];
   for (const day of days) await db.rollupDay(day);
+  if (db.purgeExpired) await db.purgeExpired();
   return days;
 }
 

@@ -1,15 +1,17 @@
-import { sha256 } from '../src/crypto.js';
+import crypto from 'node:crypto';
+import { operatorSigningString, signEd25519 } from '../src/crypto.js';
 import { loadConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
 
-export const OPERATOR_SECRET = 'super-secret-value';
+const pair = crypto.generateKeyPairSync('ed25519');
+const spki = pair.publicKey.export({ format: 'der', type: 'spki' });
+const pkcs8 = pair.privateKey.export({ format: 'der', type: 'pkcs8' });
+export const OPERATOR_PUBLIC_KEY = Buffer.from(spki.subarray(-32));
+export const OPERATOR_PRIVATE_KEY = Buffer.from(pkcs8.subarray(-32));
 export const OPERATOR_KEY_ID = 'abcd1234';
+export const AUDIT_PEPPER = 'test-pepper-must-be-at-least-32b';
 export const CONSENT_SECRET = 'omerta-consent-secret';
-export const TICKET_SECRET = 'console-ticket-secret';
-
-export function operatorToken(secret = OPERATOR_SECRET, keyId = OPERATOR_KEY_ID) {
-  return `mc_${keyId}.${secret}`;
-}
+export const TICKET_SECRET = 'console-ticket-secret-at-least-32b';
 
 export function consentToken(secret = CONSENT_SECRET, product = 'omerta') {
   return `cs_${product}.${secret}`;
@@ -19,9 +21,9 @@ export function operatorKey(overrides = {}) {
   return {
     key_id: OPERATOR_KEY_ID,
     operator_id: '11111111-1111-1111-1111-111111111111',
-    key_hash: sha256(OPERATOR_SECRET),
-    scopes: ['cloud.lookup'],
-    revoked: false,
+    public_key: OPERATOR_PUBLIC_KEY,
+    scopes: ['id:read', 'trust:read'],
+    status: 'active',
     operator_status: 'active',
     rate_limit_per_min: 60,
     quota_limit: 100,
@@ -30,16 +32,49 @@ export function operatorKey(overrides = {}) {
   };
 }
 
+export function signedLookup({
+  payload = { steamId64: '76561198000000000' },
+  keyId = OPERATOR_KEY_ID,
+  privateKey = OPERATOR_PRIVATE_KEY,
+  ts = Math.floor(Date.now() / 1000),
+  nonce = crypto.randomBytes(16).toString('base64url'),
+  path = '/v1/cloud/lookup',
+  query = ''
+} = {}) {
+  const body = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  const signed = operatorSigningString({
+    method: 'POST',
+    path,
+    query,
+    ts: String(ts),
+    nonce,
+    body
+  });
+  return {
+    method: 'POST',
+    url: query ? `${path}?${query}` : path,
+    headers: {
+      'content-type': 'application/json',
+      'x-mushrum-key-id': keyId,
+      'x-mushrum-ts': String(ts),
+      'x-mushrum-nonce': nonce,
+      'x-mushrum-signature': signEd25519(privateKey, signed)
+    },
+    payload: body
+  };
+}
+
 export function testConfig(overrides = {}) {
+  const { dashAdminHash, ...rest } = overrides;
   return {
     ...loadConfig({
       MUSHRUM_CLOUD_DEFAULT_SHARE: '0',
-      MUSHRUM_AUDIT_PEPPER: 'test-pepper',
+      MUSHRUM_AUDIT_PEPPER: AUDIT_PEPPER,
       MUSHRUM_CONSENT_SECRET_OMERTA: CONSENT_SECRET,
       MUSHRUM_CONSOLE_TICKET_SECRET: TICKET_SECRET,
-      MUSHRUM_DASH_ADMIN_HASH: overrides.dashAdminHash || ''
+      MUSHRUM_DASH_ADMIN_HASH: dashAdminHash || ''
     }),
-    ...overrides
+    ...rest
   };
 }
 
@@ -51,6 +86,14 @@ export function fakeDb(handlers = {}) {
     async operatorKey(keyId) {
       calls.push(['operatorKey', keyId]);
       return handlers.operatorKey ? handlers.operatorKey(keyId) : operatorKey();
+    },
+    async consumeNonce(args) {
+      calls.push(['consumeNonce', args]);
+      if (handlers.consumeNonce) return handlers.consumeNonce(args);
+      const id = `${args.keyId}\n${args.nonce}`;
+      if (tickets.has(id)) return false;
+      tickets.set(id, true);
+      return true;
     },
     async consumeQuota(keyId) {
       calls.push(['consumeQuota', keyId]);
@@ -170,6 +213,10 @@ export function fakeDb(handlers = {}) {
     },
     async rollupDay(day) {
       calls.push(['rollupDay', day]);
+    },
+    async purgeExpired() {
+      calls.push(['purgeExpired']);
+      if (handlers.purgeExpired) return handlers.purgeExpired();
     }
   };
   return db;

@@ -28,7 +28,9 @@ test('find_account does not create core.accounts and cloud lookup does not call 
   assert.doesNotMatch(sql, /perform\s+core\.resolve_account|select\s+core\.resolve_account/i);
   assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION core\.cloud_public_trust/);
   assert.doesNotMatch(src, /resolve_account/);
-  assert.doesNotMatch(src, /x-forwarded-for|req\.ip|request\.ip/);
+  assert.doesNotMatch(srcFiles['app.js'], /request\.ip|x-forwarded-for/);
+  assert.doesNotMatch(src, /x-forwarded-for/);
+  assert.match(srcFiles['admin.js'], /request\.ip/);
 });
 
 test('cloud lookup is security definer, pins search_path, and audits without the steam id', () => {
@@ -57,23 +59,25 @@ test('cloud lookup is security definer, pins search_path, and audits without the
   assert.match(sql, /REVOKE ALL ON TABLE %s FROM %I/);
 });
 
-test('console admin calls only has_role(text, text, text) and uses owner ids after a fallback', () => {
+test('console admin reads account_roles and uses owner ids only after a fallback', () => {
   const gate = functionBody('core.mushrum_console_admin');
-  const roleAt = gate.indexOf("core.has_role('omerta', p_account_id, 'admin')");
+  const roleAt = gate.indexOf('FROM core.account_roles ar');
   const fallbackAt = gate.indexOf('IF fallback IS NOT NULL THEN');
   const ownerAt = gate.indexOf('v_id = ANY(COALESCE(p_owner_ids');
   assert.ok(roleAt > -1 && roleAt < fallbackAt && fallbackAt < ownerAt);
   assert.equal(gate.split('v_id = ANY').length - 1, 1);
-  assert.match(gate, /to_regprocedure\('core\.has_role\(text,text,text\)'\)/);
-  assert.match(gate, /fallback := 'has_role_missing'/);
-  assert.match(gate, /fallback := 'has_role_error'/);
+  assert.match(gate, /to_regclass\('core\.account_roles'\)/);
+  assert.match(gate, /ar\.role IN \('owner', 'admin'\)/);
+  assert.match(gate, /ar\.product IS NULL OR ar\.product IN \('mushrum', 'omerta'\)/);
+  assert.match(gate, /fallback := 'roles_missing'/);
+  assert.match(gate, /fallback := 'roles_error'/);
   assert.match(gate, /SECURITY DEFINER/);
   assert.match(gate, /SET search_path = core, pg_temp/);
-  assert.doesNotMatch(gate, /has_role\(text,\s*uuid,\s*text\)/);
+  assert.doesNotMatch(gate, /has_role/);
   assert.doesNotMatch(gate, /is_staff/);
   assert.doesNotMatch(sql, /is_staff/);
   assert.doesNotMatch(sql, /b306bd00-43e4-46a2-a6b2-919b192f6145/);
-  assert.doesNotMatch(sql, /has_role\(text,\s*uuid,\s*text\)/);
+  assert.doesNotMatch(sql, /has_role\(/);
   assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_require_admin/);
   for (const name of [
     'mushrum.admin_issue_key',
@@ -95,9 +99,31 @@ test('console admin calls only has_role(text, text, text) and uses owner ids aft
     assert.doesNotMatch(body, /insert\s+into\s+core\.accounts/i);
   }
   const appeal = functionBody('core.admin_resolve_appeal');
-  assert.match(appeal, /core\.review_trust\(/);
+  assert.match(appeal, /p_illicit_id => p_illicit_id/);
+  assert.match(appeal, /p_reviewer => v_admin/);
+  assert.match(appeal, /p_status => 'cleared'/);
+  assert.match(appeal, /p_override => NULL/);
+  assert.match(appeal, /p_override_reason => NULL/);
+  assert.doesNotMatch(appeal, /p_clear_override\s*=>/);
   assert.doesNotMatch(appeal, /not staff/);
   assert.doesNotMatch(functionBody('mushrum.admin_list_operators'), /key_hash/);
+  assert.match(sql, /scopes <@ ARRAY\['id:read', 'trust:read'\]/);
+  assert.match(functionBody('mushrum.consume_operator_nonce'), /interval '120 seconds'/);
+  assert.match(functionBody('mushrum.consume_operator_nonce'), /unique_violation/);
+  assert.match(functionBody('mushrum.purge_expired'), /console_tickets/);
+  assert.match(functionBody('core.sharing_pref_history_immutable'), /SET search_path = core, pg_temp/);
+  assert.match(sql, /'core\.set_sharing_pref\(text,text,boolean\)'/);
+  assert.match(sql, /'core\.cloud_lookup\(text,boolean,text,text\)'/);
+  assert.match(sql, /'core\.find_account\(text,text\)'/);
+  assert.match(sql, /'mushrum\.operator_key_auth\(text\)'/);
+  assert.match(sql, /'mushrum\.consume_operator_quota\(text\)'/);
+  assert.match(sql, /'core\.cloud_public_trust\(uuid\)'/);
+  assert.match(sql, /ARRAY\['anon', 'authenticated', 'service_role'\]/);
+  assert.match(sql, /ALTER FUNCTION core\.appeal_trust\(uuid, text\) OWNER TO postgres/);
+  assert.match(sql, /ALTER FUNCTION %s OWNER TO postgres/);
+  assert.match(sql, /ALTER TABLE %s OWNER TO postgres/);
+  assert.match(sql, /psql -1 -v ON_ERROR_STOP=1 -f/);
+  assert.doesNotMatch(sql, /key_hash/);
   assert.doesNotMatch(functionBody('core.admin_list_appeals'), /components|external_ids|product_accounts/);
   assert.match(functionBody('core.admin_resolve_dispute'), /mushrum_cloud,\s*false|mushrum_cloud = false/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS core\.sharing_disputes/);
@@ -150,6 +176,12 @@ test('console tickets are stored, single-use, account-bound, and capped at 60 se
   assert.match(srcFiles['admin.js'], /consoleTicketSecret/);
   assert.match(srcFiles['admin.js'], /TICKET_MS = 60 \* 1000/);
   assert.match(srcFiles['admin.js'], /createRateLimiter\(\{ limit: 60/);
+  assert.match(srcFiles['admin.js'], /\/v1\/admin/);
+  assert.match(srcFiles['admin.js'], /admin:ip:/);
+  assert.match(srcFiles['app.js'], /consentProductLimit = createRateLimiter\(\{ limit: 1200/);
+  assert.match(srcFiles['app.js'], /consentAccountLimit = createRateLimiter\(\{ limit: 30/);
+  assert.match(srcFiles['app.js'], /optOutLimit = createRateLimiter\(\{ limit: 120/);
+  assert.match(srcFiles['db.js'], /rejectUnauthorized: true/);
   assert.doesNotMatch(srcFiles['admin.js'], /consentSecrets|CONSENT_SECRET/);
 });
 
