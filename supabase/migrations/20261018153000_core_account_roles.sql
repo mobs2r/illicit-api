@@ -1,17 +1,43 @@
 -- Core account roles. Idempotent. Apply with an owner role; Omerta does not run this at boot.
---
+-- The migration CLI wraps this file in a transaction, so these SET LOCAL values
+-- cover the whole apply and there is no separate BEGIN/COMMIT here.
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
+
 -- Expected existing objects (this file does not create them):
---   core.accounts(id uuid primary key, is_staff boolean)
+--   core.accounts(illicit_id uuid primary key, created_at timestamptz, status text, is_staff boolean)
 --   core.product_accounts(illicit_id uuid, product text, product_account_id text)
+-- Live product_accounts.product is one of:
+--   omerta, atlantis, codcity, gknuckle, cs2, vandambash, vandamebash.
+-- mobs2r currently has only an omerta row (76561199041513241). has_role for any
+-- other product returns false for that account until a mapping exists.
+-- Callers that know the Steam ID, including GET /api/private/access-role/:steamid64,
+-- resolve with product 'omerta'.
 -- has_role only reads product_accounts. It never inserts a mapping.
+--
+-- trust_desk does not exist yet. The grant loop below skips missing roles.
+-- Re-run the GRANT for trust_desk after that role is created:
+--   GRANT EXECUTE ON FUNCTION core.has_role(text, text, text) TO trust_desk;
 
 CREATE TABLE IF NOT EXISTS core.account_roles (
-  illicit_id uuid NOT NULL REFERENCES core.accounts,
+  illicit_id uuid NOT NULL,
   role text NOT NULL CHECK (role IN ('owner', 'admin', 'moderator')),
-  product text CHECK (product IS NULL OR (product <> '*' AND product ~ '^[a-z][a-z0-9_]{0,31}$')),
+  product text,
   granted_by uuid,
   granted_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE core.account_roles DROP CONSTRAINT IF EXISTS account_roles_illicit_id_fkey;
+ALTER TABLE core.account_roles
+  ADD CONSTRAINT account_roles_illicit_id_fkey
+  FOREIGN KEY (illicit_id) REFERENCES core.accounts(illicit_id) ON DELETE CASCADE;
+
+ALTER TABLE core.account_roles DROP CONSTRAINT IF EXISTS account_roles_product_check;
+ALTER TABLE core.account_roles
+  ADD CONSTRAINT account_roles_product_check
+  CHECK (product IS NULL OR product IN (
+    'omerta', 'atlantis', 'codcity', 'gknuckle', 'cs2', 'vandambash', 'vandamebash'
+  ));
 
 -- Null product means every product. COALESCE makes that a real unique key.
 CREATE UNIQUE INDEX IF NOT EXISTS account_roles_identity_role_product_key
@@ -73,11 +99,11 @@ BEGIN
     RETURN true;
   END IF;
 
-  -- Existing staff flags are admins, never owners.
+  -- Existing staff flags are admins, never owners. The accounts key is illicit_id.
   IF p_role IN ('admin', 'moderator') AND EXISTS (
     SELECT 1
     FROM core.accounts a
-    WHERE a.id = illicit
+    WHERE a.illicit_id = illicit
       AND a.is_staff IS TRUE
   ) THEN
     RETURN true;
@@ -100,6 +126,8 @@ BEGIN
       EXECUTE format('REVOKE ALL ON FUNCTION core.has_role(text, text, text) FROM %I', target);
     END IF;
   END LOOP;
+  -- trust_desk is absent on iLL001 today; this loop skips it until the role exists.
+  -- Re-grant EXECUTE to trust_desk once that role is created.
   FOREACH target IN ARRAY ARRAY[
     'omerta_app', 'codcity_app', 'gknuckle_app', 'core_api',
     'mushrum_reader', 'trust_checker', 'trust_desk'

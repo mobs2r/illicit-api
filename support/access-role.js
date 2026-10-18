@@ -1,9 +1,11 @@
 'use strict';
 
 // One role for an Omerta account: owner, admin, moderator, or none.
-// Owner comes from core.has_role. ILLICIT_OWNER_IDS is consulted only when
-// that call throws, and only after core.product_accounts already maps the
-// account. players.is_admin and chat_moderators stay in force.
+// Owner comes from core.has_role(product 'omerta', Steam ID). mobs2r's only
+// product_accounts row is product 'omerta', so other product names return false.
+// ILLICIT_OWNER_IDS is consulted only when that call throws. A thrown has_role
+// then grants owner solely for those uuids and no role to anyone else.
+// players.is_admin and chat_moderators apply only after has_role succeeds.
 
 const PRODUCT = 'omerta';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -48,7 +50,7 @@ async function accessRole(accountId, db, env = process.env) {
     coreAdmin = core.rows[0]?.admin === true;
     coreModerator = core.rows[0]?.moderator === true;
   } catch (err) {
-    console.warn(`core.has_role failed for ${accountId}: ${err.message}`);
+    console.warn(`core.has_role failed for ${accountId}; denying every role except ILLICIT_OWNER_IDS: ${err.message}`);
     try {
       const mapped = await db.query(
         `SELECT illicit_id::text AS illicit_id
@@ -58,10 +60,11 @@ async function accessRole(accountId, db, env = process.env) {
         [PRODUCT, String(accountId)]
       );
       const illicit = String(mapped.rows[0]?.illicit_id || '').toLowerCase();
-      if (ownerIds(env).has(illicit)) coreOwner = true;
+      if (ownerIds(env).has(illicit)) return 'owner';
     } catch (mapErr) {
       console.warn(`core owner fallback failed for ${accountId}: ${mapErr.message}`);
     }
+    return null;
   }
   if (coreOwner) return 'owner';
   if (isAdmin || coreAdmin) return 'admin';

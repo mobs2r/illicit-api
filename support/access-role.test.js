@@ -69,7 +69,17 @@ test('the owner env list is used only when core.has_role throws', async () => {
     ['core.has_role', () => { throw new Error('function core.has_role does not exist'); }],
     ['core.product_accounts', () => ({ rows: [{ illicit_id: '11111111-1111-1111-1111-111111111111' }] })]
   ]);
-  assert.equal(await accessRole(OWNER, other, { ILLICIT_OWNER_IDS: ILLICIT }), 'admin');
+  assert.equal(await accessRole(OWNER, other, { ILLICIT_OWNER_IDS: ILLICIT }), null);
+});
+
+test('a has_role error gives a non-owner no role even when local flags are set', async () => {
+  const stranger = dbOf([
+    ['FROM players p', () => ({ rows: [{ is_admin: true, moderator: true }] })],
+    ['core.has_role', () => { throw new Error('function core.has_role(text, text, text) does not exist'); }],
+    ['core.product_accounts', () => ({ rows: [{ illicit_id: '11111111-1111-1111-1111-111111111111' }] })]
+  ]);
+  assert.equal(await accessRole('76561198000000009', stranger, { ILLICIT_OWNER_IDS: ILLICIT }), null);
+  assert.equal(stranger.calls[1].params[0], 'omerta');
 });
 
 test('a deleted account and a failed fallback do not invent a role', async () => {
@@ -97,6 +107,16 @@ test('the migration is the role source and Omerta only reads it', () => {
   assert.match(sql, /SET search_path = core, pg_temp/);
   assert.match(sql, /FROM core\.product_accounts pa/);
   assert.doesNotMatch(sql, /INSERT INTO core\.product_accounts/i);
+  assert.match(sql, /a\.illicit_id = illicit/);
+  assert.doesNotMatch(sql, /a\.id = illicit/);
+  assert.match(sql, /REFERENCES core\.accounts\(illicit_id\) ON DELETE CASCADE/);
+  assert.match(sql, /illicit_id uuid primary key, created_at timestamptz, status text, is_staff boolean/);
+  assert.match(sql, /SET LOCAL lock_timeout = '3s'/);
+  assert.match(sql, /SET LOCAL statement_timeout = '60s'/);
+  assert.doesNotMatch(sql, /^\s*BEGIN\s*;/m);
+  assert.doesNotMatch(sql, /^\s*COMMIT\s*;/m);
+  assert.match(sql, /product IN \(\s*'omerta', 'atlantis', 'codcity', 'gknuckle', 'cs2', 'vandambash', 'vandamebash'/);
+  assert.match(sql, /Re-grant EXECUTE to trust_desk once that role is created/);
   assert.match(sql, /a\.is_staff IS TRUE/);
   assert.match(sql, /ar\.role = 'owner'/);
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
@@ -119,7 +139,10 @@ test('the migration is the role source and Omerta only reads it', () => {
   assert.doesNotMatch(adult, /accessRole|has_role|ILLICIT_OWNER|is_admin/);
   assert.match(server, /isAdmin: async steamId => accessRoleIsAdmin\(await accessRole\(steamId, pool\)\)/);
   assert.match(server, /createChatModeration\(pool, \{ accessRole \}\)/);
-  assert.match(server, /app\.get\('\/api\/private\/access-role\/:steamid64', requireApiKey/);
+  const privateRole = server.slice(server.indexOf("Resolves core.has_role with product 'omerta'"), server.indexOf("app.get('/api/private/balance/:steamId'"));
+  assert.match(privateRole, /requireApiKey/);
+  assert.match(privateRole, /product 'omerta'/);
+  assert.match(privateRole, /has_role\('codcity', steamId\) is false/);
   const deletion = server.slice(server.indexOf("app.delete('/api/me/account'"), server.indexOf("app.delete('/api/chaster/disconnect'"));
   assert.match(deletion, /leaves the core owner role in place/);
   assert.doesNotMatch(deletion, /DELETE FROM core\.account_roles/);

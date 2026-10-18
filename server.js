@@ -28269,6 +28269,8 @@ app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
   }
 });
 
+// Resolves core.has_role with product 'omerta' and this SteamID64. mobs2r is
+// mapped only as omerta/76561199041513241, so has_role('codcity', steamId) is false.
 app.get('/api/private/access-role/:steamid64', requireApiKey, async (req, res) => {
   const steamId = String(req.params.steamid64 || '').trim();
   if (!/^\d{17}$/.test(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
