@@ -1,6 +1,7 @@
 'use strict';
 
-const { assertPublicHttpsResolved } = require('./bot-ssrf');
+const { assertPublicHttps } = require('./bot-ssrf');
+const { pinnedFetch, MAX_BYTES, TIMEOUT_MS } = require('./bot-http');
 const { redact } = require('./bot-crypto');
 
 const PROVIDERS = {
@@ -32,11 +33,11 @@ function platformKey(provider, env = process.env) {
   return '';
 }
 
-async function endpointFor(provider, model, baseUrl, lookup) {
+function endpointFor(provider, model, baseUrl) {
   const spec = PROVIDERS[provider];
   if (!spec) throw fail(400, 'Choose a model provider.');
   if (provider === 'compatible') {
-    const url = await assertPublicHttpsResolved(baseUrl, lookup);
+    const url = assertPublicHttps(baseUrl);
     const path = url.pathname.endsWith('/chat/completions') ? url.pathname : `${url.pathname.replace(/\/$/, '')}/v1/chat/completions`;
     url.pathname = path;
     url.search = '';
@@ -45,10 +46,10 @@ async function endpointFor(provider, model, baseUrl, lookup) {
   }
   if (spec.style === 'gemini') {
     const url = spec.url.replace('{model}', encodeURIComponent(model || spec.model));
-    await assertPublicHttpsResolved(url, lookup);
+    assertPublicHttps(url);
     return { style: 'gemini', url };
   }
-  await assertPublicHttpsResolved(spec.url, lookup);
+  assertPublicHttps(spec.url);
   return { style: spec.style, url: spec.url };
 }
 
@@ -64,14 +65,23 @@ function textFrom(style, payload) {
   return String(payload?.choices?.[0]?.message?.content || '').trim();
 }
 
-async function completeModel({ provider, model, baseUrl, apiKey, system, prompt, temperature, maxTokens, fetchImpl = globalThis.fetch, lookup, signal }) {
+async function readPayload(response) {
+  if (response && typeof response.json === 'function' && response.body == null) {
+    try { return await response.json(); } catch { return {}; }
+  }
+  const raw = Buffer.isBuffer(response?.body) ? response.body : Buffer.from(String(response?.body || ''), 'utf8');
+  if (raw.length > MAX_BYTES) throw fail(502, 'The model response is too large.');
+  try { return JSON.parse(raw.toString('utf8') || '{}'); } catch { return {}; }
+}
+
+async function completeModel({ provider, model, baseUrl, apiKey, system, prompt, temperature, maxTokens, requestImpl, lookup, signal, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES }) {
   if (!apiKey) throw fail(400, 'Attach your own model key.');
   const spec = PROVIDERS[provider];
   if (!spec) throw fail(400, 'Choose a model provider.');
   const chosenModel = String(model || spec.model).slice(0, 80);
   const heat = clamp(temperature, 0.7, 0, 2);
   const tokens = Math.round(clamp(maxTokens, 300, 1, 1000));
-  const target = await endpointFor(provider, chosenModel, baseUrl, lookup);
+  const target = endpointFor(provider, chosenModel, baseUrl);
   const headers = { 'content-type': 'application/json', accept: 'application/json' };
   let body;
   if (target.style === 'anthropic') {
@@ -99,17 +109,28 @@ async function completeModel({ provider, model, baseUrl, apiKey, system, prompt,
   }
   let response;
   try {
-    response = await fetchImpl(target.url, { method: 'POST', headers, body: JSON.stringify(body), redirect: 'manual', signal });
-  } catch {
+    response = await pinnedFetch({
+      url: target.url,
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      lookup,
+      requestImpl,
+      signal,
+      timeoutMs,
+      maxBytes
+    });
+  } catch (error) {
+    if (error.statusCode) throw error;
+    if (error.code === 'BODY_CAP' || error.code === 'TIMEOUT') throw error;
     throw fail(502, 'The model could not be reached.');
   }
   if (response.status >= 300 && response.status < 400) throw fail(502, 'The model refused a redirect.');
-  let payload = {};
-  try { payload = await response.json(); } catch { payload = {}; }
-  if (!response.ok) throw fail(502, 'The model refused the call.');
+  const payload = await readPayload(response);
+  if (response.status && response.status >= 400 || response.ok === false) throw fail(502, 'The model refused the call.');
   const reply = redact(textFrom(target.style, payload), apiKey).slice(0, 2000);
   if (!reply) throw fail(502, 'The model returned an empty reply.');
-  return { reply, model: chosenModel };
+  return { reply, model: chosenModel, maxTokens: tokens };
 }
 
-module.exports = { PROVIDERS, platformKey, completeModel, textFrom };
+module.exports = { PROVIDERS, platformKey, completeModel, textFrom, MAX_BYTES, TIMEOUT_MS };

@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_invites (
   code text NOT NULL UNIQUE CHECK (code ~ '^omi_[A-Za-z0-9_-]{16,80}$'),
   permissions text[] NOT NULL CHECK (
     cardinality(permissions) > 0
-    AND permissions <@ ARRAY['read_messages', 'send_messages', 'add_reactions', 'manage_messages', 'mention', 'use_commands']::text[]
+    AND permissions <@ ARRAY['read_messages', 'send_messages', 'edit_own', 'delete_own', 'add_reactions', 'manage_messages', 'mention', 'use_commands']::text[]
   ),
   created_by text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_invites (
   uses integer NOT NULL DEFAULT 0 CHECK (uses >= 0)
 );
 ALTER TABLE chat_bot_invites ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_invites FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_invites FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_installs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_installs (
   channel text NOT NULL CHECK (channel IN ('general', 'trade', 'nsfw') OR channel ~ '^room_[a-f0-9]{32}$'),
   permissions text[] NOT NULL CHECK (
     cardinality(permissions) > 0
-    AND permissions <@ ARRAY['read_messages', 'send_messages', 'add_reactions', 'manage_messages', 'mention', 'use_commands']::text[]
+    AND permissions <@ ARRAY['read_messages', 'send_messages', 'edit_own', 'delete_own', 'add_reactions', 'manage_messages', 'mention', 'use_commands']::text[]
   ),
   approved_by text NOT NULL,
   nsfw_ok boolean NOT NULL DEFAULT false,
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_installs (
 CREATE UNIQUE INDEX IF NOT EXISTS chat_bot_installs_live ON chat_bot_installs (bot_id, channel) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS chat_bot_installs_channel ON chat_bot_installs (channel, status);
 ALTER TABLE chat_bot_installs ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_installs FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_installs FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_commands (
   bot_id uuid NOT NULL REFERENCES chat_bots(id) ON DELETE CASCADE,
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_commands (
   PRIMARY KEY (bot_id, name)
 );
 ALTER TABLE chat_bot_commands ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_commands FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_commands FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_webhooks (
   bot_id uuid PRIMARY KEY REFERENCES chat_bots(id) ON DELETE CASCADE,
@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_webhooks (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE chat_bot_webhooks ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_webhooks FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_webhooks FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_secrets (
   bot_id uuid NOT NULL REFERENCES chat_bots(id) ON DELETE CASCADE,
@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_secrets (
   PRIMARY KEY (bot_id, provider)
 );
 ALTER TABLE chat_bot_secrets ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_secrets FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_secrets FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_audit (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_audit (
 );
 CREATE INDEX IF NOT EXISTS chat_bot_audit_bot_time ON chat_bot_audit (bot_id, id DESC);
 ALTER TABLE chat_bot_audit ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_audit FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_audit FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_hits (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -161,7 +161,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_hits (
 );
 CREATE INDEX IF NOT EXISTS chat_bot_hits_recent ON chat_bot_hits (bot_id, channel, kind, created_at DESC);
 ALTER TABLE chat_bot_hits ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_hits FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_hits FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_dm_allows (
   bot_account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -171,7 +171,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_dm_allows (
   CHECK (bot_account_id <> user_account_id)
 );
 ALTER TABLE chat_bot_dm_allows ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_dm_allows FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_dm_allows FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_welcomes (
   bot_id uuid NOT NULL REFERENCES chat_bots(id) ON DELETE CASCADE,
@@ -181,7 +181,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_welcomes (
   PRIMARY KEY (bot_id, channel, account_id, welcomed_on)
 );
 ALTER TABLE chat_bot_welcomes ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_welcomes FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_welcomes FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_reminders (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS chat_bot_reminders (
 );
 CREATE INDEX IF NOT EXISTS chat_bot_reminders_due ON chat_bot_reminders (due_at) WHERE fired_at IS NULL;
 ALTER TABLE chat_bot_reminders ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_reminders FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_reminders FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS chat_bot_ai_usage (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -203,7 +203,91 @@ CREATE TABLE IF NOT EXISTS chat_bot_ai_usage (
 );
 CREATE INDEX IF NOT EXISTS chat_bot_ai_usage_day ON chat_bot_ai_usage (bot_id, created_at DESC);
 ALTER TABLE chat_bot_ai_usage ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON chat_bot_ai_usage FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE chat_bot_ai_usage FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TABLE IF NOT EXISTS chat_bot_counters (
+  bot_id uuid NOT NULL REFERENCES chat_bots(id) ON DELETE CASCADE,
+  channel text NOT NULL,
+  kind text NOT NULL,
+  window_start timestamptz NOT NULL,
+  hits integer NOT NULL DEFAULT 0 CHECK (hits >= 0),
+  PRIMARY KEY (bot_id, channel, kind, window_start)
+);
+ALTER TABLE chat_bot_counters ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE chat_bot_counters FROM PUBLIC, anon, authenticated, service_role;
+
+-- Widen token scopes and room grants. Existing checks from earlier boots stay until replaced.
+DO $$
+DECLARE
+  con record;
+  rel regclass;
+  tblname text;
+BEGIN
+  rel := to_regclass('chat_bot_tokens');
+  IF rel IS NOT NULL THEN
+    FOR con IN
+      SELECT conname, pg_get_constraintdef(oid) AS def
+      FROM pg_constraint
+      WHERE conrelid = rel AND contype = 'c' AND pg_get_constraintdef(oid) ILIKE '%scopes%'
+    LOOP
+      IF con.def NOT ILIKE '%edit_own%' THEN
+        EXECUTE format('ALTER TABLE chat_bot_tokens DROP CONSTRAINT %I', con.conname);
+      END IF;
+    END LOOP;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = rel AND contype = 'c' AND pg_get_constraintdef(oid) ILIKE '%edit_own%'
+    ) THEN
+      ALTER TABLE chat_bot_tokens ADD CONSTRAINT chat_bot_tokens_scopes_check
+        CHECK (cardinality(scopes) > 0 AND scopes <@ ARRAY['inbox', 'send', 'edit_own', 'delete_own', 'manage_messages']::text[]);
+    END IF;
+  END IF;
+
+  FOREACH tblname IN ARRAY ARRAY['chat_bot_invites', 'chat_bot_installs']
+  LOOP
+    IF to_regclass(tblname) IS NULL THEN CONTINUE; END IF;
+    FOR con IN
+      SELECT conname, pg_get_constraintdef(oid) AS def
+      FROM pg_constraint
+      WHERE conrelid = to_regclass(tblname) AND contype = 'c' AND pg_get_constraintdef(oid) ILIKE '%permissions%'
+    LOOP
+      IF con.def NOT ILIKE '%edit_own%' THEN
+        EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', tblname, con.conname);
+      END IF;
+    END LOOP;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = to_regclass(tblname) AND contype = 'c' AND pg_get_constraintdef(oid) ILIKE '%edit_own%'
+    ) THEN
+      EXECUTE format(
+        'ALTER TABLE %I ADD CONSTRAINT %I CHECK (cardinality(permissions) > 0 AND permissions <@ ARRAY[''read_messages'', ''send_messages'', ''edit_own'', ''delete_own'', ''add_reactions'', ''manage_messages'', ''mention'', ''use_commands'']::text[])',
+        tblname,
+        tblname || '_permissions_check'
+      );
+    END IF;
+  END LOOP;
+END $$;
+
+-- Revoke API roles from every table in this migration and from any identity sequence it owns.
+DO $$
+DECLARE
+  tbl text;
+  seq text;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY[
+    'chat_bot_invites', 'chat_bot_installs', 'chat_bot_commands', 'chat_bot_webhooks',
+    'chat_bot_secrets', 'chat_bot_audit', 'chat_bot_hits', 'chat_bot_dm_allows',
+    'chat_bot_welcomes', 'chat_bot_reminders', 'chat_bot_ai_usage', 'chat_bot_counters'
+  ]
+  LOOP
+    IF to_regclass(tbl) IS NULL THEN CONTINUE; END IF;
+    EXECUTE format('REVOKE ALL ON TABLE %I FROM PUBLIC, anon, authenticated, service_role', tbl);
+    seq := pg_get_serial_sequence(tbl, 'id');
+    IF seq IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, anon, authenticated, service_role', seq);
+    END IF;
+  END LOOP;
+END $$;
 
 -- The limited omerta_app role, once it exists, can use these tables. No DDL grant.
 -- RLS stays on for anon. The policy is only for omerta_app. The current owner bypasses RLS.
@@ -216,7 +300,7 @@ BEGIN
     FOREACH tbl IN ARRAY ARRAY[
       'chat_bot_invites', 'chat_bot_installs', 'chat_bot_commands', 'chat_bot_webhooks',
       'chat_bot_secrets', 'chat_bot_audit', 'chat_bot_hits', 'chat_bot_dm_allows',
-      'chat_bot_welcomes', 'chat_bot_reminders', 'chat_bot_ai_usage'
+      'chat_bot_welcomes', 'chat_bot_reminders', 'chat_bot_ai_usage', 'chat_bot_counters'
     ]
     LOOP
       EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO omerta_app', tbl);

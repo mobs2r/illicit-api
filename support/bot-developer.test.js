@@ -5,12 +5,15 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createSecretBox, redact } = require('./bot-crypto');
+const { EventEmitter } = require('node:events');
+const { createSecretBox, redact, secretAad } = require('./bot-crypto');
 const { assertPublicHttps, assertPublicHttpsResolved } = require('./bot-ssrf');
-const { createLimiter, overLimit } = require('./bot-limits');
+const { pinnedFetch } = require('./bot-http');
+const { createLimiter, overLimit, COUNTER_SQL, applyCounterClaim } = require('./bot-limits');
 const { signWebhook, verifyWebhook } = require('./bot-webhook');
 const { completeModel, platformKey } = require('./bot-ai');
 const { planTemplate } = require('./bot-templates');
+const { createBotQueue, scheduleAfterCommit } = require('./bot-queue');
 const { createBotDeveloper, tokenFromHeader, grantAllows } = require('./bot-developer');
 
 const BOT_ID = '11111111-1111-4111-8111-111111111111';
@@ -59,8 +62,29 @@ function memoryPool(options = {}) {
       if (text.includes('FROM chat_bot_installs') && text.includes("status = 'active'") && text.includes('nsfw_ok')) {
         return { rows: (options.installs || []).filter(row => row.bot_id === args[0] && row.channel === args[1] && row.status === 'active') };
       }
-      if (text.includes('AS minute')) return { rows: [{ minute: options.minute || 0, day: options.day || 0 }] };
-      if (text.includes('FROM chat_bot_hits') && text.includes('AS n')) return { rows: [{ n: options.hits || 0 }] };
+      if (text.includes('INSERT INTO chat_bot_counters')) {
+        const max = Number(args[4]);
+        const kind = args[2];
+        const window = args[3];
+        if (kind === 'send' && window === 'minute' && Number(options.minute || 0) >= max) return { rows: [] };
+        if (kind === 'send' && window === 'day' && Number(options.day || 0) >= max) return { rows: [] };
+        if (kind !== 'send' && options.hits != null && Number(options.hits) >= max) return { rows: [] };
+        if (!options.counts) options.counts = new Map();
+        const key = args.slice(0, 4).join('|');
+        const hits = (options.counts.get(key) || 0) + 1;
+        if (hits > max) return { rows: [] };
+        options.counts.set(key, hits);
+        return { rows: [{ hits }] };
+      }
+      if (text.includes('FROM chat_messages') && text.includes('steam_id') && !text.includes('ORDER BY')) {
+        return { rows: options.message ? [options.message] : [] };
+      }
+      if (text.includes('INSERT INTO chat_bot_webhooks')) {
+        options.webhooks = options.webhooks || [];
+        options.webhooks.push({ bot_id: args[0], url: args[1], key_id: args[2], iv: args[3], tag: args[4], ciphertext: args[5], events: args[6] });
+        return { rows: [] };
+      }
+      if (text.includes('FROM chat_bot_webhooks')) return { rows: options.webhooks || [] };
       if (text.includes('FROM chat_bot_secrets')) return { rows: secrets.filter(row => row.bot_id === args[0] && row.provider === args[1]) };
       if (text.startsWith('INSERT INTO chat_bot_secrets')) {
         secrets.push({ bot_id: args[0], provider: args[1], key_id: args[2], iv: args[3], tag: args[4], ciphertext: args[5], last4: args[6] });
@@ -84,8 +108,9 @@ function harness(options = {}) {
   const bots = {
     async authenticate(token, scope) {
       if (token !== GOOD) return null;
-      if (scope && options.scopes && !options.scopes.includes(scope)) return null;
-      return { id: BOT_ID, accountId: 'chatbot:night-clerk', slug: 'night-clerk', displayName: 'night clerk', enabled: true };
+      const scopes = options.scopes || ['inbox', 'send', 'edit_own', 'delete_own', 'manage_messages'];
+      if (scope && !scopes.includes(scope)) return null;
+      return { id: BOT_ID, accountId: 'chatbot:night-clerk', slug: 'night-clerk', displayName: 'night clerk', enabled: options.enabled !== false, scopes };
     },
     async prompted() { return options.prompted === true; },
     async send(input) { sent.push(input); return { id: 4 }; },
@@ -99,10 +124,25 @@ function harness(options = {}) {
     live: false,
     env: { BOT_SECRETS_KEY: KEY, BOT_SECRETS_KEY_ID: 'k1', OPENAI_API_KEY: options.platformKey || '' },
     limiter: options.limiter,
+    sendLimits: options.sendLimits,
     insertMessage: async (accountId, body, message) => ({ id: 7, channel: message.channel, body, steamId: accountId, user: { isBot: true } }),
-    fetch: async (url, init) => {
-      fetches.push({ url, init });
-      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: `echo ${init.headers.authorization || init.headers['x-api-key'] || ''}` } }] }) };
+    updateMessage: async (accountId, id, body) => ({ id: Number(id), body, steamId: accountId, channel: 'general' }),
+    deleteMessage: async (accountId, id) => ({ id: Number(id), steamId: accountId, channel: 'general' }),
+    request: options.requestImpl || function request(opts, callback) {
+      fetches.push(opts);
+      const res = new EventEmitter();
+      res.statusCode = 200;
+      res.headers = {};
+      const req = new EventEmitter();
+      req.write = () => {};
+      req.end = () => {
+        callback(res);
+        const auth = opts.headers.authorization || opts.headers['x-api-key'] || '';
+        res.emit('data', Buffer.from(JSON.stringify({ choices: [{ message: { content: `echo ${auth}` } }] })));
+        res.emit('end');
+      };
+      req.destroy = () => {};
+      return req;
     },
     lookup: async () => [{ address: '93.184.0.34', family: 4 }]
   });
@@ -250,10 +290,12 @@ test('model keys are encrypted, rotated, and never returned', async () => {
   console.log = (...args) => logs.push(args.join(' '));
   try {
     const box = createSecretBox({ BOT_SECRETS_KEYS: `k1:${KEY},k0:${crypto.randomBytes(32).toString('base64')}`, BOT_SECRETS_KEY_ID: 'k1' });
-    const sealed = box.encrypt(USER_KEY);
+    const sealed = box.encrypt(USER_KEY, secretAad(BOT_ID, 'ai'));
     assert.notEqual(sealed.ciphertext, USER_KEY);
     assert.equal(sealed.keyId, 'k1');
-    assert.equal(box.decrypt(sealed), USER_KEY);
+    assert.equal(box.decrypt(sealed, secretAad(BOT_ID, 'ai')), USER_KEY);
+    assert.throws(() => box.decrypt(sealed, secretAad(BOT_ID, 'webhook')));
+    assert.throws(() => box.decrypt(sealed, secretAad('22222222-2222-4222-8222-222222222222', 'ai')));
     assert.equal(redact(`the key is ${USER_KEY}`, USER_KEY).includes(USER_KEY), false);
     const { call, pool } = harness({ owner: { ...OWNER } });
     const saved = await call('PUT', '/api/developers/bots/:id/ai', {
@@ -285,7 +327,7 @@ test('platform env keys are unused unless an admin flag is on', async () => {
   const flagged = harness({ owner: { ...OWNER, allow_platform_keys: true }, platformKey: PLATFORM_KEY });
   const allowed = await flagged.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
   assert.equal(allowed.statusCode, 200);
-  assert.match(flagged.fetches[0].init.headers.authorization, new RegExp(PLATFORM_KEY));
+  assert.match(flagged.fetches[0].headers.authorization, new RegExp(PLATFORM_KEY));
   assert.equal(JSON.stringify(allowed.body).includes(PLATFORM_KEY), false);
 });
 
@@ -344,22 +386,391 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   }
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
   assert.match(sql, /ciphertext text NOT NULL/);
+  assert.match(sql, /service_role/);
+  assert.match(sql, /REVOKE ALL ON SEQUENCE/);
+  assert.match(sql, /chat_bot_counters/);
+  assert.match(sql, /edit_own/);
   assert.doesNotMatch(sql, /api_key text/i);
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
   assert.match(server, /20261018140000_bot_developer\.sql/);
   assert.match(server, /\/api\/bots\/gateway/);
+  assert.match(server, /scheduleAfterCommit\(\(\) => deliverChatBotMessage\(loaded\)\)/);
+  assert.doesNotMatch(server, /await deliverChatBotMessage/);
   const page = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert.match(page, /chat-bot-badge/);
   assert.match(page, /\/developers/);
 });
 
-test('a model call redacts the key from a hostile reply', async () => {
+function scriptedRequest(script) {
+  const calls = [];
+  let hop = 0;
+  function request(options, callback) {
+    calls.push(options);
+    const res = new EventEmitter();
+    const plan = script[Math.min(hop, script.length - 1)];
+    hop += 1;
+    const req = new EventEmitter();
+    req.write = () => {};
+    req.end = () => {
+      if (plan.hang) {
+        if (plan.onHang) plan.onHang(req);
+        return;
+      }
+      callback(res);
+      res.statusCode = plan.status || 200;
+      res.headers = plan.headers || {};
+      if (plan.chunks) {
+        for (const chunk of plan.chunks) res.emit('data', chunk);
+      } else if (plan.body) {
+        res.emit('data', Buffer.from(plan.body));
+      }
+      if (!plan.silentEnd) res.emit('end');
+    };
+    req.destroy = () => { req.destroyed = true; };
+    return req;
+  }
+  return { request, calls };
+}
+
+test('a model call redacts the key from a hostile reply and caps max tokens', async () => {
+  let posted = '';
+  const { request } = scriptedRequest([{
+    body: JSON.stringify({ choices: [{ message: { content: `leak ${USER_KEY}` } }] })
+  }]);
   const result = await completeModel({
     provider: 'openai',
     apiKey: USER_KEY,
     prompt: 'hi',
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: `leak ${USER_KEY}` } }] }) }),
-    lookup: async () => [{ address: '93.184.0.34' }]
+    maxTokens: 5000,
+    requestImpl(options, callback) {
+      const req = request(options, callback);
+      const write = req.write;
+      req.write = chunk => { posted += String(chunk); write(chunk); };
+      return req;
+    },
+    lookup: async () => [{ address: '93.184.0.34', family: 4 }]
   });
   assert.equal(result.reply.includes(USER_KEY), false);
+  assert.equal(result.maxTokens, 1000);
+  assert.match(posted, /"max_tokens":1000/);
+});
+
+test('every resolved address is checked, then the socket is pinned to that ip', async () => {
+  const blocked = [
+    'https://[fe80::1]/',
+    'https://[febf::1]/',
+    'https://[fc00::1]/',
+    'https://[fd12:3456::1]/',
+    'https://[ff02::1]/',
+    'https://[fec0::1]/',
+    'https://[::ffff:127.0.0.1]/',
+    'https://[::ffff:169.254.169.254]/',
+    'https://[64:ff9b::192.168.1.1]/',
+    'https://[64:ff9b:1::8.8.8.8]/',
+    'https://[2002:7f00:1::]/',
+    'https://[2001::1]/',
+    'https://[2001:db8::1]/',
+    'https://[100::1]/',
+    'https://[::]/',
+    'https://192.88.99.1/'
+  ];
+  for (const url of blocked) assert.throws(() => assertPublicHttps(url), error => error.statusCode === 400, url);
+  assert.doesNotThrow(() => assertPublicHttps('https://[2606:4700:4700::1111]/'));
+  await assert.rejects(() => assertPublicHttpsResolved('https://mixed.test/v1', async () => [
+    { address: '93.184.0.34', family: 4 },
+    { address: '10.1.1.1', family: 4 }
+  ]), error => error.statusCode === 400);
+
+  const seen = new Map();
+  const lookup = async host => {
+    const plan = {
+      'rebinding.test': ['93.184.0.34', '127.0.0.1'],
+      'ok.example': ['1.1.1.1'],
+      'example.com': ['93.184.0.34']
+    }[host] || ['93.184.0.34'];
+    const index = seen.get(host) || 0;
+    seen.set(host, index + 1);
+    return [{ address: plan[Math.min(index, plan.length - 1)], family: 4 }];
+  };
+  const pinned = scriptedRequest([{ body: 'ok' }]);
+  const response = await pinnedFetch({
+    url: 'https://rebinding.test/hook',
+    method: 'POST',
+    headers: { authorization: 'Bearer secret' },
+    body: '{}',
+    lookup,
+    requestImpl: pinned.request
+  });
+  assert.equal(response.status, 200);
+  assert.equal(seen.get('rebinding.test'), 1);
+  assert.equal(pinned.calls[0].host, '93.184.0.34');
+  assert.equal(pinned.calls[0].servername, 'rebinding.test');
+  assert.equal(pinned.calls[0].headers.host, 'rebinding.test');
+  await new Promise((resolve, reject) => {
+    pinned.calls[0].lookup('rebinding.test', {}, (error, address) => {
+      try { assert.equal(error, null); assert.equal(address, '93.184.0.34'); resolve(); }
+      catch (err) { reject(err); }
+    });
+  });
+
+  const redirected = scriptedRequest([
+    { status: 302, headers: { location: 'https://ok.example/next' } },
+    { body: 'landed' }
+  ]);
+  const followed = await pinnedFetch({
+    url: 'https://example.com/start',
+    method: 'POST',
+    headers: { authorization: 'Bearer secret', 'x-omerta-signature': 'sig' },
+    body: '{}',
+    lookup,
+    requestImpl: redirected.request
+  });
+  assert.equal(followed.status, 200);
+  assert.equal(redirected.calls[1].host, '1.1.1.1');
+  assert.equal(redirected.calls[1].servername, 'ok.example');
+  assert.equal(redirected.calls[1].headers.host, 'ok.example');
+  assert.equal(redirected.calls[1].headers.authorization, undefined);
+  assert.equal(redirected.calls[1].headers['x-omerta-signature'], undefined);
+
+  const sneak = scriptedRequest([
+    { status: 302, headers: { location: 'http://127.0.0.1/latest' } },
+    { body: 'nope' }
+  ]);
+  await assert.rejects(() => pinnedFetch({
+    url: 'https://example.com/start',
+    lookup,
+    requestImpl: sneak.request
+  }), error => error.statusCode === 400);
+  assert.equal(sneak.calls.length, 1);
+});
+
+test('model and webhook reads stop at the body cap and the timeout', async () => {
+  const lookup = async () => [{ address: '93.184.0.34', family: 4 }];
+  const huge = scriptedRequest([{ chunks: [Buffer.alloc(700 * 1024), Buffer.alloc(700 * 1024)] }]);
+  await assert.rejects(() => pinnedFetch({
+    url: 'https://example.com/huge',
+    lookup,
+    requestImpl: huge.request
+  }), error => error.code === 'BODY_CAP');
+  const stalled = scriptedRequest([{ hang: true }]);
+  await assert.rejects(() => pinnedFetch({
+    url: 'https://example.com/slow',
+    lookup,
+    requestImpl: stalled.request,
+    signal: AbortSignal.abort()
+  }), error => error.code === 'TIMEOUT');
+});
+
+test('bot delivery is queued per bot and does not hold the room', async () => {
+  let ran = false;
+  scheduleAfterCommit(() => { ran = true; });
+  assert.equal(ran, false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ran, true);
+
+  const lanes = createBotQueue({ concurrency: 1 });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let second = false;
+  let other = false;
+  lanes.enqueue('slow', () => gate);
+  lanes.enqueue('slow', async () => { second = true; });
+  lanes.enqueue('fast', async () => { other = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(other, true);
+  assert.equal(second, false);
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(second, true);
+
+  let aborted = false;
+  const stopped = createBotQueue({ concurrency: 1 });
+  stopped.enqueue('bot', signal => new Promise(resolve => {
+    signal.addEventListener('abort', () => { aborted = true; resolve(); });
+  }));
+  await new Promise(resolve => setImmediate(resolve));
+  stopped.stop('bot');
+  assert.equal(aborted, true);
+
+  let unblock;
+  const pending = new Promise(resolve => { unblock = resolve; });
+  const { dev, fetches } = harness({
+    installs: [install(['read_messages', 'send_messages'])],
+    webhooks: [],
+    requestImpl(options, callback) {
+      fetches.push(options);
+      const req = new EventEmitter();
+      req.write = () => {};
+      req.end = () => { pending.then(() => callback(new EventEmitter())); };
+      req.destroy = () => {};
+      return req;
+    }
+  });
+  const box = createSecretBox({ BOT_SECRETS_KEY: KEY, BOT_SECRETS_KEY_ID: 'k1' });
+  const sealed = box.encrypt('whsec_room', secretAad(BOT_ID, 'webhook'));
+  const started = dev.onChatMessage({
+    id: 9,
+    steamId: 'guest-04',
+    channel: 'general',
+    body: 'who is on the door',
+    user: { isBot: false }
+  });
+  // No webhook row yet: this call only proves the room path returns.
+  const winner = await Promise.race([
+    started.then(() => 'returned'),
+    new Promise(resolve => setTimeout(resolve, 50, 'blocked'))
+  ]);
+  assert.equal(winner, 'returned');
+  const saved = await dev.setWebhook({
+    bot: { id: BOT_ID, accountId: 'chatbot:night-clerk' },
+    url: 'https://example.com/hooks/night',
+    events: ['message_create']
+  });
+  assert.equal(typeof saved.secret, 'string');
+  const delivered = dev.onChatMessage({
+    id: 10,
+    steamId: 'guest-04',
+    channel: 'general',
+    body: 'again',
+    user: { isBot: false }
+  });
+  const again = await Promise.race([
+    delivered.then(() => 'returned'),
+    pending.then(() => 'blocked')
+  ]);
+  assert.equal(again, 'returned');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fetches.length, 1);
+  assert.match(fetches[0].headers['x-omerta-delivery'], /^[0-9a-f-]{36}$/i);
+  assert.match(fetches[0].headers['x-omerta-signature'], /^t=\d+,v1=[a-f0-9]{64}$/);
+  assert.equal(fetches[0].host, '93.184.0.34');
+  assert.equal(fetches[0].servername, 'example.com');
+  unblock();
+  assert.notEqual(sealed.ciphertext, 'whsec_room');
+});
+
+test('revoking, rotating, or disabling a bot closes its gateway and stops delivery', async () => {
+  const { dev } = harness({ owner: { ...OWNER }, installs: [install(['read_messages'])] });
+  function socket() {
+    const handlers = {};
+    return {
+      closed: false,
+      sent: [],
+      on(event, fn) { handlers[event] = fn; },
+      send(data) { this.sent.push(data); },
+      close() { this.closed = true; handlers.close?.(); },
+      identify() { return handlers.message(JSON.stringify({ type: 'identify', token: GOOD })); }
+    };
+  }
+  const live = socket();
+  dev.handleGateway(live);
+  await live.identify();
+  assert.equal(live.closed, false);
+  assert.match(live.sent[0], /ready/);
+  await dev.revokeToken({ actorId: 'member', botId: BOT_ID });
+  assert.equal(live.closed, true);
+  const next = socket();
+  dev.handleGateway(next);
+  await next.identify();
+  assert.equal(next.closed, true);
+
+  dev.cutOff(BOT_ID, { silence: false });
+  const rotated = socket();
+  dev.handleGateway(rotated);
+  await rotated.identify();
+  assert.equal(rotated.closed, false);
+  await dev.issueToken({ actorId: 'member', botId: BOT_ID });
+  assert.equal(rotated.closed, true);
+  dev.cutOff(BOT_ID, { silence: true });
+  const disabled = socket();
+  dev.handleGateway(disabled);
+  await disabled.identify();
+  assert.equal(disabled.closed, true);
+});
+
+test('send, edit, and delete are separate scopes, and a kick removes them', async () => {
+  const sendOnly = harness({
+    installs: [install(['send_messages', 'edit_own', 'delete_own'])],
+    scopes: ['inbox', 'send']
+  });
+  const posted = await sendOnly.call('POST', '/api/bots/v1/channels/:channel/messages', {
+    authorization: `Bot ${GOOD}`,
+    params: { channel: 'general' },
+    body: { body: 'hello' }
+  });
+  assert.equal(posted.statusCode, 201);
+  const editDenied = await sendOnly.call('PATCH', '/api/bots/v1/channels/:channel/messages/:id', {
+    authorization: `Bot ${GOOD}`,
+    params: { channel: 'general', id: '4' },
+    body: { body: 'changed' }
+  });
+  assert.equal(editDenied.statusCode, 401);
+
+  const editor = harness({
+    installs: [install(['edit_own', 'delete_own'])],
+    scopes: ['inbox', 'edit_own', 'delete_own'],
+    message: { id: 4, steam_id: 'chatbot:night-clerk', channel: 'general', recipient_steam_id: null }
+  });
+  const edited = await editor.call('PATCH', '/api/bots/v1/channels/:channel/messages/:id', {
+    authorization: `Bot ${GOOD}`,
+    params: { channel: 'general', id: '4' },
+    body: { body: 'changed' }
+  });
+  assert.equal(edited.statusCode, 200);
+  const removed = await editor.call('DELETE', '/api/bots/v1/channels/:channel/messages/:id', {
+    authorization: `Bot ${GOOD}`,
+    params: { channel: 'general', id: '4' }
+  });
+  assert.equal(removed.statusCode, 200);
+  const other = harness({
+    installs: [install(['delete_own'])],
+    scopes: ['delete_own'],
+    message: { id: 8, steam_id: 'guest-04', channel: 'general', recipient_steam_id: null }
+  });
+  const managed = await other.call('DELETE', '/api/bots/v1/channels/:channel/messages/:id', {
+    authorization: `Bot ${GOOD}`,
+    params: { channel: 'general', id: '8' }
+  });
+  assert.equal(managed.statusCode, 403);
+
+  const kicked = harness({
+    installs: [install(['edit_own', 'delete_own'], 'general', { status: 'kicked' })],
+    scopes: ['edit_own', 'delete_own'],
+    message: { id: 4, steam_id: 'chatbot:night-clerk', channel: 'general', recipient_steam_id: null }
+  });
+  const kickedEdit = await kicked.call('PATCH', '/api/bots/v1/channels/:channel/messages/:id', {
+    authorization: `Bot ${GOOD}`,
+    params: { channel: 'general', id: '4' },
+    body: { body: 'still mine' }
+  });
+  const kickedDelete = await kicked.call('DELETE', '/api/bots/v1/channels/:channel/messages/:id', {
+    authorization: `Bot ${GOOD}`,
+    params: { channel: 'general', id: '4' }
+  });
+  assert.equal(kickedEdit.statusCode, 403);
+  assert.equal(kickedDelete.statusCode, 403);
+});
+
+test('parallel requests cannot slip past an atomic counter', async () => {
+  assert.match(COUNTER_SQL, /ON CONFLICT \(bot_id, channel, kind, window_start\)/);
+  assert.match(COUNTER_SQL, /chat_bot_counters\.hits < \$5/);
+  assert.doesNotMatch(COUNTER_SQL, /COUNT\(\*\)/);
+  const store = new Map();
+  const raced = await Promise.all(Array.from({ length: 20 }, () => (
+    Promise.resolve().then(() => applyCounterClaim(store, [BOT_ID, '*', 'edit', 'minute', 3]))
+  )));
+  assert.equal(raced.filter(row => row.rows.length === 1).length, 3);
+
+  const { dev, pool } = harness({
+    installs: [install(['send_messages'])],
+    sendLimits: { perMinute: 3, perDay: 400 }
+  });
+  const bot = { id: BOT_ID, accountId: 'chatbot:night-clerk', slug: 'night-clerk', enabled: true, scopes: ['send'] };
+  const results = await Promise.all(Array.from({ length: 20 }, () => (
+    dev.postChannel({ bot, channel: 'general', body: 'tick' }).then(() => 201, error => error.statusCode)
+  )));
+  assert.equal(results.filter(code => code === 201).length, 3);
+  assert.equal(results.filter(code => code === 429).length, 17);
+  assert.equal(pool.queries.some(query => query.text.includes('COUNT(*)') && query.text.includes('chat_bot_sends')), false);
+  assert.equal(pool.queries.some(query => query.text.includes('ON CONFLICT') && query.text.includes('chat_bot_counters')), true);
 });

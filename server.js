@@ -66,6 +66,7 @@ const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
+const { scheduleAfterCommit } = require('./support/bot-queue');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -10545,7 +10546,7 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
     });
   }
   const loaded = await loadSingleChatMessage(result.rows[0].id, accountId, client);
-  if (loaded) await deliverChatBotMessage(loaded).catch(() => {});
+  if (loaded) scheduleAfterCommit(() => deliverChatBotMessage(loaded));
   return loaded;
 }
 
@@ -15892,7 +15893,10 @@ const chatBots = omertaChatBotsActive ? require('./support/chat-bots').createCha
   insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
   broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
   limits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY },
-  dmAllowed: (botAccountId, userAccountId) => botConsent.check ? botConsent.check(botAccountId, userAccountId) : false
+  dmAllowed: (botAccountId, userAccountId) => botConsent.check ? botConsent.check(botAccountId, userAccountId) : false,
+  onDisabled: botId => botDeveloper?.cutOff(botId, { silence: true }),
+  onEnabled: botId => botDeveloper?.cutOff(botId, { silence: false }),
+  onTokensChanged: botId => botDeveloper?.cutOff(botId, { silence: false })
 }) : null;
 let botDeveloper = null;
 if (chatBots) {

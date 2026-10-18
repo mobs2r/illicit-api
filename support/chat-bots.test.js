@@ -90,6 +90,15 @@ function memory() {
       }
       return { rows: [] };
     }
+    if (text.includes('INSERT INTO chat_bot_counters')) {
+      if (!state.counters) state.counters = new Map();
+      const key = args.slice(0, 4).join('|');
+      const max = Number(args[4]);
+      const current = state.counters.get(key) || 0;
+      if (current >= max) return { rows: [] };
+      state.counters.set(key, current + 1);
+      return { rows: [{ hits: current + 1 }] };
+    }
     if (text.includes('FROM chat_bot_sends')) return { rows: [{ minute: state.sends.length, day: state.sends.length }] };
     if (text.includes('FROM chat_messages')) return { rows: state.messages.filter(row => row.id === args[0]) };
     if (text.startsWith('INSERT INTO chat_bot_sends')) { state.sends.push(args[0]); return { rows: [] }; }
@@ -111,6 +120,9 @@ function service(options = {}) {
     isAdmin: async id => admins.has(id),
     isValidPlayerId: id => String(id || '').startsWith('chatbot:'),
     limits: options.limits,
+    onDisabled: options.onDisabled,
+    onEnabled: options.onEnabled,
+    onTokensChanged: options.onTokensChanged,
     insertMessage: async (accountId, body, message) => {
       const row = { id: posted.length + 1, steamId: accountId, body, ...message, user: { isBot: true } };
       posted.push(row);
@@ -252,4 +264,20 @@ test('the migration locks bot tables and the chat UI flags bot accounts', () => 
   assert.match(page, /chat-bot-badge/);
   assert.match(page, /user\.isBot === true/);
   assert.match(page, /contact\.isBot === true/);
+});
+
+test('disabling or rotating a bot tells the desk to drop live sessions', async () => {
+  const silenced = [];
+  const rotated = [];
+  const { bots } = service({
+    onDisabled: id => silenced.push(id),
+    onEnabled: id => silenced.push(`on:${id}`),
+    onTokensChanged: id => rotated.push(id)
+  });
+  const created = await bots.create({ actorId: 'admin', slug: 'helper', displayName: 'Helper' });
+  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: false });
+  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: true });
+  await bots.rotate({ actorId: 'admin', botId: created.bot.id });
+  assert.deepEqual(silenced, [created.bot.id, `on:${created.bot.id}`]);
+  assert.deepEqual(rotated, [created.bot.id]);
 });

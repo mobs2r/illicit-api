@@ -44,10 +44,12 @@ function createSecretBox(env = process.env) {
     if (!bytes) throw fail(503, 'Bot secret storage is not configured.');
     return { id: activeId, bytes };
   }
-  function encrypt(plain) {
+  function encrypt(plain, aad) {
+    if (!aad) throw fail(400, 'Secret purpose is required.');
     const key = requireActive();
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv('aes-256-gcm', key.bytes, iv);
+    cipher.setAAD(Buffer.from(String(aad), 'utf8'));
     const ciphertext = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
     const tag = cipher.getAuthTag();
     return {
@@ -57,15 +59,17 @@ function createSecretBox(env = process.env) {
       ciphertext: ciphertext.toString('base64')
     };
   }
-  function decrypt(row) {
+  function decrypt(row, aad) {
     const bytes = ring.get(String(row?.keyId || row?.key_id || ''));
     if (!bytes) throw fail(503, 'Bot secret key id is not available.');
+    if (!aad) throw fail(503, 'Bot secret could not be read.');
     const iv = Buffer.from(String(row.iv || ''), 'base64');
     const tag = Buffer.from(String(row.tag || ''), 'base64');
     const data = Buffer.from(String(row.ciphertext || ''), 'base64');
     if (iv.length !== 12 || tag.length !== 16 || !data.length) throw fail(503, 'Bot secret could not be read.');
     try {
       const decipher = crypto.createDecipheriv('aes-256-gcm', bytes, iv);
+      decipher.setAAD(Buffer.from(String(aad), 'utf8'));
       decipher.setAuthTag(tag);
       return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
     } catch {
@@ -92,4 +96,8 @@ function redact(text, secret) {
   return value.split(hidden).join('[redacted]');
 }
 
-module.exports = { createSecretBox, last4, redact, loadKeyRing };
+function secretAad(botId, purpose) {
+  return `${botId}:${purpose}`;
+}
+
+module.exports = { createSecretBox, last4, redact, loadKeyRing, secretAad };

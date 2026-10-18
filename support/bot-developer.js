@@ -2,23 +2,29 @@
 
 const crypto = require('node:crypto');
 const path = require('node:path');
-const { createSecretBox, last4, redact } = require('./bot-crypto');
+const { createSecretBox, last4, redact, secretAad } = require('./bot-crypto');
 const { assertPublicHttpsResolved } = require('./bot-ssrf');
-const { createLimiter, overLimit } = require('./bot-limits');
+const { pinnedFetch, TIMEOUT_MS, MAX_BYTES } = require('./bot-http');
+const { createLimiter, COUNTER_SQL } = require('./bot-limits');
 const { signWebhook, verifyWebhook, payloadWithinCap, EVENTS } = require('./bot-webhook');
 const { PROVIDERS, platformKey, completeModel } = require('./bot-ai');
 const { TEMPLATES, TEMPLATE_SET, planTemplate, commandOf, welcomeText } = require('./bot-templates');
+const { createBotQueue } = require('./bot-queue');
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,30}$/;
 const TOKEN = /^omb_[A-Za-z0-9_-]{43}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHANNEL = /^(general|trade|nsfw|room_[a-f0-9]{32})$/;
 const GLYPHS = new Set(['', 'skull', 'dice', 'eye', 'moon', 'key', 'card']);
-const PERMISSIONS = ['read_messages', 'send_messages', 'add_reactions', 'manage_messages', 'mention', 'use_commands'];
+const PERMISSIONS = ['read_messages', 'send_messages', 'edit_own', 'delete_own', 'add_reactions', 'manage_messages', 'mention', 'use_commands'];
 const PERMISSION_SET = new Set(PERMISSIONS);
+const TOKEN_SCOPES = ['inbox', 'send', 'edit_own', 'delete_own', 'manage_messages'];
+const ISSUED_SCOPES = ['inbox', 'send', 'edit_own', 'delete_own'];
 const ACTIONS = {
   read: 'read_messages',
   send: 'send_messages',
+  edit: 'edit_own',
+  delete: 'delete_own',
   react: 'add_reactions',
   manage: 'manage_messages',
   mention: 'mention',
@@ -90,9 +96,11 @@ function createBotDeveloper(deps) {
   const perMinute = limitNumber(deps.sendLimits?.perMinute, 20, 1, 120);
   const perDay = limitNumber(deps.sendLimits?.perDay, 400, 1, 5000);
   const gateways = new Set();
+  const silenced = new Set();
+  const queue = deps.queue || createBotQueue({ concurrency: limitNumber(deps.deliveryConcurrency, 1, 1, 4) });
   const blocked = () => deps.product?.() === 'atlantis';
   const lookup = deps.lookup;
-  const fetchImpl = deps.fetch || globalThis.fetch;
+  const requestImpl = deps.request || deps.requestImpl;
 
   function assertLive() {
     if (blocked()) throw fail(404, 'Not found.');
@@ -183,23 +191,36 @@ function createBotDeveloper(deps) {
     if (channel === 'nsfw' && install.nsfw_ok !== true) throw fail(403, '18+ access is required for #nsfw.');
     return install;
   }
+  function requireScope(bot, scope) {
+    const scopes = Array.isArray(bot?.scopes) ? bot.scopes : [];
+    if (!scopes.includes(scope)) throw fail(403, 'This token cannot do that.');
+  }
+  async function claim(botId, channel, kind, window, max) {
+    const result = await pool.query(COUNTER_SQL, [botId, channel || '*', kind, window, max]);
+    if (!result.rows.length) throw fail(429, 'Bot rate limit reached.');
+  }
   async function gate(botId, channel, kind) {
     const key = kind === 'room_send' ? `${botId}:${channel}` : String(botId);
     if (!limiter.allow(key, kind)) throw fail(429, 'Bot rate limit reached.');
     if (kind === 'send') {
-      const counts = (await pool.query(`SELECT
-        (SELECT COUNT(*)::int FROM chat_bot_sends WHERE bot_id = $1 AND created_at > NOW() - INTERVAL '1 minute') AS minute,
-        (SELECT COUNT(*)::int FROM chat_bot_sends WHERE bot_id = $1 AND created_at > NOW() - INTERVAL '1 day') AS day`, [botId])).rows[0] || {};
-      if (overLimit(counts, { perMinute, perDay })) throw fail(429, 'Bot rate limit reached.');
-      await pool.query('INSERT INTO chat_bot_sends (bot_id) VALUES ($1)', [botId]);
+      await claim(botId, '*', 'send', 'minute', perMinute);
+      await claim(botId, '*', 'send', 'day', perDay);
+      return;
     }
-    const roomKinds = new Set(['room_send', 'read', 'react', 'command']);
-    if (roomKinds.has(kind)) {
-      const count = (await pool.query(`SELECT COUNT(*)::int AS n FROM chat_bot_hits
-        WHERE bot_id = $1 AND channel = $2 AND kind = $3 AND created_at > NOW() - INTERVAL '1 minute'`, [botId, channel || '*', kind])).rows[0] || {};
-      const max = limiter.rules?.[kind]?.max || (kind === 'room_send' ? 8 : 60);
-      if (Number(count.n) >= max) throw fail(429, 'Bot rate limit reached.');
-      await pool.query('INSERT INTO chat_bot_hits (bot_id, channel, kind) VALUES ($1, $2, $3)', [botId, channel || '*', kind]);
+    const max = limiter.rules?.[kind]?.max || 20;
+    await claim(botId, channel || '*', kind, 'minute', max);
+  }
+  function cutOff(botId, { silence = true } = {}) {
+    const id = String(botId || '');
+    if (!id) return;
+    if (silence) silenced.add(id);
+    else silenced.delete(id);
+    queue.stop(id);
+    if (!silence) queue.resume(id);
+    for (const socket of [...gateways]) {
+      if (String(socket.bot?.id || '') !== id) continue;
+      gateways.delete(socket);
+      try { socket.close(1008, 'Bot token is no longer valid.'); } catch { /* already closed */ }
     }
   }
   async function createApplication({ actorId, slug, displayName, description, avatarGlyph }) {
@@ -226,7 +247,7 @@ function createBotDeveloper(deps) {
         [accountId, name, label, actorId, about, glyph])).rows[0];
         const issued = newToken();
         await db.query(`INSERT INTO chat_bot_tokens (bot_id, token_hash, token_prefix, scopes, created_by)
-          VALUES ($1, $2, $3, ARRAY['inbox','send']::text[], $4)`, [created.id, issued.tokenHash, issued.tokenPrefix, actorId]);
+          VALUES ($1, $2, $3, $4::text[], $5)`, [created.id, issued.tokenHash, issued.tokenPrefix, ISSUED_SCOPES, actorId]);
         return { bot: publicBot(created, { tokenPrefix: issued.tokenPrefix }), token: issued.token, tokenPrefix: issued.tokenPrefix };
       });
     } catch (error) {
@@ -268,18 +289,21 @@ function createBotDeveloper(deps) {
   }
   async function issueToken({ actorId, botId }) {
     const row = await owned(actorId, botId);
-    return transaction(async db => {
+    const issued = await transaction(async db => {
       await db.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
-      const issued = newToken();
+      const next = newToken();
       await db.query(`INSERT INTO chat_bot_tokens (bot_id, token_hash, token_prefix, scopes, created_by)
-        VALUES ($1, $2, $3, ARRAY['inbox','send']::text[], $4)`, [botId, issued.tokenHash, issued.tokenPrefix, actorId]);
-      await audit(botId, actorId, 'token_rotate', null, { prefix: issued.tokenPrefix });
-      return { bot: publicBot(row, { tokenPrefix: issued.tokenPrefix }), token: issued.token, tokenPrefix: issued.tokenPrefix };
+        VALUES ($1, $2, $3, $4::text[], $5)`, [botId, next.tokenHash, next.tokenPrefix, ISSUED_SCOPES, actorId]);
+      await audit(botId, actorId, 'token_rotate', null, { prefix: next.tokenPrefix });
+      return next;
     });
+    cutOff(botId, { silence: false });
+    return { bot: publicBot(row, { tokenPrefix: issued.tokenPrefix }), token: issued.token, tokenPrefix: issued.tokenPrefix };
   }
   async function revokeToken({ actorId, botId }) {
     await owned(actorId, botId);
     await pool.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
+    cutOff(botId, { silence: true });
     await audit(botId, actorId, 'token_revoke', null, {});
     return { revoked: true };
   }
@@ -386,7 +410,7 @@ function createBotDeveloper(deps) {
       const secret = String(apiKey);
       if (secret.length < 12 || secret.length > 400) throw fail(400, 'That key does not look usable.');
       if (/[\u0000-\u001f]/.test(secret)) throw fail(400, 'That key does not look usable.');
-      sealed = secrets.encrypt(secret);
+      sealed = secrets.encrypt(secret, secretAad(botId, 'ai'));
       tail = last4(secret);
     } else if (!existing) {
       throw fail(400, 'Attach your own model key.');
@@ -422,7 +446,7 @@ function createBotDeveloper(deps) {
     if (!provider) throw fail(400, 'Choose a model provider.');
     const stored = await secretRow(row.id, provider);
     if (stored) {
-      const key = secrets.decrypt({ keyId: stored.key_id, iv: stored.iv, tag: stored.tag, ciphertext: stored.ciphertext });
+      const key = secrets.decrypt({ keyId: stored.key_id, iv: stored.iv, tag: stored.tag, ciphertext: stored.ciphertext }, secretAad(row.id, 'ai'));
       return { key, last4: stored.last4, provider };
     }
     if (row.allow_platform_keys === true) {
@@ -437,7 +461,9 @@ function createBotDeveloper(deps) {
     if (Number(row.ai_daily_messages) >= 0 && Number(counts.messages) >= Number(row.ai_daily_messages)) throw fail(429, 'Daily message cap reached.');
     if (Number(row.ai_daily_spend_cents) > 0 && Number(counts.cents) >= Number(row.ai_daily_spend_cents)) throw fail(429, 'Daily spend cap reached.');
   }
-  async function runModel(row, prompt) {
+  async function runModel(row, prompt, signal) {
+    if (silenced.has(row.id)) throw fail(403, 'Bot is disabled.');
+    await gate(row.id, '*', 'ai');
     await usageAllows(row.id, row);
     const secret = await resolveKey(row);
     let result;
@@ -451,8 +477,11 @@ function createBotDeveloper(deps) {
         prompt,
         temperature: row.ai_temperature,
         maxTokens: row.ai_max_tokens,
-        fetchImpl,
-        lookup
+        requestImpl,
+        lookup,
+        signal,
+        timeoutMs: TIMEOUT_MS,
+        maxBytes: MAX_BYTES
       });
     } catch (error) {
       if (error.statusCode) throw error;
@@ -498,25 +527,28 @@ function createBotDeveloper(deps) {
     await audit(bot.id, bot.accountId, 'send', 'dm', { messageId: posted?.id || null });
     return posted;
   }
-  async function editMessage({ bot, channel, messageId, body }) {
-    const install = await requireGrant(bot, channel, 'send');
+  async function editMessage({ bot, channel, messageId, body, internal = false }) {
+    if (!internal) requireScope(bot, 'edit_own');
+    const install = await requireGrant(bot, channel, 'edit');
     const id = Number(messageId);
     if (!Number.isInteger(id) || id <= 0) throw fail(400, 'Unknown message.');
-    await gate(bot.id, channel, 'send');
+    await gate(bot.id, channel, 'edit');
     const updated = await deps.updateMessage(bot.accountId, id, body, { botPost: true, adultAccess: install.nsfw_ok === true });
     if (updated) deps.broadcast?.(updated);
     await audit(bot.id, bot.accountId, 'edit', channel, { messageId: id });
     return updated;
   }
-  async function removeMessage({ bot, channel, messageId }) {
-    const install = await requireGrant(bot, channel, 'send');
+  async function removeMessage({ bot, channel, messageId, internal = false }) {
     const id = Number(messageId);
     if (!Number.isInteger(id) || id <= 0) throw fail(400, 'Unknown message.');
     const found = (await pool.query(`SELECT id, steam_id, channel, recipient_steam_id FROM chat_messages
       WHERE id = $1 AND deleted_at IS NULL`, [id])).rows[0];
     if (!found || found.recipient_steam_id || found.channel !== channel) throw fail(404, 'Message not found.');
-    await gate(bot.id, channel, 'send');
-    if (found.steam_id === bot.accountId) {
+    const own = found.steam_id === bot.accountId;
+    if (!internal) requireScope(bot, own ? 'delete_own' : 'manage_messages');
+    const install = await requireGrant(bot, channel, own ? 'delete' : 'manage');
+    await gate(bot.id, channel, 'delete');
+    if (own) {
       const removed = await deps.deleteMessage(bot.accountId, id, { adultAccess: install.nsfw_ok === true });
       deps.broadcastDelete?.(removed);
       await audit(bot.id, bot.accountId, 'delete', channel, { messageId: id });
@@ -604,7 +636,7 @@ function createBotDeveloper(deps) {
     const picked = (Array.isArray(events) && events.length ? events : ['message_create']).map(String).filter(event => EVENTS.has(event));
     if (!picked.length) throw fail(400, 'Choose an event.');
     const secret = crypto.randomBytes(24).toString('base64url');
-    const sealed = secrets.encrypt(secret);
+    const sealed = secrets.encrypt(secret, secretAad(bot.id, 'webhook'));
     await pool.query(`INSERT INTO chat_bot_webhooks (bot_id, url, key_id, iv, tag, ciphertext, events, enabled)
       VALUES ($1, $2, $3, $4, $5, $6, $7::text[], true)
       ON CONFLICT (bot_id) DO UPDATE SET url = EXCLUDED.url, key_id = EXCLUDED.key_id, iv = EXCLUDED.iv,
@@ -614,37 +646,55 @@ function createBotDeveloper(deps) {
     return { url: target.toString(), events: picked, secret };
   }
   async function hooksFor(channel, eventName) {
-    const result = await pool.query(`SELECT w.bot_id, w.url, w.key_id, w.iv, w.tag, w.ciphertext, w.events, i.channel
+    const result = await pool.query(`SELECT w.bot_id, w.url, w.key_id, w.iv, w.tag, w.ciphertext, w.events
       FROM chat_bot_webhooks w
       JOIN chat_bot_installs i ON i.bot_id = w.bot_id AND i.status = 'active'
-      WHERE w.enabled = true AND i.channel = $1 AND $2 = ANY(w.events)`, [channel, eventName]);
+      JOIN chat_bots b ON b.id = w.bot_id AND b.enabled = true
+      WHERE w.enabled = true AND i.channel = $1 AND $2 = ANY(w.events)
+        AND EXISTS (
+          SELECT 1 FROM chat_bot_tokens t
+          WHERE t.bot_id = w.bot_id AND t.revoked_at IS NULL
+        )`, [channel, eventName]);
     return result.rows;
   }
-  async function dispatchWebhook(row, event) {
+  async function dispatchWebhook(row, event, signal) {
+    if (silenced.has(row.bot_id)) return;
     const raw = payloadWithinCap(event);
     if (!raw) return;
-    if (!limiter.allow(`${row.bot_id}:webhook`, 'webhook')) return;
+    if (signal?.aborted) return;
+    try {
+      await gate(row.bot_id, '*', 'webhook');
+    } catch {
+      return;
+    }
     let secret = '';
     try {
-      secret = secrets.decrypt({ keyId: row.key_id, iv: row.iv, tag: row.tag, ciphertext: row.ciphertext });
-      await assertPublicHttpsResolved(row.url, lookup);
+      if (silenced.has(row.bot_id) || signal?.aborted) return;
+      secret = secrets.decrypt({ keyId: row.key_id, iv: row.iv, tag: row.tag, ciphertext: row.ciphertext }, secretAad(row.bot_id, 'webhook'));
+      const delivery = crypto.randomUUID();
       const timestamp = Math.floor(Date.now() / 1000);
-      await fetchImpl(row.url, {
+      await pinnedFetch({
+        url: row.url,
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'x-omerta-signature': signWebhook(secret, raw, timestamp),
-          'x-omerta-event': event.t
+          'x-omerta-event': event.t,
+          'x-omerta-delivery': delivery
         },
         body: raw,
-        redirect: 'manual',
-        signal: AbortSignal.timeout?.(4000)
+        lookup,
+        requestImpl,
+        signal,
+        timeoutMs: TIMEOUT_MS,
+        maxBytes: MAX_BYTES
       });
     } catch {
       // Delivery failures stay off the chat path and never include the secret.
     }
   }
   function pushGateway(botId, event) {
+    if (silenced.has(botId)) return;
     const raw = payloadWithinCap(event);
     if (!raw) return;
     for (const socket of gateways) {
@@ -653,22 +703,35 @@ function createBotDeveloper(deps) {
     }
   }
   async function fanout(channel, event, eventName) {
-    const installs = (await pool.query(`SELECT bot_id, permissions FROM chat_bot_installs
-      WHERE channel = $1 AND status = 'active'`, [channel])).rows;
-    const need = eventName === 'reaction_add' ? 'read_messages' : eventName === 'command' ? 'use_commands' : eventName === 'member_join' ? 'read_messages' : 'read_messages';
+    const installs = (await pool.query(`SELECT i.bot_id, i.permissions FROM chat_bot_installs i
+      JOIN chat_bots b ON b.id = i.bot_id AND b.enabled = true
+      WHERE i.channel = $1 AND i.status = 'active'
+        AND EXISTS (
+          SELECT 1 FROM chat_bot_tokens t
+          WHERE t.bot_id = i.bot_id AND t.revoked_at IS NULL
+        )`, [channel])).rows;
+    const need = eventName === 'command' ? 'use_commands' : 'read_messages';
     for (const install of installs) {
+      if (silenced.has(install.bot_id)) continue;
       if (!(install.permissions || []).includes(need)) continue;
       pushGateway(install.bot_id, event);
     }
     const hooks = await hooksFor(channel, eventName);
-    await Promise.all(hooks.map(hook => dispatchWebhook(hook, event)));
+    for (const hook of hooks) {
+      if (silenced.has(hook.bot_id)) continue;
+      queue.enqueue(hook.bot_id, signal => dispatchWebhook(hook, event, signal));
+    }
   }
   async function botsIn(channel) {
     const result = await pool.query(`SELECT b.id, b.account_id, b.slug, b.display_name, b.enabled, b.template_key, b.template_config,
         b.ai_provider, b.ai_base_url, b.ai_model, b.ai_system_prompt, b.ai_temperature, b.ai_max_tokens,
         b.ai_daily_messages, b.ai_daily_spend_cents, b.allow_platform_keys, i.permissions, i.nsfw_ok, i.channel
       FROM chat_bot_installs i JOIN chat_bots b ON b.id = i.bot_id
-      WHERE i.channel = $1 AND i.status = 'active' AND b.enabled = true`, [channel]);
+      WHERE i.channel = $1 AND i.status = 'active' AND b.enabled = true
+        AND EXISTS (
+          SELECT 1 FROM chat_bot_tokens t
+          WHERE t.bot_id = b.id AND t.revoked_at IS NULL
+        )`, [channel]);
     return result.rows;
   }
   async function replyAs(botRow, channel, body) {
@@ -687,7 +750,7 @@ function createBotDeveloper(deps) {
           ai_provider, ai_base_url, ai_model, ai_system_prompt, ai_temperature, ai_max_tokens,
           ai_daily_messages, ai_daily_spend_cents, allow_platform_keys
         FROM chat_bots WHERE account_id = $1 AND enabled = true`, [recipient])).rows[0];
-      if (!row) return;
+      if (!row || silenced.has(row.id)) return;
       pushGateway(row.id, { t: 'message_create', d: { id: message.id, channel: 'dm', authorId: sender, body: String(message.body || '').slice(0, 2000) } });
       const plan = planTemplate({
         template: row.template_key,
@@ -697,17 +760,18 @@ function createBotDeveloper(deps) {
         permissions: ['send_messages']
       });
       if (plan?.type === 'ai') {
-        try {
-          const result = await runModel(row, plan.prompt);
-          if (result.reply) {
+        queue.enqueue(row.id, async signal => {
+          try {
+            const result = await runModel(row, plan.prompt, signal);
+            if (signal?.aborted || silenced.has(row.id) || !result.reply) return;
             await deps.bots.send({
               bot: { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true },
               recipientAccountId: sender,
               body: result.reply,
               channel: 'dm'
             });
-          }
-        } catch { /* quiet when the model or the consent check refuses */ }
+          } catch { /* quiet when the model or the consent check refuses */ }
+        });
       }
       return;
     }
@@ -719,6 +783,7 @@ function createBotDeveloper(deps) {
     }
     const installed = await botsIn(channel);
     for (const bot of installed) {
+      if (silenced.has(bot.id)) continue;
       const plan = planTemplate({
         template: bot.template_key,
         config: bot.template_config || {},
@@ -727,20 +792,25 @@ function createBotDeveloper(deps) {
         permissions: bot.permissions || []
       });
       if (!plan) continue;
-      try {
-        if (plan.type === 'delete') await removeMessage({ bot: { id: bot.id, accountId: bot.account_id, slug: bot.slug, enabled: true }, channel, messageId: plan.messageId });
-        else if (plan.type === 'reply') await replyAs(bot, channel, plan.body);
-        else if (plan.type === 'remind') {
-          await pool.query('INSERT INTO chat_bot_reminders (bot_id, channel, body, due_at) VALUES ($1, $2, $3, NOW() + ($4::bigint * INTERVAL \'1 millisecond\'))',
-            [bot.id, channel, plan.body, plan.delayMs]);
-          await replyAs(bot, channel, 'Noted.');
-        } else if (plan.type === 'ai') {
-          const result = await runModel(bot, plan.prompt);
-          if (result.reply) await replyAs(bot, channel, result.reply);
+      queue.enqueue(bot.id, async signal => {
+        if (signal?.aborted || silenced.has(bot.id)) return;
+        try {
+          const actor = { id: bot.id, accountId: bot.account_id, slug: bot.slug, enabled: true };
+          if (plan.type === 'delete') await removeMessage({ bot: actor, channel, messageId: plan.messageId, internal: true });
+          else if (plan.type === 'reply') await replyAs(bot, channel, plan.body);
+          else if (plan.type === 'remind') {
+            await pool.query('INSERT INTO chat_bot_reminders (bot_id, channel, body, due_at) VALUES ($1, $2, $3, NOW() + ($4::bigint * INTERVAL \'1 millisecond\'))',
+              [bot.id, channel, plan.body, plan.delayMs]);
+            await replyAs(bot, channel, 'Noted.');
+          } else if (plan.type === 'ai') {
+            const result = await runModel(bot, plan.prompt, signal);
+            if (signal?.aborted || silenced.has(bot.id) || !result.reply) return;
+            await replyAs(bot, channel, result.reply);
+          }
+        } catch {
+          // A template miss does not break the room.
         }
-      } catch {
-        // A template miss does not break the room.
-      }
+      });
     }
   }
   async function onMember(accountId, channel) {
@@ -773,7 +843,7 @@ function createBotDeveloper(deps) {
       if (!data || data.type !== 'identify' || identified) return;
       const token = tokenFromHeader(`Bot ${String(data.token || '')}`) || tokenFromHeader(String(data.token || ''));
       const bot = token ? await deps.bots.authenticate(token, 'inbox') : null;
-      if (!bot) { ws.close(1008, 'Bot token required.'); return; }
+      if (!bot || silenced.has(bot.id) || bot.enabled === false) { ws.close(1008, 'Bot token required.'); return; }
       identified = true;
       ws.bot = bot;
       gateways.add(ws);
@@ -944,11 +1014,11 @@ function createBotDeveloper(deps) {
       const posted = await postDirect({ bot, recipientAccountId: req.body?.recipientAccountId || req.body?.recipient_account_id, body: req.body?.body });
       sendJson(res, 201, { id: posted?.id || null });
     }));
-    app.patch('/api/bots/v1/channels/:channel/messages/:id', (req, res) => withBot(req, res, 'send', async bot => {
+    app.patch('/api/bots/v1/channels/:channel/messages/:id', (req, res) => withBot(req, res, 'edit_own', async bot => {
       const updated = await editMessage({ bot, channel: req.params.channel, messageId: req.params.id, body: req.body?.body });
       sendJson(res, 200, { id: updated?.id || Number(req.params.id) });
     }));
-    app.delete('/api/bots/v1/channels/:channel/messages/:id', (req, res) => withBot(req, res, 'send', async bot => {
+    app.delete('/api/bots/v1/channels/:channel/messages/:id', (req, res) => withBot(req, res, null, async bot => {
       const removed = await removeMessage({ bot, channel: req.params.channel, messageId: req.params.id });
       sendJson(res, 200, { id: removed?.id || Number(req.params.id) });
     }));
@@ -974,10 +1044,10 @@ function createBotDeveloper(deps) {
   return {
     register, createApplication, listApplications, issueToken, revokeToken, approveInvite, kick,
     saveKey, deleteKey, testModel, postChannel, history, setWebhook, onChatMessage, onMember, onReaction,
-    handleGateway, dmAllowed, allowDm, sweepReminders, setPlatformKeys, publicBot
+    handleGateway, dmAllowed, allowDm, sweepReminders, setPlatformKeys, publicBot, cutOff
   };
 }
 
 module.exports = {
-  createBotDeveloper, tokenFromHeader, grantAllows, permissionsOf, PERMISSIONS, TEMPLATES, hashToken, estimateCents
+  createBotDeveloper, tokenFromHeader, grantAllows, permissionsOf, PERMISSIONS, TOKEN_SCOPES, ISSUED_SCOPES, TEMPLATES, hashToken, estimateCents
 };

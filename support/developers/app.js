@@ -4,6 +4,8 @@ const GLYPH = { skull: '☠', dice: '⚄', eye: '◉', moon: '☾', key: '⌘', 
 const PERMISSIONS = [
   ['read_messages', 'read messages'],
   ['send_messages', 'send'],
+  ['edit_own', 'edit own'],
+  ['delete_own', 'delete own'],
   ['add_reactions', 'react'],
   ['manage_messages', 'manage messages'],
   ['mention', 'mention'],

@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { COUNTER_SQL } = require('./bot-limits');
 
 // Omerta Chat bot accounts. Administrators create them. A bot may answer a DM
 // or a mention, and may DM someone only after that person has messaged it.
@@ -115,13 +116,15 @@ function createChatBots(deps) {
   async function rotate({ actorId, botId }) {
     await requireAdmin(actorId);
     if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
-    return transaction(async db => {
+    const rotated = await transaction(async db => {
       const found = (await db.query('SELECT id, account_id, slug, display_name, enabled FROM chat_bots WHERE id = $1', [botId])).rows[0];
       if (!found) throw fail(404, 'Unknown bot.');
       await db.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
       const issued = await issue(db, botId, actorId);
       return { bot: publicBot(found, issued.tokenPrefix), token: issued.token, tokenPrefix: issued.tokenPrefix };
     });
+    await deps.onTokensChanged?.(botId);
+    return rotated;
   }
   async function setEnabled({ actorId, botId, enabled }) {
     await requireAdmin(actorId);
@@ -129,6 +132,8 @@ function createChatBots(deps) {
     const updated = (await pool.query(`UPDATE chat_bots SET enabled = $2 WHERE id = $1
       RETURNING id, account_id, slug, display_name, enabled`, [botId, enabled === true])).rows[0];
     if (!updated) throw fail(404, 'Unknown bot.');
+    if (enabled === true) await deps.onEnabled?.(updated.id);
+    else await deps.onDisabled?.(updated.id);
     return { bot: publicBot(updated) };
   }
   async function bySlug(slug) {
@@ -151,7 +156,7 @@ function createChatBots(deps) {
     const scopes = Array.isArray(row.scopes) ? row.scopes : [];
     if (scope && !scopes.includes(scope)) return null;
     await pool.query('UPDATE chat_bot_tokens SET last_used_at = NOW() WHERE id = $1', [row.token_id]).catch(() => {});
-    return { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true };
+    return { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true, scopes };
   }
   async function prompted(botAccountId, userAccountId) {
     if (blocked()) return false;
@@ -190,10 +195,10 @@ function createChatBots(deps) {
     }
   }
   async function assertRate(botId) {
-    const counts = (await pool.query(`SELECT
-      (SELECT COUNT(*)::int FROM chat_bot_sends WHERE bot_id = $1 AND created_at > NOW() - INTERVAL '1 minute') AS minute,
-      (SELECT COUNT(*)::int FROM chat_bot_sends WHERE bot_id = $1 AND created_at > NOW() - INTERVAL '1 day') AS day`, [botId])).rows[0] || {};
-    if (Number(counts.minute) >= sendsPerMinute || Number(counts.day) >= sendsPerDay) throw fail(429, 'Bot send rate limit reached.');
+    for (const [window, max] of [['minute', sendsPerMinute], ['day', sendsPerDay]]) {
+      const claimed = await pool.query(COUNTER_SQL, [botId, '*', 'send', window, max]);
+      if (!claimed.rows.length) throw fail(429, 'Bot send rate limit reached.');
+    }
   }
   async function send({ bot, recipientAccountId, body, channel = 'dm', mentionMessageId = null }) {
     assertLive();
