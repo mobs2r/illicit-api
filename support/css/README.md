@@ -25,7 +25,7 @@ MVP is not a stock CS:S or CS 1.6 event. The SourceMod plugin hooks `round_mvp` 
 
 ## Server setup
 
-Apply `supabase/migrations/20261018040000_chasterstrike_classic_counterstrike.sql` before the first request. The API does not create these tables at boot. They live in the `chasterstrike` schema with row level security forced and an `omerta_app` policy.
+Apply `supabase/migrations/20261018051000_chasterstrike_classic_counterstrike.sql` before the first request. The API does not create these tables at boot. They live in the `chasterstrike` schema with row level security forced and an `omerta_app` policy.
 
 CS:S, with SourceMod and SteamWorks:
 

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '../..');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261018040000_chasterstrike_classic_counterstrike.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261018051000_chasterstrike_classic_counterstrike.sql'), 'utf8');
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
 const service = fs.readFileSync(path.join(__dirname, 'service.js'), 'utf8');
 
@@ -22,6 +22,13 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(migration, /FOR ALL TO omerta_app USING \(true\) WITH CHECK \(true\)/);
   assert.match(migration, /REVOKE ALL ON chasterstrike\.%I FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /NOBYPASSRLS/);
+  assert.match(migration, /SET LOCAL lock_timeout = '3s'/);
+  assert.match(migration, /idx_locked_launch_servers_account[\s\S]*locked_launch_servers\(account_id\)/);
+  assert.match(migration, /PRIMARY KEY \(account_id, game_id\)/);
+  assert.match(migration, /session_id text PRIMARY KEY REFERENCES public\.locked_launch_sessions/);
+  assert.match(migration, /UNIQUE \(session_id, event_key\)/);
+  assert.doesNotMatch(migration, /cs2_app/);
+  assert.doesNotMatch(server, /20261018051000_chasterstrike_classic_counterstrike/);
   assert.doesNotMatch(server, /20261018040000_chasterstrike_classic_counterstrike/);
   const prepare = server.slice(server.indexOf('async function prepareAuthSchema('), server.indexOf('async function ensureAuthSchemaReady('));
   assert.doesNotMatch(prepare, /chasterstrike\.locked_launch_servers|classic_counterstrike/);

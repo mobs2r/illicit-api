@@ -1,3 +1,5 @@
+SET LOCAL lock_timeout = '3s';
+
 -- Counter-Strike: Source and Counter-Strike 1.6 Locked Launch.
 -- Applied by Supabase, not by prepareAuthSchema. The API role is omerta_app:
 -- it has no BYPASSRLS, so every new table has an explicit policy for that role.
@@ -24,6 +26,8 @@ CREATE TABLE IF NOT EXISTS chasterstrike.locked_launch_servers (
   verified_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS idx_locked_launch_servers_account
+  ON chasterstrike.locked_launch_servers(account_id);
 
 CREATE TABLE IF NOT EXISTS chasterstrike.locked_launch_rules (
   account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
