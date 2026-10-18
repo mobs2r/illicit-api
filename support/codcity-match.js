@@ -712,6 +712,31 @@ async function accessForLink(db, linkId) {
   }
 }
 
+function canonicalIllicitId(value) {
+  const id = String(value || '').trim().toLowerCase();
+  return LINK_ID.test(id) ? id : null;
+}
+
+// core.accounts.illicit_id for a live Omerta link. The only input is the link
+// id already stored on our side. Unknown, unlinked, and deleted links, and a
+// missing core mapping, are the same null. A thrown lookup fails closed.
+async function illicitForLink(db, linkId) {
+  const denied = { illicit_id: null };
+  try {
+    const link = await resolveLink(db, linkId);
+    if (!link?.account_id || link.linked !== true) return denied;
+    return { illicit_id: canonicalIllicitId(await illicitId(db, link.account_id)) };
+  } catch (err) {
+    console.warn(`Cod.City illicit id lookup failed closed: ${err.message}`);
+    return denied;
+  }
+}
+
+// Path link only. Query, body, and any other request id are not read.
+function readIllicitId(req, db) {
+  return illicitForLink(db, req?.params?.link);
+}
+
 async function illicitId(db, accountId) {
   const result = await withSavepoint(db, 'codcity_illicit', () => db.query(
     `SELECT illicit_id::text AS illicit_id
@@ -929,6 +954,8 @@ module.exports = {
   progress,
   codcityStaff,
   accessForLink,
+  illicitForLink,
+  readIllicitId,
   recordBan,
   recordAuditEvent
 };
