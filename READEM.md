@@ -138,7 +138,7 @@ Use a private test lock and harmless values for end-to-end validation. A healthy
 | `CHASTER_STRIKE_EXTENSION_SLUG` | No | Partner extension slug; defaults to `chaster-strike` |
 | `CHASTER_STRIKE_WEBHOOK_USERNAME` | For extension webhooks | Dedicated Basic Auth username supplied to Chaster |
 | `CHASTER_STRIKE_WEBHOOK_PASSWORD` | For extension webhooks | Dedicated Basic Auth password supplied to Chaster |
-| `MAX_CS2_DEMO_BYTES` | No | Upload/download limit; defaults to 160 MiB |
+| `MAX_CS2_DEMO_BYTES` | No | Upload/download limit; defaults to 512 MiB. Set the same value on the CS2 demo resolver (`MAX_DECOMPRESSED_DEMO_BYTES`) |
 | `CS2_DEMO_RESOLVER_URL` | For sharing codes | HTTPS service receiving `POST { "shareCode": "CSGO-..." }` and returning `{ "demoUrl": "https://...match.dem" }` |
 | `CS2_DEMO_RESOLVER_TOKEN` | Optional | Bearer token sent only to the configured resolver |
 
