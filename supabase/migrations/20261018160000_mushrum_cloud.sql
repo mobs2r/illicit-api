@@ -12,12 +12,13 @@
 --   20261018171000_trust_cases.sql (#182) come after this file.
 -- This file does not call core.has_role. That function treats the staff flag
 -- as admin. The console asks mushrum.console_role, which is security definer
--- and owned by postgres, for an owner or admin row (product NULL, mushrum, or
--- omerta). mushrum_reader cannot read core.account_roles: the only grant is
--- postgres, and the policy matches no rows for anyone else. There is no
--- owner-id list. Apply fails closed when core.account_roles is missing. A
--- later missing table or a read error denies the console and returns a
--- fallback reason for the service log. A deleted account is skipped.
+-- and owned by postgres, for an owner or admin row whose product is NULL or
+-- mushrum. An omerta-only role does not open this console. mushrum_reader
+-- cannot read core.account_roles: the only grant is postgres, and the policy
+-- matches no rows for anyone else. There is no owner-id list. Apply fails
+-- closed when core.account_roles is missing. A later missing table or a read
+-- error denies the console and returns a fallback reason for the service log.
+-- Only an active account counts.
 -- This file does not read the staff flag and does not embed an owner id.
 -- Accepting an appeal locks the open trust row and passes its stored
 -- override_score and override_reason to core.review_trust by name. The live
@@ -61,12 +62,12 @@
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
-DO $
+DO $$
 BEGIN
   IF to_regclass('core.account_roles') IS NULL THEN
     RAISE EXCEPTION 'apply 20261018153000 first';
   END IF;
-END $;
+END $$;
 
 CREATE TABLE IF NOT EXISTS core.sharing_prefs (
   illicit_id uuid PRIMARY KEY REFERENCES core.accounts (illicit_id) ON DELETE CASCADE,
@@ -672,14 +673,14 @@ DROP FUNCTION IF EXISTS core.mushrum_console_admin(text, uuid[]);
 -- Role read for the console. The session role is mushrum_reader. That role
 -- has no privilege on core.account_roles, and the table policy matches no
 -- rows, so a direct read returns nothing and would deny the owner. This
--- function runs as its owner. A deleted account is skipped. No row returns
+-- function runs as its owner. Only an active account counts. No row returns
 -- null. The caller fails closed on null and on any error.
 CREATE OR REPLACE FUNCTION mushrum.console_role(p_illicit_id uuid)
 RETURNS text
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = core, pg_temp
+SET search_path = ''
 AS $$
 DECLARE
   v_role text;
@@ -692,9 +693,9 @@ BEGIN
   FROM core.account_roles ar
   JOIN core.accounts a ON a.illicit_id = ar.illicit_id
   WHERE ar.illicit_id = p_illicit_id
-    AND a.status <> 'deleted'
+    AND a.status = 'active'
     AND ar.role IN ('owner', 'admin')
-    AND (ar.product IS NULL OR ar.product IN ('mushrum', 'omerta'))
+    AND (ar.product IS NULL OR ar.product = 'mushrum')
   ORDER BY CASE WHEN ar.role = 'owner' THEN 0 ELSE 1 END
   LIMIT 1;
   IF NOT FOUND OR v_role IS NULL OR v_role NOT IN ('owner', 'admin') THEN
@@ -714,7 +715,7 @@ RETURNS TABLE (allowed boolean, illicit_id uuid, fallback text)
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = core, pg_temp
+SET search_path = ''
 AS $$
 DECLARE
   v_id uuid;
@@ -1376,6 +1377,8 @@ REVOKE ALL ON FUNCTION mushrum.consume_operator_nonce(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.consume_operator_quota(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.purge_expired() FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.console_role(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.console_role(uuid) FROM mushrum_reader;
+REVOKE ALL ON FUNCTION mushrum.purge_expired() FROM mushrum_reader;
 REVOKE ALL ON FUNCTION core.mushrum_console_admin(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.mushrum_require_admin(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.admin_open_session(text) FROM PUBLIC;
@@ -1404,8 +1407,6 @@ GRANT EXECUTE ON FUNCTION core.appeal_trust_for_product(text, text, text) TO mus
 GRANT EXECUTE ON FUNCTION mushrum.operator_key_auth(text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.consume_operator_nonce(text, text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.consume_operator_quota(text) TO mushrum_reader;
-GRANT EXECUTE ON FUNCTION mushrum.purge_expired() TO mushrum_reader;
-GRANT EXECUTE ON FUNCTION mushrum.console_role(uuid) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.purge_expired() TO mushrum_ingest;
 GRANT EXECUTE ON FUNCTION core.mushrum_console_admin(text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION core.admin_open_session(text) TO mushrum_reader;

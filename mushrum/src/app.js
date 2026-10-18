@@ -157,14 +157,9 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
     return id;
   }
 
-  app.addHook('onRequest', async (request) => {
-    const path = request.url.split('?')[0];
-    if (request.method !== 'POST' || path !== '/v1/cloud/lookup') return;
+  app.post('/v1/cloud/lookup', async (request, reply) => {
     const contentType = header(request, 'content-type');
     if (!/^application\/json\b/i.test(contentType)) throw httpError('unsupported_media_type', 415);
-  });
-
-  app.post('/v1/cloud/lookup', async (request, reply) => {
     if (!config.auditPepper) throw httpError('audit_unconfigured', 503);
     const { keyId, key, nonce } = await authenticateOperator(request, LOOKUP_SCOPES);
     const steamId64 = String(request.body?.steamId64 || request.body?.steam_id64 || '');

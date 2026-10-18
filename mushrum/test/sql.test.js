@@ -82,11 +82,13 @@ test('console admin reads account_roles and denies when that read cannot be done
   assert.doesNotMatch(gate, /FROM core\.account_roles/);
   assert.match(role, /FROM core\.account_roles ar/);
   assert.match(role, /JOIN core\.accounts a/);
-  assert.match(role, /a\.status <> 'deleted'/);
+  assert.match(role, /a\.status = 'active'/);
+  assert.doesNotMatch(role, /<> 'deleted'/);
   assert.match(role, /ar\.role IN \('owner', 'admin'\)/);
-  assert.match(role, /ar\.product IS NULL OR ar\.product IN \('mushrum', 'omerta'\)/);
+  assert.match(role, /ar\.product IS NULL OR ar\.product = 'mushrum'/);
+  assert.doesNotMatch(role, /omerta/);
   assert.match(role, /SECURITY DEFINER/);
-  assert.match(role, /SET search_path = core, pg_temp/);
+  assert.match(role, /SET search_path = ''/);
   assert.match(role, /RETURN NULL/);
   assert.doesNotMatch(role, /is_staff/);
   assert.doesNotMatch(role, /has_role\(/);
@@ -94,7 +96,7 @@ test('console admin reads account_roles and denies when that read cannot be done
   assert.match(gate, /fallback := 'roles_error'/);
   assert.match(gate, /allowed := false/);
   assert.match(gate, /SECURITY DEFINER/);
-  assert.match(gate, /SET search_path = core, pg_temp/);
+  assert.match(gate, /SET search_path = ''/);
   assert.doesNotMatch(gate, /p_owner_ids|v_id = ANY/);
   assert.doesNotMatch(gate, /has_role/);
   assert.doesNotMatch(gate, /is_staff/);
@@ -173,8 +175,10 @@ test('console admin reads account_roles and denies when that read cannot be done
   assert.match(sql, /CREATE TABLE IF NOT EXISTS core\.sharing_disputes/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_console_admin\(text\) TO mushrum_reader/);
   assert.match(sql, /REVOKE ALL ON FUNCTION mushrum\.console_role\(uuid\) FROM PUBLIC/);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION mushrum\.console_role\(uuid\) TO mushrum_reader/);
-  assert.equal(sql.split('GRANT EXECUTE ON FUNCTION mushrum.console_role(uuid)').length - 1, 1);
+  assert.match(sql, /REVOKE ALL ON FUNCTION mushrum\.console_role\(uuid\) FROM mushrum_reader/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION mushrum\.purge_expired\(\) FROM mushrum_reader/);
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION mushrum\.console_role/);
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION mushrum\.purge_expired\(\) TO mushrum_reader/);
   assert.match(sql, /'console_role'/);
   assert.match(sql, /core\.sharing_disputes/);
 });
@@ -256,7 +260,8 @@ test('row security that hides every account_roles row denies a non-postgres read
       item.illicit_id === illicitId
       && item.status !== 'deleted'
       && (item.role === 'owner' || item.role === 'admin')
-      && (item.product == null || item.product === 'mushrum' || item.product === 'omerta')
+      && item.status === 'active'
+      && (item.product == null || item.product === 'mushrum')
     ));
     return row ? row.role : null;
   }
