@@ -10,13 +10,17 @@ function normalizeCa(caCert) {
   return fs.readFileSync(text, "utf8");
 }
 
+function isSslParam(key) {
+  return /^ssl/i.test(key);
+}
+
 function stripSslParams(connectionString) {
   const raw = String(connectionString || "").trim();
   try {
     const url = new URL(raw);
     if (url.protocol === "postgresql:" || url.protocol === "postgres:") {
       for (const key of [...url.searchParams.keys()]) {
-        if (/^(sslmode|sslrootcert)$/i.test(key)) url.searchParams.delete(key);
+        if (isSslParam(key)) url.searchParams.delete(key);
       }
       return url.toString();
     }
@@ -24,8 +28,7 @@ function stripSslParams(connectionString) {
     // Keyword connection strings are not URLs.
   }
   return raw
-    .replace(/(^|[\s])sslmode=\S+/gi, " ")
-    .replace(/(^|[\s])sslrootcert=\S+/gi, " ")
+    .replace(/(^|[\s])ssl[a-z0-9]*=\S+/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

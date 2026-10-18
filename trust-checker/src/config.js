@@ -15,7 +15,6 @@ const DESK_OWNER_ID = "b306bd00-43e4-46a2-a6b2-919b192f6145";
 
 function loadConfig(env = process.env) {
   const contact = String(env.TRUST_CHECKER_CONTACT || "").trim();
-  const privateRaw = String(env.TRUST_PRIVATE_PORT || "").trim();
   return {
     databaseUrl: String(env.TRUST_CHECKER_DATABASE_URL || "").trim(),
     deskDatabaseUrl: String(env.TRUST_DESK_DATABASE_URL || "").trim(),
@@ -27,7 +26,6 @@ function loadConfig(env = process.env) {
     contact,
     adminHash: String(env.TRUST_ADMIN_HASH || "").trim(),
     sessionSecret: String(env.TRUST_SESSION_SECRET || "").trim(),
-    ingestToken: String(env.TRUST_INGEST_TOKEN || "").trim(),
     deskAdminId: String(env.TRUST_DESK_ADMIN_ID || DESK_OWNER_ID).trim(),
     flags: {
       steam: flag(env.TRUST_SOURCE_STEAM),
@@ -40,7 +38,6 @@ function loadConfig(env = process.env) {
     webhookUrl: String(env.TRUST_CASE_WEBHOOK_URL || "").trim(),
     publicBase: String(env.TRUST_ADMIN_PUBLIC_URL || "").trim().replace(/\/$/, ""),
     port: positiveInt(env.PORT, 3000),
-    privatePort: privateRaw ? positiveInt(privateRaw, 0) : 0,
     fetchLimit: positiveInt(env.TRUST_FETCH_LIMIT, 20),
     steamLimit: positiveInt(env.TRUST_STEAM_LIMIT, 500),
     minIntervalMs: 5000,

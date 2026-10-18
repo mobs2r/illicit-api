@@ -8,9 +8,7 @@ const { createPool } = require("./db/pool");
 const { createAdapter } = require("./db/adapter");
 const { hashKind, passwordMatches, signSession, readSession, safeEqual, sessionHash } = require("./auth");
 const { renderLogin, renderDetail, renderList, layout } = require("./admin/html");
-const { signalsFrom } = require("./cases/store");
 const { scrub, log } = require("./log");
-const { isId64 } = require("./ids/steam");
 
 const CASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID = CASE_ID;
@@ -50,11 +48,6 @@ function loginBackoffMs(recentCount, threshold = LOGIN_GLOBAL_MAX) {
   if (recentCount < threshold) return 0;
   const steps = Math.min(recentCount - threshold, 5);
   return Math.min(30_000, 1000 * (2 ** steps));
-}
-
-function privateHost(req) {
-  const name = header(req, "host").toLowerCase().split(":")[0];
-  return name === "localhost" || name === "127.0.0.1" || name === "::1" || name.endsWith(".railway.internal");
 }
 
 function createMemorySessions() {
@@ -120,11 +113,6 @@ function send(res, status, body, headers = {}) {
 
 function layoutMissing() {
   return layout("missing", "<p>that case is not in the bin</p>");
-}
-
-function bearer(req) {
-  const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
-  return match ? match[1].trim() : "";
 }
 
 function createServer({ config, store, db, sessions, matches = passwordMatches, now = Date.now, sleep }) {
@@ -279,68 +267,6 @@ function createServer({ config, store, db, sessions, matches = passwordMatches, 
   return server;
 }
 
-function createPrivateServer({ config, store }) {
-  return http.createServer(async (req, res) => {
-    try {
-      const url = new URL(req.url, "http://desk.local");
-      if (req.method === "GET" && url.pathname === "/healthz") {
-        res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
-        res.end("ok");
-        return;
-      }
-      if (!privateHost(req) || url.pathname !== "/internal/cases") {
-        send(res, 404, "no");
-        return;
-      }
-      if (!secretLooksRandom(config.ingestToken) || !safeEqual(bearer(req), config.ingestToken)) {
-        send(res, 401, "no");
-        return;
-      }
-      if (req.method === "GET") {
-        const pending = (await store.list()).filter((row) => row.status === "pending");
-        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-        res.end(JSON.stringify({ cases: pending }));
-        return;
-      }
-      if (req.method === "POST") {
-        const body = JSON.parse(await readBody(req, 1_000_000) || "{}");
-        const incoming = Array.isArray(body.cases) ? body.cases.slice(0, 100) : [];
-        const results = [];
-        for (const row of incoming) {
-          if (!UUID.test(String(row.illicitId || "")) || !isId64(row.steamId64)) {
-            results.push({ ignored: true });
-            continue;
-          }
-          results.push(await store.savePending({
-            id: row.id,
-            illicitId: row.illicitId,
-            steamId64: row.steamId64,
-            score: row.score,
-            band: row.band,
-            dbScore: row.dbScore,
-            signals: signalsFrom(row.signals),
-            breakdown: row.breakdown || [],
-          }));
-        }
-        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-        res.end(JSON.stringify({
-          results: results.map((item) => ({
-            id: item.id || null,
-            created: Boolean(item.created),
-            ignored: Boolean(item.ignored),
-          })),
-        }));
-        return;
-      }
-      send(res, 404, "no");
-    } catch (error) {
-      const status = error.status || 400;
-      log("error", { msg: "private ingest error", detail: error.message });
-      send(res, status, "no");
-    }
-  });
-}
-
 function listen(server, port) {
   return new Promise((resolve) => {
     server.listen(port, "0.0.0.0", () => resolve(server.address().port));
@@ -381,14 +307,6 @@ async function main() {
     log("error", { msg: "TRUST_DB_CA_CERT is required" });
     process.exit(1);
   }
-  if (config.privatePort && config.privatePort === config.port) {
-    log("error", { msg: "TRUST_PRIVATE_PORT must be a different port from PORT" });
-    process.exit(1);
-  }
-  if (config.privatePort && !secretLooksRandom(config.ingestToken)) {
-    log("error", { msg: "TRUST_INGEST_TOKEN must be at least 32 characters when the private port is set" });
-    process.exit(1);
-  }
   const pool = createPool(config.deskDatabaseUrl, config.dbCaCert, "trust_desk");
   const db = createAdapter(pool);
   try {
@@ -400,18 +318,12 @@ async function main() {
   }
   const store = createDbStore(db);
   const server = createServer({ config, store, db, sessions: db.sessions });
-  const privateServer = config.privatePort
-    ? createPrivateServer({ config, store })
-    : null;
   await listen(server, config.port);
-  if (privateServer) await listen(privateServer, config.privatePort);
-  log("info", { msg: "desk listening", port: config.port, privatePort: config.privatePort || null });
+  log("info", { msg: "desk listening", port: config.port });
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => {
       server.close(() => {
-        const finish = () => pool.end().finally(() => process.exit(0));
-        if (privateServer) privateServer.close(finish);
-        else finish();
+        pool.end().finally(() => process.exit(0));
       });
     });
   }
@@ -426,12 +338,10 @@ if (require.main === module) {
 
 module.exports = {
   createServer,
-  createPrivateServer,
   createMemorySessions,
   clientIp,
   proxyTrusted,
   loginBackoffMs,
-  privateHost,
   noteFailure,
   requireDeskReviewer,
 };

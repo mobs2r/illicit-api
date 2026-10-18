@@ -12,7 +12,7 @@ const { sessionHash, readSession } = require("../src/auth");
 const { createAdapter } = require("../src/db/adapter");
 const { DESK_OWNER_ID, loadConfig } = require("../src/config");
 const { createMemoryStore, accountFromCases } = require("../src/cases/store");
-const { createServer, createPrivateServer, clientIp, noteFailure, loginBackoffMs, requireDeskReviewer } = require("../src/server");
+const { createServer, clientIp, noteFailure, loginBackoffMs, requireDeskReviewer } = require("../src/server");
 const { createHttp, MAX_BODY_BYTES } = require("../src/http/client");
 const { createMemoryCache, createMemoryCursor } = require("../src/http/cache");
 const { collectSourcebans } = require("../src/sources/sourcebans");
@@ -61,29 +61,70 @@ test("log scrubbing covers postgres and postgresql urls", () => {
   assert.match(line, /postgres:\/\/\[redacted\]/);
 });
 
-test("database tls strips url ssl settings and always pins the CA", () => {
+test("database tls strips every ssl query param and always pins the CA", () => {
   const pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
+  const { parse } = require("pg-connection-string");
+  const variants = [
+    "ssl=0",
+    "ssl=1",
+    "ssl=true",
+    "ssl=false",
+    "sslmode=disable",
+    "sslmode=require",
+    "sslmode=verify-full",
+    "sslrootcert=/tmp/evil.pem",
+    "sslcert=/tmp/client.pem",
+    "sslkey=/tmp/client.key",
+    "sslpassword=secret",
+    "sslnegotiation=direct",
+  ];
   assert.throws(() => connectionConfig("postgresql://trust_checker@db.supabase.co:5432/postgres?sslmode=disable", ""));
-  const pinned = connectionConfig(
-    "postgresql://trust_checker:secret@db.supabase.co:5432/postgres?sslmode=require&sslrootcert=/tmp/evil.pem",
+  for (const variant of variants) {
+    const key = variant.slice(0, variant.indexOf("="));
+    const pinned = connectionConfig(
+      `postgresql://trust_checker:secret@db.supabase.co:5432/postgres?${variant}&application_name=desk`,
+      pem,
+    );
+    const url = new URL(pinned.connectionString);
+    assert.equal(url.searchParams.has(key), false, variant);
+    assert.equal([...url.searchParams.keys()].some((name) => /^ssl/i.test(name)), false, variant);
+    assert.equal(url.searchParams.get("application_name"), "desk");
+    assert.equal(pinned.ssl.rejectUnauthorized, true);
+    assert.equal(pinned.ssl.ca, pem);
+    assert.equal(pinned.connectionString.includes("secret"), true);
+    const parsed = parse(pinned.connectionString);
+    assert.equal(parsed.ssl, undefined, variant);
+    assert.equal(parsed[key], undefined, variant);
+    const keyword = connectionConfig(`host=db user=trust_checker dbname=postgres ${variant}`, pem);
+    assert.equal(new RegExp(`(^|\\s)${key}=`, "i").test(keyword.connectionString), false, variant);
+    assert.equal(keyword.ssl.rejectUnauthorized, true);
+    assert.match(keyword.connectionString, /host=db/);
+  }
+  const combined = [
+    "ssl=0",
+    "SSLMODE=disable",
+    "sslrootcert=/tmp/evil.pem",
+    "sslcert=/tmp/client.pem",
+    "sslkey=/tmp/client.key",
+    "sslpassword=pw",
+    "sslnegotiation=direct",
+  ].join("&");
+  const all = connectionConfig(
+    `postgresql://trust_checker:secret@db.supabase.co:5432/postgres?${combined}&application_name=desk`,
     pem.replace(/\n/g, "\\n"),
   );
-  assert.equal(pinned.ssl.rejectUnauthorized, true);
-  assert.equal(pinned.ssl.ca, pem);
-  assert.equal(pinned.connectionString.includes("sslmode"), false);
-  assert.equal(pinned.connectionString.includes("sslrootcert"), false);
-  assert.equal(pinned.connectionString.includes("secret"), true);
-  const forced = connectionConfig("host=db user=trust_checker sslmode=disable sslrootcert=/tmp/evil.pem", pem);
-  assert.equal(forced.ssl.rejectUnauthorized, true);
-  assert.equal(/sslmode/i.test(forced.connectionString), false);
-  assert.equal(/sslrootcert/i.test(forced.connectionString), false);
+  assert.equal(all.ssl.ca, pem);
+  assert.equal(all.ssl.rejectUnauthorized, true);
+  assert.equal([...new URL(all.connectionString).searchParams.keys()].some((name) => /^ssl/i.test(name)), false);
+  assert.equal(parse(all.connectionString).ssl, undefined);
   const file = path.join(os.tmpdir(), `trust-ca-${process.pid}.pem`);
   fs.writeFileSync(file, pem);
   try {
-    const fromFile = connectionConfig("postgresql://trust_checker@localhost/postgres?sslmode=require", file);
+    const fromFile = connectionConfig("postgresql://trust_checker@localhost/postgres?ssl=0&sslmode=require", file);
     assert.equal(fromFile.ssl.rejectUnauthorized, true);
     assert.equal(fromFile.ssl.ca, pem);
     assert.equal(fromFile.connectionString.includes("sslmode"), false);
+    assert.equal(fromFile.connectionString.includes("ssl=0"), false);
   } finally {
     fs.unlinkSync(file);
   }
@@ -247,7 +288,7 @@ test("a decided case is not overwritten and account memory comes from case rows"
   assert.equal(account.seenRefs.includes("econ"), true);
 });
 
-test("the private port accepts add-only upserts and a public host is refused", async () => {
+test("the desk does not ingest cases", async () => {
   const store = createMemoryStore();
   await store.savePending({
     id: CASE_ID,
@@ -258,21 +299,13 @@ test("the private port accepts add-only upserts and a public host is refused", a
     signals: [{ sourceKey: "steam_api", category: "vac", status: "active", externalRef: "vac" }],
   });
   await store.decide(CASE_ID, { status: "dismissed", note: "not this one" });
-  const server = createPrivateServer({
-    config: { ingestToken: TOKEN },
+  const server = createServer({
+    config: { adminHash: "unused", sessionSecret: "s".repeat(32), cookieSecure: false },
     store,
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
   try {
-    const missing = await rawRequest({ port, path: "/internal/cases", headers: { host: "127.0.0.1" } });
-    assert.equal(missing.status, 401);
-    const spoofed = await rawRequest({
-      port,
-      path: "/internal/cases",
-      headers: { host: "trust.example", authorization: `Bearer ${TOKEN}` },
-    });
-    assert.equal(spoofed.status, 404);
     const posted = await rawRequest({
       port,
       method: "POST",
@@ -295,11 +328,12 @@ test("the private port accepts add-only upserts and a public host is refused", a
         }],
       }),
     });
-    assert.equal(posted.status, 200);
+    assert.equal(posted.status, 404);
     const kept = await store.get(CASE_ID);
     assert.equal(kept.status, "dismissed");
     assert.equal(kept.note, "not this one");
     assert.equal(JSON.stringify(kept).includes("aimbot"), false);
+    assert.equal(require("../src/server").createPrivateServer, undefined);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -369,6 +403,14 @@ test("shipped sql checks ban source kinds and grants the desk review", () => {
   const workflow = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows", "trust-checker.yml"), "utf8");
   assert.match(workflow, /cd trust-checker && npm test/);
   assert.match(workflow, /permissions:\s*contents:\s*read/);
+  assert.match(workflow, /actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+  assert.match(workflow, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
+  assert.equal(/uses:\s*actions\/(?:checkout|setup-node)@v\d/.test(workflow), false);
+  assert.match(cases, /revoke update on core\.trust_cases from trust_desk/i);
+  assert.match(cases, /grant update \(status, note, updated_at, audit\) on core\.trust_cases to trust_desk/i);
+  assert.equal(/grant select, update on core\.trust_cases to trust_desk/i.test(cases), false);
+  assert.match(cases, /do not call core\.appeal_trust/);
+  assert.match(cases, /review_trust stays trust_desk only|review_trust is trust_desk only/);
   assert.equal(cases.match(/create or replace function core\.review_trust/g).length, 1);
   assert.equal(cases.match(/create or replace function core\.trust_reviewer_is_admin/g).length, 1);
   assert.match(cases, /to_regprocedure\('core\.has_role\(text,uuid,text\)'\)/);
