@@ -20,6 +20,14 @@ const COUNTER_SQL = `INSERT INTO chat_bot_counters (bot_id, channel, kind, windo
   WHERE chat_bot_counters.hits < $5
   RETURNING hits`;
 
+// Adds N cents in one statement. A lost race updates nothing, so parallel calls cannot pass the cap.
+const SPEND_SQL = `INSERT INTO chat_bot_counters (bot_id, channel, kind, window_start, hits)
+  VALUES ($1, $2, $3, date_trunc($4, NOW()), $5)
+  ON CONFLICT (bot_id, channel, kind, window_start)
+  DO UPDATE SET hits = chat_bot_counters.hits + EXCLUDED.hits
+  WHERE chat_bot_counters.hits + EXCLUDED.hits <= $6
+  RETURNING hits`;
+
 function applyCounterClaim(store, args) {
   const [botId, channel, kind, window, max] = args;
   const key = `${botId}|${channel}|${kind}|${window}`;
@@ -36,25 +44,40 @@ function overLimit(counts = {}, limits = {}) {
   return Number(counts.minute) >= minute || Number(counts.day) >= day;
 }
 
+function applySpendClaim(store, args) {
+  const [botId, channel, kind, window, cents, cap] = args;
+  const key = `${botId}|${channel}|${kind}|${window}`;
+  const next = (store.get(key) || 0) + Number(cents);
+  if (next > Number(cap)) return { rows: [] };
+  store.set(key, next);
+  return { rows: [{ hits: next }] };
+}
+
 function createLimiter({ now = () => Date.now(), limits = {} } = {}) {
   const rules = { ...DEFAULTS };
   for (const [kind, rule] of Object.entries(limits)) {
-    if (!rule || !Number.isFinite(rule.max) || !Number.isFinite(rule.ms)) continue;
+    if (!rule || !Number.isFinite(rule.max) || !Number.isFinite(rule.ms) || rule.ms <= 0) continue;
     rules[kind] = { ms: rule.ms, max: rule.max };
   }
-  const hits = [];
+  const buckets = new Map();
   function allow(key, kind) {
     const rule = rules[kind] || DEFAULTS.send;
     const t = now();
-    for (let index = hits.length - 1; index >= 0; index -= 1) {
-      if (t - hits[index].t >= 24 * 60 * 60 * 1000) hits.splice(index, 1);
+    const start = Math.floor(t / rule.ms) * rule.ms;
+    for (const [id, bucket] of buckets) {
+      if (t - bucket.start >= bucket.ms) buckets.delete(id);
     }
-    const recent = hits.filter(hit => hit.key === key && hit.kind === kind && t - hit.t < rule.ms && t >= hit.t);
-    if (recent.length >= rule.max) return false;
-    hits.push({ key, kind, t });
+    const id = `${key}|${kind}|${start}`;
+    let bucket = buckets.get(id);
+    if (!bucket) {
+      bucket = { count: 0, start, ms: rule.ms };
+      buckets.set(id, bucket);
+    }
+    if (bucket.count >= rule.max) return false;
+    bucket.count += 1;
     return true;
   }
-  return { allow, rules };
+  return { allow, rules, size: () => buckets.size };
 }
 
-module.exports = { createLimiter, overLimit, DEFAULTS, COUNTER_SQL, applyCounterClaim };
+module.exports = { createLimiter, overLimit, DEFAULTS, COUNTER_SQL, SPEND_SQL, applyCounterClaim, applySpendClaim };

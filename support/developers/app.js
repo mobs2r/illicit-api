@@ -30,10 +30,16 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(payload.error || 'The desk refused.');
   return payload;
 }
-function showToken(token) {
+function showOnce(text) {
   const box = document.getElementById('once');
   box.hidden = false;
-  box.textContent = `Copy this token. It will not be shown again.\n${token}`;
+  box.textContent = text;
+}
+function showToken(token) {
+  showOnce(`Copy this token. It will not be shown again.\n${token}`);
+}
+function showSecret(secret) {
+  showOnce(`Copy this webhook secret. It will not be shown again.\n${secret}`);
 }
 function roomPeek(bot) {
   const name = bot?.displayName || 'night clerk';
@@ -76,6 +82,15 @@ function renderDetail(bot) {
       <button class="btn" type="submit">Cut an invite</button>
     </form>
     <p id="inviteLink" class="muted"></p>
+    <h2>Webhook</h2>
+    <p class="muted" id="hookState">${bot.webhookUrl ? `${escapeHtml(bot.webhookUrl)}${bot.webhookEnabled ? '' : ' · paused until you confirm'}` : 'No webhook yet.'}</p>
+    <form id="hook" class="row">
+      <label>URL <input name="url" type="url" placeholder="https://example.com/hooks/night" required></label>
+      <button class="btn" type="submit">Save webhook</button>
+      <button class="btn ghost" type="button" id="hookClear">Clear</button>
+      <button class="btn ghost" type="button" id="hookConfirm" ${bot.webhookUrl && bot.webhookEnabled !== true ? '' : 'hidden'}>Confirm</button>
+    </form>
+    <p class="muted">The bot token cannot set this. Rotating or revoking the token pauses delivery until you confirm. The full URL stays on the desk, masked.</p>
     <h2>No-code</h2>
     <form id="template" class="row">
       <label>Template
@@ -122,17 +137,58 @@ function renderDetail(bot) {
     status('Saved.');
   };
   root.querySelector('#rotate').onclick = async () => {
-    if (preview) return showToken('omb_preview_token_shown_once_only_not_a_real_secret');
+    if (preview) {
+      bot.webhookEnabled = false;
+      showToken('omb_preview_token_shown_once_only_not_a_real_secret');
+      renderDetail(bot);
+      return;
+    }
     const issued = await api(`/api/developers/bots/${bot.id}/token`, { method: 'POST', body: {} });
     bot.tokenPrefix = issued.tokenPrefix;
+    bot.webhookEnabled = false;
     showToken(issued.token);
     renderList();
+    renderDetail(bot);
   };
   root.querySelector('#revoke').onclick = async () => {
     if (!preview) await api(`/api/developers/bots/${bot.id}/revoke`, { method: 'POST', body: {} });
     bot.tokenPrefix = null;
-    status('Token revoked.');
+    bot.webhookEnabled = false;
+    status('Token revoked. The webhook stays paused until you confirm it.');
     renderList();
+    renderDetail(bot);
+  };
+  root.querySelector('#hook').onsubmit = async event => {
+    event.preventDefault();
+    const url = new FormData(event.target).get('url');
+    if (preview) {
+      bot.webhookUrl = 'https://example.com/…ight';
+      bot.webhookEnabled = true;
+      showSecret('whsec_preview_shown_once');
+      renderDetail(bot);
+      return;
+    }
+    const saved = await api(`/api/developers/bots/${bot.id}/webhook`, { method: 'PUT', body: { url } });
+    bot.webhookUrl = saved.url;
+    bot.webhookEnabled = true;
+    showSecret(saved.secret);
+    renderDetail(bot);
+  };
+  root.querySelector('#hookClear').onclick = async () => {
+    if (!preview) await api(`/api/developers/bots/${bot.id}/webhook`, { method: 'DELETE' });
+    bot.webhookUrl = '';
+    bot.webhookEnabled = false;
+    status('Webhook cleared.');
+    renderDetail(bot);
+  };
+  root.querySelector('#hookConfirm').onclick = async () => {
+    if (!preview) {
+      const saved = await api(`/api/developers/bots/${bot.id}/webhook/confirm`, { method: 'POST', body: {} });
+      bot.webhookUrl = saved.url || bot.webhookUrl;
+    }
+    bot.webhookEnabled = true;
+    status('Webhook confirmed.');
+    renderDetail(bot);
   };
   root.querySelector('#invite').onsubmit = async event => {
     event.preventDefault();
@@ -248,7 +304,9 @@ async function boot() {
       maxTokens: 200,
       dailyMessages: 100,
       dailySpendCents: 100,
-      systemPrompt: 'You are the night clerk. Short answers. No names.'
+      systemPrompt: 'You are the night clerk. Short answers. No names.',
+      webhookUrl: 'https://example.com/…ight',
+      webhookEnabled: false
     };
     state.bots = [bot];
     renderList();

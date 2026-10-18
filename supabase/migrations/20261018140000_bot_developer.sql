@@ -132,12 +132,33 @@ CREATE TABLE IF NOT EXISTS chat_bot_secrets (
   iv text NOT NULL,
   tag text NOT NULL,
   ciphertext text NOT NULL,
-  last4 text NOT NULL CHECK (last4 ~ '^[A-Za-z0-9]{4}$'),
+  last4 text NOT NULL CHECK (last4 ~ '^[A-Za-z0-9_-]{4}$'),
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (bot_id, provider)
 );
 ALTER TABLE chat_bot_secrets ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE chat_bot_secrets FROM PUBLIC, anon, authenticated, service_role;
+
+-- Existing boots keep the first last4 check until it is replaced. Dash and underscore are token alphabet.
+DO $$
+BEGIN
+  IF to_regclass('chat_bot_secrets') IS NULL THEN
+    RETURN;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'chat_bot_secrets_last4_check'
+      AND pg_get_constraintdef(oid) NOT LIKE '%\_%' ESCAPE '\'
+  ) THEN
+    ALTER TABLE chat_bot_secrets DROP CONSTRAINT chat_bot_secrets_last4_check;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'chat_bot_secrets_last4_check'
+  ) THEN
+    ALTER TABLE chat_bot_secrets
+      ADD CONSTRAINT chat_bot_secrets_last4_check CHECK (last4 ~ '^[A-Za-z0-9_-]{4}$');
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS chat_bot_audit (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -216,6 +237,16 @@ CREATE TABLE IF NOT EXISTS chat_bot_counters (
 ALTER TABLE chat_bot_counters ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE chat_bot_counters FROM PUBLIC, anon, authenticated, service_role;
 
+CREATE TABLE IF NOT EXISTS chat_bot_members (
+  bot_id uuid NOT NULL REFERENCES chat_bots(id) ON DELETE CASCADE,
+  channel text NOT NULL,
+  account_id text NOT NULL,
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (bot_id, channel, account_id)
+);
+ALTER TABLE chat_bot_members ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE chat_bot_members FROM PUBLIC, anon, authenticated, service_role;
+
 -- Widen token scopes and room grants. Existing checks from earlier boots stay until replaced.
 DO $$
 DECLARE
@@ -277,7 +308,8 @@ BEGIN
   FOREACH tbl IN ARRAY ARRAY[
     'chat_bot_invites', 'chat_bot_installs', 'chat_bot_commands', 'chat_bot_webhooks',
     'chat_bot_secrets', 'chat_bot_audit', 'chat_bot_hits', 'chat_bot_dm_allows',
-    'chat_bot_welcomes', 'chat_bot_reminders', 'chat_bot_ai_usage', 'chat_bot_counters'
+    'chat_bot_welcomes', 'chat_bot_reminders', 'chat_bot_ai_usage', 'chat_bot_counters',
+    'chat_bot_members'
   ]
   LOOP
     IF to_regclass(tbl) IS NULL THEN CONTINUE; END IF;
@@ -300,7 +332,8 @@ BEGIN
     FOREACH tbl IN ARRAY ARRAY[
       'chat_bot_invites', 'chat_bot_installs', 'chat_bot_commands', 'chat_bot_webhooks',
       'chat_bot_secrets', 'chat_bot_audit', 'chat_bot_hits', 'chat_bot_dm_allows',
-      'chat_bot_welcomes', 'chat_bot_reminders', 'chat_bot_ai_usage', 'chat_bot_counters'
+      'chat_bot_welcomes', 'chat_bot_reminders', 'chat_bot_ai_usage', 'chat_bot_counters',
+      'chat_bot_members'
     ]
     LOOP
       EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO omerta_app', tbl);

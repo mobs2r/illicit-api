@@ -1,12 +1,13 @@
 'use strict';
 
-function createBotQueue({ concurrency = 1 } = {}) {
+function createBotQueue({ concurrency = 1, max = 100 } = {}) {
+  const cap = Number.isFinite(max) && max > 0 ? Math.floor(max) : 100;
   const lanes = new Map();
   function lane(botId) {
     const id = String(botId);
     let state = lanes.get(id);
     if (!state) {
-      state = { active: 0, queue: [], stopped: false, controllers: new Set() };
+      state = { active: 0, queue: [], stopped: false, controllers: new Set(), dropped: 0 };
       lanes.set(id, state);
     }
     return state;
@@ -33,6 +34,10 @@ function createBotQueue({ concurrency = 1 } = {}) {
   function enqueue(botId, job) {
     const state = lane(botId);
     if (state.stopped) return false;
+    if (state.queue.length >= cap) {
+      state.queue.shift();
+      state.dropped += 1;
+    }
     state.queue.push(job);
     pump(botId);
     return true;

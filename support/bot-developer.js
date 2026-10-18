@@ -5,7 +5,7 @@ const path = require('node:path');
 const { createSecretBox, last4, redact, secretAad } = require('./bot-crypto');
 const { assertPublicHttpsResolved } = require('./bot-ssrf');
 const { pinnedFetch, TIMEOUT_MS, MAX_BYTES } = require('./bot-http');
-const { createLimiter, COUNTER_SQL } = require('./bot-limits');
+const { createLimiter, COUNTER_SQL, SPEND_SQL } = require('./bot-limits');
 const { signWebhook, verifyWebhook, payloadWithinCap, EVENTS } = require('./bot-webhook');
 const { PROVIDERS, platformKey, completeModel } = require('./bot-ai');
 const { TEMPLATES, TEMPLATE_SET, planTemplate, commandOf, welcomeText } = require('./bot-templates');
@@ -88,6 +88,21 @@ function newInviteCode() {
 function estimateCents(maxTokens) {
   return Math.max(1, Math.ceil(Number(maxTokens || 300) / 100));
 }
+function memberIdFor(botId, accountId) {
+  return crypto.createHmac('sha256', String(botId)).update(String(accountId)).digest('hex');
+}
+function maskUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    const pathName = url.pathname.replace(/\/+$/, '');
+    const tail = pathName.slice(-4);
+    return `${url.protocol}//${url.host}/…${tail}`;
+  } catch {
+    return '';
+  }
+}
 
 function createBotDeveloper(deps) {
   const pool = deps.pool;
@@ -140,7 +155,7 @@ function createBotDeveloper(deps) {
     return { ...detail, override: true, reason: access.overrideReason };
   }
   function publicBot(row, extra = {}) {
-    return {
+    const bot = {
       id: row.id,
       accountId: row.account_id,
       slug: row.slug,
@@ -163,6 +178,9 @@ function createBotDeveloper(deps) {
       keyLast4: extra.keyLast4 || null,
       systemPrompt: row.ai_system_prompt || ''
     };
+    if (Object.prototype.hasOwnProperty.call(extra, 'webhookUrl')) bot.webhookUrl = extra.webhookUrl || '';
+    if (Object.prototype.hasOwnProperty.call(extra, 'webhookEnabled')) bot.webhookEnabled = extra.webhookEnabled === true;
+    return bot;
   }
   async function owned(actorId, botId, options = {}) {
     assertLive();
@@ -277,9 +295,16 @@ function createBotDeveloper(deps) {
         b.visibility, b.enabled, b.template_key, b.ai_provider, b.ai_base_url, b.ai_model, b.ai_system_prompt, b.ai_temperature, b.ai_max_tokens,
         b.ai_daily_messages, b.ai_daily_spend_cents, b.allow_platform_keys,
         (SELECT t.token_prefix FROM chat_bot_tokens t WHERE t.bot_id = b.id AND t.revoked_at IS NULL ORDER BY t.created_at DESC LIMIT 1) AS token_prefix,
-        (SELECT s.last4 FROM chat_bot_secrets s WHERE s.bot_id = b.id AND s.provider = b.ai_provider) AS key_last4
+        (SELECT s.last4 FROM chat_bot_secrets s WHERE s.bot_id = b.id AND s.provider = b.ai_provider) AS key_last4,
+        (SELECT w.url FROM chat_bot_webhooks w WHERE w.bot_id = b.id) AS webhook_url,
+        (SELECT w.enabled FROM chat_bot_webhooks w WHERE w.bot_id = b.id) AS webhook_enabled
       FROM chat_bots b WHERE b.owner_account_id = $1 ORDER BY b.created_at ASC`, [actorId]);
-    return result.rows.map(row => publicBot(row, { tokenPrefix: row.token_prefix, keyLast4: row.key_last4 }));
+    return result.rows.map(row => publicBot(row, {
+      tokenPrefix: row.token_prefix,
+      keyLast4: row.key_last4,
+      webhookUrl: maskUrl(row.webhook_url),
+      webhookEnabled: row.webhook_enabled === true
+    }));
   }
   async function updateApplication({ actorId, botId, patch, reason }) {
     const row = await owned(actorId, botId, { reason });
@@ -311,6 +336,8 @@ function createBotDeveloper(deps) {
       const next = newToken();
       await db.query(`INSERT INTO chat_bot_tokens (bot_id, token_hash, token_prefix, scopes, created_by)
         VALUES ($1, $2, $3, $4::text[], $5)`, [botId, next.tokenHash, next.tokenPrefix, ISSUED_SCOPES, actorId]);
+      await suspendWebhook(db, botId);
+      await publishCut(db, botId, 'rotate');
       await audit(botId, actorId, 'token_rotate', null, stamp(row, { prefix: next.tokenPrefix }));
       return next;
     });
@@ -320,9 +347,27 @@ function createBotDeveloper(deps) {
   async function revokeToken({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
     await pool.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
+    await suspendWebhook(pool, botId);
+    await publishCut(pool, botId, 'revoke');
     cutOff(botId, { silence: true });
     await audit(botId, actorId, 'token_revoke', null, stamp(row));
     return { revoked: true };
+  }
+  async function suspendWebhook(db, botId) {
+    await db.query('UPDATE chat_bot_webhooks SET enabled = false, updated_at = NOW() WHERE bot_id = $1', [botId]);
+  }
+  async function publishCut(db, botId, kind) {
+    await db.query(`SELECT pg_notify('omerta_bot_cut', $1)`, [`${kind}:${botId}`]);
+  }
+  function applyTokenNotice(payload) {
+    const text = String(payload || '');
+    const split = text.indexOf(':');
+    if (split <= 0) return;
+    const kind = text.slice(0, split);
+    const botId = text.slice(split + 1);
+    if (!UUID.test(botId)) return;
+    if (kind === 'revoke') cutOff(botId, { silence: true });
+    else if (kind === 'rotate') cutOff(botId, { silence: false });
   }
   async function createInvite({ actorId, botId, permissions, reason }) {
     const row = await owned(actorId, botId, { reason });
@@ -490,10 +535,18 @@ function createBotDeveloper(deps) {
     throw fail(400, 'Attach your own model key.');
   }
   async function usageAllows(botId, row) {
-    const counts = (await pool.query(`SELECT COUNT(*)::int AS messages, COALESCE(SUM(cents), 0)::int AS cents
-      FROM chat_bot_ai_usage WHERE bot_id = $1 AND created_at > NOW() - INTERVAL '1 day'`, [botId])).rows[0] || {};
-    if (Number(row.ai_daily_messages) >= 0 && Number(counts.messages) >= Number(row.ai_daily_messages)) throw fail(429, 'Daily message cap reached.');
-    if (Number(row.ai_daily_spend_cents) > 0 && Number(counts.cents) >= Number(row.ai_daily_spend_cents)) throw fail(429, 'Daily spend cap reached.');
+    const messages = Number(row.ai_daily_messages);
+    const spend = Number(row.ai_daily_spend_cents);
+    if (Number.isFinite(messages) && messages >= 0) {
+      const claimed = await pool.query(COUNTER_SQL, [botId, '*', 'ai_messages', 'day', messages]);
+      if (!claimed.rows.length) throw fail(429, 'Daily message cap reached.');
+    }
+    const cents = estimateCents(row.ai_max_tokens);
+    if (Number.isFinite(spend) && spend >= 0) {
+      if (cents > spend) throw fail(429, 'Daily spend cap reached.');
+      const claimed = await pool.query(SPEND_SQL, [botId, '*', 'ai_spend', 'day', cents, spend]);
+      if (!claimed.rows.length) throw fail(429, 'Daily spend cap reached.');
+    }
   }
   async function runModel(row, prompt, signal) {
     if (silenced.has(row.id)) throw fail(403, 'Bot is disabled.');
@@ -562,31 +615,39 @@ function createBotDeveloper(deps) {
     await audit(bot.id, bot.accountId, 'send', 'dm', { messageId: posted?.id || null });
     return posted;
   }
-  async function editMessage({ bot, channel, messageId, body, internal = false }) {
-    if (!internal) requireScope(bot, 'edit_own');
-    const install = await requireGrant(bot, channel, 'edit');
-    const id = Number(messageId);
-    if (!Number.isInteger(id) || id <= 0) throw fail(400, 'Unknown message.');
-    await gate(bot.id, channel, 'edit');
-    const updated = await deps.updateMessage(bot.accountId, id, body, { botPost: true, adultAccess: install.nsfw_ok === true });
-    if (updated) deps.broadcast?.(updated);
-    await audit(bot.id, bot.accountId, 'edit', channel, { messageId: id });
-    return updated;
-  }
-  async function removeMessage({ bot, channel, messageId, internal = false }) {
+  async function messageRow(messageId) {
     const id = Number(messageId);
     if (!Number.isInteger(id) || id <= 0) throw fail(400, 'Unknown message.');
     const found = (await pool.query(`SELECT id, steam_id, channel, recipient_steam_id FROM chat_messages
       WHERE id = $1 AND deleted_at IS NULL`, [id])).rows[0];
-    if (!found || found.recipient_steam_id || found.channel !== channel) throw fail(404, 'Message not found.');
+    return { id, found };
+  }
+  async function editMessage({ bot, channel, messageId, body, internal = false }) {
+    if (!internal) requireScope(bot, 'edit_own');
+    const { id, found } = await messageRow(messageId);
+    if (!found || found.recipient_steam_id || found.steam_id !== bot.accountId) throw fail(404, 'Message not found.');
+    const room = String(found.channel || '');
+    const install = await requireGrant(bot, room, 'edit');
+    if (channel && channel !== room) throw fail(404, 'Message not found.');
+    await gate(bot.id, room, 'edit');
+    const updated = await deps.updateMessage(bot.accountId, id, body, { botPost: true, adultAccess: install.nsfw_ok === true });
+    if (updated) deps.broadcast?.(updated);
+    await audit(bot.id, bot.accountId, 'edit', room, { messageId: id });
+    return updated;
+  }
+  async function removeMessage({ bot, channel, messageId, internal = false }) {
+    const { id, found } = await messageRow(messageId);
+    if (!found || found.recipient_steam_id) throw fail(404, 'Message not found.');
+    const room = String(found.channel || '');
     const own = found.steam_id === bot.accountId;
     if (!internal) requireScope(bot, own ? 'delete_own' : 'manage_messages');
-    const install = await requireGrant(bot, channel, own ? 'delete' : 'manage');
-    await gate(bot.id, channel, 'delete');
+    const install = await requireGrant(bot, room, own ? 'delete' : 'manage');
+    if (channel && channel !== room) throw fail(404, 'Message not found.');
+    await gate(bot.id, room, 'delete');
     if (own) {
       const removed = await deps.deleteMessage(bot.accountId, id, { adultAccess: install.nsfw_ok === true });
       deps.broadcastDelete?.(removed);
-      await audit(bot.id, bot.accountId, 'delete', channel, { messageId: id });
+      await audit(bot.id, bot.accountId, 'delete', room, { messageId: id });
       return removed;
     }
     if (!grantAllows(install, 'manage')) throw fail(403, 'This room has not granted manage messages.');
@@ -598,7 +659,7 @@ function createBotDeveloper(deps) {
     if (!removed) throw fail(404, 'Message not found.');
     const payload = { id: Number(removed.id), steamId: removed.steam_id, channel: removed.channel, recipientSteamId: '' };
     deps.broadcastDelete?.(payload);
-    await audit(bot.id, bot.accountId, 'delete', channel, { messageId: id, managed: true });
+    await audit(bot.id, bot.accountId, 'delete', room, { messageId: id, managed: true });
     return payload;
   }
   async function react({ bot, channel, messageId, name }) {
@@ -666,19 +727,41 @@ function createBotDeveloper(deps) {
     await audit(bot.id, bot.accountId, 'command_register', null, { count: cleanList.length });
     return cleanList;
   }
-  async function setWebhook({ bot, url, events }) {
+  async function setWebhook({ actorId, botId, url, events, reason }) {
+    const row = await owned(actorId, botId, { reason });
     const target = await assertPublicHttpsResolved(url, lookup);
     const picked = (Array.isArray(events) && events.length ? events : ['message_create']).map(String).filter(event => EVENTS.has(event));
     if (!picked.length) throw fail(400, 'Choose an event.');
     const secret = crypto.randomBytes(24).toString('base64url');
-    const sealed = secrets.encrypt(secret, secretAad(bot.id, 'webhook'));
+    const sealed = secrets.encrypt(secret, secretAad(row.id, 'webhook'));
+    const stored = target.toString().slice(0, 500);
     await pool.query(`INSERT INTO chat_bot_webhooks (bot_id, url, key_id, iv, tag, ciphertext, events, enabled)
       VALUES ($1, $2, $3, $4, $5, $6, $7::text[], true)
       ON CONFLICT (bot_id) DO UPDATE SET url = EXCLUDED.url, key_id = EXCLUDED.key_id, iv = EXCLUDED.iv,
         tag = EXCLUDED.tag, ciphertext = EXCLUDED.ciphertext, events = EXCLUDED.events, enabled = true, updated_at = NOW()`,
-    [bot.id, target.toString().slice(0, 500), sealed.keyId, sealed.iv, sealed.tag, sealed.ciphertext, picked]);
-    await audit(bot.id, bot.accountId, 'webhook_set', null, { events: picked });
-    return { url: target.toString(), events: picked, secret };
+    [row.id, stored, sealed.keyId, sealed.iv, sealed.tag, sealed.ciphertext, picked]);
+    await audit(row.id, actorId, 'webhook_set', null, stamp(row, { events: picked }));
+    return { url: maskUrl(stored), events: picked, secret, enabled: true };
+  }
+  async function readWebhook({ actorId, botId, reason }) {
+    await owned(actorId, botId, { reason });
+    const hook = (await pool.query(`SELECT url, events, enabled FROM chat_bot_webhooks WHERE bot_id = $1`, [botId])).rows[0];
+    if (!hook) return { url: '', events: [], enabled: false };
+    return { url: maskUrl(hook.url), events: hook.events || [], enabled: hook.enabled === true };
+  }
+  async function clearWebhook({ actorId, botId, reason }) {
+    const row = await owned(actorId, botId, { reason });
+    await pool.query('DELETE FROM chat_bot_webhooks WHERE bot_id = $1', [botId]);
+    await audit(row.id, actorId, 'webhook_clear', null, stamp(row));
+    return { cleared: true, url: '', enabled: false };
+  }
+  async function confirmWebhook({ actorId, botId, reason }) {
+    const row = await owned(actorId, botId, { reason });
+    const hook = (await pool.query(`UPDATE chat_bot_webhooks SET enabled = true, updated_at = NOW()
+      WHERE bot_id = $1 RETURNING url, events, enabled`, [botId])).rows[0];
+    if (!hook) throw fail(404, 'No webhook to confirm.');
+    await audit(row.id, actorId, 'webhook_confirm', null, stamp(row));
+    return { url: maskUrl(hook.url), events: hook.events || [], enabled: true };
   }
   async function hooksFor(channel, eventName) {
     const result = await pool.query(`SELECT w.bot_id, w.url, w.key_id, w.iv, w.tag, w.ciphertext, w.events
@@ -713,7 +796,7 @@ function createBotDeveloper(deps) {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-omerta-signature': signWebhook(secret, raw, timestamp),
+          'x-omerta-signature': signWebhook(secret, raw, timestamp, delivery),
           'x-omerta-event': event.t,
           'x-omerta-delivery': delivery
         },
@@ -784,7 +867,11 @@ function createBotDeveloper(deps) {
       const row = (await pool.query(`SELECT id, account_id, slug, display_name, enabled, template_key, template_config,
           ai_provider, ai_base_url, ai_model, ai_system_prompt, ai_temperature, ai_max_tokens,
           ai_daily_messages, ai_daily_spend_cents, allow_platform_keys
-        FROM chat_bots WHERE account_id = $1 AND enabled = true`, [recipient])).rows[0];
+        FROM chat_bots b WHERE b.account_id = $1 AND b.enabled = true
+          AND EXISTS (
+            SELECT 1 FROM chat_bot_tokens t
+            WHERE t.bot_id = b.id AND t.revoked_at IS NULL
+          )`, [recipient])).rows[0];
       if (!row || silenced.has(row.id)) return;
       pushGateway(row.id, { t: 'message_create', d: { id: message.id, channel: 'dm', authorId: sender, body: String(message.body || '').slice(0, 2000) } });
       const plan = planTemplate({
@@ -850,8 +937,23 @@ function createBotDeveloper(deps) {
   }
   async function onMember(accountId, channel) {
     if (blocked() || !accountId || !CHANNEL.test(String(channel || '')) || String(accountId).startsWith('chatbot:')) return;
-    await fanout(channel, { t: 'member_join', d: { channel, accountId } }, 'member_join');
-    const installed = await botsIn(channel);
+    const room = String(channel);
+    const installed = await botsIn(room);
+    const hooks = await hooksFor(room, 'member_join');
+    for (const bot of installed) {
+      if (silenced.has(bot.id)) continue;
+      const inserted = (await pool.query(`INSERT INTO chat_bot_members (bot_id, channel, account_id)
+        VALUES ($1, $2, $3)
+        ON CONFLICT DO NOTHING
+        RETURNING bot_id`, [bot.id, room, accountId])).rows;
+      if (!inserted.length) continue;
+      const event = { t: 'member_join', d: { channel: room, memberId: memberIdFor(bot.id, accountId) } };
+      if ((bot.permissions || []).includes('read_messages')) pushGateway(bot.id, event);
+      for (const hook of hooks) {
+        if (hook.bot_id !== bot.id || silenced.has(hook.bot_id)) continue;
+        queue.enqueue(hook.bot_id, signal => dispatchWebhook(hook, event, signal));
+      }
+    }
     for (const bot of installed) {
       if (bot.template_key !== 'welcome' || !(bot.permissions || []).includes('send_messages')) continue;
       const inserted = (await pool.query(`INSERT INTO chat_bot_welcomes (bot_id, channel, account_id)
@@ -887,8 +989,12 @@ function createBotDeveloper(deps) {
     });
     ws.on('close', () => gateways.delete(ws));
   }
+  async function purgeCounters() {
+    await pool.query(`DELETE FROM chat_bot_counters WHERE window_start < NOW() - INTERVAL '2 days'`);
+  }
   async function sweepReminders() {
     if (blocked()) return;
+    await purgeCounters();
     const due = (await pool.query(`UPDATE chat_bot_reminders SET fired_at = NOW()
       WHERE id IN (SELECT id FROM chat_bot_reminders WHERE fired_at IS NULL AND due_at <= NOW() ORDER BY due_at LIMIT 20)
       RETURNING id, bot_id, channel, body`)).rows;
@@ -910,6 +1016,31 @@ function createBotDeveloper(deps) {
       VALUES ($1, $2) ON CONFLICT DO NOTHING`, [bot.accountId, actorId]);
     return { allowed: true };
   }
+  async function listenCuts() {
+    if (deps.listen === false || blocked() || typeof pool.connect !== 'function') return;
+    const connect = async () => {
+      let client;
+      let closed = false;
+      const again = () => {
+        if (closed) return;
+        closed = true;
+        client?.release?.();
+        const timer = setTimeout(connect, 5000);
+        timer.unref?.();
+      };
+      try {
+        client = await pool.connect();
+        client.on('error', again);
+        await client.query('LISTEN omerta_bot_cut');
+        client.on('notification', message => {
+          if (message.channel === 'omerta_bot_cut') applyTokenNotice(message.payload);
+        });
+      } catch {
+        again();
+      }
+    };
+    connect();
+  }
   function register(app, { requireUser, rateLimit = () => true } = {}) {
     if (blocked() || !app) return;
     const sendJson = (res, status, body) => {
@@ -923,6 +1054,13 @@ function createBotDeveloper(deps) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
       res.sendFile(path.join(deps.staticDir, file));
+    };
+    const managed = handler => async (req, res) => {
+      if (!rateLimit(`developers-manage:${req.steamId || 'desk'}`, 60 * 1000, 30)) {
+        sendJson(res, 429, { error: 'Slow down a little.' });
+        return;
+      }
+      await handler(req, res);
     };
     app.get(['/developers', '/developers/', '/developers/invite/:code'], page('index.html'));
     app.get(['/developers/room', '/developers/room/'], page('room.html'));
@@ -950,32 +1088,32 @@ function createBotDeveloper(deps) {
         }));
       } catch (error) { failJson(res, error); }
     });
-    app.patch('/api/developers/bots/:id', requireUser, async (req, res) => {
+    app.patch('/api/developers/bots/:id', requireUser, managed(async (req, res) => {
       try {
         sendJson(res, 200, await updateApplication({ actorId: req.steamId, botId: req.params.id, patch: req.body || {}, reason: req.body?.reason }));
       } catch (error) { failJson(res, error); }
-    });
-    app.delete('/api/developers/bots/:id', requireUser, async (req, res) => {
+    }));
+    app.delete('/api/developers/bots/:id', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await deleteApplication({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
-    app.post('/api/developers/bots/:id/token', requireUser, async (req, res) => {
+    }));
+    app.post('/api/developers/bots/:id/token', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await issueToken({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
-    app.post('/api/developers/bots/:id/revoke', requireUser, async (req, res) => {
+    }));
+    app.post('/api/developers/bots/:id/revoke', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await revokeToken({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
-    app.post('/api/developers/bots/:id/invites', requireUser, async (req, res) => {
+    }));
+    app.post('/api/developers/bots/:id/invites', requireUser, managed(async (req, res) => {
       try { sendJson(res, 201, await createInvite({ actorId: req.steamId, botId: req.params.id, permissions: req.body?.permissions, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
+    }));
     app.get('/api/developers/invites/:code', requireUser, async (req, res) => {
       try { sendJson(res, 200, { invite: await readInvite(req.params.code) }); }
       catch (error) { failJson(res, error); }
     });
-    app.post('/api/developers/invites/:code/approve', requireUser, async (req, res) => {
+    app.post('/api/developers/invites/:code/approve', requireUser, managed(async (req, res) => {
       try {
         sendJson(res, 200, await approveInvite({
           actorId: req.steamId,
@@ -984,16 +1122,16 @@ function createBotDeveloper(deps) {
           permissions: req.body?.permissions
         }));
       } catch (error) { failJson(res, error); }
-    });
-    app.post('/api/developers/rooms/:channel/bots/:botId/kick', requireUser, async (req, res) => {
+    }));
+    app.post('/api/developers/rooms/:channel/bots/:botId/kick', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await kick({ actorId: req.steamId, channel: req.params.channel, botId: req.params.botId, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
-    app.put('/api/developers/bots/:id/template', requireUser, async (req, res) => {
+    }));
+    app.put('/api/developers/bots/:id/template', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await setTemplate({ actorId: req.steamId, botId: req.params.id, template: req.body?.template, config: req.body?.config, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
-    app.put('/api/developers/bots/:id/ai', requireUser, async (req, res) => {
+    }));
+    app.put('/api/developers/bots/:id/ai', requireUser, managed(async (req, res) => {
       try {
         sendJson(res, 200, await saveKey({
           actorId: req.steamId,
@@ -1005,28 +1143,51 @@ function createBotDeveloper(deps) {
           systemPrompt: req.body?.systemPrompt || req.body?.system_prompt,
           temperature: req.body?.temperature,
           maxTokens: req.body?.maxTokens || req.body?.max_tokens,
-          dailyMessages: req.body?.dailyMessages || req.body?.daily_messages,
-          dailySpendCents: req.body?.dailySpendCents || req.body?.daily_spend_cents,
+          dailyMessages: req.body?.dailyMessages ?? req.body?.daily_messages,
+          dailySpendCents: req.body?.dailySpendCents ?? req.body?.daily_spend_cents,
           reason: req.body?.reason
         }));
       } catch (error) { failJson(res, error); }
-    });
-    app.delete('/api/developers/bots/:id/ai', requireUser, async (req, res) => {
+    }));
+    app.delete('/api/developers/bots/:id/ai', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await deleteKey({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
-    app.post('/api/developers/bots/:id/ai/test', requireUser, async (req, res) => {
+    }));
+    app.post('/api/developers/bots/:id/ai/test', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await testModel({ actorId: req.steamId, botId: req.params.id, prompt: req.body?.prompt, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
-    });
-    app.post('/api/admin/chat/bots/:id/platform-keys', requireUser, async (req, res) => {
+    }));
+    app.get('/api/developers/bots/:id/webhook', requireUser, managed(async (req, res) => {
+      try { sendJson(res, 200, await readWebhook({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
+      catch (error) { failJson(res, error); }
+    }));
+    app.put('/api/developers/bots/:id/webhook', requireUser, managed(async (req, res) => {
+      try {
+        sendJson(res, 200, await setWebhook({
+          actorId: req.steamId,
+          botId: req.params.id,
+          url: req.body?.url,
+          events: req.body?.events,
+          reason: req.body?.reason
+        }));
+      } catch (error) { failJson(res, error); }
+    }));
+    app.delete('/api/developers/bots/:id/webhook', requireUser, managed(async (req, res) => {
+      try { sendJson(res, 200, await clearWebhook({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
+      catch (error) { failJson(res, error); }
+    }));
+    app.post('/api/developers/bots/:id/webhook/confirm', requireUser, managed(async (req, res) => {
+      try { sendJson(res, 200, await confirmWebhook({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
+      catch (error) { failJson(res, error); }
+    }));
+    app.post('/api/admin/chat/bots/:id/platform-keys', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await setPlatformKeys({ actorId: req.steamId, botId: req.params.id, enabled: req.body?.enabled === true })); }
       catch (error) { failJson(res, error); }
-    });
-    app.post('/api/chat/bots/:slug/dm-allow', requireUser, async (req, res) => {
+    }));
+    app.post('/api/chat/bots/:slug/dm-allow', requireUser, managed(async (req, res) => {
       try { sendJson(res, 200, await allowDm({ actorId: req.steamId, slug: req.params.slug, allowed: req.body?.allowed !== false })); }
       catch (error) { failJson(res, error); }
-    });
+    }));
     app.get('/api/developers/directory', async (req, res) => {
       try {
         assertLive();
@@ -1071,23 +1232,26 @@ function createBotDeveloper(deps) {
     app.put('/api/bots/v1/commands', (req, res) => withBot(req, res, 'send', async bot => {
       sendJson(res, 200, { commands: await registerCommands({ bot, commands: req.body?.commands }) });
     }));
-    app.put('/api/bots/v1/webhook', (req, res) => withBot(req, res, 'send', async bot => {
-      sendJson(res, 200, await setWebhook({ bot, url: req.body?.url, events: req.body?.events }));
-    }));
+    app.put('/api/bots/v1/webhook', (req, res) => {
+      sendJson(res, 403, { error: 'Webhook changes belong on the desk.' });
+    });
   }
 
   if (deps.live !== false) {
     const timer = setInterval(() => { sweepReminders().catch(() => {}); }, 15_000);
     timer.unref?.();
+    listenCuts();
   }
 
   return {
     register, createApplication, listApplications, updateApplication, issueToken, revokeToken, approveInvite, kick,
-    saveKey, deleteKey, deleteApplication, testModel, postChannel, history, setWebhook, onChatMessage, onMember, onReaction,
-    handleGateway, dmAllowed, allowDm, sweepReminders, setPlatformKeys, publicBot, cutOff, canAdminBots
+    saveKey, deleteKey, deleteApplication, testModel, postChannel, history, setWebhook, readWebhook, clearWebhook, confirmWebhook,
+    onChatMessage, onMember, onReaction, handleGateway, dmAllowed, allowDm, sweepReminders, setPlatformKeys, publicBot,
+    cutOff, canAdminBots, applyTokenNotice
   };
 }
 
 module.exports = {
-  createBotDeveloper, tokenFromHeader, grantAllows, permissionsOf, PERMISSIONS, TOKEN_SCOPES, ISSUED_SCOPES, TEMPLATES, hashToken, estimateCents
+  createBotDeveloper, tokenFromHeader, grantAllows, permissionsOf, PERMISSIONS, TOKEN_SCOPES, ISSUED_SCOPES, TEMPLATES,
+  hashToken, estimateCents, memberIdFor
 };
