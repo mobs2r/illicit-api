@@ -728,9 +728,11 @@ function canonicalIllicitId(value) {
 }
 
 // core.accounts.illicit_id for a live Omerta link, and only when
-// core.accounts.status is active. core.active_illicit_id is SECURITY DEFINER.
-// omerta_app does not read core.accounts. Suspended, deleted, unknown,
-// unlinked, and a missing mapping are the same null. A thrown lookup fails closed.
+// core.accounts.status is active. core.active_illicit_id is SECURITY DEFINER
+// with an empty search_path. The call passes product 'omerta'; any other
+// product returns null. omerta_app does not read core.accounts. Suspended,
+// deleted, unknown, unlinked, and a missing mapping are the same null.
+// A thrown lookup fails closed.
 async function illicitForLink(db, linkId) {
   const denied = { illicit_id: null };
   try {

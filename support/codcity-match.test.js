@@ -1020,9 +1020,13 @@ test('active_illicit_id returns a uuid only when core.accounts.status is active'
   assert.match(sql, /CREATE OR REPLACE FUNCTION core\.active_illicit_id\(p_product text, p_account_id text\)/);
   assert.match(sql, /RETURNS uuid/);
   assert.match(sql, /SECURITY DEFINER/);
-  assert.match(sql, /SET search_path = core, pg_temp/);
+  assert.match(sql, /SET search_path = ''/);
+  assert.doesNotMatch(sql, /SET search_path = core/);
   assert.match(sql, /FROM core\.product_accounts pa/);
   assert.match(sql, /JOIN core\.accounts a ON a\.illicit_id = pa\.illicit_id/);
+  assert.match(sql, /p_product = 'omerta'/);
+  assert.match(sql, /pa\.product = 'omerta'/);
+  assert.doesNotMatch(sql, /pa\.product = p_product/);
   assert.match(sql, /a\.status = 'active'/);
   assert.match(sql, /suspended/);
   assert.match(sql, /deleted/);
@@ -1035,6 +1039,19 @@ test('active_illicit_id returns a uuid only when core.accounts.status is active'
   const readme = fs.readFileSync(path.join(__dirname, 'integrations/README.md'), 'utf8');
   assert.match(readme, /PastPort must treat `illicit_id` only as a label, never as proof of identity/);
   assert.match(readme, /core\.accounts\.status` is `active`/);
+  assert.match(readme, /Any other product, including `gknuckle`, returns null/);
+});
+
+test('a non-omerta product gets null', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018200500_core_active_illicit_id.sql'), 'utf8');
+  const body = sql.slice(sql.indexOf('AS $$'), sql.indexOf('$$;'));
+  assert.match(body, /p_product = 'omerta'/);
+  assert.match(body, /pa\.product = 'omerta'/);
+  assert.doesNotMatch(body, /pa\.product = p_product/);
+  const caller = fs.readFileSync(path.join(__dirname, 'codcity-match.js'), 'utf8');
+  const lookup = caller.slice(caller.indexOf('async function activeIllicitId'), caller.indexOf('function readIllicitId'));
+  assert.match(lookup, /core\.active_illicit_id\('omerta', \$1::text\)/);
+  assert.doesNotMatch(lookup, /active_illicit_id\('(?!omerta')/);
 });
 
 test('illicit id requires the Cod.City server key and ignores a client-supplied id', async () => {

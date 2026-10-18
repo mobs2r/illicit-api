@@ -11,18 +11,20 @@ SET LOCAL statement_timeout = '60s';
 --   core.product_accounts(illicit_id uuid, product text, product_account_id text, linked_at timestamptz)
 -- Live core.accounts.status is active, suspended, or deleted.
 -- omerta_app cannot read core.accounts. This function is the read path.
+-- The product is pinned to omerta. gknuckle and every other product return null.
 
 CREATE OR REPLACE FUNCTION core.active_illicit_id(p_product text, p_account_id text)
 RETURNS uuid
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = core, pg_temp
+SET search_path = ''
 AS $$
   SELECT pa.illicit_id
   FROM core.product_accounts pa
   JOIN core.accounts a ON a.illicit_id = pa.illicit_id
-  WHERE pa.product = p_product
+  WHERE p_product = 'omerta'
+    AND pa.product = 'omerta'
     AND pa.product_account_id = p_account_id
     AND a.status = 'active'
   ORDER BY pa.linked_at
