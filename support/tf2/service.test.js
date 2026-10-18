@@ -58,7 +58,7 @@ test('discovery stays inside the adult gate and applies an in-window logs.tf pen
     [/FROM locked_launch_sessions[\s\S]*LIMIT \$1/, () => ({ rows: [row] })],
     [/peen_fortress_rules/, () => ({ rows: [] })],
     [/peen_fortress_cursors/, () => ({ rows: [{ last_log_id: 0, last_demo_id: 0 }] })],
-    [/INSERT INTO peen_fortress_matches/, () => ({ rows: [{ id: 'match-1' }] })],
+    [/INSERT INTO chasterstrike.peen_fortress_matches/, () => ({ rows: [{ id: 'match-1' }] })],
     [/UPDATE peen_fortress_matches/, () => ({ rows: [] })],
     [/locked_launch_events/, () => ({ rows: [] })]
   ]);
@@ -87,7 +87,7 @@ test('discovery stays inside the adult gate and applies an in-window logs.tf pen
     }
   });
   await fortress.tick();
-  const inserted = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_matches'));
+  const inserted = db.calls.find(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_matches'));
   assert.equal(inserted.params[3], 'logs_tf');
   assert.equal(inserted.params[10], 'pending');
   assert.equal(JSON.stringify(inserted.params).includes('secret-other'), false);
@@ -128,8 +128,8 @@ test('a minor does not trigger logs.tf and an old log only moves the cursor', as
     }
   });
   await fortress.tick();
-  assert.equal(db.calls.some(call => call.sql.startsWith('INSERT INTO peen_fortress_matches')), false);
-  const cursor = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_cursors'));
+  assert.equal(db.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_matches')), false);
+  const cursor = db.calls.find(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_cursors'));
   assert.equal(cursor.params[1], 9);
 });
 
@@ -170,7 +170,7 @@ test('bridge rows for minors and non-participants are ignored without a payload'
     applyAction: async (...args) => applied.push(args)
   });
   await fortress.tick();
-  const ignored = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_bridge_events'));
+  const ignored = db.calls.find(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_bridge_events'));
   assert.deepEqual(ignored.params, [5, 'sess-1', true]);
   assert.equal(JSON.stringify(ignored.params).includes(OTHER), false);
   assert.equal(applied.length, 0);
@@ -183,9 +183,9 @@ test('bridge rows for minors and non-participants are ignored without a payload'
     pool: minor, enabled: () => true, adult: async () => false, applyAction: async () => applied.push('minor')
   });
   await minorFortress.tick();
-  assert.equal(minor.calls.some(call => call.sql.startsWith('INSERT INTO peen_fortress_matches')), false);
+  assert.equal(minor.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_matches')), false);
   assert.equal(applied.includes('minor'), false);
-  assert.equal(minor.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_bridge_events')).params[2], true);
+  assert.equal(minor.calls.find(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_bridge_events')).params[2], true);
 });
 
 test('a wearer cannot edit rules, and a self-upload reward waits for the keyholder', async () => {
@@ -193,7 +193,7 @@ test('a wearer cannot edit rules, and a self-upload reward waits for the keyhold
   const db = createDb([
     [/LIMIT 1/, () => ({ rows: [row] })],
     [/peen_fortress_rules/, () => ({ rows: [] })],
-    [/INSERT INTO peen_fortress_matches/, () => ({ rows: [{ id: 'upload-1' }] })]
+    [/INSERT INTO chasterstrike.peen_fortress_matches/, () => ({ rows: [{ id: 'upload-1' }] })]
   ]);
   const applied = [];
   const fortress = createPeenFortress({
@@ -209,7 +209,7 @@ test('a wearer cannot edit rules, and a self-upload reward waits for the keyhold
   const denied = mockRes();
   await fortress.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 30 } } }, denied);
   assert.equal(denied.statusCode, 403);
-  assert.equal(db.calls.some(call => call.sql.startsWith('INSERT INTO peen_fortress_rules')), false);
+  assert.equal(db.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), false);
 
   const req = new PassThrough();
   req.steamId = STEAM;
@@ -225,7 +225,7 @@ test('a wearer cannot edit rules, and a self-upload reward waits for the keyhold
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.needsApproval, true);
   assert.equal(applied.length, 0);
-  const inserted = db.calls.find(call => call.sql.startsWith('INSERT INTO peen_fortress_matches'));
+  const inserted = db.calls.find(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_matches'));
   assert.equal(inserted.params[3], 'upload');
   assert.equal(inserted.params[10], 'awaiting_approval');
   const pub = publicMatch({ id: '1', source: 'upload', map_name: 'pl_upward', stats: { chat: ['secret'], demoUrl: 'https://secret.example/a.dem', kills: 1, deathTimeline: [{ role: 'victim', weapon: 'knife' }] }, plan: { netSeconds: -30, lines: [] }, action_status: 'awaiting_approval' });

@@ -96,7 +96,7 @@ TF2_DEMO_PARSER_TIMEOUT_MS=180000
 
 ## Database
 
-`prepareAuthSchema` applies `support/tf2/schema.sql`. The same SQL is `supabase/migrations/20261017210200_peen_fortress.sql`. Tables: `peen_fortress_rules`, `peen_fortress_matches`, `peen_fortress_cursors`, `peen_fortress_bridge_events`. Each has row level security enabled and privileges revoked from `PUBLIC`, `anon`, and `authenticated`. Bridge rows that are ignored store no payload.
+The SQL lives only in `supabase/migrations/20261017210200_peen_fortress.sql` and is applied by the migrate step, not at server boot. Tables are `chasterstrike.peen_fortress_rules`, `chasterstrike.peen_fortress_matches`, `chasterstrike.peen_fortress_cursors`, and `chasterstrike.peen_fortress_bridge_events`. Each has row level security enabled. `PUBLIC`, `anon`, and `authenticated` are revoked and have no policy. `omerta_app` gets schema usage, table DML, and an `omerta_app_all` policy because that role has no `BYPASSRLS`. If the role does not exist yet, the migration creates it `NOLOGIN`. The login switch should alter that role instead of creating it again. Bridge rows that are ignored store no payload.
 
 ## SourceMod
 

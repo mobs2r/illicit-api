@@ -87,7 +87,7 @@ function createPeenFortress(deps) {
   }
 
   async function rulesFor(accountId) {
-    const result = await query('SELECT config FROM peen_fortress_rules WHERE account_id = $1', [accountId]);
+    const result = await query('SELECT config FROM chasterstrike.peen_fortress_rules WHERE account_id = $1', [accountId]);
     return normalizeRules(result.rows[0]?.config || {});
   }
 
@@ -98,7 +98,7 @@ function createPeenFortress(deps) {
 
   async function remember(match) {
     const inserted = await query(
-      `INSERT INTO peen_fortress_matches (
+      `INSERT INTO chasterstrike.peen_fortress_matches (
          session_id, account_id, steam_id, source, external_id, map_name, played_at, demo_sha256, stats, plan, action_status
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11)
        ON CONFLICT (account_id, source, external_id) DO NOTHING
@@ -120,14 +120,14 @@ function createPeenFortress(deps) {
         }
         const status = match.plan.heldActions?.length ? 'awaiting_approval' : 'applied';
         await query(
-          `UPDATE peen_fortress_matches
+          `UPDATE chasterstrike.peen_fortress_matches
            SET action_status = $2, applied_actions = $3::jsonb, applied_at = CASE WHEN $2 = 'applied' THEN NOW() ELSE NULL END, action_error = NULL
            WHERE id = $1`,
           [id, status, JSON.stringify(applied)]
         );
       } catch (error) {
         await query(
-          `UPDATE peen_fortress_matches SET action_status = $2, applied_actions = $3::jsonb, action_error = $4 WHERE id = $1`,
+          `UPDATE chasterstrike.peen_fortress_matches SET action_status = $2, applied_actions = $3::jsonb, action_error = $4 WHERE id = $1`,
           [id, applied.length ? 'partial' : 'failed', JSON.stringify(applied), String(error.message || 'Chaster rejected the action').slice(0, 180)]
         );
       }
@@ -174,7 +174,7 @@ function createPeenFortress(deps) {
   async function recent(accountId, limit = 5) {
     const result = await query(
       `SELECT id, source, map_name, played_at, stats, plan, action_status, applied_actions
-       FROM peen_fortress_matches
+       FROM chasterstrike.peen_fortress_matches
        WHERE account_id = $1 AND action_status <> 'awaiting_parse'
        ORDER BY created_at DESC LIMIT $2`,
       [accountId, limit]
@@ -185,7 +185,7 @@ function createPeenFortress(deps) {
   async function discoverSession(session) {
     if (deps.adult && await deps.adult(session.account_id) !== true) return;
     const rules = await rulesFor(session.account_id);
-    const cursor = (await query('SELECT last_log_id, last_demo_id FROM peen_fortress_cursors WHERE steam_id = $1', [session.steam_id])).rows[0] || { last_log_id: 0, last_demo_id: 0 };
+    const cursor = (await query('SELECT last_log_id, last_demo_id FROM chasterstrike.peen_fortress_cursors WHERE steam_id = $1', [session.steam_id])).rows[0] || { last_log_id: 0, last_demo_id: 0 };
     const logs = await cached(`logs:${session.steam_id}`, () => listPlayerLogs(session.steam_id, { fetchImpl: deps.fetchImpl, limit: 50 }));
     let maxLog = Number(cursor.last_log_id) || 0;
     for (const item of logs) maxLog = Math.max(maxLog, item.id);
@@ -225,11 +225,11 @@ function createPeenFortress(deps) {
       });
     }
     await query(
-      `INSERT INTO peen_fortress_cursors (steam_id, last_log_id, last_demo_id, last_polled_at)
+      `INSERT INTO chasterstrike.peen_fortress_cursors (steam_id, last_log_id, last_demo_id, last_polled_at)
        VALUES ($1, $2, $3, NOW())
        ON CONFLICT (steam_id) DO UPDATE
-       SET last_log_id = GREATEST(peen_fortress_cursors.last_log_id, EXCLUDED.last_log_id),
-           last_demo_id = GREATEST(peen_fortress_cursors.last_demo_id, EXCLUDED.last_demo_id),
+       SET last_log_id = GREATEST(chasterstrike.peen_fortress_cursors.last_log_id, EXCLUDED.last_log_id),
+           last_demo_id = GREATEST(chasterstrike.peen_fortress_cursors.last_demo_id, EXCLUDED.last_demo_id),
            last_polled_at = NOW()`,
       [session.steam_id, maxLog, maxDemo]
     );
@@ -262,21 +262,21 @@ function createPeenFortress(deps) {
          ORDER BY last_login_at DESC NULLS LAST LIMIT 1
        ) steam ON true
        WHERE s.game_id = 'tf2' AND e.event_type LIKE 'tf2.%'
-         AND NOT EXISTS (SELECT 1 FROM peen_fortress_bridge_events b WHERE b.source_event_id = e.id)
+         AND NOT EXISTS (SELECT 1 FROM chasterstrike.peen_fortress_bridge_events b WHERE b.source_event_id = e.id)
        ORDER BY e.id ASC LIMIT 40`,
       []
     );
     for (const row of result.rows) {
       if (deps.adult && await deps.adult(row.account_id) !== true) {
         await query(
-          'INSERT INTO peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
+          'INSERT INTO chasterstrike.peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
           [row.id, row.session_id, true]
         );
         continue;
       }
       const accepted = acceptBridgeEvent({ eventType: row.event_type, payload: row.payload }, row.steam_id);
       await query(
-        'INSERT INTO peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
+        'INSERT INTO chasterstrike.peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
         [row.id, row.session_id, !accepted]
       );
       if (!accepted) continue;
@@ -332,7 +332,7 @@ function createPeenFortress(deps) {
     if (!session) return null;
     const rows = await recent(session.account_id, 1);
     const pending = await query(
-      `SELECT COUNT(*)::int AS total FROM peen_fortress_matches WHERE account_id = $1 AND action_status = 'awaiting_approval'`,
+      `SELECT COUNT(*)::int AS total FROM chasterstrike.peen_fortress_matches WHERE account_id = $1 AND action_status = 'awaiting_approval'`,
       [session.account_id]
     );
     return statusText({ active: true, pendingApproval: Number(pending.rows[0]?.total) || 0, last: rows[0] || null });
@@ -386,7 +386,7 @@ function createPeenFortress(deps) {
       if (!authority(locks, session.chaster_lock_id).ok) return res.status(403).json({ error: 'Only the keyholder can change TF2 rules.' });
       const rules = normalizeRules(req.body?.rules || req.body || {});
       await query(
-        `INSERT INTO peen_fortress_rules (account_id, config) VALUES ($1, $2::jsonb)
+        `INSERT INTO chasterstrike.peen_fortress_rules (account_id, config) VALUES ($1, $2::jsonb)
          ON CONFLICT (account_id) DO UPDATE SET config = EXCLUDED.config, updated_at = NOW()`,
         [session.account_id, JSON.stringify(rules)]
       );
@@ -418,7 +418,7 @@ function createPeenFortress(deps) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'Invalid match id' });
       const result = await query(
         `SELECT m.id, m.account_id, m.action_status, m.plan, m.applied_actions, s.chaster_lock_id
-         FROM peen_fortress_matches m
+         FROM chasterstrike.peen_fortress_matches m
          JOIN locked_launch_sessions s ON s.id = m.session_id
          WHERE m.id = $1`,
         [id]
@@ -436,7 +436,7 @@ function createPeenFortress(deps) {
         applied.push(action);
       }
       await query(
-        `UPDATE peen_fortress_matches SET action_status = 'applied', applied_actions = $2::jsonb, applied_at = NOW(), action_error = NULL WHERE id = $1`,
+        `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'applied', applied_actions = $2::jsonb, applied_at = NOW(), action_error = NULL WHERE id = $1`,
         [id, JSON.stringify(applied)]
       );
       res.json({ success: true, remoteLockChanged: true, applied });

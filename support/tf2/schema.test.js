@@ -6,16 +6,19 @@ const path = require('node:path');
 const test = require('node:test');
 
 test('peen fortress tables are locked down and the adult routes are wired', () => {
-  const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+  assert.equal(fs.existsSync(path.join(__dirname, 'schema.sql')), false);
   const migration = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261017210200_peen_fortress.sql'), 'utf8');
-  assert.equal(schema, migration);
+  assert.match(migration, /CREATE SCHEMA IF NOT EXISTS chasterstrike/);
   for (const table of ['peen_fortress_rules', 'peen_fortress_matches', 'peen_fortress_cursors', 'peen_fortress_bridge_events']) {
-    assert.match(schema, new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY`));
-    assert.match(schema, new RegExp(`REVOKE ALL ON public\\.${table} FROM PUBLIC, anon, authenticated`));
+    assert.match(migration, new RegExp(`ALTER TABLE chasterstrike\\.${table} ENABLE ROW LEVEL SECURITY`));
+    assert.match(migration, new RegExp(`REVOKE ALL ON chasterstrike\\.${table} FROM PUBLIC, anon, authenticated`));
+    assert.match(migration, new RegExp(`CREATE POLICY omerta_app_all ON chasterstrike\\.${table}\\s+FOR ALL TO omerta_app USING \\(true\\) WITH CHECK \\(true\\)`));
   }
-  assert.equal((schema.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 4);
+  assert.equal((migration.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 4);
+  assert.match(migration, /GRANT USAGE ON SCHEMA chasterstrike TO omerta_app/);
+  assert.match(migration, /NOLOGIN NOBYPASSRLS/);
   const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
-  assert.match(server, /support\/tf2\/schema\.sql/);
+  assert.doesNotMatch(server, /support\/tf2\/schema\.sql/);
   for (const route of [
     "app.get('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess",
     "app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess",
@@ -30,4 +33,7 @@ test('peen fortress tables are locked down and the adult routes are wired', () =
   }
   assert.match(fs.readFileSync(path.join(__dirname, 'illicit-auto-record.cfg'), 'utf8'), /ds_autodelete 0/);
   assert.match(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8'), /services\/tf2-demo-parser\/Dockerfile/);
+  const service = fs.readFileSync(path.join(__dirname, 'service.js'), 'utf8');
+  assert.match(service, /chasterstrike\.peen_fortress_matches/);
+  assert.doesNotMatch(service, /(?<!chasterstrike\.)peen_fortress_/);
 });
