@@ -21,7 +21,8 @@ const { accountFromCases, signalsFrom } = require("../cases/store");
 //   p_override_reason text
 // ) returns void
 //
-// sql/trust-cases.sql grants EXECUTE on review_trust and adds:
+// sql/trust-cases.sql grants EXECUTE on review_trust and appeal_trust to
+// trust_desk only. The scraper role does not get those functions. It adds:
 //   core.trust_cases, core.trust_sessions, core.trust_cache, core.trust_cursors
 // A pending case can be refreshed. A decided case is not updated again.
 // p_reason and p_link stay null. checker_* weight keys never overwrite live keys.
@@ -121,15 +122,15 @@ const SQL = {
       and status = 'pending'
   `,
   insertSession: `
-    insert into core.trust_sessions (session_id, csrf, expires_at)
+    insert into core.trust_sessions (session_hash, csrf, expires_at)
     values ($1, $2, $3::timestamptz)
   `,
   getSession: `
-    select session_id, csrf, expires_at
+    select session_hash, csrf, expires_at
     from core.trust_sessions
-    where session_id = $1 and expires_at > now()
+    where session_hash = $1 and expires_at > now()
   `,
-  deleteSession: `delete from core.trust_sessions where session_id = $1`,
+  deleteSession: `delete from core.trust_sessions where session_hash = $1`,
   cacheGet: `
     select value from core.trust_cache
     where cache_key = $1 and expires_at > now()
@@ -275,7 +276,7 @@ function createAdapter(pool) {
     async get(sid) {
       const found = await rows(SQL.getSession, [sid]);
       if (!found[0]) return null;
-      return { sid: found[0].session_id, csrf: found[0].csrf, expiresAt: asIso(found[0].expires_at) };
+      return { sid: found[0].session_hash, csrf: found[0].csrf, expiresAt: asIso(found[0].expires_at) };
     },
     async delete(sid) {
       await pool.query(SQL.deleteSession, [sid]);

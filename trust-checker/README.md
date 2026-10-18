@@ -6,7 +6,7 @@ The desk never bans. A global ban stays a separate human act. Other communities'
 
 ## What the database login can do
 
-`TRUST_CHECKER_DATABASE_URL` must log in as `trust_checker`. On the deployed core schema that role may `EXECUTE` only:
+`TRUST_CHECKER_DATABASE_URL` logs in as `trust_checker`, the scraper. On the deployed core schema that role may `EXECUTE`:
 
 ```text
 core.record_external_ban(
@@ -33,7 +33,7 @@ core.mark_external_bans_removed(
 core.compute_trust(p_illicit_id uuid) returns numeric
 ```
 
-`core.review_trust(p_illicit_id uuid, p_reviewer uuid, p_status text, p_note text, p_override numeric, p_override_reason text)` records a human review (`cleared`, `confirmed`, `pending`, `none`). `sql/trust-cases.sql` grants `EXECUTE` to `trust_checker`. The desk passes `TRUST_DESK_ADMIN_ID` as `p_reviewer`; that uuid has to already exist in `core.accounts`. The checker never inserts an account. Disputed has no database status, so a granted call stores `pending` and prefixes the note. The desk still keeps disputed on the case row.
+`TRUST_DESK_DATABASE_URL` logs in as `trust_desk`. That role reads cases, updates a pending row into a decision, and is the role `sql/trust-cases.sql` grants `EXECUTE` on `core.review_trust` and `core.appeal_trust`. Those functions have `EXECUTE` revoked from `public`, `anon`, `authenticated`, and `service_role`, and they run with `search_path = core, pg_temp`. The scraper and `core_api` are not granted either function. `core.review_trust(p_illicit_id uuid, p_reviewer uuid, p_status text, p_note text, p_override numeric, p_override_reason text)` records a human review (`cleared`, `confirmed`, `pending`, `none`). The desk passes `TRUST_DESK_ADMIN_ID` as `p_reviewer`; that uuid has to already exist in `core.accounts`. The checker never inserts an account. Disputed has no database status, so a granted call stores `pending` and prefixes the note. The desk still keeps disputed on the case row. `core.appeal_trust(p_illicit_id uuid, p_note text)` is the appeal entry point for the same role. Applying the script revokes `core_api`'s execute grant on both functions.
 
 The job also reads:
 
@@ -44,7 +44,7 @@ select source_key, kind, display_name, base_url, reliability, enabled from core.
 
 Those grants already exist, and row security is on without a policy, so the selects return nothing until `sql/enable-reads.sql` is applied by the table owner. That script refuses to insert source rows unless the `ban_sources.kind` check already allows `other` and `sourcebans`. It does not grant any function.
 
-`sql/trust-cases.sql` adds `core.trust_cases`, `core.trust_sessions`, `core.trust_cache`, and `core.trust_cursors`. Row security is on. `trust_checker` can select, insert, and update cases, but an update policy only matches a row that is still `pending`, and inserts have to be `pending`. There is no delete grant on cases. Sessions can be inserted and deleted, which is how logout invalidates a cookie on every replica. Cache and cursor rows are how a run covers more than `TRUST_FETCH_LIMIT` accounts without a volume. Apply that script as the core owner before the first desk or cron start.
+`sql/trust-cases.sql` adds `core.trust_cases`, `core.trust_sessions`, `core.trust_cache`, and `core.trust_cursors`, and creates `trust_desk` if it is missing. Row security is on. The scraper can select, insert, and refresh a pending case, and its update policy cannot change that status. The desk can select cases and move a pending row to confirmed, dismissed, or disputed. There is no delete grant on cases. Session rows store a sha256 of the cookie id. Only the desk can insert and delete them, which is how logout invalidates a cookie on every replica. Cache and cursor rows belong to the scraper, so a run covers more than `TRUST_FETCH_LIMIT` accounts without a volume. Apply that script as the core owner before the first desk or cron start, then set a password on `trust_desk`.
 
 `core.compute_trust` uses the live `trust_weights` keys (`base`, `severity_points`, `half_life_days`, `band_trusted` 80 / `band_normal` 50 / `band_watch` 30). The checker does not overwrite those. If the login can `INSERT` into `core.trust_weights`, the job adds `checker_*` keys with `ON CONFLICT DO NOTHING`.
 
@@ -81,12 +81,14 @@ Politeness: user agent `IllicitTrustChecker/0.1 (+TRUST_CHECKER_CONTACT)`, `robo
 
 | Name | Required | Purpose |
 | --- | --- | --- |
-| `TRUST_CHECKER_DATABASE_URL` | job | `trust_checker` Postgres URL |
+| `TRUST_CHECKER_DATABASE_URL` | job | `trust_checker` Postgres URL. Scraper only |
+| `TRUST_DESK_DATABASE_URL` | desk | `trust_desk` Postgres URL. Cases, sessions, review, and appeal |
 | `STEAM_API_KEY` | when Steam is on | Web API key, never logged |
 | `STEAMHISTORY_API_KEY` | no | blank skips the source |
 | `STEAMHISTORY_API_URL` | no | leave blank until the shape is known |
 | `TRUST_CHECKER_CONTACT` | before any fetch | role address in the user agent |
-| `TRUST_DB_CA_CERT` | whenever the URL uses TLS | PEM of the database CA, or a path to that file. `rejectUnauthorized` stays on |
+| `TRUST_DB_CA_CERT` | job and desk | PEM of the database CA, or a path to that file. Required at startup. `sslmode` and `sslrootcert` in the URL are ignored |
+| `TRUST_TRUSTED_PROXY` | no | `1` on Railway. Then the client address is the rightmost `X-Forwarded-For` hop. Unset ignores `X-Real-IP` and `X-Forwarded-For` |
 | `TRUST_ADMIN_HASH` | desk | bcrypt (`$2a$`/`$2b$`/`$2y$`) or argon2 (`$argon2`). Password check only |
 | `TRUST_SESSION_SECRET` | desk | random 32 bytes. Signs the session cookie. Not the password hash |
 | `TRUST_DESK_ADMIN_ID` | desk | `core.accounts.illicit_id` of the desk admin, passed as `p_reviewer` |
@@ -138,7 +140,7 @@ Desk service:
 2. Start command `npm start`.
 3. Health check `/healthz` on the public port.
 4. Generate one public domain for `PORT` and set `TRUST_ADMIN_PUBLIC_URL` to it.
-5. Set `TRUST_ADMIN_HASH`, `TRUST_SESSION_SECRET`, `TRUST_DESK_ADMIN_ID`, `TRUST_DB_CA_CERT`, and `PORT` (Railway injects the public port).
+5. Set `TRUST_DESK_DATABASE_URL`, `TRUST_ADMIN_HASH`, `TRUST_SESSION_SECRET`, `TRUST_DESK_ADMIN_ID`, `TRUST_DB_CA_CERT`, `TRUST_TRUSTED_PROXY=1`, and `PORT` (Railway injects the public port).
 6. Optional: set `TRUST_PRIVATE_PORT` and `TRUST_INGEST_TOKEN`. That port serves `/internal/cases` and nothing else, and only for `Host` ending in `.railway.internal` (or loopback). Do not attach a public domain or TCP proxy to it. The public port answers 404 for `/internal/*`. The cron does not use this port.
 
 `railway.cron.json` includes the cron schedule. A service that uses `railway.web.json` does not. If both services are left on the default `railway.json` lookup they will not find a file; set the config path explicitly on each service.

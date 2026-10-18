@@ -29,6 +29,10 @@ async function passwordMatches(password, hash) {
   return bcryptVerify({ password, hash });
 }
 
+function sessionHash(sid) {
+  return crypto.createHash("sha256").update(String(sid)).digest("hex");
+}
+
 function signSession(secret, sid, csrf, exp) {
   const body = `${sid}.${exp}.${csrf}`;
   const mac = crypto.createHmac("sha256", secret).update(body).digest("base64url");
@@ -50,6 +54,7 @@ module.exports = {
   safeEqual,
   hashKind,
   passwordMatches,
+  sessionHash,
   signSession,
   readSession,
 };

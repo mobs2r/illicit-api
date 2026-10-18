@@ -14,8 +14,12 @@ async function main() {
     log("error", { msg: "TRUST_CHECKER_DATABASE_URL is required" });
     process.exit(1);
   }
+  if (!config.dbCaCert) {
+    log("error", { msg: "TRUST_DB_CA_CERT is required" });
+    process.exit(1);
+  }
   const agent = anySourceEnabled(config) ? userAgent(config) : "IllicitTrustChecker/0.1";
-  const pool = createPool(config.databaseUrl, config.dbCaCert);
+  const pool = createPool(config.databaseUrl, config.dbCaCert, "trust_checker");
   const db = createAdapter(pool);
   let code = 0;
   try {

@@ -6,7 +6,7 @@ const { loadConfig, secretLooksRandom } = require("./config");
 const { createDbStore } = require("./cases/store");
 const { createPool } = require("./db/pool");
 const { createAdapter } = require("./db/adapter");
-const { hashKind, passwordMatches, signSession, readSession, safeEqual } = require("./auth");
+const { hashKind, passwordMatches, signSession, readSession, safeEqual, sessionHash } = require("./auth");
 const { renderLogin, renderDetail, renderList, layout } = require("./admin/html");
 const { signalsFrom } = require("./cases/store");
 const { scrub, log } = require("./log");
@@ -25,15 +25,31 @@ function header(req, name) {
   return value ? String(value) : "";
 }
 
-function clientIp(req) {
-  const real = header(req, "x-real-ip").split(",")[0].trim();
-  if (real) return real;
+function proxyTrusted(remote, trustedProxy) {
+  const setting = String(trustedProxy || "").trim();
+  if (!setting) return false;
+  if (setting === "1" || setting.toLowerCase() === "true" || setting.toLowerCase() === "railway") return true;
+  const peers = setting.split(",").map((part) => part.trim()).filter(Boolean);
+  return peers.includes(remote);
+}
+
+function clientIp(req, options = {}) {
+  const remote = (req.socket && req.socket.remoteAddress) || "local";
+  if (!proxyTrusted(remote, options.trustedProxy)) return remote;
   const forwarded = header(req, "x-forwarded-for");
   if (forwarded) {
     const parts = forwarded.split(",").map((part) => part.trim()).filter(Boolean);
     if (parts.length) return parts[parts.length - 1];
   }
-  return (req.socket && req.socket.remoteAddress) || "local";
+  const real = header(req, "x-real-ip").split(",")[0].trim();
+  if (real) return real;
+  return remote;
+}
+
+function loginBackoffMs(recentCount, threshold = LOGIN_GLOBAL_MAX) {
+  if (recentCount < threshold) return 0;
+  const steps = Math.min(recentCount - threshold, 5);
+  return Math.min(30_000, 1000 * (2 ** steps));
 }
 
 function privateHost(req) {
@@ -64,7 +80,8 @@ function createMemorySessions() {
 
 function noteFailure(failures, ip, now, cap) {
   const block = failures.get(ip);
-  const fails = (block ? block.fails : 0) + 1;
+  const expired = Boolean(block && block.until && block.until <= now);
+  const fails = !block || expired ? 1 : block.fails + 1;
   failures.delete(ip);
   failures.set(ip, { fails, until: fails >= LOGIN_IP_MAX ? now + 10 * 60 * 1000 : 0 });
   while (failures.size > cap) {
@@ -110,19 +127,20 @@ function bearer(req) {
   return match ? match[1].trim() : "";
 }
 
-function createServer({ config, store, db, sessions, matches = passwordMatches, now = Date.now }) {
+function createServer({ config, store, db, sessions, matches = passwordMatches, now = Date.now, sleep }) {
   const failures = new Map();
   const attempts = [];
   const sessionStore = sessions || createMemorySessions();
   const failureCap = config.failureMapCap || FAILURE_CAP;
   const globalMax = config.loginGlobalMax || LOGIN_GLOBAL_MAX;
   const windowMs = config.loginWindowMs || LOGIN_WINDOW_MS;
+  const pause = sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
-  function globallyLimited(at) {
+  function attemptDelay(at) {
     while (attempts.length && attempts[0] <= at - windowMs) attempts.shift();
-    if (attempts.length >= globalMax) return true;
+    const delay = loginBackoffMs(attempts.length, globalMax);
     attempts.push(at);
-    return false;
+    return delay;
   }
 
   function cookie(token) {
@@ -136,7 +154,7 @@ function createServer({ config, store, db, sessions, matches = passwordMatches, 
     if (!match) return null;
     const parsed = readSession(config.sessionSecret, decodeURIComponent(match[1]), now());
     if (!parsed) return null;
-    const row = await sessionStore.get(parsed.sid);
+    const row = await sessionStore.get(sessionHash(parsed.sid));
     if (!row || row.csrf !== parsed.csrf) return null;
     return parsed;
   }
@@ -159,11 +177,9 @@ function createServer({ config, store, db, sessions, matches = passwordMatches, 
       }
       if (req.method === "POST" && url.pathname === "/login") {
         const at = now();
-        const ip = clientIp(req);
-        if (globallyLimited(at)) {
-          send(res, 429, renderLogin(true));
-          return;
-        }
+        const ip = clientIp(req, { trustedProxy: config.trustedProxy });
+        const delay = attemptDelay(at);
+        if (delay > 0) await pause(delay);
         const block = failures.get(ip);
         if (block && block.until > at) {
           send(res, 429, renderLogin(true));
@@ -180,7 +196,7 @@ function createServer({ config, store, db, sessions, matches = passwordMatches, 
         const sid = crypto.randomBytes(16).toString("base64url");
         const csrf = crypto.randomBytes(18).toString("base64url");
         const exp = at + 12 * 3600 * 1000;
-        await sessionStore.create({ sid, csrf, expiresAt: new Date(exp).toISOString() });
+        await sessionStore.create({ sid: sessionHash(sid), csrf, expiresAt: new Date(exp).toISOString() });
         const token = signSession(config.sessionSecret, sid, csrf, exp);
         send(res, 303, "", { location: "/cases", "set-cookie": cookie(token) });
         return;
@@ -197,7 +213,7 @@ function createServer({ config, store, db, sessions, matches = passwordMatches, 
           send(res, 400, "bad token");
           return;
         }
-        await sessionStore.delete(session.sid);
+        await sessionStore.delete(sessionHash(session.sid));
         send(res, 303, "", {
           location: "/login",
           "set-cookie": "tdesk=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
@@ -345,8 +361,12 @@ async function main() {
     log("error", { msg: "TRUST_DESK_ADMIN_ID must be the desk admin account uuid" });
     process.exit(1);
   }
-  if (!config.databaseUrl) {
-    log("error", { msg: "TRUST_CHECKER_DATABASE_URL is required" });
+  if (!config.deskDatabaseUrl) {
+    log("error", { msg: "TRUST_DESK_DATABASE_URL is required" });
+    process.exit(1);
+  }
+  if (!config.dbCaCert) {
+    log("error", { msg: "TRUST_DB_CA_CERT is required" });
     process.exit(1);
   }
   if (config.privatePort && config.privatePort === config.port) {
@@ -357,7 +377,7 @@ async function main() {
     log("error", { msg: "TRUST_INGEST_TOKEN must be at least 32 characters when the private port is set" });
     process.exit(1);
   }
-  const pool = createPool(config.databaseUrl, config.dbCaCert);
+  const pool = createPool(config.deskDatabaseUrl, config.dbCaCert, "trust_desk");
   const db = createAdapter(pool);
   const store = createDbStore(db);
   const server = createServer({ config, store, db, sessions: db.sessions });
@@ -390,6 +410,8 @@ module.exports = {
   createPrivateServer,
   createMemorySessions,
   clientIp,
+  proxyTrusted,
+  loginBackoffMs,
   privateHost,
   noteFailure,
 };

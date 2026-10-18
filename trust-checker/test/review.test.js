@@ -7,10 +7,11 @@ const http = require("http");
 const os = require("os");
 const path = require("path");
 const { scrub } = require("../src/log");
-const { sslOption } = require("../src/db/pool");
+const { connectionConfig } = require("../src/db/pool");
+const { sessionHash, readSession } = require("../src/auth");
 const { createAdapter } = require("../src/db/adapter");
 const { createMemoryStore, accountFromCases } = require("../src/cases/store");
-const { createServer, createPrivateServer, clientIp, noteFailure } = require("../src/server");
+const { createServer, createPrivateServer, clientIp, noteFailure, loginBackoffMs } = require("../src/server");
 const { createHttp, MAX_BODY_BYTES } = require("../src/http/client");
 const { createMemoryCache, createMemoryCursor } = require("../src/http/cache");
 const { collectSourcebans } = require("../src/sources/sourcebans");
@@ -41,7 +42,11 @@ function rawRequest({ port, method = "GET", path: urlPath = "/", headers = {}, b
     }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
-      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+      res.on("end", () => resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        body: Buffer.concat(chunks).toString("utf8"),
+      }));
     });
     req.on("error", reject);
     if (body) req.write(body);
@@ -55,33 +60,51 @@ test("log scrubbing covers postgres and postgresql urls", () => {
   assert.match(line, /postgres:\/\/\[redacted\]/);
 });
 
-test("database tls pins the CA and does not disable verification", () => {
-  assert.throws(() => sslOption("postgresql://trust_checker@db.supabase.co:5432/postgres"));
+test("database tls strips url ssl settings and always pins the CA", () => {
   const pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
-  const ssl = sslOption("postgresql://trust_checker@db.supabase.co:5432/postgres?sslmode=require", pem.replace(/\n/g, "\\n"));
-  assert.equal(ssl.rejectUnauthorized, true);
-  assert.match(ssl.ca, /BEGIN CERTIFICATE/);
-  assert.equal(sslOption("postgresql://trust_checker@localhost/postgres?sslmode=disable"), false);
+  assert.throws(() => connectionConfig("postgresql://trust_checker@db.supabase.co:5432/postgres?sslmode=disable", ""));
+  const pinned = connectionConfig(
+    "postgresql://trust_checker:secret@db.supabase.co:5432/postgres?sslmode=require&sslrootcert=/tmp/evil.pem",
+    pem.replace(/\n/g, "\\n"),
+  );
+  assert.equal(pinned.ssl.rejectUnauthorized, true);
+  assert.equal(pinned.ssl.ca, pem);
+  assert.equal(pinned.connectionString.includes("sslmode"), false);
+  assert.equal(pinned.connectionString.includes("sslrootcert"), false);
+  assert.equal(pinned.connectionString.includes("secret"), true);
+  const forced = connectionConfig("host=db user=trust_checker sslmode=disable sslrootcert=/tmp/evil.pem", pem);
+  assert.equal(forced.ssl.rejectUnauthorized, true);
+  assert.equal(/sslmode/i.test(forced.connectionString), false);
+  assert.equal(/sslrootcert/i.test(forced.connectionString), false);
   const file = path.join(os.tmpdir(), `trust-ca-${process.pid}.pem`);
   fs.writeFileSync(file, pem);
   try {
-    const fromFile = sslOption("postgresql://trust_checker@localhost/postgres?sslmode=require", file);
-    assert.equal(fromFile.rejectUnauthorized, true);
-    assert.equal(fromFile.ca, pem);
+    const fromFile = connectionConfig("postgresql://trust_checker@localhost/postgres?sslmode=require", file);
+    assert.equal(fromFile.ssl.rejectUnauthorized, true);
+    assert.equal(fromFile.ssl.ca, pem);
+    assert.equal(fromFile.connectionString.includes("sslmode"), false);
   } finally {
     fs.unlinkSync(file);
   }
 });
 
-test("client ip prefers X-Real-IP, otherwise the rightmost forwarded hop", () => {
-  assert.equal(clientIp({
+test("forwarded addresses are ignored until a trusted proxy is configured", () => {
+  const req = {
     headers: { "x-real-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 198.51.100.2" },
     socket: { remoteAddress: "10.0.0.1" },
-  }), "203.0.113.9");
+  };
+  assert.equal(clientIp(req), "10.0.0.1");
+  assert.equal(clientIp(req, { trustedProxy: "1" }), "198.51.100.2");
   assert.equal(clientIp({
-    headers: { "x-forwarded-for": "1.1.1.1, 198.51.100.2" },
+    headers: { "x-real-ip": "203.0.113.9" },
     socket: { remoteAddress: "10.0.0.1" },
-  }), "198.51.100.2");
+  }, { trustedProxy: "railway" }), "203.0.113.9");
+  assert.equal(clientIp(req, { trustedProxy: "10.0.0.1" }), "198.51.100.2");
+  assert.equal(clientIp(req, { trustedProxy: "10.0.0.9" }), "10.0.0.1");
+  assert.equal(loginBackoffMs(1, 2), 0);
+  assert.equal(loginBackoffMs(2, 2), 1000);
+  assert.equal(loginBackoffMs(3, 2), 2000);
+  assert.equal(loginBackoffMs(30, 2), 30_000);
   const failures = new Map();
   noteFailure(failures, "a", 0, 2);
   noteFailure(failures, "b", 0, 2);
@@ -90,8 +113,8 @@ test("client ip prefers X-Real-IP, otherwise the rightmost forwarded hop", () =>
   assert.equal(failures.has("a"), false);
 });
 
-test("login failures are capped and the desk has a global limit", async () => {
-  const store = createMemoryStore();
+test("a login flood slows down and still accepts the next attempt", async () => {
+  const sleeps = [];
   const server = createServer({
     config: {
       adminHash: "$2b$04$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuuabcdefghijk",
@@ -100,14 +123,18 @@ test("login failures are capped and the desk has a global limit", async () => {
       failureMapCap: 2,
       loginGlobalMax: 2,
     },
-    store,
+    store: createMemoryStore(),
     matches: async () => false,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+    },
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
   try {
+    const statuses = [];
     for (const ip of ["203.0.113.1", "203.0.113.2", "203.0.113.3"]) {
-      await rawRequest({
+      const response = await rawRequest({
         port,
         method: "POST",
         path: "/login",
@@ -118,16 +145,11 @@ test("login failures are capped and the desk has a global limit", async () => {
         },
         body: "password=nope",
       });
+      statuses.push(response.status);
     }
-    assert.equal(server.loginFailures.size, 2);
-    const blocked = await rawRequest({
-      port,
-      method: "POST",
-      path: "/login",
-      headers: { host: "127.0.0.1", "content-type": "application/x-www-form-urlencoded", "x-real-ip": "203.0.113.9" },
-      body: "password=nope",
-    });
-    assert.equal(blocked.status, 429);
+    assert.deepEqual(statuses, [401, 401, 401]);
+    assert.deepEqual(sleeps, [1000]);
+    assert.equal(server.loginFailures.size, 1);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -332,10 +354,67 @@ test("shipped sql checks ban source kinds and grants the desk review", () => {
   assert.ok(checkAt > 0 && checkAt < insertAt);
   assert.match(reads, /'''other'''/);
   assert.match(reads, /'''sourcebans'''/);
-  assert.match(cases, /grant execute on function core\.review_trust/i);
+  assert.match(cases, /grant execute on function %s to trust_desk/);
+  assert.match(cases, /search_path = core, pg_temp/);
+  assert.match(cases, /appeal_trust\(uuid,text\)/);
+  assert.match(cases, /service_role/);
+  assert.match(cases, /core_api/);
+  assert.match(cases, /session_hash/);
+  assert.match(cases, /revoke all on function/i);
   assert.match(cases, /using \(status = 'pending'\)/i);
-  assert.match(cases, /with check \(status = 'pending'\)/i);
+  assert.match(cases, /with check \(status = 'pending'\)/);
+  assert.equal(/grant execute on function %s to trust_checker/.test(cases), false);
   assert.equal(/grant delete on core\.trust_cases/i.test(cases), false);
   const workflow = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows", "trust-checker.yml"), "utf8");
   assert.match(workflow, /cd trust-checker && npm test/);
+  assert.match(workflow, /permissions:\s*contents:\s*read/);
+});
+
+test("an expired address lock starts over and sessions are stored as hashes", async () => {
+  const locked = new Map();
+  for (let i = 0; i < 8; i += 1) noteFailure(locked, "203.0.113.8", 0, 100);
+  const until = locked.get("203.0.113.8").until;
+  noteFailure(locked, "203.0.113.8", until, 100);
+  assert.equal(locked.get("203.0.113.8").fails, 1);
+  assert.equal(locked.get("203.0.113.8").until, 0);
+
+  const rows = new Map();
+  const stored = [];
+  const sessions = {
+    async create(row) {
+      stored.push(row.sid);
+      rows.set(row.sid, row);
+    },
+    async get(sid) {
+      return rows.get(sid) || null;
+    },
+    async delete(sid) {
+      rows.delete(sid);
+    },
+  };
+  const server = createServer({
+    config: { adminHash: "unused", sessionSecret: "s".repeat(32), cookieSecure: false },
+    store: createMemoryStore(),
+    sessions,
+    matches: async (password) => password === "desk-test-pass",
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const login = await rawRequest({
+      port,
+      method: "POST",
+      path: "/login",
+      headers: { host: "127.0.0.1", "content-type": "application/x-www-form-urlencoded" },
+      body: "password=desk-test-pass",
+    });
+    assert.equal(login.status, 303);
+    const cookie = /tdesk=([^;]+)/.exec(login.headers["set-cookie"]);
+    const parsed = readSession("s".repeat(32), decodeURIComponent(cookie[1]));
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0], sessionHash(parsed.sid));
+    assert.notEqual(stored[0], parsed.sid);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

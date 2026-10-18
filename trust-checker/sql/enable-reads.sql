@@ -2,7 +2,8 @@
 -- function. trust_checker already has GRANT SELECT on core.external_ids and
 -- core.ban_sources, and RLS is enabled with no policy, so those selects
 -- currently return no rows. The policies below open only that existing read.
--- Desk cases, sessions, cache, and review_trust are in sql/trust-cases.sql.
+-- Desk cases, sessions, and review_trust / appeal_trust grants are in sql/trust-cases.sql.
+-- This file only opens the scraper's existing reads.
 --
 -- The inserts add source rows the checker is allowed to record against.
 -- Existing steam_api / steamhistory / internal rows are left untouched.
