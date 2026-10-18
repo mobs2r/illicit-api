@@ -1,16 +1,17 @@
--- Apply as the owner of the core schema. This does not grant EXECUTE on any
--- function. trust_checker already has GRANT SELECT on core.external_ids and
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
+
+-- Opens the scraper's existing reads. Does not grant EXECUTE on any function.
+-- trust_checker already has GRANT SELECT on core.external_ids and
 -- core.ban_sources, and RLS is enabled with no policy, so those selects
 -- currently return no rows. The policies below open only that existing read.
--- Desk cases, sessions, and review_trust / appeal_trust grants are in sql/trust-cases.sql.
--- This file only opens the scraper's existing reads.
+-- Desk cases, sessions, and review grants are in
+-- supabase/migrations/20261018171000_trust_cases.sql.
 --
 -- The inserts add source rows the checker is allowed to record against.
 -- Existing steam_api / steamhistory / internal rows are left untouched.
 -- CommunityBanList is inserted disabled. Excluded sites are not inserted.
 -- Inserts run only when ban_sources.kind already allows other and sourcebans.
-
-begin;
 
 do $$
 begin
@@ -67,5 +68,3 @@ values
   ('sb_loos', 'sourcebans', 'loos community', 'https://sb.looscommunity.com', 0.60, true),
   ('sb_gmodgaming', 'sourcebans', 'gmod gaming', 'https://bans.gmodgaming.com', 0.60, true)
 on conflict (source_key) do nothing;
-
-commit;

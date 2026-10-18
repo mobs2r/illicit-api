@@ -382,14 +382,25 @@ test("cursor advance is transactional and review_trust gets the desk admin", asy
 });
 
 test("shipped sql checks ban source kinds and grants the desk review", () => {
-  const reads = fs.readFileSync(path.join(__dirname, "..", "sql", "enable-reads.sql"), "utf8");
-  const cases = fs.readFileSync(path.join(__dirname, "..", "sql", "trust-cases.sql"), "utf8");
+  const reads = fs.readFileSync(path.join(__dirname, "..", "..", "supabase", "migrations", "20261018170000_trust_enable_reads.sql"), "utf8");
+  const cases = fs.readFileSync(path.join(__dirname, "..", "..", "supabase", "migrations", "20261018171000_trust_cases.sql"), "utf8");
+  for (const sql of [reads, cases]) {
+    assert.match(sql, /^SET LOCAL lock_timeout = '3s';\nSET LOCAL statement_timeout = '60s';/);
+    assert.equal(/\bbegin\s*;/i.test(sql), false);
+    assert.equal(/\bcommit\s*;/i.test(sql), false);
+  }
   const checkAt = reads.indexOf("ban_sources.kind must allow");
   const insertAt = reads.indexOf("insert into core.ban_sources");
   assert.ok(checkAt > 0 && checkAt < insertAt);
   assert.match(reads, /'''other'''/);
   assert.match(reads, /'''sourcebans'''/);
   assert.match(cases, /grant execute on function %s to trust_desk/);
+  const created = cases.indexOf("create or replace function core.review_trust");
+  const dropped = cases.indexOf("drop function if exists core.review_trust(uuid, uuid, text, text, numeric, text)");
+  const granted = cases.indexOf("grant execute on function core.review_trust(uuid, uuid, text, text, numeric, text, boolean) to trust_desk");
+  assert.ok(created > 0 && created < dropped && dropped < granted);
+  assert.match(cases, /if exists \(select 1 from pg_roles where rolname = 'trust_desk'\) then\n\s+grant execute on function core\.review_trust\(uuid, uuid, text, text, numeric, text, boolean\) to trust_desk;/);
+  assert.equal(/grant execute on function core\.review_trust\(uuid, uuid, text, text, numeric, text, boolean\) to (?!trust_desk\b)\w+/i.test(cases), false);
   assert.match(cases, /search_path = core, pg_temp/);
   assert.match(cases, /appeal_trust\(uuid,text\)/);
   assert.match(cases, /service_role/);
@@ -436,7 +447,7 @@ test("shipped sql checks ban source kinds and grants the desk review", () => {
 });
 
 test("review_trust keeps a manual override when the desk passes none", () => {
-  const sql = fs.readFileSync(path.join(__dirname, "..", "sql", "trust-cases.sql"), "utf8");
+  const sql = fs.readFileSync(path.join(__dirname, "..", "..", "supabase", "migrations", "20261018171000_trust_cases.sql"), "utf8");
   const start = sql.indexOf("create or replace function core.review_trust");
   const end = sql.indexOf("drop function if exists core.review_trust(uuid, uuid, text, text, numeric, text)");
   const body = sql.slice(start, end);
