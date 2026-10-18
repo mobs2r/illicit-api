@@ -1,0 +1,11 @@
+{
+  "title": "Garry's Lock",
+  "type": "ServerContent",
+  "tags": ["fun", "roleplay"],
+  "ignore": [
+    "*.md",
+    "*.js",
+    "*.sql",
+    ".luacheckrc"
+  ]
+}

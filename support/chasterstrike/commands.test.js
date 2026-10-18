@@ -244,6 +244,58 @@ test('status includes classic sessions without lock times, tokens, or lock ids',
   assert.doesNotMatch(linked, /omerta\.chat/);
 });
 
+test('status reports an active Garry\'s Lock session without minutes or links', async () => {
+  const quiet = fixture();
+  quiet.state.candidates = [];
+  quiet.deps.gmodStatus = async id => {
+    assert.equal(id, steamId);
+    return { active: true, ruleCount: 2 };
+  };
+  const alone = await createCommands(quiet.deps).answer('status', steamId, true);
+  assert.equal(alone, "Garry's Lock: active session, 2 rules.");
+  assert.doesNotMatch(alone, /minute|https?:/i);
+  const linked = fixture();
+  linked.deps.gmodStatus = async () => ({ active: true, ruleCount: 1 });
+  const detailed = await createCommands(linked.deps).answer('status', steamId, true);
+  assert.match(detailed, /Steam: connected/);
+  assert.match(detailed, /Garry's Lock: active session, 1 rules\./);
+  assert.doesNotMatch(detailed, /minute|https?:\/\/chaster|omerta\.chat/i);
+  linked.state.prefs.discreet = true;
+  const hidden = await createCommands(linked.deps).answer('status', steamId, true);
+  assert.match(hidden, /Garry's Lock: active session\./);
+  assert.doesNotMatch(hidden, /rules/);
+});
+
+test('status with no CS2 session combines classic, TF2, and Garry\'s Lock lines', async () => {
+  const f = fixture();
+  f.state.candidates = [];
+  const original = f.deps.pool.query;
+  f.deps.pool.query = async (sql, args) => {
+    if (String(sql).includes("game_id IN ('css','cs16')")) return { rows: [{ game_id: 'css', status: 'active' }] };
+    return original(sql, args);
+  };
+  f.deps.tf2Status = async () => 'TF2: active session.';
+  f.deps.gmodStatus = async () => ({ active: true, ruleCount: 3 });
+  const alone = await createCommands(f.deps).answer('status', steamId, true);
+  assert.equal(alone, "Counter-Strike: Source: active Locked Launch session.\nTF2: active session.\nGarry's Lock: active session, 3 rules.");
+});
+
+test('an active CS2 status appends classic, TF2, and Garry\'s Lock', async () => {
+  const f = fixture();
+  const original = f.deps.pool.query;
+  f.deps.pool.query = async (sql, args) => {
+    if (String(sql).includes("game_id IN ('css','cs16')")) return { rows: [{ game_id: 'cs16', status: 'active' }] };
+    return original(sql, args);
+  };
+  f.deps.tf2Status = async () => 'TF2: active session.';
+  f.deps.gmodStatus = async () => ({ active: true, ruleCount: 4 });
+  const text = await createCommands(f.deps).answer('status', steamId, true);
+  assert.match(text, /Steam: connected/);
+  assert.match(text, /TF2: active session/);
+  assert.match(text, /Garry's Lock: active session, 4 rules/);
+  assert.match(text, /Counter-Strike 1.6: active Locked Launch session/);
+});
+
 test('worker applies ordered switches once when a reply is retried',async()=>{
   const f=fixture(),writes=[];
   f.deps.changePreference=async(source,key,value)=>writes.push(value);

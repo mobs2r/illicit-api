@@ -70,7 +70,9 @@ Connection routes:
 
 ## Locked Launch / Garry's Lock
 
-The files under `support/garrys_lock` connect a Garry's Mod server to a temporary tracking session. The addon receives a per-session bridge token, displays synchronized read-only lock state, and forwards server/player events for auditing. Ending local tracking never changes or unlocks the remote Chaster lock.
+The files under `support/garrys_lock` connect a Garry's Mod server to a Locked Launch session. The addon receives a per-session bridge token, shows the timer plus active rule summaries, and reports events only for SteamIDs that opted in. Configured rules can add lock time. Removing time stays pending until a keyholder approves it, unless an admin has marked that game server verified. Ending local tracking does not unlock the Chaster lock. The addon never receives Chaster credentials.
+
+New tables live in the Postgres schema `chasterstrike` and are applied from `supabase/migrations/20261018040000_garrys_lock_rules.sql`. The API does not create them at boot. Until that migration is applied, the bridge keeps the timer and reports nobody, and event ingest returns 503. Row level security is enabled. The `omerta_app` policies are created only when that role already exists; re-run the migration's policy block after the role is created. `public.locked_launch_events` remains the older audit log and still depends on the database owner until its own `omerta_app` policies exist.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -81,8 +83,15 @@ The files under `support/garrys_lock` connect a Garry's Mod server to a temporar
 | POST | `/api/locked-launch/session` | Start read-only tracking and issue a bridge token |
 | GET | `/api/locked-launch/session/:id` | Refresh lock state, extensions, and synchronization health |
 | POST | `/api/locked-launch/session/:id/end` | End local tracking without changing the remote lock |
-| GET | `/api/locked-launch/bridge/:id` | Serve the authenticated Garry's Mod timer state |
-| POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events |
+| GET | `/api/locked-launch/bridge/:id` | Serve the authenticated Garry's Mod timer, opted-in SteamIDs, and rule summaries |
+| POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events and apply matching rules |
+| GET / PUT | `/api/locked-launch/session/:id/rules` | Read or replace the session's consequence rules |
+| GET / POST | `/api/locked-launch/session/:id/participants` | List or add opted-in SteamIDs |
+| DELETE | `/api/locked-launch/session/:id/participants/:steamId` | Remove an opted-in SteamID |
+| GET | `/api/locked-launch/session/:id/consequences` | List recent rule consequences without player identifiers |
+| POST | `/api/locked-launch/session/:id/consequences/:consequenceId/approve` | Keyholder approves a pending time change |
+| POST | `/api/locked-launch/session/:id/consequences/:consequenceId/reject` | Keyholder rejects a pending time change |
+| POST | `/api/locked-launch/servers/:serverKey/verify` | Admin marks a game server verified or unverified |
 
 ## Chaster-Strike
 
