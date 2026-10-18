@@ -15726,11 +15726,11 @@ const garrysLock = require('./support/garrys_lock/service').createGarrysLockServ
     const result = await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [accountId]);
     return result.rows[0]?.is_admin === true;
   },
-  fetchLock: async (accountId, lockId) => {
-    const cleanLockId = String(lockId || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 160);
-    if (!cleanLockId) return null;
-    const accessToken = await getProviderAccessToken(accountId, 'chaster');
-    return chasterApiJson(accessToken, `/locks/${encodeURIComponent(cleanLockId)}`);
+  chasterClient: {
+    async getLock(accountId, lockId) {
+      const accessToken = await getProviderAccessToken(accountId, 'chaster');
+      return chasterApiJson(accessToken, `/locks/${encodeURIComponent(lockId)}`);
+    }
   },
   recordAudit: recordLockedLaunchEvent
 });

@@ -220,19 +220,24 @@ function harness() {
     if (text.startsWith('SELECT * FROM chasterstrike.garrys_lock_consequences')) {
       return { rows: state.consequences.filter(row => row.id === params[0] && row.session_id === params[1]) };
     }
-    if (text.includes('FROM auth_identities') && text.includes('account_id = $1')) {
+    if (text.includes('auth_identities') && text.includes('provider_user_id = $2')) {
+      return {
+        rows: [...state.identities]
+          .filter(entry => entry.startsWith(`${params[0]}|`) && entry.endsWith(`|${params[1]}`))
+          .slice(0, 2)
+          .map(entry => ({ account_id: entry.split('|')[0] }))
+      };
+    }
+    if (text.includes('auth_identities')) {
       return {
         rows: [...state.identities]
           .filter(entry => entry.startsWith(`${params[0]}|`))
+          .slice(0, 2)
           .map(entry => ({ provider_user_id: entry.split('|')[1] }))
       };
     }
-    if (text.includes('FROM auth_identities')) {
-      return {
-        rows: [...state.identities]
-          .filter(entry => entry.endsWith(`|${params[0]}`))
-          .map(entry => ({ account_id: entry.split('|')[0] }))
-      };
+    if (text.includes('FROM public.players') || text.includes('FROM players')) {
+      return { rows: [{ is_admin: state.admins.has(params[0]) }] };
     }
     if (text.includes('OR EXISTS')) {
       const rows = [...state.sessions.values()].filter(row => row.game_id === 'gmod' && ['created', 'active'].includes(row.status)
@@ -267,9 +272,13 @@ function harness() {
     },
     findExtensionSession: async () => state.extension,
     isAdmin: async steamId => state.admins.has(steamId),
-    fetchLock: async () => {
-      if (state.lockError) throw new Error(state.lockError);
-      return state.lock;
+    chasterClient: {
+      async getLock(accountId, lockId) {
+        state.lockCalls = state.lockCalls || [];
+        state.lockCalls.push({ accountId, lockId });
+        if (state.lockError) throw new Error(state.lockError);
+        return state.lock;
+      }
     },
     recordAudit: async (...args) => { state.audits.push(args); }
   });
@@ -339,6 +348,7 @@ test('keyholder locks never auto-apply relief and a server secret cannot be inve
   state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
   const applied = await service.ingest(session(), death('death-0002'), authed());
   assert.equal(applied.body.results[0].consequences[0].status, 'applied');
+  assert.equal(state.applied[0][0], owner);
   assert.equal(state.applied[0][2].name, 'remove_time');
   community.account_id = owner;
   const ownLock = await service.ingest(session(), death('death-0003'), authed());
@@ -363,8 +373,9 @@ test('a wearer cannot approve removal and a linked keyholder can', async () => {
   const approved = res();
   await service.httpApprove({ steamId: holder, params: { id: 'session-1', consequenceId } }, approved);
   assert.equal(approved.body.consequence.status, 'applied');
-  assert.equal(state.applied[0][0], owner);
-  assert.equal(state.applied[0][3], 'ext-1');
+  assert.equal(state.applied[0][0], holder);
+  assert.equal(state.applied[0][3], null);
+  assert.equal(state.lockCalls.at(-1).accountId, owner);
 });
 
 test('only an admin can mark a registered server verified', async () => {
@@ -555,6 +566,7 @@ test('a wearer cannot self-approve a keyholder lock, staff can, and a self-lock 
   await service.httpApprove({ steamId: other, params: { id: 'session-1', consequenceId } }, staff);
   assert.equal(staff.statusCode, 200);
   assert.equal(staff.body.consequence.status, 'applied');
+  assert.equal(state.applied[0][0], owner);
   assert.equal(state.applied.length, 1);
 
   const selfLock = harness();
@@ -576,6 +588,7 @@ test('a wearer cannot self-approve a keyholder lock, staff can, and a self-lock 
   }, selfApproved);
   assert.equal(selfApproved.statusCode, 200);
   assert.equal(selfApproved.body.consequence.status, 'applied');
+  assert.equal(selfLock.state.applied[0][0], owner);
   assert.equal(selfLock.state.applied.length, 1);
 });
 
@@ -585,7 +598,7 @@ test('a live lock that does not match the wearer is recorded and never applied',
   state.rules.set('session-1', [reliefRule()]);
   const recorded = await service.ingest(session(), { events: [{ id: 'round-0013', event: 'round.ended' }] }, authed());
   assert.equal(recorded.body.results[0].consequences[0].status, 'skipped');
-  assert.equal(state.consequences[0].reason, 'keyholder identity could not be verified');
+  assert.equal(state.consequences[0].reason, 'wearer_mismatch');
   assert.equal(state.applied.length, 0);
   state.admins.add(other);
   const staff = res();

@@ -74,11 +74,11 @@ Rules are a JSON array, at most 40. The panel also accepts one rule per line: `e
 - `add_time` applies immediately unless `requires_approval` is true.
 - On a keyholder-held lock, `remove_time` stays `pending_approval` until the keyholder or a staff admin approves it. It never auto-applies, including when the server is verified.
 - A self-lock is only a live Chaster lock whose `keyholder` field is `null`. The wearer may approve that relief. A verified server owned by a different account may apply it when the rule does not require approval.
-- If a live `GET /locks/:id` with the wearer's token does not show that lock's user id equal to the wearer's single linked Chaster id, relief is stored as `skipped` and is never sent.
+- If `resolveReliefAuthority` returns `ok: false`, relief is stored as `skipped` and is never sent. A keyholder-held lock (`selfLock` false) stays `pending_approval` on server events and never auto-applies.
 - Omitted `cap_per_hour` means 30. An explicit `0` is unlimited. The cap counts the rule across the whole session for the rolling hour.
 - `cooldown_s` is per rule and per player (session-level events share one cooldown).
 - Conditions compare payload fields. The game server receives rule summaries only: event, action, and minutes. It does not receive conditions.
-- Approval does not trust the lock snapshot saved at session start. It calls `authorizeRelief` in `support/chasterstrike/keyholder.js`, which loads the live lock with the wearer's Chaster token. The wearer must have exactly one `auth_identities` row with `provider = 'chaster'`, and that `provider_user_id` must equal `lock.user._id`. A keyholder approver must be the only Omerta account linked to `lock.keyholder._id`, or `players.is_admin` must be true. Anything else is refused. The saved `role` and `canRemoveTime` flags are not used.
+- Approval does not trust the lock snapshot saved at session start. It calls `resolveReliefAuthority` in `support/chasterstrike/keyholder.js`. `chasterClient.getLock` loads `GET /locks/:id` with the wearer's token. The wearer must have exactly one linked Chaster id, and that id must equal the lock user. Only a raw `keyholder: null` is a self-lock. A keyholder approver must be the single `auth_identities` row for that Chaster user, or `players.is_admin` must be true. `ok: false` or `authorized: false` records the relief and does not apply it. An authorized apply uses `tokenAccountId`. The saved `role` and `canRemoveTime` flags are not used.
 
 `!status` in the shared Chaster-Strike command core says `Garry's Lock: active session, N rules.` It does not include minutes or links. Private mode says `Garry's Lock: active session.`
 
@@ -86,7 +86,7 @@ Rules are a JSON array, at most 40. The panel also accepts one rule per line: `e
 
 Events are posted in batches with a client id. The server stores that id in `chasterstrike.garrys_lock_events` and will not apply the same id twice. Transport failures retry. `409` means the session is inactive and the addon clears its queue.
 
-Penalties use the same Chaster path as Chaster-Strike: the active extension session when one exists, otherwise the session owner's OAuth `update-time` call. A keyholder approval uses the extension session when present, and otherwise the approving account's Chaster token. Chaster is called only after a conditional update claims the row from `pending_approval` to `processing`. A second approve, a retry, or a row that is already applied, rejected, or failed gets 409 and is not sent. A call that times out is marked `failed` and is not retried. Rows left in `processing` for more than 10 minutes are marked failed and are not sent again.
+Penalties use the same Chaster path as Chaster-Strike: the active extension session when one exists, otherwise the session owner's OAuth `update-time` call. Relief uses `tokenAccountId` from `resolveReliefAuthority`: the wearer for a self-lock or a staff admin, and the keyholder's own account when they approve. Chaster is called only after a conditional update claims the row from `pending_approval` to `processing`. A second approve, a retry, or a row that is already applied, rejected, or failed gets 409 and is not sent. A call that times out is marked `failed` and is not retried. Rows left in `processing` for more than 10 minutes are marked failed and are not sent again.
 
 The public `locked_launch_events` table still receives a best-effort audit row. If that insert starts failing under row level security, the rules write still commits.
 

@@ -129,7 +129,7 @@ function ruleMatches(rule, event) {
 
 function decideStatus(rule, serverVerified, options = {}) {
   if (rule.action === 'remove_time' && options.keyholderVerified === false) {
-    return { status: 'skipped', reason: 'keyholder identity could not be verified' };
+    return { status: 'skipped', reason: options.reason || 'keyholder identity could not be verified' };
   }
   if (rule.requires_approval || (rule.action === 'remove_time' && (options.keyholderHeld === true || !serverVerified))) {
     const reason = rule.action === 'remove_time' ? 'time removal needs keyholder approval' : 'rule requires approval';
