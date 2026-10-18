@@ -6491,6 +6491,28 @@ function sanitizeProfileNameFont(value) {
   return PROFILE_NAME_FONT_SET.has(raw.toLowerCase()) ? PROFILE_NAME_FONTS.find(font => font.toLowerCase() === raw.toLowerCase()) || raw : '';
 }
 
+// Cod.City receives only an allowlisted font name and a #rrggbb colour.
+// Anything else becomes null so stored CSS never reaches the game.
+function omertaChatStyle(settings, fonts = PROFILE_NAME_FONTS) {
+  const source = settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {};
+  const colorRaw = typeof source.profileNameColor === 'string' ? source.profileNameColor.trim() : '';
+  const fontRaw = typeof source.profileNameFont === 'string' ? source.profileNameFont.trim().replace(/\s+/g, ' ') : '';
+  const color = /^#[0-9a-fA-F]{6}$/.test(colorRaw) ? colorRaw.toLowerCase() : null;
+  const listed = (Array.isArray(fonts) ? fonts : []).find(name => String(name).toLowerCase() === fontRaw.toLowerCase());
+  return { color, font: listed ? String(listed) : null };
+}
+
+// Colour and font identify an Omerta account. When identity is hidden, Cod.City
+// only receives the anonymous "Player xxxxxx" name, so the chat style stays null.
+function codcitySharedChat(settings, shareIdentity, fonts = PROFILE_NAME_FONTS) {
+  return shareIdentity === true ? omertaChatStyle(settings, fonts) : null;
+}
+
+async function loadOmertaChatStyle(accountId, db = pool) {
+  const result = await db.query('SELECT settings FROM user_settings WHERE steam_id = $1 LIMIT 1', [accountId]);
+  return omertaChatStyle(result.rows[0]?.settings);
+}
+
 function sanitizeUserSettings(value) {
   const raw = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const settings = {};
@@ -29725,7 +29747,11 @@ app.get('/api/integrations/codcity/loadout/:linkId', requireCodcityKey, async (r
     await ensureAuthSchemaReady();
     const link = await codcityAccountForLink(req, res);
     if (!link) return;
-    res.json({ success: true, ...await codcityGameLocker(link.accountId) });
+    const [locker, chat] = await Promise.all([
+      codcityGameLocker(link.accountId),
+      link.privacy.shareIdentity ? loadOmertaChatStyle(link.accountId) : null
+    ]);
+    res.json({ success: true, ...locker, chat });
   } catch (err) {
     logEndpointError(req, err, 'Cod.City loadout lookup failed');
     res.status(500).json({ error: 'Could not load Cod.City loadout' });
@@ -30032,9 +30058,10 @@ app.post('/api/integrations/codcity/ticket/redeem', requireCodcityKey, async (re
     const redeemed = await client.query(
       `UPDATE codcity_launch_tickets t SET used_at = NOW()
        FROM players p
+       LEFT JOIN user_settings us ON us.steam_id = p.steam_id
        WHERE t.token_hash = $1 AND t.used_at IS NULL AND t.expires_at > NOW()
          AND p.steam_id = t.account_id AND p.deleted_at IS NULL AND p.banned_at IS NULL
-       RETURNING t.account_id, p.username, p.avatar`,
+       RETURNING t.account_id, p.username, p.avatar, us.settings`,
       [integrationTokenHash(ticket)]
     );
     if (!redeemed.rows.length) {
@@ -30069,14 +30096,17 @@ app.post('/api/integrations/codcity/ticket/redeem', requireCodcityKey, async (re
     const linkId = linked.rows[0].link_id;
     // The Cod.City look and weapons are gameplay, not profile data, so they always go along.
     const locker = await codcityGameLocker(player.account_id);
+    const chat = codcitySharedChat(player.settings, privacy.shareIdentity);
+    const identity = privacy.shareIdentity
+      ? { name: player.username || 'Omerta player', avatar: player.avatar || null }
+      : { name: `Player ${String(linkId).slice(0, 6)}`, avatar: null };
+    identity.chat = chat;
     res.json({
       success: true,
       link_id: linkId,
-      identity: privacy.shareIdentity
-        ? { name: player.username || 'Omerta player', avatar: player.avatar || null }
-        : { name: `Player ${String(linkId).slice(0, 6)}`, avatar: null },
+      identity,
       loadout,
-      locker,
+      locker: { ...locker, chat },
       shares: { identity: privacy.shareIdentity, loadout: privacy.shareLoadout }
     });
   } catch (err) {
