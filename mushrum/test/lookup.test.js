@@ -24,17 +24,25 @@ test('unknown and opted-out lookups return the same no-data body', async () => {
       return { outcome: 'no_data', score: 90, ip: '203.0.113.10', products: ['omerta'], evidence: 'vac' };
     }
   });
+  await app.inject(authed({ steamId64: STEAM }));
+  const unknownStarted = performance.now();
   const unknown = await app.inject(authed({ steamId64: `${STEAM.slice(0, -1)}2` }));
+  const unknownMs = performance.now() - unknownStarted;
+  const hiddenStarted = performance.now();
   const hidden = await app.inject(authed({ steamId64: `${STEAM.slice(0, -1)}1` }));
+  const hiddenMs = performance.now() - hiddenStarted;
+  assert.equal(unknown.statusCode, hidden.statusCode);
   assert.equal(unknown.statusCode, 200);
-  assert.equal(hidden.statusCode, 200);
   assert.equal(unknown.body, hidden.body);
+  assert.ok(Math.abs(unknownMs - hiddenMs) < 250, `timing gap ${unknownMs} vs ${hiddenMs}`);
   assert.deepEqual(unknown.json(), {
     advisory: 'Trust shown here is advisory. Use it for human review. It is not an automatic ban.',
     result: 'no_data'
   });
   assert.equal(JSON.stringify(unknown.json()).includes('opt_out'), false);
-  assert.equal(db.calls.filter(call => call[0] === 'cloudLookup').length, 2);
+  assert.equal(db.calls.filter(call => call[0] === 'cloudLookup').length, 3);
+  const writers = db.calls.map(call => call[0]).filter(name => !['operatorKey', 'consumeQuota', 'cloudLookup'].includes(name));
+  assert.deepEqual(writers, []);
   await app.close();
 });
 
@@ -65,10 +73,10 @@ test('a shared player returns only the advisory projection', async () => {
       band: 'watch',
       scoreBucket: '20-39',
       reviewStatus: 'pending',
-      hasActiveGlobalBan: true,
-      lastUpdated: '2026-10-01T00:00:00.000Z'
+      hasActiveGlobalBan: true
     }
   });
+  assert.equal(res.body.includes('2026-10-01'), false);
   const raw = res.body.toLowerCase();
   for (const leak of ['37.25', 'not a name', '198.51.100', 'sourcebans', 'illicit', 'omerta', 'components']) {
     assert.equal(raw.includes(leak), false, leak);

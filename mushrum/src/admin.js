@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { readAdminToken, sha256, signAdminToken, verifyBearerSecret } from './crypto.js';
+import { createRateLimiter } from './ratelimit.js';
 import { ADVISORY } from './responses.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -308,14 +309,21 @@ function periodOf(value, httpError) {
   return value;
 }
 
-export function registerAdmin(app, { config, db, now, httpError, accountId, requireConsent, bearer, cookie }) {
-  const usedTickets = new Map();
+export function registerAdmin(app, { config, db, now, httpError, accountId, requireConsent, bearer, cookie, onAdminFallback }) {
   const mintLimit = new Map();
+  const adminLimit = createRateLimiter({ limit: 60, windowMs: 60_000, now });
 
   function secret() {
-    const value = config.consentSecrets.omerta;
+    const value = config.consoleTicketSecret;
     if (!value) throw httpError('admin_unconfigured', 503);
     return value;
+  }
+
+  function noteFallback(request, who) {
+    if (!who?.fallback) return;
+    const payload = { fallback: String(who.fallback), allowed: who.allowed === true };
+    request.log?.warn?.(payload, 'mushrum admin role fallback');
+    onAdminFallback?.(payload);
   }
 
   function mintAllowed(account) {
@@ -327,16 +335,6 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     }
     current.count += 1;
     return current.count <= 10;
-  }
-
-  function rememberTicket(jti, exp) {
-    const current = now();
-    for (const [id, until] of usedTickets) {
-      if (until < current) usedTickets.delete(id);
-    }
-    if (usedTickets.has(jti)) return false;
-    usedTickets.set(jti, exp);
-    return true;
   }
 
   function sessionFrom(request) {
@@ -386,6 +384,14 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     return { operators, audit, appeals, disputes };
   }
 
+  app.addHook('onRequest', async (request) => {
+    const path = request.url.split('?')[0];
+    if (path !== '/admin' && !path.startsWith('/admin/')) return;
+    const session = sessionFrom(request);
+    const key = session?.accountId || 'anon';
+    if (!adminLimit.allow(`admin:${key}`).ok) throw httpError('rate_limited', 429);
+  });
+
   function quotaFields(body) {
     return {
       rateLimitPerMin: boundedInt(field(body, 'rateLimitPerMin'), 1, 6000, httpError),
@@ -399,6 +405,7 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     if (product !== 'omerta') throw httpError('forbidden', 403);
     const id = accountId(request.query.productAccountId || request.query.product_account_id);
     const who = await db.consoleAdmin(id);
+    noteFallback(request, who);
     return { allowed: who?.allowed === true };
   });
 
@@ -408,19 +415,26 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     const id = accountId(request.body?.productAccountId || request.body?.product_account_id);
     if (!mintAllowed(id)) throw httpError('rate_limited', 429);
     const who = await db.consoleAdmin(id);
+    noteFallback(request, who);
     if (who?.allowed !== true) throw httpError('forbidden', 403);
     const exp = now() + TICKET_MS;
     const jti = crypto.randomBytes(16).toString('hex');
+    await db.issueConsoleTicket({ accountId: id, jti, expiresAt: exp });
     const ticket = signAdminToken({ kind: 'ticket', exp, accountId: id, jti }, secret());
     return { ticket, expiresAt: new Date(exp).toISOString() };
   });
 
   app.post('/admin/session', async (request, reply) => {
     const ticket = readAdminToken(field(request.body, 'ticket'), secret(), now());
-    if (!ticket || ticket.kind !== 'ticket' || !accountIdSafe(ticket.accountId) || typeof ticket.jti !== 'string') {
+    if (!ticket || ticket.kind !== 'ticket' || !accountIdSafe(ticket.accountId) || !/^[a-f0-9]{32}$/.test(String(ticket.jti || ''))) {
       throw httpError('unauthorized', 401);
     }
-    if (!rememberTicket(ticket.jti, ticket.exp)) throw httpError('unauthorized', 401);
+    if (ticket.exp > now() + TICKET_MS) throw httpError('unauthorized', 401);
+    const who = await db.consoleAdmin(ticket.accountId);
+    noteFallback(request, who);
+    if (who?.allowed !== true) throw httpError('unauthorized', 401);
+    const consumed = await db.consumeConsoleTicket({ accountId: ticket.accountId, jti: ticket.jti });
+    if (consumed !== true) throw httpError('unauthorized', 401);
     await db.openAdminSession(ticket.accountId);
     const csrf = crypto.randomBytes(18).toString('base64url');
     const token = signAdminToken({
@@ -443,6 +457,7 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     const session = sessionFrom(request);
     if (!session) return reply.code(401).send(gatePage());
     const who = await db.consoleAdmin(session.accountId);
+    noteFallback(request, who);
     if (who?.allowed !== true) {
       clearAdminCookie(reply);
       return reply.code(403).send(gatePage());
@@ -455,6 +470,7 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
   app.get('/v1/admin/overview', async (request) => {
     const session = requireSession(request);
     const who = await db.consoleAdmin(session.accountId);
+    noteFallback(request, who);
     if (who?.allowed !== true) throw httpError('forbidden', 403);
     return presentConsole(await load(session.accountId));
   });
@@ -465,6 +481,9 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     else if (request.body?.csrf && !verifyBearerSecret(field(request.body, 'csrf'), session.csrf)) {
       throw httpError('forbidden', 403);
     }
+    const who = await db.consoleAdmin(session.accountId);
+    noteFallback(request, who);
+    if (who?.allowed !== true) throw httpError('forbidden', 403);
     return fn(session);
   }
 

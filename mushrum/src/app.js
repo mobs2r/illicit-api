@@ -31,7 +31,7 @@ function cookie(header, name) {
   return '';
 }
 
-export function buildApp({ config, db, now = () => Date.now(), log = false }) {
+export function buildApp({ config, db, now = () => Date.now(), log = false, onAdminFallback } = {}) {
   const app = Fastify({
     bodyLimit: config.bodyLimit,
     trustProxy: false,
@@ -214,7 +214,7 @@ export function buildApp({ config, db, now = () => Date.now(), log = false }) {
     return reply.redirect('/dash');
   });
 
-  registerAdmin(app, { config, db, now, httpError, accountId, requireConsent, bearer, cookie });
+  registerAdmin(app, { config, db, now, httpError, accountId, requireConsent, bearer, cookie, onAdminFallback });
 
   return app;
 }
