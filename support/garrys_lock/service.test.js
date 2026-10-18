@@ -17,6 +17,7 @@ function session(overrides = {}) {
     game_id: 'gmod',
     status: 'active',
     chaster_lock_id: 'lock-1',
+    started_at: '2026-10-18T00:00:00Z',
     metadata: {
       chaster: {
         role: 'wearer',
@@ -34,6 +35,10 @@ function harness() {
     participants: new Map([['11111111-1111-4111-8111-111111111111', new Set([owner])]]),
     rules: new Map(),
     snapshots: new Map(),
+    keyholders: new Map(),
+    accountRules: null,
+    lockConfig: null,
+    staleSnapshotWrite: false,
     events: new Map(),
     eventNames: new Map(),
     eventSeq: 0,
@@ -111,12 +116,82 @@ function harness() {
       const row = [...state.servers.values()].find(item => item.server_key === params[0]);
       return { rows: row ? [{ ...row }] : [] };
     }
+    if (text.includes('garrys-lock-remember-keyholder')) {
+      if (params[1] && !state.keyholders.get(params[0])) state.keyholders.set(params[0], params[1]);
+      return { rows: [] };
+    }
+    if (text.includes('garrys-lock-copy-prior')) {
+      if (!state.snapshots.has(params[0])) {
+        const parsed = JSON.parse(params[1]);
+        state.rules.set(params[0], parsed);
+        state.snapshots.set(params[0], JSON.parse(params[1]));
+      }
+      if (params[2] && !state.keyholders.get(params[0])) state.keyholders.set(params[0], params[2]);
+      return { rows: [] };
+    }
+    if (text.includes('garrys-lock-fill-account')) {
+      if (!state.snapshots.has(params[0])) {
+        const parsed = JSON.parse(params[1]);
+        state.rules.set(params[0], parsed);
+        state.snapshots.set(params[0], JSON.parse(params[1]));
+      }
+      return { rows: [] };
+    }
+    if (text.includes('garrys-lock-cas-rules')) {
+      if (state.staleSnapshotWrite) return { rows: [] };
+      const next = JSON.parse(params[1]);
+      const expected = params[2] == null ? null : JSON.parse(params[2]);
+      const current = state.snapshots.has(params[0]) ? state.snapshots.get(params[0]) : null;
+      if (!state.rules.has(params[0]) && !state.snapshots.has(params[0])) return { rows: [] };
+      if (JSON.stringify(current) !== JSON.stringify(expected)) return { rows: [] };
+      state.rules.set(params[0], next);
+      state.snapshots.set(params[0], JSON.parse(params[1]));
+      return { rows: [{ session_id: params[0] }] };
+    }
+    if (text.includes('garrys-lock-save-account')) {
+      state.accountRules = JSON.parse(params[1]);
+      return { rows: [] };
+    }
+    if (text.includes('garrys-lock-keyholder-session')) {
+      const rows = [...state.sessions.values()].filter(row => row.game_id === 'gmod' && ['created', 'active'].includes(row.status)
+        && (state.keyholders.get(row.id) === params[0]
+          || state.consequences.some(item => item.session_id === row.id && item.keyholder_chaster_id === params[0])));
+      rows.sort((left, right) => new Date(right.started_at || 0) - new Date(left.started_at || 0));
+      return { rows: rows.slice(0, 1).map(row => ({ id: row.id })) };
+    }
+    if (text.includes('earlier.chaster_lock_id = current.chaster_lock_id')) {
+      const current = state.sessions.get(params[0]);
+      if (!current?.chaster_lock_id) return { rows: [] };
+      const earlier = [...state.sessions.values()].filter(row => row.id !== current.id
+        && row.account_id === current.account_id
+        && row.game_id === current.game_id
+        && row.chaster_lock_id === current.chaster_lock_id);
+      earlier.sort((left, right) => new Date(right.started_at || 0) - new Date(left.started_at || 0));
+      const row = earlier[0];
+      if (!row) return { rows: [] };
+      return {
+        rows: [{
+          session_id: row.id,
+          rules: state.rules.has(row.id) ? state.rules.get(row.id) : null,
+          snapshot: state.snapshots.has(row.id) ? state.snapshots.get(row.id) : null,
+          keyholder_chaster_id: state.keyholders.get(row.id) || null
+        }]
+      };
+    }
+    if (text.includes('FROM chasterstrike.garrys_lock_account_rules')) {
+      return { rows: state.accountRules == null ? [] : [{ rules: state.accountRules }] };
+    }
+    if (text.includes('FROM locked_launch_configs')) {
+      return { rows: state.lockConfig ? [{ chaster_lock_id: state.lockConfig }] : [] };
+    }
     if (text.includes('keyholder_chaster_id IS NOT NULL')) {
-      const hit = state.consequences.some(row => row.session_id === params[0] && row.keyholder_chaster_id);
+      const hit = state.consequences.some(row => row.session_id === params[0] && row.keyholder_chaster_id)
+        || Boolean(state.keyholders.get(params[0]));
       return { rows: hit ? [{ '?column?': 1 }] : [] };
     }
     if (text.includes('keyholder_chaster_id = $2')) {
-      const hit = state.consequences.some(row => row.session_id === params[0] && row.keyholder_chaster_id === params[1]);
+      const hit = state.consequences.some(row => row.session_id === params[0] && row.keyholder_chaster_id === params[1])
+        || state.keyholders.get(params[0]) === params[1];
       return { rows: hit ? [{ '?column?': 1 }] : [] };
     }
     if (text.startsWith('SELECT steam_id FROM chasterstrike.garrys_lock_participants')) {
@@ -145,20 +220,6 @@ function harness() {
           snapshot: hasSnapshot ? state.snapshots.get(params[0]) : null
         }]
       };
-    }
-    if (text.includes('WHERE existing.snapshot IS NULL')) {
-      if (!state.snapshots.has(params[0])) {
-        const rules = state.rules.has(params[0]) ? state.rules.get(params[0]) : [];
-        if (!state.rules.has(params[0])) state.rules.set(params[0], []);
-        state.snapshots.set(params[0], JSON.parse(JSON.stringify(rules)));
-      }
-      return { rows: [] };
-    }
-    if (text.startsWith('INSERT INTO chasterstrike.garrys_lock_rules')) {
-      const parsed = JSON.parse(params[1]);
-      state.rules.set(params[0], parsed);
-      state.snapshots.set(params[0], JSON.parse(params[1]));
-      return { rows: [] };
     }
     if (text.startsWith('SELECT c.action, c.minutes')) {
       const row = [...state.consequences].reverse().find(item => item.session_id === params[0] && ['applied', 'pending_approval', 'applying', 'apply_unknown', 'failed'].includes(item.status));
@@ -881,21 +942,50 @@ function penaltyRule(minutes = 5) {
   };
 }
 
-test('session start and opt-in snapshot the rules once, and events keep that snapshot', async () => {
+test('the first session on a lock uses account rules, and a restart keeps the old snapshot', async () => {
   const sessionId = '11111111-1111-4111-8111-111111111111';
+  const nextId = '22222222-2222-4222-8222-222222222222';
   const { state, service, pool } = harness();
-  state.rules.set(sessionId, [penaltyRule(5)]);
+  state.accountRules = [penaltyRule(5)];
   await service.seedParticipant(await pool.connect(), sessionId, owner);
   assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
-  state.rules.get(sessionId)[0].minutes = 1;
+  state.accountRules = [penaltyRule(1)];
   await service.seedParticipant(await pool.connect(), sessionId, owner);
   assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
   const scored = await service.ingest(session(), death('death-snap-1'), authed());
   assert.equal(scored.body.results[0].consequences[0].minutes, 5);
-  assert.equal(state.applied[0][2].seconds, 300);
+  assert.equal(state.keyholders.get(sessionId), 'kh-1');
+
+  state.sessions.set(nextId, session({ id: nextId, started_at: '2026-10-18T01:00:00Z' }));
+  state.participants.set(nextId, new Set([owner]));
+  state.accountRules = [penaltyRule(1)];
+  await service.seedParticipant(await pool.connect(), nextId, owner);
+  assert.equal(state.snapshots.get(nextId)[0].minutes, 5);
+  assert.equal(state.keyholders.get(nextId), 'kh-1');
+  const again = await service.ingest(session({ id: nextId }), death('death-snap-restart'), authed());
+  assert.equal(again.body.results[0].consequences[0].minutes, 5);
+  state.trace = [];
+  const calls = state.lockCalls.length;
+  const wearer = res();
+  await service.httpPutRules({
+    steamId: owner,
+    params: { id: nextId },
+    body: { rules: [penaltyRule(1)] }
+  }, wearer);
+  assert.equal(wearer.statusCode, 403);
+  assert.equal(state.trace.includes('admin'), false);
+  assert.equal(state.lockCalls.length, calls);
+  assert.equal(state.snapshots.get(nextId)[0].minutes, 5);
+
+  const otherLock = '33333333-3333-4333-8333-333333333333';
+  state.sessions.set(otherLock, session({ id: otherLock, chaster_lock_id: 'lock-2', started_at: '2026-10-18T02:00:00Z' }));
+  state.accountRules = [penaltyRule(1)];
+  await service.seedParticipant(await pool.connect(), otherLock, owner);
+  assert.equal(state.snapshots.get(otherLock)[0].minutes, 1);
+  assert.equal(state.keyholders.has(otherLock), false);
 
   const opted = harness();
-  opted.state.rules.set(sessionId, [penaltyRule(5)]);
+  opted.state.accountRules = [penaltyRule(4)];
   const added = res();
   await opted.service.httpPostParticipant({
     steamId: owner,
@@ -903,17 +993,14 @@ test('session start and opt-in snapshot the rules once, and events keep that sna
     body: { steamId: other }
   }, added);
   assert.equal(added.statusCode, 200);
-  assert.equal(opted.state.snapshots.get(sessionId)[0].minutes, 5);
-  opted.state.rules.get(sessionId)[0].minutes = 1;
+  assert.equal(opted.state.snapshots.get(sessionId)[0].minutes, 4);
+  opted.state.accountRules = [penaltyRule(1)];
   await opted.service.httpPostParticipant({
     steamId: owner,
     params: { id: sessionId },
     body: { steamId: holder }
   }, res());
-  assert.equal(opted.state.snapshots.get(sessionId)[0].minutes, 5);
-  const extras = await opted.service.bridgeExtras(session(), {});
-  assert.equal(extras.rules[0].minutes, 5);
-  assert.deepEqual(await opted.service.statusForSteam(owner), { active: true, ruleCount: 1 });
+  assert.equal(opted.state.snapshots.get(sessionId)[0].minutes, 4);
 });
 
 test('an admin can only tighten a keyholder lock, and loosening needs the keyholder', async () => {
@@ -1020,4 +1107,115 @@ test('a self-lock wearer can loosen, and an unverifiable lock does not change ru
   }, stranger);
   assert.equal(stranger.statusCode, 404);
   assert.equal(closed.state.lockCalls.length, calls);
+});
+
+test('account rules follow the configured lock between sessions and fail closed', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service } = harness();
+  state.sessions.get(sessionId).status = 'completed';
+  state.accountRules = [penaltyRule(5)];
+  const open = res();
+  await service.httpPutAccountRules({
+    steamId: owner,
+    body: { rules: [penaltyRule(1)] }
+  }, open);
+  assert.equal(open.statusCode, 200);
+  assert.equal(state.accountRules[0].minutes, 1);
+  assert.equal(state.lockCalls, undefined);
+  state.accountRules = [penaltyRule(5)];
+  state.lockConfig = 'lock-1';
+  state.admins.add(owner);
+  state.trace = [];
+  const denied = res();
+  await service.httpPutAccountRules({
+    steamId: owner,
+    body: { rules: [penaltyRule(1)] }
+  }, denied);
+  assert.equal(denied.statusCode, 403);
+  assert.match(denied.body.error, /keyholder or an admin/);
+  assert.equal(state.accountRules[0].minutes, 5);
+  assert.equal(state.trace.includes('admin'), false);
+  state.lockError = 'down';
+  const down = res();
+  await service.httpPutAccountRules({
+    steamId: owner,
+    body: { rules: [penaltyRule(9)] }
+  }, down);
+  assert.equal(down.statusCode, 503);
+  assert.match(down.body.error, /rules were not changed/);
+  assert.equal(state.accountRules[0].minutes, 5);
+  state.lockError = null;
+  state.lock = { _id: 'lock-1', user: { _id: 'someone-else' }, keyholder: { _id: 'kh-1' } };
+  const unverified = res();
+  await service.httpPutAccountRules({
+    steamId: owner,
+    body: { rules: [penaltyRule(9)] }
+  }, unverified);
+  assert.equal(unverified.statusCode, 403);
+  assert.match(unverified.body.error, /could not be verified/);
+  assert.equal(state.accountRules[0].minutes, 5);
+
+  const self = harness();
+  self.state.sessions.get(sessionId).status = 'completed';
+  self.state.lockConfig = 'lock-1';
+  self.state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  self.state.accountRules = [penaltyRule(5)];
+  const loosened = res();
+  await self.service.httpPutAccountRules({
+    steamId: owner,
+    body: { rules: [reliefRule()] }
+  }, loosened);
+  assert.equal(loosened.statusCode, 200);
+  assert.equal(self.state.accountRules[0].action, 'remove_time');
+});
+
+test('a session rules update is conditional, and the keyholder can see the snapshot', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service } = harness();
+  state.snapshots.set(sessionId, [penaltyRule(5)]);
+  state.rules.set(sessionId, [penaltyRule(5)]);
+  state.admins.add(other);
+  const stale = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(8)], expected: [penaltyRule(1)] }
+  }, stale);
+  assert.equal(stale.statusCode, 409);
+  assert.match(stale.body.error, /Reload/);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
+  const saved = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(8)], expected: [penaltyRule(5)] }
+  }, saved);
+  assert.equal(saved.statusCode, 200);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+  state.staleSnapshotWrite = true;
+  const race = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(9)], expected: [penaltyRule(8)] }
+  }, race);
+  assert.equal(race.statusCode, 409);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+
+  state.keyholders.set(sessionId, 'kh-1');
+  const holderStatus = res();
+  await service.httpStatus({ steamId: holder }, holderStatus);
+  assert.equal(holderStatus.statusCode, 200);
+  assert.equal(holderStatus.body.keyholderSessionId, sessionId);
+  assert.equal(holderStatus.body.keyholderSnapshot[0].minutes, 8);
+  assert.equal(holderStatus.body.sessionId, null);
+  const wearerStatus = res();
+  await service.httpStatus({ steamId: owner }, wearerStatus);
+  assert.equal(wearerStatus.body.sessionId, sessionId);
+  assert.equal(wearerStatus.body.snapshot[0].minutes, 8);
+  state.sessions.get(sessionId).status = 'completed';
+  const ended = res();
+  await service.httpStatus({ steamId: holder }, ended);
+  assert.equal(ended.body.keyholderSessionId, null);
+  assert.deepEqual(await service.statusForSteam(owner), null);
 });

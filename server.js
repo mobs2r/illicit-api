@@ -15789,6 +15789,8 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
 
 app.get('/api/locked-launch/session/:id/rules', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetRules(req, res));
 app.put('/api/locked-launch/session/:id/rules', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPutRules(req, res));
+app.get('/api/locked-launch/garrys-lock/status', requireUser, requireAdultAccess, (req, res) => garrysLock.httpStatus(req, res));
+app.put('/api/locked-launch/garrys-lock/rules', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPutAccountRules(req, res));
 app.get('/api/locked-launch/session/:id/participants', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetParticipants(req, res));
 app.post('/api/locked-launch/session/:id/participants', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPostParticipant(req, res));
 app.delete('/api/locked-launch/session/:id/participants/:steamId', requireUser, requireAdultAccess, (req, res) => garrysLock.httpDeleteParticipant(req, res));

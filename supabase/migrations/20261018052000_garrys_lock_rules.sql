@@ -34,7 +34,16 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_rules (
   session_id text PRIMARY KEY,
   rules jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(rules) = 'array'),
   snapshot jsonb,
+  keyholder_chaster_id text,
   updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_account_rules (
+  account_id text NOT NULL,
+  game_id text NOT NULL DEFAULT 'gmod' CHECK (game_id = 'gmod'),
+  rules jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(rules) = 'array'),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, game_id)
 );
 
 CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_events (
@@ -104,6 +113,13 @@ ALTER TABLE chasterstrike.garrys_lock_consequences
 ALTER TABLE chasterstrike.garrys_lock_rules
   ADD COLUMN IF NOT EXISTS snapshot jsonb;
 
+ALTER TABLE chasterstrike.garrys_lock_rules
+  ADD COLUMN IF NOT EXISTS keyholder_chaster_id text;
+
+CREATE INDEX IF NOT EXISTS garrys_lock_rules_keyholder
+  ON chasterstrike.garrys_lock_rules (keyholder_chaster_id)
+  WHERE keyholder_chaster_id IS NOT NULL;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -114,6 +130,15 @@ BEGIN
     ALTER TABLE chasterstrike.garrys_lock_rules
       ADD CONSTRAINT garrys_lock_rules_snapshot_check
       CHECK (snapshot IS NULL OR jsonb_typeof(snapshot) = 'array');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_rules_keyholder_chaster_id_check' AND n.nspname = 'chasterstrike'
+  ) THEN
+    ALTER TABLE chasterstrike.garrys_lock_rules
+      ADD CONSTRAINT garrys_lock_rules_keyholder_chaster_id_check
+      CHECK (keyholder_chaster_id IS NULL OR char_length(keyholder_chaster_id) BETWEEN 1 AND 160);
   END IF;
 END $$;
 
@@ -202,21 +227,33 @@ BEGIN
       ADD CONSTRAINT garrys_lock_consequences_keyholder_chaster_id_check
       CHECK (keyholder_chaster_id IS NULL OR char_length(keyholder_chaster_id) BETWEEN 1 AND 160);
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_account_rules_account_fk' AND n.nspname = 'chasterstrike'
+  ) THEN
+    ALTER TABLE chasterstrike.garrys_lock_account_rules
+      ADD CONSTRAINT garrys_lock_account_rules_account_fk
+      FOREIGN KEY (account_id) REFERENCES public.players(steam_id) ON DELETE CASCADE;
+  END IF;
 END $$;
 
 ALTER TABLE chasterstrike.garrys_lock_participants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.garrys_lock_account_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_consequences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_servers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_participants FORCE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.garrys_lock_account_rules FORCE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_events FORCE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_consequences FORCE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_servers FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE chasterstrike.garrys_lock_participants FROM PUBLIC;
 REVOKE ALL ON TABLE chasterstrike.garrys_lock_rules FROM PUBLIC;
+REVOKE ALL ON TABLE chasterstrike.garrys_lock_account_rules FROM PUBLIC;
 REVOKE ALL ON TABLE chasterstrike.garrys_lock_events FROM PUBLIC;
 REVOKE ALL ON TABLE chasterstrike.garrys_lock_consequences FROM PUBLIC;
 REVOKE ALL ON TABLE chasterstrike.garrys_lock_servers FROM PUBLIC;
@@ -232,6 +269,7 @@ BEGIN
       FOREACH table_name IN ARRAY ARRAY[
         'garrys_lock_participants',
         'garrys_lock_rules',
+        'garrys_lock_account_rules',
         'garrys_lock_events',
         'garrys_lock_consequences',
         'garrys_lock_servers'
@@ -252,6 +290,7 @@ BEGIN
   EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
     chasterstrike.garrys_lock_participants,
     chasterstrike.garrys_lock_rules,
+    chasterstrike.garrys_lock_account_rules,
     chasterstrike.garrys_lock_events,
     chasterstrike.garrys_lock_consequences,
     chasterstrike.garrys_lock_servers
@@ -260,6 +299,7 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'garrys_lock_participants',
     'garrys_lock_rules',
+    'garrys_lock_account_rules',
     'garrys_lock_events',
     'garrys_lock_consequences',
     'garrys_lock_servers'

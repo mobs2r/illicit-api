@@ -36,6 +36,11 @@ test('Garry\'s Lock SQL stays in the chasterstrike schema and out of API boot', 
   assert.match(migration, /ADD COLUMN IF NOT EXISTS snapshot jsonb/);
   assert.match(migration, /garrys_lock_rules_snapshot_check/);
   assert.match(migration, /snapshot IS NULL OR jsonb_typeof\(snapshot\) = 'array'/);
+  assert.match(migration, /garrys_lock_account_rules/);
+  assert.match(migration, /garrys_lock_rules_keyholder_chaster_id_check/);
+  assert.match(migration, /garrys_lock_account_rules_account_fk/);
+  assert.match(server, /app\.get\('\/api\/locked-launch\/garrys-lock\/status', requireUser, requireAdultAccess, \(req, res\) => garrysLock\.httpStatus\(req, res\)\)/);
+  assert.match(server, /app\.put\('\/api\/locked-launch\/garrys-lock\/rules', requireUser, requireAdultAccess, \(req, res\) => garrysLock\.httpPutAccountRules\(req, res\)\)/);
   assert.match(migration, /public\.players is required/);
   assert.doesNotMatch(migration, /'processing'/);
   const wired = server.slice(server.indexOf('const { isReliefAdmin }'), server.indexOf('function garrysLockBridgeIpAllowed'));

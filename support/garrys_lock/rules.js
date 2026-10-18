@@ -219,44 +219,27 @@ function capPerHour(rule) {
   return Number.isFinite(cap) && cap >= 0 ? cap : 30;
 }
 
-function stableConditions(conditions) {
-  const source = conditions && typeof conditions === 'object' && !Array.isArray(conditions) ? conditions : {};
-  const ordered = {};
-  for (const key of Object.keys(source).sort()) ordered[key] = source[key];
-  return JSON.stringify(ordered);
-}
-
-function ruleIdentity(rule) {
-  return `${rule.event}|${rule.action}|${rule.gamemode || ''}|${stableConditions(rule.conditions)}`;
-}
-
-function allowance(cap) {
-  return cap === 0 ? Number.POSITIVE_INFINITY : cap;
-}
-
-function ruleLoosens(next, previous) {
-  if (next.action === 'add_time') {
-    if (next.minutes < previous.minutes) return true;
-    if (next.cooldown_s > previous.cooldown_s) return true;
-    if (allowance(next.cap_per_hour) < allowance(previous.cap_per_hour)) return true;
-    if (previous.requires_approval !== true && next.requires_approval === true) return true;
-    return false;
-  }
-  if (next.minutes > previous.minutes) return true;
-  if (next.cooldown_s < previous.cooldown_s) return true;
-  if (allowance(next.cap_per_hour) > allowance(previous.cap_per_hour)) return true;
-  if (previous.requires_approval === true && next.requires_approval !== true) return true;
-  return false;
-}
-
-function indexRules(rules) {
+function consequenceValues(rules) {
   const map = new Map();
   for (const rule of rules) {
-    const key = ruleIdentity(rule);
-    if (map.has(key)) return null;
-    map.set(key, rule);
+    const slot = map.get(rule.event) || { penalty: [], relief: [] };
+    if (rule.action === 'add_time') slot.penalty.push(rule.minutes);
+    else slot.relief.push(rule.minutes);
+    map.set(rule.event, slot);
   }
   return map;
+}
+
+function valuesCover(nextValues, currentValues, higherIsStricter) {
+  const next = [...nextValues].sort((left, right) => right - left);
+  const current = [...currentValues].sort((left, right) => right - left);
+  const count = Math.max(next.length, current.length);
+  for (let index = 0; index < count; index += 1) {
+    const updated = next[index] || 0;
+    const previous = current[index] || 0;
+    if (higherIsStricter ? updated < previous : updated > previous) return false;
+  }
+  return true;
 }
 
 function rulesLoosen(next, previous) {
@@ -268,19 +251,14 @@ function rulesLoosen(next, previous) {
   } catch {
     return true;
   }
-  const nextMap = indexRules(candidate);
-  const currentMap = indexRules(current);
-  if (!nextMap || !currentMap) return true;
-  for (const [key, rule] of currentMap) {
-    const updated = nextMap.get(key);
-    if (!updated) {
-      if (rule.action === 'add_time') return true;
-      continue;
-    }
-    if (ruleLoosens(updated, rule)) return true;
-  }
-  for (const [key, rule] of nextMap) {
-    if (!currentMap.has(key) && rule.action === 'remove_time') return true;
+  const nextMap = consequenceValues(candidate);
+  const currentMap = consequenceValues(current);
+  const events = new Set([...nextMap.keys(), ...currentMap.keys()]);
+  for (const event of events) {
+    const updated = nextMap.get(event) || { penalty: [], relief: [] };
+    const existing = currentMap.get(event) || { penalty: [], relief: [] };
+    if (!valuesCover(updated.penalty, existing.penalty, true)) return true;
+    if (!valuesCover(updated.relief, existing.relief, false)) return true;
   }
   return false;
 }
