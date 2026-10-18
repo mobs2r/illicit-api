@@ -376,6 +376,58 @@ function createPgStore(pool) {
       );
       return Number(result.rows[0]?.total) || 0;
     },
+    async insertCappedPenalty(row, limits) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SELECT pg_advisory_xact_lock(hashtext('classic-cap:' || $1))`, [limits.accountId]);
+        const hour = await client.query(
+          `SELECT COALESCE(SUM(j.seconds), 0)::int AS total
+           FROM chasterstrike.locked_launch_judgements j
+           JOIN public.locked_launch_sessions s ON s.id = j.session_id
+           WHERE s.account_id = $1
+             AND j.seconds > 0
+             AND j.disposition IN ('pending_apply', 'applying', 'applied', 'apply_unknown')
+             AND j.created_at >= $2`,
+          [limits.accountId, limits.sinceIso]
+        );
+        const session = await client.query(
+          `SELECT COALESCE(SUM(seconds), 0)::int AS total
+           FROM chasterstrike.locked_launch_judgements
+           WHERE session_id = $1
+             AND seconds > 0
+             AND disposition IN ('pending_apply', 'applying', 'applied', 'apply_unknown')`,
+          [row.session_id]
+        );
+        const seconds = Number(row.seconds) || 0;
+        const hourUsed = Number(hour.rows[0]?.total) || 0;
+        const sessionUsed = Number(session.rows[0]?.total) || 0;
+        const fits = hourUsed + seconds <= Number(limits.hourSeconds)
+          && sessionUsed + seconds <= Number(limits.sessionSeconds);
+        const disposition = fits ? 'pending_apply' : 'pending_approval';
+        const inserted = await client.query(
+          `INSERT INTO chasterstrike.locked_launch_judgements (
+             id, session_id, event_key, game_id, steam_id, kind, seconds, disposition,
+             server_id, server_verified, keyholder_chaster_id, label, detail, created_at
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14)
+           ON CONFLICT (session_id, event_key) DO NOTHING
+           RETURNING id, disposition`,
+          [
+            row.id, row.session_id, row.event_key, row.game_id, row.steam_id, row.kind, seconds,
+            disposition, row.server_id, row.server_verified === true, row.keyholder_chaster_id || null,
+            row.label, JSON.stringify(row.detail || {}), row.created_at
+          ]
+        );
+        await client.query('COMMIT');
+        const placed = inserted.rows[0];
+        return placed ? { id: placed.id, disposition: placed.disposition } : null;
+      } catch (error) {
+        try { await client.query('ROLLBACK'); } catch {}
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
     async claimPendingApply(id) {
       const result = await pool.query(
         `UPDATE chasterstrike.locked_launch_judgements
@@ -562,6 +614,19 @@ function createMemoryStore() {
   const optins = new Map();
   const judgements = [];
   const configs = new Map();
+  const capTails = new Map();
+  async function withCapLock(accountId, fn) {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const prev = capTails.get(accountId) || Promise.resolve();
+    capTails.set(accountId, prev.then(() => gate, () => gate));
+    await prev.then(() => {}, () => {});
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
   return {
     servers, rules, sessions, optins, judgements,
     async countServers(accountId) { return servers.filter(row => row.account_id === accountId).length; },
@@ -650,6 +715,21 @@ function createMemoryStore() {
     },
     async addedPenaltySecondsForSession(sessionId) {
       return penaltySeconds(judgements, { sessionId });
+    },
+    async insertCappedPenalty(row, limits) {
+      return withCapLock(limits.accountId, async () => {
+        if (judgements.some(item => item.session_id === row.session_id && item.event_key === row.event_key)) return null;
+        const seconds = Number(row.seconds) || 0;
+        const hourUsed = penaltySeconds(judgements, { accountId: limits.accountId, since: limits.sinceIso, sessions });
+        const sessionUsed = penaltySeconds(judgements, { sessionId: row.session_id });
+        const fits = hourUsed + seconds <= Number(limits.hourSeconds)
+          && sessionUsed + seconds <= Number(limits.sessionSeconds);
+        const disposition = fits ? 'pending_apply' : 'pending_approval';
+        await Promise.resolve(); // same-account callers interleave here unless the lock is held
+        if (judgements.some(item => item.session_id === row.session_id && item.event_key === row.event_key)) return null;
+        judgements.push({ ...row, seconds, disposition, created_at: row.created_at || new Date().toISOString() });
+        return { id: row.id, disposition };
+      });
     },
     async markJudgement(id, disposition, actionError) {
       const row = judgements.find(item => item.id === id && item.disposition === 'applying');
@@ -892,17 +972,6 @@ function createClassicService(options) {
       if (lockId && session.chaster_lock_id === lockId) continue;
       denyWearerAccountSave(await lockClass(session));
     }
-  }
-
-  async function penaltyFitsCaps(accountId, sessionId, seconds) {
-    if (typeof store.addedPenaltySecondsForAccount !== 'function' || typeof store.addedPenaltySecondsForSession !== 'function') return false;
-    const caps = penaltyCaps();
-    const since = new Date(now() - 60 * 60 * 1000).toISOString();
-    const [hourUsed, sessionUsed] = await Promise.all([
-      store.addedPenaltySecondsForAccount(accountId, since),
-      store.addedPenaltySecondsForSession(sessionId)
-    ]);
-    return hourUsed + seconds <= caps.hourSeconds && sessionUsed + seconds <= caps.sessionSeconds;
   }
 
   async function writeSessionRules(session, rules) {
@@ -1158,10 +1227,7 @@ function createClassicService(options) {
         const auto = rules.autoPenalties === true && autoPenaltiesEnabled() === true && verified;
         let disposition = 'recorded';
         let keyholderChasterId = null;
-        if (scored.seconds > 0) {
-          disposition = 'pending_approval';
-          if (auto && await penaltyFitsCaps(session.account_id, session.id, scored.seconds)) disposition = 'pending_apply';
-        }
+        if (scored.seconds > 0) disposition = 'pending_approval';
         if (scored.seconds < 0) {
           const authority = await reliefAuthority(session, null);
           if (authority?.ok === true && authority.selfLock === true && verified) {
@@ -1187,12 +1253,29 @@ function createClassicService(options) {
           detail: { type, payload: scored.payload },
           created_at: new Date(now()).toISOString()
         };
-        const inserted = await store.insertJudgement(judgement);
-        if (!inserted) {
-          counts.duplicates += 1;
-          continue;
+        let inserted = null;
+        if (scored.seconds > 0 && auto && typeof store.insertCappedPenalty === 'function') {
+          const caps = penaltyCaps();
+          const placed = await store.insertCappedPenalty(judgement, {
+            accountId: session.account_id,
+            hourSeconds: caps.hourSeconds,
+            sessionSeconds: caps.sessionSeconds,
+            sinceIso: new Date(now() - 60 * 60 * 1000).toISOString()
+          });
+          if (!placed) {
+            counts.duplicates += 1;
+            continue;
+          }
+          inserted = placed.id;
+          judgement.disposition = placed.disposition;
+        } else {
+          inserted = await store.insertJudgement(judgement);
+          if (!inserted) {
+            counts.duplicates += 1;
+            continue;
+          }
         }
-        if (disposition === 'pending_apply') {
+        if (judgement.disposition === 'pending_apply') {
           judgement.id = inserted;
           const claimed = await store.claimPendingApply(inserted);
           if (claimed) await applyJudgement(judgement, session);

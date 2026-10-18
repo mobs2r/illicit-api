@@ -848,6 +848,27 @@ test('verified servers auto-apply penalties only inside the hour and session cap
   assert.equal(sessionCap.store.judgements[1].disposition, 'pending_approval');
 });
 
+test('parallel auto-penalties stay within the hour and session caps', async () => {
+  const caps = { hourSeconds: 360, sessionSeconds: 360 };
+  const { store, service, applied } = harness({ penaltyCaps: () => caps });
+  const registered = await service.registerServer('admin', { gameId: 'css', label: 'Race' });
+  await service.verifyServer(registered.serverId, true, 'staff');
+  store.sessions.push(session());
+  await service.optIn(session().account_id, { sessionId: session().id, serverId: registered.serverId });
+  await Promise.all(Array.from({ length: 6 }, (_, index) => service.ingest(registered.bridgeToken, { events: [
+    { eventId: `css-death-race-${index}`, type: 'player_death', steamId: '76561197960290419', payload: { role: 'victim' } }
+  ] })));
+  const counted = store.judgements.filter(row => ['pending_apply', 'applying', 'applied', 'apply_unknown'].includes(row.disposition));
+  const total = counted.reduce((sum, row) => sum + row.seconds, 0);
+  assert.equal(store.judgements.length, 6);
+  assert.equal(total, 360);
+  assert.ok(total <= caps.hourSeconds);
+  assert.ok(total <= caps.sessionSeconds);
+  assert.equal(applied.length, 2);
+  assert.equal(store.judgements.filter(row => row.disposition === 'pending_approval').length, 4);
+  assert.equal(store.judgements.filter(row => row.disposition === 'applied').length, 2);
+});
+
 test('a classic bridge event reaches the classic handler', async () => {
   const express = require('express');
   const http = require('node:http');

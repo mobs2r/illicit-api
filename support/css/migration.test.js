@@ -56,6 +56,9 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.doesNotMatch(service, /CREATE TABLE|ensureSchema|prepareAuthSchema/);
   assert.match(service, /chasterstrike\.locked_launch_judgements/);
   assert.match(service, /j\.seconds > 0/);
+  assert.match(service, /pg_advisory_xact_lock\(hashtext\('classic-cap:' \|\| \$1\)\)[\s\S]*INSERT INTO chasterstrike\.locked_launch_judgements/);
+  assert.match(service, /const disposition = fits \? 'pending_apply' : 'pending_approval'/);
+  assert.doesNotMatch(migration, /classic-cap:/);
   assert.match(service, /Only this lock\\'s keyholder can approve time removal/);
   assert.match(routes, /requestClientIp\(req\)/);
   assert.doesNotMatch(routes, /req\.ip/);
