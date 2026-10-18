@@ -2,7 +2,7 @@
 
 const { formats, parseSteamId } = require("../ids/steam");
 const { categoryFromToken } = require("../classify");
-const { rotate } = require("../util/rotate");
+const { takeWindow } = require("../util/rotate");
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -91,26 +91,44 @@ function lengthInfo(htmlWindow, text) {
   };
 }
 
+const ID_RE = /STEAM_[0-5]:[01]:\d+|\[U:1:\d+\]|7656119\d{10}/i;
+
+function tableRows(html) {
+  const rows = [];
+  const re = /<tr\b[^>]*>[\s\S]*?<\/tr>/gi;
+  let match;
+  while ((match = re.exec(html))) rows.push(match[0]);
+  return rows;
+}
+
 function parseSourcebansHtml(html, steamId64) {
   const wanted = parseSteamId(steamId64);
   if (!wanted) return [];
-  const re = /STEAM_[0-5]:[01]:\d+|\[U:1:\d+\]|7656119\d{10}/gi;
+  const rows = tableRows(html);
   const bans = [];
-  let match;
-  while ((match = re.exec(html))) {
-    const id = parseSteamId(match[0]);
-    if (id !== wanted) continue;
-    const start = Math.max(0, match.index - 600);
-    const end = Math.min(html.length, match.index + match[0].length + 600);
-    const window = html.slice(start, end);
-    if (/name=["']searchText["']/i.test(window) && !/listtable/i.test(window)) continue;
-    const text = strip(window);
-    const length = lengthInfo(window, text);
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    const text = strip(row);
+    const idMatch = ID_RE.exec(text);
+    if (!idMatch || parseSteamId(idMatch[0]) !== wanted) continue;
+    if (/name=["']searchText["']/i.test(row) && !/listtable/i.test(row)) continue;
+    let length = lengthInfo(row, text);
+    let datedText = text;
+    if (!length && i > 0) {
+      const prev = rows[i - 1];
+      const prevText = strip(prev);
+      if (!ID_RE.test(prevText)) {
+        const paired = lengthInfo(prev, prevText);
+        if (paired) {
+          length = paired;
+          datedText = `${prevText} ${text}`;
+        }
+      }
+    }
     if (!length) continue;
-    const dated = /(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?/.exec(text);
+    const dated = /(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}:\d{2}))?/.exec(datedText);
     const bannedAt = dated ? new Date(`${dated[1]}T${dated[2] || "00:00:00"}Z`).toISOString() : null;
-    const withoutId = text.replace(match[0], " ");
-    const category = categoryFromToken(withoutId);
+    const category = categoryFromToken(datedText.replace(idMatch[0], " "));
     const refDate = dated ? dated[1] : "nodate";
     const expiresAt = !length.permanent && length.durationDays != null && bannedAt
       ? new Date(new Date(bannedAt).getTime() + length.durationDays * 86400000).toISOString()
@@ -123,7 +141,7 @@ function parseSourcebansHtml(html, steamId64) {
       permanent: length.permanent,
       durationDays: length.durationDays,
       status: length.status,
-      externalRef: `sb:${refDate}:${length.permanent ? "perm" : length.durationDays}:${category}:${length.status}`,
+      externalRef: `sb:${refDate}:${length.permanent ? "perm" : length.durationDays}:${category}`,
       count: 1,
     });
   }
@@ -161,19 +179,22 @@ async function collectSourcebans(ctx) {
   const cached = [];
   let requests = 0;
   for (const site of sites) {
-    const { items, next } = rotate(ctx.targets, ctx.cursor.get(site.sourceKey), ctx.config.fetchLimit);
-    ctx.cursor.set(site.sourceKey, next);
+    const items = await takeWindow(ctx.cursor, site.sourceKey, ctx.targets, ctx.config.fetchLimit);
+    const allowHosts = APPROVED.map((entry) => entry.host);
     for (const target of items) {
       const forms = formats(target.steamId64);
       const found = [];
       let allFreshOk = true;
       let anyFresh = false;
       let hostBlocked = false;
+      let matched = false;
       for (const value of [forms.steam2, forms.steam3, forms.id64]) {
+        if (matched) break;
         const cacheKey = `sb:${site.host}:${value}:${target.steamId64}`;
-        const hit = ctx.cache.get(cacheKey);
+        const hit = await ctx.cache.get(cacheKey);
         if (hit) {
           found.push(...hit);
+          if (hit.length) matched = true;
           continue;
         }
         let response;
@@ -181,6 +202,7 @@ async function collectSourcebans(ctx) {
           response = await ctx.http.get(searchUrl(site.host, value), {
             accept: "text/html",
             failClosed: true,
+            allowHosts,
           });
         } catch (error) {
           return { error: error.message, fresh, cached, requests };
@@ -196,8 +218,9 @@ async function collectSourcebans(ctx) {
         }
         anyFresh = true;
         const bans = parseSourcebansHtml(response.body, target.steamId64);
-        ctx.cache.set(cacheKey, bans, WEEK);
+        await ctx.cache.set(cacheKey, bans, WEEK);
         found.push(...bans);
+        if (bans.length) matched = true;
       }
       const deduped = [];
       const seen = new Set();

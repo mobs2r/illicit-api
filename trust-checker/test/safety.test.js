@@ -29,6 +29,8 @@ test("the checker never writes a global ban or calls excluded sites", () => {
   assert.equal(text.includes("communitybanlist.com/search"), false);
   assert.equal(text.includes("steamhistory.net/api"), false);
   assert.equal(text.includes("steamhistory.net/search"), false);
+  assert.equal(text.includes("rejectUnauthorized: false"), false);
+  assert.equal(text.includes("rejectUnauthorized:false"), false);
 });
 
 test("blank steamhistory and community ban list keys do not build a fetch", async () => {

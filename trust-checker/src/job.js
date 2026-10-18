@@ -1,12 +1,10 @@
 "use strict";
 
-const path = require("path");
 const { loadConfig, anySourceEnabled, userAgent } = require("./config");
 const { createPool } = require("./db/pool");
 const { createAdapter } = require("./db/adapter");
-const { createCache, createCursor } = require("./http/cache");
 const { createHttp } = require("./http/client");
-const { createStore } = require("./cases/store");
+const { createDbStore } = require("./cases/store");
 const { runTrustCheck } = require("./run");
 const { log, scrub } = require("./log");
 
@@ -17,23 +15,23 @@ async function main() {
     process.exit(1);
   }
   const agent = anySourceEnabled(config) ? userAgent(config) : "IllicitTrustChecker/0.1";
-  const pool = createPool(config.databaseUrl);
+  const pool = createPool(config.databaseUrl, config.dbCaCert);
+  const db = createAdapter(pool);
   let code = 0;
   try {
-    const cache = createCache(config.cacheDir);
     const http = createHttp({
       fetch: globalThis.fetch,
-      cache,
+      cache: db.cache,
       userAgent: agent,
       minIntervalMs: config.minIntervalMs,
     });
     const summary = await runTrustCheck({
       config,
-      db: createAdapter(pool),
-      store: createStore(config.caseFile),
+      db,
+      store: createDbStore(db),
       http,
-      cache,
-      cursor: createCursor(path.join(config.cacheDir, "cursor.json")),
+      cache: db.cache,
+      cursor: db.cursor,
       fetchImpl: globalThis.fetch,
       userAgent: agent,
     });

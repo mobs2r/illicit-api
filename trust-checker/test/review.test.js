@@ -1,0 +1,341 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const { scrub } = require("../src/log");
+const { sslOption } = require("../src/db/pool");
+const { createAdapter } = require("../src/db/adapter");
+const { createMemoryStore, accountFromCases } = require("../src/cases/store");
+const { createServer, createPrivateServer, clientIp, noteFailure } = require("../src/server");
+const { createHttp, MAX_BODY_BYTES } = require("../src/http/client");
+const { createMemoryCache, createMemoryCursor } = require("../src/http/cache");
+const { collectSourcebans } = require("../src/sources/sourcebans");
+
+const STEAM = "76561198000000001";
+const CASE_ID = "22222222-2222-4222-8222-222222222222";
+const OTHER_ID = "33333333-3333-4333-8333-333333333333";
+const ILLICIT = "11111111-1111-4111-8111-111111111111";
+const TOKEN = "t".repeat(43);
+
+function response(status, body, headers = {}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (name) => headers[String(name).toLowerCase()] || null },
+    text: async () => body,
+  };
+}
+
+function rawRequest({ port, method = "GET", path: urlPath = "/", headers = {}, body = "" }) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      port,
+      host: "127.0.0.1",
+      method,
+      path: urlPath,
+      headers,
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+test("log scrubbing covers postgres and postgresql urls", () => {
+  const line = scrub("postgres://u:secret@db/app postgresql://u:secret@db/app");
+  assert.equal(line.includes("secret"), false);
+  assert.match(line, /postgres:\/\/\[redacted\]/);
+});
+
+test("database tls pins the CA and does not disable verification", () => {
+  assert.throws(() => sslOption("postgresql://trust_checker@db.supabase.co:5432/postgres"));
+  const pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
+  const ssl = sslOption("postgresql://trust_checker@db.supabase.co:5432/postgres?sslmode=require", pem.replace(/\n/g, "\\n"));
+  assert.equal(ssl.rejectUnauthorized, true);
+  assert.match(ssl.ca, /BEGIN CERTIFICATE/);
+  assert.equal(sslOption("postgresql://trust_checker@localhost/postgres?sslmode=disable"), false);
+  const file = path.join(os.tmpdir(), `trust-ca-${process.pid}.pem`);
+  fs.writeFileSync(file, pem);
+  try {
+    const fromFile = sslOption("postgresql://trust_checker@localhost/postgres?sslmode=require", file);
+    assert.equal(fromFile.rejectUnauthorized, true);
+    assert.equal(fromFile.ca, pem);
+  } finally {
+    fs.unlinkSync(file);
+  }
+});
+
+test("client ip prefers X-Real-IP, otherwise the rightmost forwarded hop", () => {
+  assert.equal(clientIp({
+    headers: { "x-real-ip": "203.0.113.9", "x-forwarded-for": "1.1.1.1, 198.51.100.2" },
+    socket: { remoteAddress: "10.0.0.1" },
+  }), "203.0.113.9");
+  assert.equal(clientIp({
+    headers: { "x-forwarded-for": "1.1.1.1, 198.51.100.2" },
+    socket: { remoteAddress: "10.0.0.1" },
+  }), "198.51.100.2");
+  const failures = new Map();
+  noteFailure(failures, "a", 0, 2);
+  noteFailure(failures, "b", 0, 2);
+  noteFailure(failures, "c", 0, 2);
+  assert.equal(failures.size, 2);
+  assert.equal(failures.has("a"), false);
+});
+
+test("login failures are capped and the desk has a global limit", async () => {
+  const store = createMemoryStore();
+  const server = createServer({
+    config: {
+      adminHash: "$2b$04$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuuabcdefghijk",
+      sessionSecret: "s".repeat(32),
+      cookieSecure: false,
+      failureMapCap: 2,
+      loginGlobalMax: 2,
+    },
+    store,
+    matches: async () => false,
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    for (const ip of ["203.0.113.1", "203.0.113.2", "203.0.113.3"]) {
+      await rawRequest({
+        port,
+        method: "POST",
+        path: "/login",
+        headers: {
+          host: "127.0.0.1",
+          "content-type": "application/x-www-form-urlencoded",
+          "x-real-ip": ip,
+        },
+        body: "password=nope",
+      });
+    }
+    assert.equal(server.loginFailures.size, 2);
+    const blocked = await rawRequest({
+      port,
+      method: "POST",
+      path: "/login",
+      headers: { host: "127.0.0.1", "content-type": "application/x-www-form-urlencoded", "x-real-ip": "203.0.113.9" },
+      body: "password=nope",
+    });
+    assert.equal(blocked.status, 429);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("fetches time out, cap the body, and recheck every redirect hop", async () => {
+  const calls = [];
+  const httpClient = createHttp({
+    cache: createMemoryCache(() => 0),
+    userAgent: "IllicitTrustChecker/0.1 (+trust-desk@example.com)",
+    now: () => 0,
+    sleep: async () => {},
+    fetch: async (url, opts) => {
+      calls.push({ url, redirect: opts.redirect, signal: Boolean(opts.signal) });
+      if (url.endsWith("/robots.txt")) return response(200, "User-agent: *\nAllow: /hop\nDisallow: /secret\n");
+      if (url.endsWith("/start")) return response(302, "", { location: "https://evil.example/steal" });
+      if (url.endsWith("/hop")) return response(302, "", { location: "/secret" });
+      if (url.endsWith("/huge")) return response(200, "x".repeat(MAX_BODY_BYTES + 1));
+      return response(200, "ok");
+    },
+  });
+  const offHost = await httpClient.get("https://bans.example/start", { accept: "text/html", failClosed: true });
+  assert.equal(offHost.reason, "host_not_allowed");
+  assert.equal(calls.some((call) => call.url.includes("evil.example")), false);
+  const blockedHop = await httpClient.get("https://bans.example/hop", { accept: "text/html", failClosed: true });
+  assert.equal(blockedHop.reason, "robots");
+  assert.equal(calls.some((call) => call.url.endsWith("/secret")), false);
+  const huge = await httpClient.get("https://bans.example/huge", { accept: "text/html", failClosed: true });
+  assert.equal(huge.reason, "body_too_large");
+  assert.equal(calls.every((call) => call.redirect === "manual" && call.signal), true);
+});
+
+test("sourcebans skips later id formats after one match and leaves status out of the ref", async () => {
+  const calls = [];
+  const hit = `<table class="listtable"><tr><td class="listtable_1_permanent">Permanent</td><td>STEAM_0:1:19867136</td><td>aimbot</td></tr></table>`;
+  const empty = "<table class=\"listtable\"><tr><td>No bans found</td></tr></table>";
+  let n = 0;
+  const result = await collectSourcebans({
+    config: { fetchLimit: 20 },
+    http: {
+      async get(url) {
+        calls.push(url);
+        n += 1;
+        return { ok: true, body: n === 1 ? empty : hit };
+      },
+    },
+    cache: createMemoryCache(() => 0),
+    cursor: createMemoryCursor(),
+    targets: [{ steamId64: STEAM }],
+    banSources: [{ source_key: "sb_houseofclimb", enabled: true, base_url: "https://bans.houseofclimb.com" }],
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(result.fresh[0].bans.length, 1);
+  assert.equal(result.fresh[0].bans[0].externalRef, "sb:nodate:perm:admin_cheating");
+});
+
+test("a decided case is not overwritten and account memory comes from case rows", async () => {
+  const store = createMemoryStore();
+  await store.savePending({
+    id: CASE_ID,
+    illicitId: ILLICIT,
+    steamId64: STEAM,
+    score: 65,
+    band: "normal",
+    signals: [{ sourceKey: "steam_api", category: "vac", status: "active", externalRef: "vac" }],
+  });
+  await store.decide(CASE_ID, { status: "confirmed", note: "keep this flag" });
+  const ignored = await store.savePending({
+    id: CASE_ID,
+    illicitId: ILLICIT,
+    steamId64: STEAM,
+    score: 1,
+    band: "review",
+    signals: [{ sourceKey: "steam_api", category: "vac", status: "active", externalRef: "replaced" }],
+  });
+  assert.equal(ignored.ignored, true);
+  const kept = await store.get(CASE_ID);
+  assert.equal(kept.status, "confirmed");
+  assert.equal(kept.note, "keep this flag");
+  assert.equal(kept.signals[0].externalRef, "vac");
+  const added = await store.savePending({
+    id: OTHER_ID,
+    illicitId: ILLICIT,
+    steamId64: STEAM,
+    score: 40,
+    band: "watch",
+    signals: [{ sourceKey: "gokz", category: "economy", status: "active", externalRef: "econ" }],
+  });
+  assert.equal(added.created.id, OTHER_ID);
+  assert.equal((await store.get(CASE_ID)).status, "confirmed");
+  const account = accountFromCases(await store.list());
+  assert.equal(account.openCaseId, OTHER_ID);
+  assert.deepEqual(account.confirmedRefs, ["vac"]);
+  assert.equal(account.seenRefs.includes("econ"), true);
+});
+
+test("the private port accepts add-only upserts and a public host is refused", async () => {
+  const store = createMemoryStore();
+  await store.savePending({
+    id: CASE_ID,
+    illicitId: ILLICIT,
+    steamId64: STEAM,
+    score: 65,
+    band: "normal",
+    signals: [{ sourceKey: "steam_api", category: "vac", status: "active", externalRef: "vac" }],
+  });
+  await store.decide(CASE_ID, { status: "dismissed", note: "not this one" });
+  const server = createPrivateServer({
+    config: { ingestToken: TOKEN },
+    store,
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const missing = await rawRequest({ port, path: "/internal/cases", headers: { host: "127.0.0.1" } });
+    assert.equal(missing.status, 401);
+    const spoofed = await rawRequest({
+      port,
+      path: "/internal/cases",
+      headers: { host: "trust.example", authorization: `Bearer ${TOKEN}` },
+    });
+    assert.equal(spoofed.status, 404);
+    const posted = await rawRequest({
+      port,
+      method: "POST",
+      path: "/internal/cases",
+      headers: {
+        host: "desk.railway.internal",
+        authorization: `Bearer ${TOKEN}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        cases: [{
+          id: CASE_ID,
+          illicitId: ILLICIT,
+          steamId64: STEAM,
+          status: "confirmed",
+          score: 1,
+          band: "review",
+          note: "overwrite",
+          signals: [{ sourceKey: "steam_api", category: "vac", status: "active", externalRef: "nope", reason: "aimbot" }],
+        }],
+      }),
+    });
+    assert.equal(posted.status, 200);
+    const kept = await store.get(CASE_ID);
+    assert.equal(kept.status, "dismissed");
+    assert.equal(kept.note, "not this one");
+    assert.equal(JSON.stringify(kept).includes("aimbot"), false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("cursor advance is transactional and review_trust gets the desk admin", async () => {
+  const queries = [];
+  const client = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes("for update")) return { rows: [{ position: 2 }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const calls = [];
+  const pool = {
+    async connect() {
+      return client;
+    },
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (sql.includes("has_function_privilege")) return { rows: [{ ok: true }], rowCount: 1 };
+      if (sql.includes("select core.review_trust")) return { rows: [], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  const db = createAdapter(pool);
+  const window = await db.cursor.take("steam", ["a", "b", "c", "d", "e"], 2);
+  assert.deepEqual(window, ["c", "d"]);
+  assert.equal(queries.some((query) => query.sql === "begin"), true);
+  assert.equal(queries.some((query) => query.sql === "commit"), true);
+  assert.match(db.sql.insertPending, /where core\.trust_cases\.status = 'pending'/i);
+  assert.match(db.sql.decideCase, /and status = 'pending'/i);
+  assert.match(db.sql.refreshPending, /and status = 'pending'/i);
+  const applied = await db.reviewTrust({
+    illicitId: ILLICIT,
+    deskStatus: "confirmed",
+    note: "flag stands",
+    reviewerId: ILLICIT,
+  });
+  assert.equal(applied.applied, true);
+  const review = calls.find((call) => call.sql.includes("select core.review_trust"));
+  assert.equal(review.params[1], ILLICIT);
+  assert.equal(review.params[2], "confirmed");
+});
+
+test("shipped sql checks ban source kinds and grants the desk review", () => {
+  const reads = fs.readFileSync(path.join(__dirname, "..", "sql", "enable-reads.sql"), "utf8");
+  const cases = fs.readFileSync(path.join(__dirname, "..", "sql", "trust-cases.sql"), "utf8");
+  const checkAt = reads.indexOf("ban_sources.kind must allow");
+  const insertAt = reads.indexOf("insert into core.ban_sources");
+  assert.ok(checkAt > 0 && checkAt < insertAt);
+  assert.match(reads, /'''other'''/);
+  assert.match(reads, /'''sourcebans'''/);
+  assert.match(cases, /grant execute on function core\.review_trust/i);
+  assert.match(cases, /using \(status = 'pending'\)/i);
+  assert.match(cases, /with check \(status = 'pending'\)/i);
+  assert.equal(/grant delete on core\.trust_cases/i.test(cases), false);
+  const workflow = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows", "trust-checker.yml"), "utf8");
+  assert.match(workflow, /cd trust-checker && npm test/);
+});

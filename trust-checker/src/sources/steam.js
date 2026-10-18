@@ -1,6 +1,6 @@
 "use strict";
 
-const { chunk, rotate } = require("../util/rotate");
+const { chunk, takeWindow } = require("../util/rotate");
 const { isId64 } = require("../ids/steam");
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -76,8 +76,7 @@ async function collectSteam(ctx) {
   if (!ctx.config.steamApiKey) return { skipped: "no_key", fresh: [], cached: [] };
   const row = (ctx.banSources || []).find((source) => source.source_key === "steam_api" && source.enabled);
   if (!row) return { skipped: "not_in_ban_sources", fresh: [], cached: [] };
-  const { items, next } = rotate(ctx.targets, ctx.cursor.get("steam"), ctx.config.steamLimit);
-  ctx.cursor.set("steam", next);
+  const items = await takeWindow(ctx.cursor, "steam", ctx.targets, ctx.config.steamLimit);
   const fresh = [];
   const cached = [];
   const ages = {};
@@ -85,10 +84,10 @@ async function collectSteam(ctx) {
   for (const group of chunk(items, 100)) {
     const missingBans = [];
     for (const target of group) {
-      const hit = ctx.cache.get(`steam:bans:${target.steamId64}`);
+      const hit = await ctx.cache.get(`steam:bans:${target.steamId64}`);
       if (hit) cached.push({ steamId64: target.steamId64, bans: hit });
       else missingBans.push(target);
-      const ageHit = ctx.cache.get(`steam:age:${target.steamId64}`);
+      const ageHit = await ctx.cache.get(`steam:age:${target.steamId64}`);
       if (ageHit !== null && ageHit !== undefined) ages[target.steamId64] = ageHit.accountAgeDays;
     }
     if (missingBans.length) {
@@ -104,7 +103,7 @@ async function collectSteam(ctx) {
       const parsed = parsePlayerBans(response.body, ctx.now);
       for (const target of missingBans) {
         const bans = parsed.get(target.steamId64) || [];
-        ctx.cache.set(`steam:bans:${target.steamId64}`, bans, DAY);
+        await ctx.cache.set(`steam:bans:${target.steamId64}`, bans, DAY);
         fresh.push({ steamId64: target.steamId64, bans });
       }
     }
@@ -121,7 +120,7 @@ async function collectSteam(ctx) {
             ? parsed[target.steamId64]
             : null;
           ages[target.steamId64] = accountAgeDays;
-          ctx.cache.set(`steam:age:${target.steamId64}`, { accountAgeDays }, DAY);
+          await ctx.cache.set(`steam:age:${target.steamId64}`, { accountAgeDays }, DAY);
         }
       }
     }
