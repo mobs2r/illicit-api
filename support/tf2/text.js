@@ -57,9 +57,12 @@ function statsText(rows) {
   return `Recent ${list.length} TF2 match${list.length === 1 ? '' : 'es'} (not lifetime):\n${kills} K / ${deaths} D / ${assists} A\nK/D: ${deaths ? (kills / deaths).toFixed(2) : '— (no deaths recorded)'}\nSend !tf2 last for the newest match.`;
 }
 
-function statusText({ active, pendingApproval = 0, last = null }) {
+function statusText({ active, pendingApproval = 0, last = null, sessionId = '', rules = null }) {
   if (!active) return null;
-  const lines = ['TF2: active session.', pendingApproval ? `Relief waiting on keyholder: ${pendingApproval}.` : '', last ? `Last: ${last.stats?.map || last.map_name || 'match'} · ${last.stats?.kills || 0} K / ${last.stats?.deaths || 0} D.` : 'No TF2 match recorded yet.', 'Send !tf2 for the last match or !tf2 stats for recent totals.'];
+  const snapshot = rules
+    ? `Snapshot: death ${rules.deathSeconds}s, kill ${rules.killSeconds}s, assist ${rules.assistSeconds}s.`
+    : '';
+  const lines = ['TF2: active session.', sessionId ? `Session: ${sessionId}` : '', snapshot, pendingApproval ? `Relief waiting on keyholder: ${pendingApproval}.` : '', last ? `Last: ${last.stats?.map || last.map_name || 'match'} · ${last.stats?.kills || 0} K / ${last.stats?.deaths || 0} D.` : 'No TF2 match recorded yet.', 'Send !tf2 for the last match or !tf2 stats for recent totals.'];
   return lines.filter(Boolean).join('\n');
 }
 

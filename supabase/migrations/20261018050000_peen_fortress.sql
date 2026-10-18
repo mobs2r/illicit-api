@@ -68,7 +68,9 @@ CREATE INDEX IF NOT EXISTS peen_fortress_bridge_events_session ON chasterstrike.
 CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_session_rules (
   session_id text PRIMARY KEY REFERENCES public.locked_launch_sessions(id) ON DELETE CASCADE,
   config jsonb NOT NULL CHECK (jsonb_typeof(config) = 'object'),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  keyholder_chaster_id text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT peen_fortress_session_rules_keyholder_len CHECK (keyholder_chaster_id IS NULL OR char_length(keyholder_chaster_id) BETWEEN 1 AND 160)
 );
 ALTER TABLE chasterstrike.peen_fortress_session_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.peen_fortress_session_rules FORCE ROW LEVEL SECURITY;

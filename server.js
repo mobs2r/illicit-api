@@ -17562,7 +17562,7 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
         JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: false })
       ]
     );
-    if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId);
+    if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId, row.chaster_lock_id || null);
     await recordLockedLaunchEvent(client, sessionId, 'session_started', {
       gameId: game.id,
       chasterRequired,

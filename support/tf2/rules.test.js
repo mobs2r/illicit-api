@@ -87,6 +87,10 @@ test('tightening keeps every penalty and never adds relief', () => {
   assert.equal(rulesAreTighter({ matchPenaltyCapSeconds: 1000 }, current), false);
   assert.equal(rulesAreTighter({ classes: { scout: { maxSeconds: 600, locked: true } } }, current), true);
   assert.equal(rulesAreTighter({ classes: { scout: { maxSeconds: null } }, chat: { phrases: [] } }, { ...current, classes: { ...current.classes, scout: { ...current.classes.scout, maxSeconds: 600 } }, chat: { ...current.chat, phrases: ['gg'] } }), false);
+  assert.equal(rulesAreTighter({ classes: { scout: { capSeconds: -20 } } }, current), true);
+  assert.equal(rulesAreTighter({ classes: { scout: { capSeconds: -90 } } }, current), false);
+  assert.equal(rulesAreTighter({ demoAutoApply: true }, current), false);
+  assert.equal(rulesAreTighter({ deathSeconds: 30, penaltiesAutoApply: true }, current), false);
 });
 
 test('disposition follows the source and a missing lock stores a skipped judgement', () => {

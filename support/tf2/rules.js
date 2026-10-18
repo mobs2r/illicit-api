@@ -167,49 +167,79 @@ function normalizeRules(value = {}) {
   };
 }
 
+function penaltySeconds(value) {
+  const number = Math.trunc(Number(value) || 0);
+  return number > 0 ? number : 0;
+}
+
+function reliefSeconds(value) {
+  const number = Math.trunc(Number(value) || 0);
+  return number < 0 ? -number : 0;
+}
+
+// Strictness is the seconds each event adds or removes. A penalty may stay or
+// grow. A relief may stay or shrink. Auto-apply is the same comparison on the
+// seconds that would land without approval, not a separate flag check.
+function secondsHold(nextValue, currentValue, nextRules, currentRules) {
+  const nextPenalty = penaltySeconds(nextValue);
+  const currentPenalty = penaltySeconds(currentValue);
+  const nextRelief = reliefSeconds(nextValue);
+  const currentRelief = reliefSeconds(currentValue);
+  if (nextPenalty < currentPenalty || nextRelief > currentRelief) return false;
+  const gated = (flag, seconds) => (flag ? seconds : 0);
+  if (gated(nextRules.penaltiesAutoApply, nextPenalty) < gated(currentRules.penaltiesAutoApply, currentPenalty)) return false;
+  if (gated(nextRules.uploadPenaltiesAutoApply, nextPenalty) < gated(currentRules.uploadPenaltiesAutoApply, currentPenalty)) return false;
+  if (gated(nextRules.communityRewardsAutoApply, nextRelief) > gated(currentRules.communityRewardsAutoApply, currentRelief)) return false;
+  if (gated(nextRules.demoAutoApply, nextRelief) > gated(currentRules.demoAutoApply, currentRelief)) return false;
+  return true;
+}
+
 function rulesAreTighter(next, previous) {
   const candidate = normalizeRules(next);
   const current = normalizeRules(previous);
-  const atLeast = (left, right) => left >= right;
-  if (!atLeast(candidate.deathSeconds, current.deathSeconds)) return false;
-  if (!atLeast(candidate.killSeconds, current.killSeconds)) return false;
-  if (!atLeast(candidate.assistSeconds, current.assistSeconds)) return false;
-  if (!atLeast(candidate.dominationSeconds, current.dominationSeconds)) return false;
-  if (!atLeast(candidate.revengeSeconds, current.revengeSeconds)) return false;
-  if (!atLeast(candidate.lockedClassPenalty, current.lockedClassPenalty)) return false;
-  if (!atLeast(candidate.matchPenaltyCapSeconds, current.matchPenaltyCapSeconds)) return false;
+  const hold = (nextValue, currentValue) => secondsHold(nextValue, currentValue, candidate, current);
+  if (!hold(candidate.deathSeconds, current.deathSeconds)) return false;
+  if (!hold(candidate.killSeconds, current.killSeconds)) return false;
+  if (!hold(candidate.assistSeconds, current.assistSeconds)) return false;
+  if (!hold(candidate.dominationSeconds, current.dominationSeconds)) return false;
+  if (!hold(candidate.revengeSeconds, current.revengeSeconds)) return false;
+  if (candidate.matchPenaltyCapSeconds < current.matchPenaltyCapSeconds) return false;
   if (candidate.matchRewardCapSeconds > current.matchRewardCapSeconds) return false;
-  if (current.penaltiesAutoApply && !candidate.penaltiesAutoApply) return false;
-  if (current.uploadPenaltiesAutoApply && !candidate.uploadPenaltiesAutoApply) return false;
-  if (!current.communityRewardsAutoApply && candidate.communityRewardsAutoApply) return false;
-  if (!current.demoAutoApply && candidate.demoAutoApply) return false;
-  if (current.chat.enabled && !candidate.chat.enabled) return false;
-  if (!atLeast(candidate.chat.penaltySeconds, current.chat.penaltySeconds)) return false;
-  if (current.chat.phrases.some(phrase => !candidate.chat.phrases.includes(phrase))) return false;
-  for (const [weapon, seconds] of Object.entries(current.weaponDeaths)) {
-    if ((candidate.weaponDeaths[weapon] || 0) < seconds) return false;
+  const chatPenalty = rules => (rules.chat.enabled ? rules.chat.penaltySeconds : 0);
+  if (!hold(chatPenalty(candidate), chatPenalty(current))) return false;
+  const phrases = new Set([...current.chat.phrases, ...candidate.chat.phrases]);
+  for (const phrase of phrases) {
+    const before = current.chat.enabled && current.chat.phrases.includes(phrase) ? current.chat.penaltySeconds : 0;
+    const after = candidate.chat.enabled && candidate.chat.phrases.includes(phrase) ? candidate.chat.penaltySeconds : 0;
+    if (!hold(after, before)) return false;
+  }
+  const weapons = new Set([...Object.keys(current.weaponDeaths), ...Object.keys(candidate.weaponDeaths)]);
+  for (const weapon of weapons) {
+    if (!hold(candidate.weaponDeaths[weapon] || 0, current.weaponDeaths[weapon] || 0)) return false;
   }
   for (const name of CLASSES) {
     const left = candidate.classes[name];
     const right = current.classes[name];
-    if (!atLeast(left.airshotSeconds, right.airshotSeconds)) return false;
-    if (!atLeast(left.capSeconds, right.capSeconds)) return false;
-    if (!atLeast(left.damagePerMinBelow, right.damagePerMinBelow)) return false;
-    if (!atLeast(left.damagePerMinPenalty, right.damagePerMinPenalty)) return false;
-    if (!atLeast(left.healsPerMinBelow, right.healsPerMinBelow)) return false;
-    if (!atLeast(left.healsPerMinPenalty, right.healsPerMinPenalty)) return false;
-    if (!atLeast(left.uberDropSeconds, right.uberDropSeconds)) return false;
-    if (!atLeast(left.uberSeconds, right.uberSeconds)) return false;
-    if (!atLeast(left.headshotSeconds, right.headshotSeconds)) return false;
-    if (!atLeast(left.backstabSeconds, right.backstabSeconds)) return false;
-    if (!atLeast(left.diedToBackstabSeconds, right.diedToBackstabSeconds)) return false;
-    if (!atLeast(left.buildingDestroyedPenalty, right.buildingDestroyedPenalty)) return false;
-    if (!atLeast(left.buildingKillReward, right.buildingKillReward)) return false;
-    if (!atLeast(left.overLimitPenalty, right.overLimitPenalty)) return false;
+    if (!hold(left.airshotSeconds, right.airshotSeconds)) return false;
+    if (!hold(left.capSeconds, right.capSeconds)) return false;
+    if (left.damagePerMinBelow < right.damagePerMinBelow) return false;
+    if (!hold(left.damagePerMinPenalty, right.damagePerMinPenalty)) return false;
+    if (left.healsPerMinBelow < right.healsPerMinBelow) return false;
+    if (!hold(left.healsPerMinPenalty, right.healsPerMinPenalty)) return false;
+    if (!hold(left.uberDropSeconds, right.uberDropSeconds)) return false;
+    if (!hold(left.uberSeconds, right.uberSeconds)) return false;
+    if (!hold(left.headshotSeconds, right.headshotSeconds)) return false;
+    if (!hold(left.backstabSeconds, right.backstabSeconds)) return false;
+    if (!hold(left.diedToBackstabSeconds, right.diedToBackstabSeconds)) return false;
+    if (!hold(left.buildingDestroyedPenalty, right.buildingDestroyedPenalty)) return false;
+    if (!hold(left.buildingKillReward, right.buildingKillReward)) return false;
+    if (!hold(left.overLimitPenalty, right.overLimitPenalty)) return false;
+    const leftLocked = left.locked ? candidate.lockedClassPenalty : 0;
+    const rightLocked = right.locked ? current.lockedClassPenalty : 0;
+    if (!hold(leftLocked, rightLocked)) return false;
     const leftMax = left.maxSeconds == null ? Infinity : left.maxSeconds;
     const rightMax = right.maxSeconds == null ? Infinity : right.maxSeconds;
     if (leftMax > rightMax) return false;
-    if (right.locked && !left.locked) return false;
   }
   return true;
 }
