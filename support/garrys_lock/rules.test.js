@@ -56,6 +56,32 @@ test('conditions and gamemode filters match the event the server will store', ()
   assert.equal('conditions' in rules.summarizeRules([rule])[0], false);
 });
 
+test('a rules change loosens only when a penalty shrinks or relief grows', () => {
+  const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 5, cooldown_s: 10, cap_per_hour: 30 };
+  const relief = { id: 'relief', event: 'round.ended', action: 'remove_time', minutes: 2, cooldown_s: 10, cap_per_hour: 4, requires_approval: true };
+  assert.equal(rules.rulesLoosen([penalty, relief], [penalty, relief]), false);
+  assert.equal(rules.rulesLoosen([{ ...penalty, minutes: 8 }], [penalty]), false);
+  assert.equal(rules.rulesLoosen([{ ...penalty, minutes: 4 }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, cooldown_s: 11 }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, cap_per_hour: 0 }], [penalty]), false);
+  assert.equal(rules.rulesLoosen([{ ...penalty, cap_per_hour: 10 }], [{ ...penalty, cap_per_hour: 0 }]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, requires_approval: true }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([penalty], [penalty, relief]), false);
+  assert.equal(rules.rulesLoosen([relief], []), true);
+  assert.equal(rules.rulesLoosen([], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, minutes: 3 }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, minutes: 1 }], [relief]), false);
+  assert.equal(rules.rulesLoosen([{ ...relief, cooldown_s: 0 }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, cap_per_hour: 0 }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, requires_approval: false }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, conditions: { headshot: true } }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([
+    { ...penalty, id: 'a' },
+    { ...penalty, id: 'b', minutes: 9 }
+  ], [penalty]), true);
+  assert.equal(rules.rulesLoosen('not-rules', [penalty]), true);
+});
+
 test('custom events are player-scoped only when they carry a SteamID', () => {
   assert.equal(rules.eventNeedsPlayer('custom.deathrun_finish', '76561198000000001'), true);
   assert.equal(rules.eventNeedsPlayer('custom.zs_wave_changed', ''), false);

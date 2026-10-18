@@ -219,6 +219,72 @@ function capPerHour(rule) {
   return Number.isFinite(cap) && cap >= 0 ? cap : 30;
 }
 
+function stableConditions(conditions) {
+  const source = conditions && typeof conditions === 'object' && !Array.isArray(conditions) ? conditions : {};
+  const ordered = {};
+  for (const key of Object.keys(source).sort()) ordered[key] = source[key];
+  return JSON.stringify(ordered);
+}
+
+function ruleIdentity(rule) {
+  return `${rule.event}|${rule.action}|${rule.gamemode || ''}|${stableConditions(rule.conditions)}`;
+}
+
+function allowance(cap) {
+  return cap === 0 ? Number.POSITIVE_INFINITY : cap;
+}
+
+function ruleLoosens(next, previous) {
+  if (next.action === 'add_time') {
+    if (next.minutes < previous.minutes) return true;
+    if (next.cooldown_s > previous.cooldown_s) return true;
+    if (allowance(next.cap_per_hour) < allowance(previous.cap_per_hour)) return true;
+    if (previous.requires_approval !== true && next.requires_approval === true) return true;
+    return false;
+  }
+  if (next.minutes > previous.minutes) return true;
+  if (next.cooldown_s < previous.cooldown_s) return true;
+  if (allowance(next.cap_per_hour) > allowance(previous.cap_per_hour)) return true;
+  if (previous.requires_approval === true && next.requires_approval !== true) return true;
+  return false;
+}
+
+function indexRules(rules) {
+  const map = new Map();
+  for (const rule of rules) {
+    const key = ruleIdentity(rule);
+    if (map.has(key)) return null;
+    map.set(key, rule);
+  }
+  return map;
+}
+
+function rulesLoosen(next, previous) {
+  let candidate;
+  let current;
+  try {
+    candidate = normalizeRules(Array.isArray(next) ? next : []);
+    current = normalizeRules(Array.isArray(previous) ? previous : []);
+  } catch {
+    return true;
+  }
+  const nextMap = indexRules(candidate);
+  const currentMap = indexRules(current);
+  if (!nextMap || !currentMap) return true;
+  for (const [key, rule] of currentMap) {
+    const updated = nextMap.get(key);
+    if (!updated) {
+      if (rule.action === 'add_time') return true;
+      continue;
+    }
+    if (ruleLoosens(updated, rule)) return true;
+  }
+  for (const [key, rule] of nextMap) {
+    if (!currentMap.has(key) && rule.action === 'remove_time') return true;
+  }
+  return false;
+}
+
 module.exports = {
   STEAM_ID_RE,
   EVENT_RE,
@@ -239,5 +305,6 @@ module.exports = {
   cleanServerKey,
   cleanHostname,
   prepareBatch,
-  capPerHour
+  capPerHour,
+  rulesLoosen
 };

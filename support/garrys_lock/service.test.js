@@ -33,6 +33,7 @@ function harness() {
     missing: false,
     participants: new Map([['11111111-1111-4111-8111-111111111111', new Set([owner])]]),
     rules: new Map(),
+    snapshots: new Map(),
     events: new Map(),
     eventNames: new Map(),
     eventSeq: 0,
@@ -134,12 +135,29 @@ function harness() {
       state.participants.get(params[0])?.delete(params[1]);
       return { rows: [] };
     }
-    if (text.startsWith('SELECT rules FROM')) {
-      const rules = state.rules.get(params[0]);
-      return { rows: rules ? [{ rules }] : [] };
+    if (text.startsWith('SELECT rules')) {
+      const hasRules = state.rules.has(params[0]);
+      const hasSnapshot = state.snapshots.has(params[0]);
+      if (!hasRules && !hasSnapshot) return { rows: [] };
+      return {
+        rows: [{
+          rules: hasRules ? state.rules.get(params[0]) : [],
+          snapshot: hasSnapshot ? state.snapshots.get(params[0]) : null
+        }]
+      };
+    }
+    if (text.includes('WHERE existing.snapshot IS NULL')) {
+      if (!state.snapshots.has(params[0])) {
+        const rules = state.rules.has(params[0]) ? state.rules.get(params[0]) : [];
+        if (!state.rules.has(params[0])) state.rules.set(params[0], []);
+        state.snapshots.set(params[0], JSON.parse(JSON.stringify(rules)));
+      }
+      return { rows: [] };
     }
     if (text.startsWith('INSERT INTO chasterstrike.garrys_lock_rules')) {
-      state.rules.set(params[0], JSON.parse(params[1]));
+      const parsed = JSON.parse(params[1]);
+      state.rules.set(params[0], parsed);
+      state.snapshots.set(params[0], JSON.parse(params[1]));
       return { rows: [] };
     }
     if (text.startsWith('SELECT c.action, c.minutes')) {
@@ -270,8 +288,8 @@ function harness() {
       return { rows: rows.slice(0, 1).map(row => ({ id: row.id })) };
     }
     if (text.includes('jsonb_array_length')) {
-      const rules = state.rules.get(params[0]) || [];
-      return { rows: [{ count: rules.length }] };
+      const rules = state.snapshots.has(params[0]) ? state.snapshots.get(params[0]) : (state.rules.get(params[0]) || []);
+      return { rows: [{ count: Array.isArray(rules) ? rules.length : 0 }] };
     }
     if (text.includes('account_id = $2')) {
       const row = state.sessions.get(params[0]);
@@ -854,4 +872,152 @@ test('only the wearer, keyholder, or an admin can act on a consequence', async (
   assert.equal(admin.statusCode, 200);
   assert.equal(state.applied.length, 0);
   assert.equal(state.consequences[0].status, 'pending_approval');
+});
+
+function penaltyRule(minutes = 5) {
+  return {
+    id: 'death', event: 'player.died', action: 'add_time', minutes,
+    cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
+  };
+}
+
+test('session start and opt-in snapshot the rules once, and events keep that snapshot', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service, pool } = harness();
+  state.rules.set(sessionId, [penaltyRule(5)]);
+  await service.seedParticipant(await pool.connect(), sessionId, owner);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
+  state.rules.get(sessionId)[0].minutes = 1;
+  await service.seedParticipant(await pool.connect(), sessionId, owner);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
+  const scored = await service.ingest(session(), death('death-snap-1'), authed());
+  assert.equal(scored.body.results[0].consequences[0].minutes, 5);
+  assert.equal(state.applied[0][2].seconds, 300);
+
+  const opted = harness();
+  opted.state.rules.set(sessionId, [penaltyRule(5)]);
+  const added = res();
+  await opted.service.httpPostParticipant({
+    steamId: owner,
+    params: { id: sessionId },
+    body: { steamId: other }
+  }, added);
+  assert.equal(added.statusCode, 200);
+  assert.equal(opted.state.snapshots.get(sessionId)[0].minutes, 5);
+  opted.state.rules.get(sessionId)[0].minutes = 1;
+  await opted.service.httpPostParticipant({
+    steamId: owner,
+    params: { id: sessionId },
+    body: { steamId: holder }
+  }, res());
+  assert.equal(opted.state.snapshots.get(sessionId)[0].minutes, 5);
+  const extras = await opted.service.bridgeExtras(session(), {});
+  assert.equal(extras.rules[0].minutes, 5);
+  assert.deepEqual(await opted.service.statusForSteam(owner), { active: true, ruleCount: 1 });
+});
+
+test('an admin can only tighten a keyholder lock, and loosening needs the keyholder', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service } = harness();
+  state.snapshots.set(sessionId, [penaltyRule(5)]);
+  state.rules.set(sessionId, [penaltyRule(5)]);
+  state.admins.add(other);
+  const loosened = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(1)], approveLoosening: true }
+  }, loosened);
+  assert.equal(loosened.statusCode, 403);
+  assert.match(loosened.body.error, /stricter/);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
+  const tightened = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(8)] }
+  }, tightened);
+  assert.equal(tightened.statusCode, 200);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+  const scored = await service.ingest(session(), death('death-snap-2'), authed());
+  assert.equal(scored.body.results[0].consequences[0].minutes, 8);
+  const quiet = res();
+  await service.httpPutRules({
+    steamId: holder,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(2)] }
+  }, quiet);
+  assert.equal(quiet.statusCode, 403);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+  const approved = res();
+  await service.httpPutRules({
+    steamId: holder,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(2)], approveLoosening: true }
+  }, approved);
+  assert.equal(approved.statusCode, 200);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 2);
+  const after = await service.ingest(session(), death('death-snap-3'), authed());
+  assert.equal(after.body.results[0].consequences[0].minutes, 2);
+});
+
+test('a self-lock wearer can loosen, and an unverifiable lock does not change rules', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const self = harness();
+  self.state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  self.state.snapshots.set(sessionId, [penaltyRule(5)]);
+  self.state.rules.set(sessionId, [penaltyRule(5)]);
+  const loosened = res();
+  await self.service.httpPutRules({
+    steamId: owner,
+    params: { id: sessionId },
+    body: { rules: [reliefRule()] }
+  }, loosened);
+  assert.equal(loosened.statusCode, 200);
+  assert.equal(self.state.snapshots.get(sessionId)[0].action, 'remove_time');
+  self.state.rules.set(sessionId, [penaltyRule(1)]);
+  const still = await self.service.ingest(session(), { events: [{ id: 'round-snap-1', event: 'round.ended' }] }, authed());
+  assert.equal(still.body.results[0].consequences[0].action, 'remove_time');
+  assert.equal(still.body.results[0].consequences[0].minutes, 2);
+
+  const closed = harness();
+  closed.state.lock = { _id: 'lock-1', user: { _id: 'someone-else' }, keyholder: { _id: 'kh-1' } };
+  closed.state.rules.set(sessionId, [penaltyRule(5)]);
+  closed.state.snapshots.set(sessionId, [penaltyRule(5)]);
+  closed.state.admins.add(other);
+  const admin = res();
+  await closed.service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(9)] }
+  }, admin);
+  assert.equal(admin.statusCode, 403);
+  assert.match(admin.body.error, /could not be verified/);
+  assert.equal(closed.state.snapshots.get(sessionId)[0].minutes, 5);
+  const wearer = res();
+  await closed.service.httpPutRules({
+    steamId: owner,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(9)] }
+  }, wearer);
+  assert.equal(wearer.statusCode, 403);
+  closed.state.lockError = 'down';
+  const down = res();
+  await closed.service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(9)] }
+  }, down);
+  assert.equal(down.statusCode, 503);
+  assert.match(down.body.error, /rules were not changed/);
+  assert.equal(closed.state.rules.get(sessionId)[0].minutes, 5);
+  const calls = closed.state.lockCalls.length;
+  const stranger = res();
+  await closed.service.httpPutRules({
+    steamId: '76561198000000008',
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(1)] }
+  }, stranger);
+  assert.equal(stranger.statusCode, 404);
+  assert.equal(closed.state.lockCalls.length, calls);
 });

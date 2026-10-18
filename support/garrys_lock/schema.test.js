@@ -33,6 +33,9 @@ test('Garry\'s Lock SQL stays in the chasterstrike schema and out of API boot', 
   assert.match(migration, /CREATE INDEX IF NOT EXISTS garrys_lock_consequences_applying\s+ON chasterstrike\.garrys_lock_consequences\(updated_at\) WHERE status='applying'/);
   assert.match(migration, /FOREIGN KEY \(account_id\) REFERENCES public\.players\(steam_id\) ON DELETE CASCADE/);
   assert.match(migration, /keyholder_chaster_id/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS snapshot jsonb/);
+  assert.match(migration, /garrys_lock_rules_snapshot_check/);
+  assert.match(migration, /snapshot IS NULL OR jsonb_typeof\(snapshot\) = 'array'/);
   assert.match(migration, /public\.players is required/);
   assert.doesNotMatch(migration, /'processing'/);
   const wired = server.slice(server.indexOf('const { isReliefAdmin }'), server.indexOf('function garrysLockBridgeIpAllowed'));

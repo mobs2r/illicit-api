@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_participants (
 CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_rules (
   session_id text PRIMARY KEY,
   rules jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(rules) = 'array'),
+  snapshot jsonb,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -99,6 +100,22 @@ CREATE INDEX IF NOT EXISTS garrys_lock_consequences_applying
 
 ALTER TABLE chasterstrike.garrys_lock_consequences
   ADD COLUMN IF NOT EXISTS keyholder_chaster_id text;
+
+ALTER TABLE chasterstrike.garrys_lock_rules
+  ADD COLUMN IF NOT EXISTS snapshot jsonb;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_rules_snapshot_check' AND n.nspname = 'chasterstrike'
+  ) THEN
+    ALTER TABLE chasterstrike.garrys_lock_rules
+      ADD CONSTRAINT garrys_lock_rules_snapshot_check
+      CHECK (snapshot IS NULL OR jsonb_typeof(snapshot) = 'array');
+  END IF;
+END $$;
 
 DO $$
 BEGIN
