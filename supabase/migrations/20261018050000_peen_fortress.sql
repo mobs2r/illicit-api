@@ -1,3 +1,5 @@
+SET LOCAL lock_timeout = '3s';
+
 -- Peen Fortress tables live in the chasterstrike schema so they can move with
 -- the lock code. The app role has no BYPASSRLS, so each table has an explicit
 -- policy. anon and authenticated stay revoked and have no policy.
@@ -54,6 +56,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_bridge_events (
 );
 ALTER TABLE chasterstrike.peen_fortress_bridge_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON chasterstrike.peen_fortress_bridge_events FROM PUBLIC, anon, authenticated;
+CREATE INDEX IF NOT EXISTS peen_fortress_bridge_events_session ON chasterstrike.peen_fortress_bridge_events(session_id);
 
 -- The login role may already exist when the app-role migration has run.
 -- Create a NOLOGIN placeholder otherwise so these policies have a target.

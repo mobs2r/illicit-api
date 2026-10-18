@@ -7,7 +7,10 @@ const test = require('node:test');
 
 test('peen fortress tables are locked down and the adult routes are wired', () => {
   assert.equal(fs.existsSync(path.join(__dirname, 'schema.sql')), false);
-  const migration = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261017210200_peen_fortress.sql'), 'utf8');
+  const migration = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261018050000_peen_fortress.sql'), 'utf8');
+  assert.match(migration, /^SET LOCAL lock_timeout = '3s';/);
+  assert.match(migration, /CREATE INDEX IF NOT EXISTS peen_fortress_bridge_events_session ON chasterstrike\.peen_fortress_bridge_events\(session_id\)/);
+  assert.doesNotMatch(migration, /cs2_app/);
   assert.match(migration, /CREATE SCHEMA IF NOT EXISTS chasterstrike/);
   for (const table of ['peen_fortress_rules', 'peen_fortress_matches', 'peen_fortress_cursors', 'peen_fortress_bridge_events']) {
     assert.match(migration, new RegExp(`ALTER TABLE chasterstrike\\.${table} ENABLE ROW LEVEL SECURITY`));
