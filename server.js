@@ -6458,6 +6458,12 @@ function omertaChatStyle(settings, fonts = PROFILE_NAME_FONTS) {
   return { color, font: listed ? String(listed) : null };
 }
 
+// Colour and font identify an Omerta account. When identity is hidden, Cod.City
+// only receives the anonymous "Player xxxxxx" name, so the chat style stays null.
+function codcitySharedChat(settings, shareIdentity, fonts = PROFILE_NAME_FONTS) {
+  return shareIdentity === true ? omertaChatStyle(settings, fonts) : null;
+}
+
 async function loadOmertaChatStyle(accountId, db = pool) {
   const result = await db.query('SELECT settings FROM user_settings WHERE steam_id = $1 LIMIT 1', [accountId]);
   return omertaChatStyle(result.rows[0]?.settings);
@@ -29487,7 +29493,7 @@ app.get('/api/integrations/codcity/loadout/:linkId', requireCodcityKey, async (r
     if (!link) return;
     const [locker, chat] = await Promise.all([
       codcityGameLocker(link.accountId),
-      loadOmertaChatStyle(link.accountId)
+      link.privacy.shareIdentity ? loadOmertaChatStyle(link.accountId) : null
     ]);
     res.json({ success: true, ...locker, chat });
   } catch (err) {
@@ -29834,7 +29840,7 @@ app.post('/api/integrations/codcity/ticket/redeem', requireCodcityKey, async (re
     const linkId = linked.rows[0].link_id;
     // The Cod.City look and weapons are gameplay, not profile data, so they always go along.
     const locker = await codcityGameLocker(player.account_id);
-    const chat = omertaChatStyle(player.settings);
+    const chat = codcitySharedChat(player.settings, privacy.shareIdentity);
     const identity = privacy.shareIdentity
       ? { name: player.username || 'Omerta player', avatar: player.avatar || null }
       : { name: `Player ${String(linkId).slice(0, 6)}`, avatar: null };
