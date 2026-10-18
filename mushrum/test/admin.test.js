@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSENT_SECRET, consentToken, appWith } from './helpers.js';
+import { signAdminToken } from '../src/crypto.js';
+import { CONSENT_SECRET, TICKET_SECRET, consentToken, appWith } from './helpers.js';
 
 const ACCOUNT = '76561199041513241';
 const OPERATOR = '22222222-2222-2222-2222-222222222222';
@@ -259,3 +260,168 @@ function csrfOf(session) {
   const payload = session.bearer.slice(3).split('.')[0];
   return JSON.parse(Buffer.from(payload, 'base64url').toString()).csrf;
 }
+
+test('console tickets are single-use, account-bound, short-lived, and signed with their own secret', async () => {
+  assert.notEqual(TICKET_SECRET, CONSENT_SECRET);
+  const { app, db } = await appWith(allowedDb());
+  const minted = await app.inject({
+    method: 'POST',
+    url: '/v1/admin/session',
+    headers: { authorization: `Bearer ${consentToken()}` },
+    payload: { productAccountId: ACCOUNT }
+  });
+  assert.equal(minted.statusCode, 200);
+  const issued = db.calls.find(call => call[0] === 'issueConsoleTicket')[1];
+  assert.match(issued.jti, /^[a-f0-9]{32}$/);
+  assert.equal(issued.accountId, ACCOUNT);
+  assert.ok(issued.expiresAt <= Date.now() + 60_000);
+  assert.equal(minted.json().ticket.split('.').length, 2);
+
+  const consentSigned = signAdminToken({
+    kind: 'ticket',
+    exp: Date.now() + 30_000,
+    accountId: ACCOUNT,
+    jti: issued.jti
+  }, CONSENT_SECRET);
+  const wrongSecret = await app.inject({
+    method: 'POST',
+    url: '/admin/session',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: `ticket=${encodeURIComponent(consentSigned)}`
+  });
+  assert.equal(wrongSecret.statusCode, 401);
+
+  const rebound = signAdminToken({
+    kind: 'ticket',
+    exp: Date.now() + 30_000,
+    accountId: '76561198000000099',
+    jti: issued.jti
+  }, TICKET_SECRET);
+  const otherAccount = await app.inject({
+    method: 'POST',
+    url: '/admin/session',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: `ticket=${encodeURIComponent(rebound)}`
+  });
+  assert.equal(otherAccount.statusCode, 401);
+  assert.equal(db.calls.filter(call => call[0] === 'consumeConsoleTicket' && call[1].accountId === ACCOUNT).length, 0);
+
+  const opened = await app.inject({
+    method: 'POST',
+    url: '/admin/session',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: `ticket=${encodeURIComponent(minted.json().ticket)}`
+  });
+  assert.equal(opened.statusCode, 302);
+  const replay = await app.inject({
+    method: 'POST',
+    url: '/admin/session',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: `ticket=${encodeURIComponent(minted.json().ticket)}`
+  });
+  assert.equal(replay.statusCode, 401);
+  await app.close();
+
+  let clock = 1_700_000_000_000;
+  const timed = await appWith(allowedDb(), {}, { now: () => clock });
+  const fresh = await timed.app.inject({
+    method: 'POST',
+    url: '/v1/admin/session',
+    headers: { authorization: `Bearer ${consentToken()}` },
+    payload: { productAccountId: ACCOUNT }
+  });
+  assert.equal(fresh.statusCode, 200);
+  clock += 61_000;
+  const expired = await timed.app.inject({
+    method: 'POST',
+    url: '/admin/session',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: `ticket=${encodeURIComponent(fresh.json().ticket)}`
+  });
+  assert.equal(expired.statusCode, 401);
+  const longLived = signAdminToken({
+    kind: 'ticket',
+    exp: clock + 120_000,
+    accountId: ACCOUNT,
+    jti: 'ab'.repeat(16)
+  }, TICKET_SECRET);
+  const tooLong = await timed.app.inject({
+    method: 'POST',
+    url: '/admin/session',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    payload: `ticket=${encodeURIComponent(longLived)}`
+  });
+  assert.equal(tooLong.statusCode, 401);
+  assert.equal(timed.db.calls.some(call => call[0] === 'consumeConsoleTicket'), false);
+  await timed.app.close();
+
+  const unconfigured = await appWith(allowedDb(), { consoleTicketSecret: '' });
+  const blocked = await unconfigured.app.inject({ method: 'GET', url: '/admin' });
+  assert.equal(blocked.statusCode, 503);
+  assert.equal(blocked.json().error, 'admin_unconfigured');
+  await unconfigured.app.close();
+});
+
+test('a missing or throwing role check is logged, and a normal denial stays closed', async () => {
+  const seen = [];
+  const { app } = await appWith(allowedDb({
+    consoleAdmin: () => ({ allowed: true, illicit_id: ILLICIT, fallback: 'has_role_missing' })
+  }), {}, { onAdminFallback: (row) => seen.push(row) });
+  const session = await signIn(app);
+  const issued = await app.inject({
+    method: 'POST',
+    url: '/v1/admin/keys',
+    headers: { authorization: `Bearer ${session.bearer}` },
+    payload: { operatorId: OPERATOR, rateLimitPerMin: 60, quotaLimit: 10, quotaPeriod: 'day' }
+  });
+  assert.equal(issued.statusCode, 200);
+  assert.ok(seen.length >= 3);
+  assert.ok(seen.every(row => row.fallback === 'has_role_missing' && row.allowed === true));
+  await app.close();
+
+  const deniedSeen = [];
+  const denied = await appWith({
+    consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: null })
+  }, { ownerIds: [ILLICIT] }, { onAdminFallback: (row) => deniedSeen.push(row) });
+  const closed = await denied.app.inject({
+    method: 'POST',
+    url: '/v1/admin/session',
+    headers: { authorization: `Bearer ${consentToken()}` },
+    payload: { productAccountId: ACCOUNT }
+  });
+  assert.equal(closed.statusCode, 403);
+  assert.deepEqual(deniedSeen, []);
+  await denied.app.close();
+
+  const fallbackDenied = [];
+  const missing = await appWith({
+    consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: 'has_role_error' })
+  }, { ownerIds: [] }, { onAdminFallback: (row) => fallbackDenied.push(row) });
+  const stillClosed = await missing.app.inject({
+    method: 'POST',
+    url: '/v1/admin/session',
+    headers: { authorization: `Bearer ${consentToken()}` },
+    payload: { productAccountId: ACCOUNT }
+  });
+  assert.equal(stillClosed.statusCode, 403);
+  assert.deepEqual(fallbackDenied, [{ fallback: 'has_role_error', allowed: false }]);
+  await missing.app.close();
+});
+
+test('anonymous admin traffic is rate limited without locking a signed-in admin', async () => {
+  const { app } = await appWith(allowedDb());
+  const session = await signIn(app);
+  let limitedAt = -1;
+  for (let i = 0; i < 70; i += 1) {
+    const res = await app.inject({ method: 'GET', url: '/admin' });
+    if (res.statusCode === 429) {
+      limitedAt = i;
+      break;
+    }
+    assert.equal(res.statusCode, 401);
+  }
+  assert.equal(limitedAt, 59);
+  const page = await app.inject({ method: 'GET', url: '/admin', headers: { cookie: session.cookie } });
+  assert.equal(page.statusCode, 200);
+  await app.close();
+});

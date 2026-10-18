@@ -6,7 +6,7 @@ import { startInlineCron } from './jobs.js';
 const config = loadConfig();
 const reader = createPool(config.readerDatabaseUrl);
 const writer = createPool(config.databaseUrl);
-const db = createDb({ reader, writer });
+const db = createDb({ reader, writer, ownerIds: config.ownerIds });
 const app = buildApp({ config, db, log: { level: 'info' } });
 
 if (config.inlineCron && writer) {

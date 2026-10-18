@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lookupBody, ADVISORY } from '../src/responses.js';
-import { parseDefaultShare } from '../src/config.js';
+import { loadConfig, parseDefaultShare, parseOwnerIds } from '../src/config.js';
 import { subjectHash } from '../src/crypto.js';
 
 test('lookup bodies drop anything outside the advisory projection', () => {
@@ -25,9 +25,10 @@ test('lookup bodies drop anything outside the advisory projection', () => {
   });
   assert.deepEqual(Object.keys(body).sort(), ['advisory', 'result', 'trust']);
   assert.deepEqual(Object.keys(body.trust).sort(), [
-    'band', 'hasActiveGlobalBan', 'lastUpdated', 'reviewStatus', 'scoreBucket'
+    'band', 'hasActiveGlobalBan', 'reviewStatus', 'scoreBucket'
   ]);
   const serialized = JSON.stringify(body);
+  assert.equal(serialized.includes('2026-01-02'), false);
   for (const hidden of ['91', '192.0.2', 'example.com', 'Real Name', 'omerta', 'discord', 'ban reason', 'overridden']) {
     assert.equal(serialized.includes(hidden), false, hidden);
   }
@@ -58,7 +59,7 @@ test('unexpected band and bucket values are dropped', () => {
   assert.equal(body.trust.scoreBucket, null);
   assert.equal(body.trust.reviewStatus, null);
   assert.equal(body.trust.hasActiveGlobalBan, false);
-  assert.equal(body.trust.lastUpdated, null);
+  assert.equal(Object.hasOwn(body.trust, 'lastUpdated'), false);
 });
 
 test('default share fails closed unless explicitly enabled', () => {
@@ -68,6 +69,19 @@ test('default share fails closed unless explicitly enabled', () => {
   for (const value of ['1', 'true', 'YES', 'on']) {
     assert.equal(parseDefaultShare(value), true);
   }
+  const config = loadConfig({});
+  assert.equal(config.defaultShare, false);
+  assert.deepEqual(config.ownerIds, []);
+  assert.equal(config.consoleTicketSecret, '');
+});
+
+test('owner ids are a comma-separated allowlist of illicit ids', () => {
+  assert.deepEqual(parseOwnerIds(undefined), []);
+  assert.deepEqual(parseOwnerIds('not-a-uuid, , also-bad'), []);
+  assert.deepEqual(
+    parseOwnerIds(' B306BD00-43E4-46A2-A6B2-919B192F6145, nope, 11111111-1111-1111-1111-111111111111 '),
+    ['b306bd00-43e4-46a2-a6b2-919b192f6145', '11111111-1111-1111-1111-111111111111']
+  );
 });
 
 test('audit subject hashes do not contain the steam id', () => {

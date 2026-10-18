@@ -4,8 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const sql = fs.readFileSync(path.join(root, 'sql', 'mushrum-cloud.sql'), 'utf8');
-const src = fs.readdirSync(path.join(root, 'src')).map(name => fs.readFileSync(path.join(root, 'src', name), 'utf8')).join('\n');
+const repo = path.resolve(root, '..');
+const sqlPath = path.join(repo, 'supabase', 'migrations', '20261018160000_mushrum_cloud.sql');
+const sql = fs.readFileSync(sqlPath, 'utf8');
+const srcDir = path.join(root, 'src');
+const srcFiles = Object.fromEntries(fs.readdirSync(srcDir).map(name => [name, fs.readFileSync(path.join(srcDir, name), 'utf8')]));
+const src = Object.values(srcFiles).join('\n');
 
 function functionBody(name) {
   const start = sql.indexOf(`FUNCTION ${name}`);
@@ -53,17 +57,23 @@ test('cloud lookup is security definer, pins search_path, and audits without the
   assert.match(sql, /REVOKE ALL ON TABLE %s FROM %I/);
 });
 
-test('console admin uses has_role, falls back to is_staff, and always admits the owner', () => {
+test('console admin calls only has_role(text, text, text) and uses owner ids after a fallback', () => {
   const gate = functionBody('core.mushrum_console_admin');
-  const owner = gate.indexOf('b306bd00-43e4-46a2-a6b2-919b192f6145');
-  const byAccount = gate.indexOf("core.has_role('omerta', p_account_id, 'admin')");
-  const byId = gate.indexOf("core.has_role('omerta', v_id, 'admin')");
-  const staff = gate.indexOf('is_staff');
-  assert.ok(owner > -1 && owner < byAccount && byAccount < byId && byId < staff);
+  const roleAt = gate.indexOf("core.has_role('omerta', p_account_id, 'admin')");
+  const fallbackAt = gate.indexOf('IF fallback IS NOT NULL THEN');
+  const ownerAt = gate.indexOf('v_id = ANY(COALESCE(p_owner_ids');
+  assert.ok(roleAt > -1 && roleAt < fallbackAt && fallbackAt < ownerAt);
+  assert.equal(gate.split('v_id = ANY').length - 1, 1);
   assert.match(gate, /to_regprocedure\('core\.has_role\(text,text,text\)'\)/);
-  assert.match(gate, /to_regprocedure\('core\.has_role\(text,uuid,text\)'\)/);
+  assert.match(gate, /fallback := 'has_role_missing'/);
+  assert.match(gate, /fallback := 'has_role_error'/);
   assert.match(gate, /SECURITY DEFINER/);
   assert.match(gate, /SET search_path = core, pg_temp/);
+  assert.doesNotMatch(gate, /has_role\(text,\s*uuid,\s*text\)/);
+  assert.doesNotMatch(gate, /is_staff/);
+  assert.doesNotMatch(sql, /is_staff/);
+  assert.doesNotMatch(sql, /b306bd00-43e4-46a2-a6b2-919b192f6145/);
+  assert.doesNotMatch(sql, /has_role\(text,\s*uuid,\s*text\)/);
   assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_require_admin/);
   for (const name of [
     'mushrum.admin_issue_key',
@@ -78,20 +88,69 @@ test('console admin uses has_role, falls back to is_staff, and always admits the
     'core.admin_open_session'
   ]) {
     const body = functionBody(name);
-    assert.match(body, /mushrum_require_admin/);
+    assert.match(body, /mushrum_require_admin\(p_account_id, p_owner_ids\)/);
     assert.match(body, /core\.audit\(/);
     assert.match(body, /SECURITY DEFINER/);
     assert.match(body, /SET search_path = /);
     assert.doesNotMatch(body, /insert\s+into\s+core\.accounts/i);
   }
+  const appeal = functionBody('core.admin_resolve_appeal');
+  assert.match(appeal, /core\.review_trust\(/);
+  assert.doesNotMatch(appeal, /not staff/);
   assert.doesNotMatch(functionBody('mushrum.admin_list_operators'), /key_hash/);
   assert.doesNotMatch(functionBody('core.admin_list_appeals'), /components|external_ids|product_accounts/);
   assert.match(functionBody('core.admin_resolve_dispute'), /mushrum_cloud,\s*false|mushrum_cloud = false/);
-  assert.match(functionBody('core.admin_resolve_appeal'), /core\.review_trust\(/);
-  assert.match(functionBody('core.admin_resolve_appeal'), /b306bd00-43e4-46a2-a6b2-919b192f6145/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS core\.sharing_disputes/);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_console_admin\(text\) TO mushrum_reader/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_console_admin\(text, uuid\[\]\) TO mushrum_reader/);
   assert.match(sql, /core\.sharing_disputes/);
+});
+
+test('the migration is idempotent, sets lock timeouts, and is not executed at boot', () => {
+  assert.equal(path.basename(sqlPath), '20261018160000_mushrum_cloud.sql');
+  assert.ok('20261018160000_mushrum_cloud.sql' > '20261018153000_core_account_roles.sql');
+  assert.match(sql, /SET LOCAL lock_timeout = '3s'/);
+  assert.match(sql, /SET LOCAL statement_timeout = '60s'/);
+  assert.doesNotMatch(sql, /^\s*BEGIN;/m);
+  assert.doesNotMatch(sql, /^\s*COMMIT;/m);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION/);
+  assert.doesNotMatch(src, /CREATE TABLE|supabase\/migrations|mushrum-cloud\.sql|readFileSync/);
+  assert.doesNotMatch(srcFiles['server.js'], /query\(|pool\.query|CREATE /);
+});
+
+test('lookups share one projection read and do not create rows or return a timestamp', () => {
+  const lookup = functionBody('core.cloud_lookup');
+  const readAt = lookup.indexOf('FROM core.cloud_public_trust(v_probe)');
+  const dataAt = lookup.indexOf("outcome := 'data'");
+  const emptyAt = lookup.indexOf("outcome := 'no_data'");
+  const returnAt = lookup.indexOf('RETURN NEXT');
+  assert.ok(readAt > -1 && readAt < dataAt && dataAt < emptyAt && emptyAt < returnAt);
+  assert.equal(lookup.indexOf('RETURN NEXT'), lookup.lastIndexOf('RETURN NEXT'));
+  assert.doesNotMatch(lookup, /insert\s+into/i);
+  assert.doesNotMatch(lookup, /last_updated/);
+  assert.doesNotMatch(functionBody('core.find_account'), /insert\s+into/i);
+  assert.doesNotMatch(functionBody('core.sharing_state'), /last_updated/);
+  assert.match(functionBody('core.sharing_state'), /core\.cloud_public_trust\(v_probe\)/);
+  assert.match(src, /select outcome, band, score_bucket, review_status, has_active_global_ban from core\.cloud_lookup/);
+  assert.doesNotMatch(src, /last_updated/);
+});
+
+test('console tickets are stored, single-use, account-bound, and capped at 60 seconds', () => {
+  const issue = functionBody('mushrum.issue_console_ticket');
+  assert.match(issue, /mushrum_require_admin\(p_account_id, p_owner_ids\)/);
+  assert.match(issue, /p_expires_at > now\(\) \+ interval '60 seconds'/);
+  assert.match(issue, /INSERT INTO mushrum\.console_tickets/);
+  const consume = functionBody('mushrum.consume_console_ticket');
+  assert.match(consume, /mushrum_require_admin\(p_account_id, p_owner_ids\)/);
+  assert.match(consume, /used_at IS NULL/);
+  assert.match(consume, /expires_at > now\(\)/);
+  assert.match(consume, /account_id = p_account_id/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS mushrum\.console_tickets/);
+  assert.match(sql, /jti ~ '\^\[a-f0-9\]\{32\}\$'/);
+  assert.match(srcFiles['admin.js'], /consoleTicketSecret/);
+  assert.match(srcFiles['admin.js'], /TICKET_MS = 60 \* 1000/);
+  assert.match(srcFiles['admin.js'], /createRateLimiter\(\{ limit: 60/);
+  assert.doesNotMatch(srcFiles['admin.js'], /consentSecrets|CONSENT_SECRET/);
 });
 
 test('sharing preference table matches the requested columns and keeps history', () => {

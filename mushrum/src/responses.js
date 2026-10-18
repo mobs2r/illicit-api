@@ -11,8 +11,8 @@ function isoOrNull(value) {
   return date.toISOString();
 }
 
-// Operators and opted-out players share one body. Extra columns from the
-// database are dropped here so names, scores, and links cannot leak through.
+// Operators and opted-out players share one body. The trust object is exactly
+// these four fields. Extra columns from the database are dropped.
 export function lookupBody(row) {
   if (!row || row.outcome !== 'data') {
     return { advisory: ADVISORY, result: 'no_data' };
@@ -24,8 +24,7 @@ export function lookupBody(row) {
       band: BANDS.has(row.band) ? row.band : null,
       scoreBucket: BUCKETS.has(row.score_bucket) ? row.score_bucket : null,
       reviewStatus: REVIEWS.has(row.review_status) ? row.review_status : null,
-      hasActiveGlobalBan: row.has_active_global_ban === true,
-      lastUpdated: isoOrNull(row.last_updated)
+      hasActiveGlobalBan: row.has_active_global_ban === true
     }
   };
 }

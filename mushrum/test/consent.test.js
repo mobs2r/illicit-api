@@ -67,9 +67,9 @@ test('sharing get, put, operator view, and appeal stay on the product account', 
     band: 'normal',
     scoreBucket: '60-79',
     reviewStatus: 'none',
-    hasActiveGlobalBan: false,
-    lastUpdated: '2026-10-01T00:00:00.000Z'
+    hasActiveGlobalBan: false
   });
+  assert.equal(put.body.includes('2026-10-01'), false);
 
   const off = await app.inject({
     method: 'PUT',

@@ -5,6 +5,7 @@ import { buildApp } from '../src/app.js';
 export const OPERATOR_SECRET = 'super-secret-value';
 export const OPERATOR_KEY_ID = 'abcd1234';
 export const CONSENT_SECRET = 'omerta-consent-secret';
+export const TICKET_SECRET = 'console-ticket-secret';
 
 export function operatorToken(secret = OPERATOR_SECRET, keyId = OPERATOR_KEY_ID) {
   return `mc_${keyId}.${secret}`;
@@ -35,6 +36,7 @@ export function testConfig(overrides = {}) {
       MUSHRUM_CLOUD_DEFAULT_SHARE: '0',
       MUSHRUM_AUDIT_PEPPER: 'test-pepper',
       MUSHRUM_CONSENT_SECRET_OMERTA: CONSENT_SECRET,
+      MUSHRUM_CONSOLE_TICKET_SECRET: TICKET_SECRET,
       MUSHRUM_DASH_ADMIN_HASH: overrides.dashAdminHash || ''
     }),
     ...overrides
@@ -43,6 +45,7 @@ export function testConfig(overrides = {}) {
 
 export function fakeDb(handlers = {}) {
   const calls = [];
+  const tickets = new Map();
   const db = {
     calls,
     async operatorKey(keyId) {
@@ -81,7 +84,28 @@ export function fakeDb(handlers = {}) {
     },
     async consoleAdmin(accountId) {
       calls.push(['consoleAdmin', accountId]);
-      return handlers.consoleAdmin ? handlers.consoleAdmin(accountId) : { allowed: false, illicit_id: null };
+      return handlers.consoleAdmin
+        ? handlers.consoleAdmin(accountId)
+        : { allowed: false, illicit_id: null, fallback: null };
+    },
+    async issueConsoleTicket(args) {
+      calls.push(['issueConsoleTicket', args]);
+      if (handlers.issueConsoleTicket) return handlers.issueConsoleTicket(args);
+      if (tickets.has(args.jti)) {
+        const error = new Error('conflict');
+        error.statusCode = 409;
+        error.code = 'conflict';
+        throw error;
+      }
+      tickets.set(args.jti, { accountId: args.accountId, expiresAt: args.expiresAt, used: false });
+    },
+    async consumeConsoleTicket(args) {
+      calls.push(['consumeConsoleTicket', args]);
+      if (handlers.consumeConsoleTicket) return handlers.consumeConsoleTicket(args);
+      const row = tickets.get(args.jti);
+      if (!row || row.used || row.accountId !== args.accountId || row.expiresAt <= Date.now()) return false;
+      row.used = true;
+      return true;
     },
     async openAdminSession(accountId) {
       calls.push(['openAdminSession', accountId]);
@@ -151,9 +175,15 @@ export function fakeDb(handlers = {}) {
   return db;
 }
 
-export async function appWith(handlers = {}, configOverrides = {}) {
+export async function appWith(handlers = {}, configOverrides = {}, options = {}) {
   const db = fakeDb(handlers);
   const config = testConfig(configOverrides);
-  const app = buildApp({ config, db, log: false });
+  const app = buildApp({
+    config,
+    db,
+    log: false,
+    now: options.now,
+    onAdminFallback: options.onAdminFallback
+  });
   return { app, db, config };
 }
