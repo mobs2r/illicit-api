@@ -107,20 +107,47 @@ async function summarizeFile(filePath, steamId, options = {}) {
   return { ...summary, sha256: hash.digest('hex') };
 }
 
-async function writeLimited(stream, outputPath, limit) {
+async function writeLimited(stream, outputPath, limit, timeoutMs = 0) {
   let total = 0;
   const output = fs.createWriteStream(outputPath, { flags: 'wx', mode: 0o600 });
-  for await (const chunk of stream) {
-    total += chunk.length;
-    if (total > limit) {
-      output.destroy();
-      throw Object.assign(new Error('The TF2 demo exceeds the configured size limit.'), { statusCode: 413 });
+  const iterator = stream[Symbol.asyncIterator]();
+  const deadline = timeoutMs > 0 ? Date.now() + timeoutMs : 0;
+  let timer = null;
+  const timedOut = () => Object.assign(new Error('The TF2 demo upload timed out.'), { statusCode: 408 });
+  try {
+    while (true) {
+      const pending = iterator.next();
+      pending.catch(() => {});
+      let next;
+      if (deadline) {
+        const left = deadline - Date.now();
+        if (left <= 0) throw timedOut();
+        next = await Promise.race([
+          pending,
+          new Promise((_, reject) => { timer = setTimeout(() => reject(timedOut()), left); })
+        ]);
+        clearTimeout(timer);
+        timer = null;
+      } else {
+        next = await pending;
+      }
+      if (next.done) break;
+      const chunk = next.value;
+      total += chunk.length;
+      if (total > limit) {
+        throw Object.assign(new Error('The TF2 demo exceeds the configured size limit.'), { statusCode: 413 });
+      }
+      if (!output.write(chunk)) await new Promise(resolve => output.once('drain', resolve));
     }
-    if (!output.write(chunk)) await new Promise(resolve => output.once('drain', resolve));
+    await new Promise((resolve, reject) => {
+      output.end(error => error ? reject(error) : resolve());
+    });
+  } catch (error) {
+    output.destroy();
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  await new Promise((resolve, reject) => {
-    output.end(error => error ? reject(error) : resolve());
-  });
 }
 
 async function downloadDemo(demoUrl, outputPath, options = {}) {
@@ -129,7 +156,7 @@ async function downloadDemo(demoUrl, outputPath, options = {}) {
   const limit = options.maxBytes || 80 * 1024 * 1024;
   let response;
   for (let redirects = 0; redirects <= 2; redirects += 1) {
-    response = await fetchImpl(url, { redirect: 'manual', signal: AbortSignal.timeout ? AbortSignal.timeout(180000) : undefined });
+    response = await fetchImpl(url, { redirect: 'manual', signal: AbortSignal.timeout ? AbortSignal.timeout(options.timeoutMs || 180000) : undefined });
     if (response.status < 300 || response.status >= 400) break;
     const location = response.headers.get('location');
     await response.body?.cancel?.();
@@ -173,10 +200,19 @@ async function parseDemoBytes(bytes, steamId, options = {}) {
   });
 }
 
+async function parseDemoStream(stream, steamId, options = {}) {
+  const limit = options.maxBytes || 80 * 1024 * 1024;
+  return withTemp(async filePath => {
+    await writeLimited(stream, filePath, limit, options.uploadTimeoutMs || options.timeoutMs || 0);
+    return summarizeFile(filePath, steamId, options);
+  });
+}
+
 module.exports = {
   DEMO_HOSTS,
   downloadDemo,
   parseDemoBytes,
+  parseDemoStream,
   parseDemoUrl,
   privateAddress,
   runParser,

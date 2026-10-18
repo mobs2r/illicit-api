@@ -135,3 +135,65 @@ test('the http service authenticates, stays single-flight, and hides internals',
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+function upload(port, body, { token = 'parser-test-token', finish = true } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1', port, method: 'POST', path: '/parse/upload',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        Authorization: `Bearer ${token}`,
+        ...(finish && body ? { 'Content-Length': body.length } : {})
+      }
+    }, res => {
+      const parts = [];
+      res.on('data', chunk => parts.push(chunk));
+      res.on('end', () => {
+        const raw = Buffer.concat(parts).toString('utf8');
+        resolve({ status: res.statusCode, body: raw ? JSON.parse(raw) : {} });
+      });
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    if (finish) req.end();
+  });
+}
+
+test('an upload is streamed to the parser with a size limit and a request timeout', async () => {
+  const streamed = createServer({
+    parseDemoStream: async (stream) => {
+      assert.equal(Buffer.isBuffer(stream), false);
+      const parts = [];
+      for await (const chunk of stream) parts.push(chunk);
+      assert.equal(Buffer.concat(parts).toString(), 'HL2DEMO');
+      return { sha256: 'abc', map: 'cp_process', stats: { source: 'upload', kills: 1 } };
+    }
+  });
+  await new Promise(resolve => streamed.listen(0, '127.0.0.1', resolve));
+  try {
+    const ok = await upload(streamed.address().port, Buffer.from('HL2DEMO'));
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.map, 'cp_process');
+    assert.equal(ok.body.stats.kills, 1);
+  } finally {
+    await new Promise(resolve => streamed.close(resolve));
+  }
+
+  const limited = createServer({ maxBytes: 8, timeoutMs: 2000 });
+  await new Promise(resolve => limited.listen(0, '127.0.0.1', resolve));
+  try {
+    const tooBig = await upload(limited.address().port, Buffer.alloc(20, 1));
+    assert.equal(tooBig.status, 413);
+  } finally {
+    await new Promise(resolve => limited.close(resolve));
+  }
+
+  const slow = createServer({ timeoutMs: 50 });
+  await new Promise(resolve => slow.listen(0, '127.0.0.1', resolve));
+  try {
+    const timed = await upload(slow.address().port, Buffer.from('HL2DEMO'), { finish: false });
+    assert.equal(timed.status, 408);
+  } finally {
+    await new Promise(resolve => slow.close(resolve));
+  }
+});

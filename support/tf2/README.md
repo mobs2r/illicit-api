@@ -17,7 +17,7 @@ Casual auto-record uses `illicit-auto-record.cfg` (`ds_enable 2` and `ds_autodel
 
 The binary `peen-fortress-parse` reads a demo three times: match state, the library scoreboard analyser, and a spawn timeline. One JSON document contains per-player scoreboard totals, per-class spawn counts and seconds, per-weapon kills and deaths, and a death timeline. When a SteamID is passed, the timeline is only that player’s rows (`victim`, `killer`, or `assist`) and other players’ SteamIDs are left out. Class seconds are spawn-tick deltas times `interval_per_tick`, capped by the demo header. Shots, hits, airshots, and uber drops are not in the demo file this way; logs.tf still supplies those.
 
-The Node server in front of the binary allows only `https://freezer.demos.tf` and `https://static.demos.tf` URLs that end in `.dem`, checks the DNS answer is public, and caps the download. `POST /parse` and `POST /parse/upload` require `Authorization: Bearer <TF2_PARSER_SHARED_TOKEN>`. `GET /health` does not. One parse runs at a time.
+The Node server in front of the binary allows only `https://freezer.demos.tf` and `https://static.demos.tf` URLs that end in `.dem`, checks the DNS answer is public, and caps the download. `POST /parse/upload` streams the demo to a temp file instead of holding it in memory. That read and the parser subprocess both stop when `TF2_DEMO_PARSER_TIMEOUT_MS` elapses. `POST /parse` and `POST /parse/upload` require `Authorization: Bearer <TF2_PARSER_SHARED_TOKEN>`. `GET /health` does not. One parse runs at a time.
 
 ### Railway
 

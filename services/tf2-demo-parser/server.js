@@ -2,11 +2,12 @@
 
 const crypto = require('crypto');
 const http = require('http');
-const { parseDemoBytes, parseDemoUrl } = require('./parse');
+const { parseDemoStream, parseDemoUrl } = require('./parse');
 
 const PORT = Math.max(1, Number(process.env.PORT) || 3000);
 const SHARED_TOKEN = String(process.env.TF2_PARSER_SHARED_TOKEN || '').trim();
 const MAX_BYTES = Math.min(200 * 1024 * 1024, Math.max(1024 * 1024, Number(process.env.MAX_TF2_DEMO_BYTES) || 80 * 1024 * 1024));
+const PARSER_TIMEOUT_MS = Math.max(1000, Number(process.env.TF2_DEMO_PARSER_TIMEOUT_MS) || 180000);
 let active = 0;
 
 function json(res, status, body) {
@@ -86,7 +87,9 @@ function publicSummary(summary) {
 
 function createServer(options = {}) {
   const parseUrl = options.parseDemoUrl || parseDemoUrl;
-  const parseBytes = options.parseDemoBytes || parseDemoBytes;
+  const parseStream = options.parseDemoStream || parseDemoStream;
+  const maxBytes = options.maxBytes || MAX_BYTES;
+  const timeoutMs = options.timeoutMs || PARSER_TIMEOUT_MS;
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
@@ -97,13 +100,12 @@ function createServer(options = {}) {
       try {
         if (req.method === 'POST' && url.pathname === '/parse') {
           const body = await jsonBody(req);
-          const summary = await parseUrl(body.demoUrl, body.steamId, { maxBytes: MAX_BYTES, source: 'demos_tf' });
+          const summary = await parseUrl(body.demoUrl, body.steamId, { maxBytes, source: 'demos_tf', timeoutMs });
           return json(res, 200, publicSummary(summary));
         }
         if (req.method === 'POST' && url.pathname === '/parse/upload') {
           const steamId = String(req.headers['x-steam-id'] || '');
-          const bytes = await readBody(req, MAX_BYTES);
-          const summary = await parseBytes(bytes, steamId, { maxBytes: MAX_BYTES, source: 'upload' });
+          const summary = await parseStream(req, steamId, { maxBytes, source: 'upload', timeoutMs, uploadTimeoutMs: timeoutMs });
           return json(res, 200, publicSummary(summary));
         }
         return json(res, 404, { error: 'Not found' });
@@ -112,7 +114,10 @@ function createServer(options = {}) {
       }
     } catch (error) {
       const status = Number(error.statusCode) || 500;
-      return json(res, status, { error: status >= 500 ? 'The TF2 parser failed.' : String(error.message || 'Request failed').slice(0, 180) });
+      if (!res.headersSent) {
+        json(res, status, { error: status >= 500 ? 'The TF2 parser failed.' : String(error.message || 'Request failed').slice(0, 180) });
+      }
+      req.destroy();
     }
   });
 }
