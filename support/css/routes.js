@@ -10,21 +10,15 @@ function bridgeToken(req, getRequestAuthToken) {
   }) || '').trim().slice(0, 200);
 }
 
-function clientAddress(req) {
-  const address = String(req.ip || req.socket?.remoteAddress || 'unknown').replace(/[^a-zA-Z0-9:._-]/g, '').slice(0, 80);
-  return address || 'unknown';
-}
-
 function registerClassicCounterStrike(app, deps) {
   const service = createClassicService({
     store: createPgStore(deps.pool),
     applyLockTime: deps.applyLockTime,
     recordEvent: (sessionId, eventType, payload) => deps.recordEvent(deps.pool, sessionId, eventType, payload),
     autoPenaltiesEnabled: () => require('./rules').classicAutoPenaltiesEnabled(),
-    inspectLock: deps.inspectLock,
-    chasterUserId: deps.chasterUserId,
-    isStaffAdmin: deps.isStaffAdmin,
-    keyholderAccountId: deps.keyholderAccountId
+    resolveReliefAuthority: deps.resolveReliefAuthority,
+    linkedChasterId: deps.linkedChasterId,
+    staffApplyLockTime: deps.staffApplyLockTime
   });
   const done = (req, res, work) => {
     deps.setNoStore(res);
@@ -71,12 +65,12 @@ function registerClassicCounterStrike(app, deps) {
   });
   app.get('/api/locked-launch/bridge/classic/roster', (req, res) => {
     const token = bridgeToken(req, deps.getRequestAuthToken);
-    if (!limit(req, res, `classic-cs-roster:${clientAddress(req)}`, 10 * 1000, 30)) return;
+    if (!limit(req, res, `classic-cs-roster:${deps.requestClientIp(req) || 'unknown'}`, 10 * 1000, 30)) return;
     done(req, res, () => service.roster(token));
   });
   app.post('/api/locked-launch/bridge/classic/events', (req, res) => {
     const token = bridgeToken(req, deps.getRequestAuthToken);
-    if (!limit(req, res, `classic-cs-events:${clientAddress(req)}`, 1000, 20)) return;
+    if (!limit(req, res, `classic-cs-events:${deps.requestClientIp(req) || 'unknown'}`, 1000, 20)) return;
     done(req, res, () => service.ingest(token, req.body || {}));
   });
 }

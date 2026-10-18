@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createClassicService, createMemoryStore, classifyFetchedLock, hashToken } = require('./service');
+const { createClassicService, createMemoryStore, hashToken } = require('./service');
 
 function harness(options = {}) {
   const store = createMemoryStore();
@@ -13,15 +13,14 @@ function harness(options = {}) {
     now: () => Date.parse('2026-10-18T00:00:00Z'),
     randomId: () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`,
     autoPenaltiesEnabled: () => options.autoPenalties !== false,
-    applyLockTime: async (...args) => {
+    applyLockTime: options.applyLockTime || (async (...args) => {
       if (options.failApply) throw new Error('Chaster rejected the action');
       applied.push(args);
-    },
+    }),
     recordEvent: async (...args) => recorded.push(args),
-    inspectLock: options.inspectLock,
-    chasterUserId: options.chasterUserId,
-    isStaffAdmin: options.isStaffAdmin,
-    keyholderAccountId: options.keyholderAccountId
+    resolveReliefAuthority: options.resolveReliefAuthority,
+    linkedChasterId: options.linkedChasterId,
+    staffApplyLockTime: options.staffApplyLockTime
   });
   return { store, service, applied, recorded };
 }
@@ -155,16 +154,29 @@ test('a second approve cannot apply the same judgement again', async () => {
   assert.equal(applied.length, 1);
 });
 
+function heldAuthority(approverAccountId) {
+  const base = {
+    ok: true,
+    selfLock: false,
+    keyholderId: 'holder-chaster',
+    wearerChasterId: 'wearer-chaster',
+    wearerAccountId: session().account_id,
+    staffPath: false
+  };
+  if (!approverAccountId) return { ...base, authorized: false, approverRole: null, tokenAccountId: null, reason: 'no_approver' };
+  if (approverAccountId === 'holder-omerta') {
+    return { ...base, authorized: true, approverRole: 'keyholder', tokenAccountId: 'holder-omerta', reason: null };
+  }
+  if (approverAccountId === 'staff-admin') {
+    return { ...base, authorized: true, approverRole: 'staff', tokenAccountId: session().account_id, reason: null };
+  }
+  return { ...base, authorized: false, approverRole: null, tokenAccountId: null, reason: 'approver_not_authorized' };
+}
+
 test('the wearer cannot approve relief on a keyholder lock, staff can, and a self-lock wearer can', async () => {
   const holder = harness({
-    inspectLock: async () => ({ verified: true, selfLock: false, keyholderId: 'holder-chaster', wearerId: 'wearer-chaster' }),
-    chasterUserId: async accountId => {
-      if (accountId === session().account_id) return 'wearer-chaster';
-      if (accountId === 'holder-omerta') return 'holder-chaster';
-      return null;
-    },
-    isStaffAdmin: async accountId => accountId === 'staff-admin',
-    keyholderAccountId: async id => id === 'holder-chaster' ? 'holder-omerta' : null
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId),
+    linkedChasterId: async accountId => accountId === 'holder-omerta' ? 'holder-chaster' : null
   });
   holder.store.sessions.push(session());
   await holder.service.ingest('personal-token', { events: [
@@ -191,13 +203,23 @@ test('the wearer cannot approve relief on a keyholder lock, staff can, and a sel
   const staffId = holder.store.judgements[1].id;
   const byStaff = await holder.service.decide('staff-admin', staffId, 'approve');
   assert.equal(byStaff.disposition, 'applied');
-  assert.equal(holder.applied.at(-1)[0], 'holder-omerta');
+  assert.equal(holder.applied.at(-1)[0], session().account_id);
   assert.equal(holder.applied.at(-1)[2].name, 'remove_time');
   assert.equal(holder.applied.length, 2);
 
   const self = harness({
-    inspectLock: async () => ({ verified: true, selfLock: true, keyholderId: null, wearerId: 'wearer-chaster' }),
-    chasterUserId: async accountId => accountId === session().account_id ? 'wearer-chaster' : null
+    resolveReliefAuthority: async ({ approverAccountId }) => ({
+      ok: true,
+      authorized: approverAccountId === session().account_id,
+      reason: approverAccountId ? null : 'no_approver',
+      selfLock: true,
+      keyholderId: null,
+      wearerChasterId: 'wearer-chaster',
+      wearerAccountId: session().account_id,
+      approverRole: approverAccountId === session().account_id ? 'wearer' : null,
+      tokenAccountId: approverAccountId === session().account_id ? session().account_id : null,
+      staffPath: false
+    })
   });
   self.store.sessions.push(session());
   await self.service.ingest('personal-token', { events: [
@@ -223,18 +245,74 @@ test('relief stays recorded when the lock keyholder cannot be verified', async (
   assert.notEqual(store.judgements[0].disposition, 'applied');
 });
 
-test('a fetched Chaster lock names the keyholder only when the wearer token matches', () => {
-  const lock = {
-    id: 'lock-1',
-    wearerProfile: { id: 'wearer-chaster' },
-    keyholderProfile: { id: 'holder-chaster' }
-  };
-  assert.equal(classifyFetchedLock('lock-1', lock, 'wearer-chaster').keyholderId, 'holder-chaster');
-  assert.equal(classifyFetchedLock('lock-1', lock, 'wearer-chaster').selfLock, false);
-  assert.equal(classifyFetchedLock('lock-1', { ...lock, keyholderProfile: {} }, 'wearer-chaster').selfLock, true);
-  assert.equal(classifyFetchedLock('lock-1', lock, 'someone-else').verified, false);
-  assert.equal(classifyFetchedLock('lock-1', { id: 'lock-1', wearerProfile: { id: 'wearer-chaster' }, keyholderProfile: { username: 'Holder' } }, 'wearer-chaster').verified, false);
-  assert.equal(classifyFetchedLock('other', lock, 'wearer-chaster').verified, false);
+test('a Chaster timeout is not retried, and a wearer cannot verify their own server', async () => {
+  let calls = 0;
+  const timed = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId === 'staff-admin' ? 'holder-omerta' : approverAccountId),
+    applyLockTime: async () => {
+      calls += 1;
+      const error = new Error('The operation was aborted due to timeout');
+      error.name = 'TimeoutError';
+      throw error;
+    }
+  });
+  timed.store.sessions.push(session());
+  await timed.service.ingest('personal-token', { events: [
+    { eventId: 'css-defuse-timeout', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } }
+  ] });
+  const id = timed.store.judgements[0].id;
+  const first = await timed.service.decide('holder-omerta', id, 'approve');
+  assert.equal(first.disposition, 'apply_unknown');
+  assert.equal(calls, 1);
+  await assert.rejects(timed.service.decide('holder-omerta', id, 'approve'), /no longer/);
+  assert.equal(calls, 1);
+  assert.equal(timed.store.judgements[0].disposition, 'apply_unknown');
+
+  const { store, service, applied } = harness();
+  const registered = await service.registerServer(session().account_id, { gameId: 'css', label: 'Mine' });
+  store.sessions.push(session(), session({
+    id: '44444444-4444-4444-8444-444444444444',
+    account_id: '76561198000000000',
+    steam_id: '76561198000000000',
+    bridge_token_hash: hashToken('guest')
+  }));
+  await assert.rejects(service.verifyServer(registered.serverId, true, session().account_id), /verifier/);
+  await service.optIn(session().account_id, { sessionId: session().id, serverId: registered.serverId });
+  await assert.rejects(service.verifyServer(registered.serverId, true, session().account_id), /verifier/);
+  await service.verifyServer(registered.serverId, true, 'staff-admin');
+  await service.optIn('76561198000000000', { sessionId: '44444444-4444-4444-8444-444444444444', serverId: registered.serverId });
+  await service.ingest(registered.bridgeToken, { events: [
+    { eventId: 'css-defuse-owner', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } },
+    { eventId: 'css-defuse-guest', type: 'bomb_defused', steamId: '76561198000000000', payload: { role: 'defuser' } }
+  ] });
+  assert.equal(store.judgements[0].disposition, 'recorded');
+  assert.equal(store.judgements[0].server_verified, false);
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0][2].name, 'remove_time');
+});
+
+test('staff approval does not use the keyholder token when the wearer token is missing', async () => {
+  const calls = [];
+  const { store, service } = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => ({
+      ...heldAuthority('staff-admin'),
+      approverAccountId,
+      staffPath: true
+    }),
+    applyLockTime: async (...args) => {
+      calls.push(args[0]);
+      throw new Error('Chaster is not linked with API access');
+    },
+    staffApplyLockTime: async () => { throw new Error('Chaster is not linked with API access'); }
+  });
+  store.sessions.push(session());
+  await service.ingest('personal-token', { events: [
+    { eventId: 'css-defuse-staff', type: 'bomb_defused', steamId: '76561197960290419', payload: { role: 'defuser' } }
+  ] });
+  const decision = await service.decide('staff-admin', store.judgements[0].id, 'approve');
+  assert.equal(decision.disposition, 'recorded');
+  assert.deepEqual(calls, [session().account_id]);
+  assert.equal(store.judgements[0].disposition, 'recorded');
 });
 
 test('an account cannot register a sixth Counter-Strike server', async () => {

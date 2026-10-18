@@ -2,9 +2,7 @@
 
 // Shared by every Locked Launch game. Copy this file verbatim.
 //
-// resolveReliefAuthority({
-//   db, chasterClient, wearerAccountId, approverAccountId, lockId, isAdmin
-// })
+// resolveReliefAuthority({ db, chasterClient, wearerAccountId, approverAccountId, lockId })
 //
 // db.query(sql, params) returns { rows }.
 // chasterClient.getLock(wearerAccountId, lockId) performs GET /locks/:id with the
@@ -12,13 +10,6 @@
 // keyholder into an empty object. chasterClient.staffRequest, when it is a
 // function, is a staff credential path. This module never calls it and never
 // reads the keyholder's stored token.
-//
-// isAdmin(accountId) is optional. Wire it to isReliefAdmin(accountId, db) from
-// support/chasterstrike/is-relief-admin.js. That is true for the owner role or
-// for players.is_admin on a row with deleted_at IS NULL. It is not true for
-// every accessRole admin, because core.has_role treats core.accounts.is_staff
-// as admin. When isAdmin is omitted, the fallback reads players.is_admin for a
-// row with deleted_at IS NULL. A thrown isAdmin is not an admin.
 //
 // linkedChasterId(db, accountId) returns the account's single public.auth_identities
 // provider_user_id for provider 'chaster', or null when the count is not exactly one.
@@ -63,23 +54,12 @@ async function linkedChasterId(db, accountId) {
   return id || null;
 }
 
-async function accountIsAdmin(db, accountId, isAdmin) {
-  if (typeof isAdmin === 'function') {
-    try {
-      return await isAdmin(accountId) === true;
-    } catch {
-      return false;
-    }
-  }
-  try {
-    const result = await db.query(
-      'SELECT is_admin FROM public.players WHERE steam_id = $1 AND deleted_at IS NULL LIMIT 1',
-      [accountId]
-    );
-    return result?.rows[0]?.is_admin === true;
-  } catch {
-    return false;
-  }
+async function accountIsAdmin(db, accountId) {
+  const result = await db.query(
+    'SELECT is_admin FROM public.players WHERE steam_id = $1 LIMIT 1',
+    [accountId]
+  );
+  return result?.rows[0]?.is_admin === true;
 }
 
 function rawLock(payload) {
@@ -103,6 +83,16 @@ function classifyKeyholder(lock) {
   return { ok: true, selfLock: false, keyholderId };
 }
 
+async function approverIsKeyholder(db, approverAccountId, keyholderId) {
+  const result = await db.query(
+    `SELECT account_id FROM public.auth_identities
+     WHERE provider = 'chaster' AND account_id = $1 AND provider_user_id = $2
+     LIMIT 2`,
+    [approverAccountId, keyholderId]
+  );
+  return Boolean(result && result.rows.length === 1);
+}
+
 function granted(fields) {
   return {
     ok: true,
@@ -113,7 +103,7 @@ function granted(fields) {
   };
 }
 
-async function resolveReliefAuthority({ db, chasterClient, wearerAccountId, approverAccountId, lockId, isAdmin } = {}) {
+async function resolveReliefAuthority({ db, chasterClient, wearerAccountId, approverAccountId, lockId } = {}) {
   if (!db || typeof db.query !== 'function' || !chasterClient || typeof chasterClient.getLock !== 'function') {
     return failed('missing_authority_input');
   }
@@ -158,23 +148,22 @@ async function resolveReliefAuthority({ db, chasterClient, wearerAccountId, appr
     return granted({ ...base, approverRole: 'wearer', tokenAccountId: wearerAccountId });
   }
 
-  if (!holder.selfLock && approverAccountId === wearerAccountId) {
-    return { ok: true, authorized: false, reason: 'approver_not_authorized', approverRole: null, tokenAccountId: null, staffPath: false, ...base };
-  }
-
   if (!holder.selfLock) {
-    let linked = null;
+    let matches = false;
     try {
-      linked = await linkedChasterId(db, approverAccountId);
+      matches = await approverIsKeyholder(db, approverAccountId, holder.keyholderId);
     } catch {
-      linked = null;
+      matches = false;
     }
-    if (linked && linked === holder.keyholderId) {
-      return granted({ ...base, approverRole: 'keyholder', tokenAccountId: approverAccountId });
-    }
+    if (matches) return granted({ ...base, approverRole: 'keyholder', tokenAccountId: approverAccountId });
   }
 
-  const staff = await accountIsAdmin(db, approverAccountId, isAdmin);
+  let staff = false;
+  try {
+    staff = await accountIsAdmin(db, approverAccountId);
+  } catch {
+    staff = false;
+  }
   if (staff) {
     return granted({
       ...base,

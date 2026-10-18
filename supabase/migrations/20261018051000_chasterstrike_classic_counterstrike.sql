@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.locked_launch_judgements (
   steam_id text NOT NULL CHECK (steam_id ~ '^7656119[0-9]{10}$'),
   kind text NOT NULL CHECK (kind IN ('penalty', 'relief', 'record')),
   seconds integer NOT NULL CHECK (seconds BETWEEN -86400 AND 86400),
-  disposition text NOT NULL CHECK (disposition IN ('recorded', 'pending_apply', 'pending_approval', 'applying', 'applied', 'apply_failed', 'rejected')),
+  disposition text NOT NULL CHECK (disposition IN ('recorded', 'pending_apply', 'pending_approval', 'applying', 'applied', 'apply_failed', 'apply_unknown', 'rejected')),
   server_id text REFERENCES chasterstrike.locked_launch_servers(id) ON DELETE SET NULL,
   server_verified boolean NOT NULL DEFAULT false,
   keyholder_chaster_id text CHECK (keyholder_chaster_id IS NULL OR char_length(keyholder_chaster_id) BETWEEN 1 AND 160),

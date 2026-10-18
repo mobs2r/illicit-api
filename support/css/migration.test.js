@@ -32,6 +32,7 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(migration, /pg_catalog\.pg_advisory_xact_lock\(pg_catalog\.hashtextextended\('classic-cs-servers:'/);
   assert.doesNotMatch(migration, /GRANT EXECUTE/);
   assert.match(migration, /'applying'/);
+  assert.match(migration, /'apply_unknown'/);
   assert.match(migration, /char_length\(label\) <= 80/);
   assert.match(migration, /char_length\(event_key\) <= 128/);
   assert.match(migration, /seconds BETWEEN -86400 AND 86400/);
@@ -40,8 +41,9 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(migration, /REVOKE ALL ON SCHEMA chasterstrike FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /pg_catalog\.hashtextextended\('classic-cs-servers:'/);
   assert.match(service, /disposition = 'applying'/);
-  assert.match(service, /disposition IN \('pending_approval', 'apply_failed'\)/);
-  assert.match(service, /disposition = 'pending_approval'/);
+  assert.match(service, /WHERE id = \$1 AND disposition = 'applying'/);
+  assert.match(service, /j\.disposition = 'pending_approval'/);
+  assert.doesNotMatch(service, /disposition IN \('pending_approval', 'apply_failed'\)/);
   assert.match(migration, /PRIMARY KEY \(account_id, game_id\)/);
   assert.match(migration, /session_id text PRIMARY KEY REFERENCES public\.locked_launch_sessions/);
   assert.match(migration, /UNIQUE \(session_id, event_key\)/);
@@ -54,7 +56,8 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.match(service, /chasterstrike\.locked_launch_judgements/);
   assert.match(service, /j\.seconds > 0/);
   assert.match(service, /Only this lock\\'s keyholder can approve time removal/);
-  assert.match(routes, /classic-cs-roster:\$\{clientAddress\(req\)\}/);
-  assert.match(routes, /classic-cs-events:\$\{clientAddress\(req\)\}/);
+  assert.match(routes, /requestClientIp\(req\)/);
+  assert.doesNotMatch(routes, /req\.ip/);
   assert.doesNotMatch(routes, /token\.slice\(0,\s*12\)/);
+  assert.doesNotMatch(service, /classifyFetchedLock|keyholderAccountId/);
 });
