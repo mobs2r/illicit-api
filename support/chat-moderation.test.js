@@ -307,6 +307,17 @@ test('a concurrent moderation hide cannot be undone by an already-started author
  await assert.rejects(update(VIEWER,1,'late edit',db),status(404));assert.equal(writes,1);assert.equal(hidden,true);
 });
 
+test('an owner grant is admin, and a limited chat moderator does not gain a ban',async()=>{
+ const pg=fixture({accessRole:async id=>id===VIEWER?'owner':id===MOD?'moderator':null});
+ const owner=await pg.moderation.role(VIEWER);
+ assert.equal(owner.admin,true);assert.equal(owner.canBan,true);
+ const limited=await pg.moderation.role(MOD);
+ assert.equal(limited.admin,false);assert.equal(limited.canModerate,true);assert.equal(limited.canBan,false);
+ const coreModerator=fixture({accessRole:async id=>id===OTHER?'moderator':null});
+ const granted=await coreModerator.moderation.role(OTHER);
+ assert.equal(granted.admin,false);assert.equal(granted.canModerate,true);assert.equal(granted.canBan,true);
+});
+
 test('configured Atlantis staff are preserved without granting admin or Omerta permissions',async()=>{
  const pg=fixture({atlantis:true,staffIds:[VIEWER,DELETED]}),omerta=fixture({atlantis:false,staffIds:[VIEWER]});
  const role=await pg.moderation.role(VIEWER);assert.equal(role.staff,true);assert.equal(role.canBan,true);assert.equal(role.canModerate,true);assert.equal(role.admin,false);

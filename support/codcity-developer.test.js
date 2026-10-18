@@ -34,7 +34,7 @@ test('actual locker queries revoke virtual items and equipped developer capes wh
   const db = { query: async sql => ({ rows: sql.startsWith('SELECT 1 FROM players') ? active ? [{}] : []
     : sql.startsWith('SELECT slot, item_id, instance_id') ? [{ slot: 'cape', item_id: cape.id, instance_id: instance }, { slot: 'character', item_id: cape.id, instance_id: instance }]
     : [] }) };
-  const context = vm.createContext({ pool: db, codcityItems: catalog, codcityDeveloper: { ...dev, developerAccount: id => allowed && dev.developerAccount(id, env) } });
+  const context = vm.createContext({ pool: db, codcityItems: catalog, accessRole: async () => null, codcityDeveloper: { ...dev, developerAccount: id => allowed && dev.developerAccount(id, env) } });
   vm.runInContext(source.slice(source.indexOf('async function codcityDeveloperEnabled('), source.indexOf('function codcityLockerItem(')), context);
   assert.equal((await context.codcityItemRowsQuery(db, owner)).rows.length, catalog.DEVELOPER_ITEMS.length);
   assert.equal((await context.codcityLoadoutRowsQuery(db, owner)).rows.length, 1);
@@ -44,6 +44,12 @@ test('actual locker queries revoke virtual items and equipped developer capes wh
   active = true; allowed = false;
   assert.equal((await context.codcityItemRowsQuery(db, owner)).rows.length, 0);
   assert.match(source, /app\.get\('\/api\/integrations\/codcity\/developer\/:linkId', requireCodcityKey/);
+  const ownerContext = vm.createContext({ pool: db, codcityItems: catalog, accessRole: async () => 'owner', codcityDeveloper: dev });
+  vm.runInContext(source.slice(source.indexOf('async function codcityDeveloperEnabled('), source.indexOf('function codcityLockerItem(')), ownerContext);
+  active = true;
+  assert.equal(await ownerContext.codcityDeveloperEnabled('76561198000000099', db), true);
+  active = false;
+  assert.equal(await ownerContext.codcityDeveloperEnabled(owner, db), false);
 });
 test('actual equip handler accepts only authorized, account-bound instances in the right slot', async () => {
   const source = fs.readFileSync(require.resolve('../server'), 'utf8');
