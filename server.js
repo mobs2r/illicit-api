@@ -52,6 +52,7 @@ const codcity = require('./support/codcity');
 const codcityItems = require('./support/codcity-items');
 const codcityPills = require('./support/codcity-pills');
 const codcityDeveloper = require('./support/codcity-developer');
+const codcityMatch = require('./support/codcity-match');
 const { prestigeAccount } = require('./support/codcity-prestige');
 const {
   EXCLUDED_FIELDS: WEBFISHING_CLOUD_SAVE_EXCLUDED_FIELDS,
@@ -65,6 +66,7 @@ const { DEFAULT_NETWORKS: NFT_NETWORKS, NETWORK_LABELS: NFT_NETWORK_LABELS } = r
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
+const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -609,7 +611,7 @@ const CHASTER_EFFECTIVE_SCOPE = [...new Set(['openid', 'profile', 'offline_acces
 const SAR_STATS_API_ORIGIN = String(SAR_STATS_API_BASE_URL || 'https://sar.fisk.cc/api').replace(/\/+$/, '');
 const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
   2048 * 1024 * 1024,
-  Math.max(1024 * 1024, Number(MAX_CS2_DEMO_BYTES) || 160 * 1024 * 1024)
+  Math.max(1024 * 1024, Number(MAX_CS2_DEMO_BYTES) || 512 * 1024 * 1024)
 );
 const CHASTER_STRIKE_AUTOMATION_INTERVAL_MS = positiveInteger(CHASTER_STRIKE_AUTOMATION_INTERVAL_SECONDS, 90, 3600) * 1000;
 const CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE = positiveInteger(CHASTER_STRIKE_AUTOMATION_BATCH_SIZE, 4, 20);
@@ -1002,7 +1004,10 @@ app.post('/webhooks/kick', express.raw({ type: 'application/json', limit: '256kb
   }
 });
 
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({
+  limit: '256kb',
+  verify: (req, _res, buf) => { req.rawBody = Buffer.from(buf); }
+}));
 
 function makeApiRateLimiter(options) {
   if (rateLimitMiddlewareFactory) {
@@ -1050,7 +1055,7 @@ const pool = new Pool({
   max: 10
 });
 
-const chatModeration = createChatModeration(pool);
+const chatModeration = createChatModeration(pool, { accessRole });
 const chatSafety = createChatSafety(pool);
 let dbReconnectAttempts = 0;
 let dbReconnectTimer = null;
@@ -1375,6 +1380,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['codcity_pill_rolls', 'account_id'],
   ['codcity_pill_offers', 'account_id'],
   ['codcity_match_awards', 'account_id'],
+  ['codcity_bans', 'target_account_id'],
   ['rhythm_charts', 'owner_id'],
   ['rhythm_scores', 'steam_id']
 ];
@@ -1469,6 +1475,7 @@ async function prepareAuthSchema() {
       ADD COLUMN IF NOT EXISTS pool_elo integer NOT NULL DEFAULT 1000,
       ADD COLUMN IF NOT EXISTS gknuckle_bugz integer NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS is_bot boolean NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
       ADD COLUMN IF NOT EXISTS login_username text,
       ADD COLUMN IF NOT EXISTS login_username_normalized text,
@@ -2226,6 +2233,8 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261006160000_webfishing_cloud_saves.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/x-schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/discord-schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261017120000_chat_bots.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
@@ -5581,7 +5590,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:chatbot|google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
@@ -7517,11 +7526,14 @@ async function requireUser(req, res, next) {
 async function requireStaffOperator(req, res, next) {
   if (!req.steamId) return res.status(401).json({ error: 'Sign in as an authorized staff operator' });
   try {
-    const result = await pool.query(
-      'SELECT username, is_admin FROM players WHERE steam_id = $1 LIMIT 1',
-      [req.steamId]
-    );
-    const isAdmin = result.rows[0]?.is_admin === true;
+    const [role, result] = await Promise.all([
+      accessRole(req.steamId, pool),
+      pool.query(
+        'SELECT username, is_admin FROM players WHERE steam_id = $1 LIMIT 1',
+        [req.steamId]
+      )
+    ]);
+    const isAdmin = role === 'owner' || role === 'admin' || result.rows[0]?.is_admin === true;
     const isTrustedPartner = MANUAL_ADULT_VERIFICATION_PARTNER_ACCOUNTS.has(String(req.steamId));
     if (!isAdmin && !isTrustedPartner) {
       return res.status(403).json({ error: 'Staff authorization is required for manual age assurance' });
@@ -8176,7 +8188,7 @@ async function refreshSarLevel(accountId, steamInventoryId, options = {}) {
       broadcastToUser(accountId, {
         type: 'sar_level_update',
         sar_level: payload.level,
-        sar_bonus_percent: sarBonusPercentForLevel(sar.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
+        sar_bonus_percent: sarBonusPercentForLevel(payload.level, SAR_LEVEL_BONUS_PER_LEVEL_VALUE),
         coin_bonus_percent: bonusPercentFromMultiplier(b1Multiplier + sarMultiplier - 1),
         status: payload.status
       });
@@ -9988,6 +10000,15 @@ async function getAccountIdForSteamInventory(steamInventoryId, client = pool) {
   }
 }
 
+function sanitizeBotChatBody(value) {
+  return String(value || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 2000);
+}
+
 function sanitizeChatBody(value) {
   return String(value || '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
@@ -10151,7 +10172,7 @@ async function ensureChatMessageAdultAccess(messageId, adultAccess, client = poo
 }
 
 async function moderateChatBody(accountId, body, options = {}, client = pool) {
-  const cleanBody = sanitizeChatBody(body);
+  const cleanBody = options.botPost === true ? sanitizeBotChatBody(body) : sanitizeChatBody(body);
   const gifUrl = sanitizeChatGifUrl(options.gifUrl || options.gif_url);
   if (!cleanBody && !gifUrl) {
     const err = new Error('Message is empty');
@@ -10309,7 +10330,8 @@ function chatMessagePayload(row = {}) {
       profileUsername: row.vanity_slug || row.login_username || username,
       profileNameColor: sanitizeProfileNameColor(row.profile_name_color),
       profileNameFont: sanitizeProfileNameFont(row.profile_name_font),
-      uid: row.uid || null
+      uid: row.uid || null,
+      isBot: row.is_bot === true
     }
   };
 }
@@ -10355,7 +10377,7 @@ async function loadSingleChatMessage(messageId, viewerId = null, client = pool) 
     `SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
             cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
             cm.created_at, cm.edited_at,
-            p.username, p.login_username, p.avatar, p.vanity_slug, p.uid,
+            p.username, p.login_username, p.avatar, p.vanity_slug, p.uid, p.is_bot,
             us.settings->>'profileNameColor' AS profile_name_color,
             us.settings->>'profileNameFont' AS profile_name_font
      FROM chat_messages cm
@@ -10406,7 +10428,7 @@ async function loadChatMessages(limit = CHAT_HISTORY_LIMIT, beforeId = null, cli
         SELECT cm.id, cm.steam_id, cm.channel, cm.recipient_steam_id, cm.message_kind,
                cm.body, cm.emotes, cm.gif_url, cm.link_urls, cm.moderation_status,
                cm.created_at, cm.edited_at,
-               p.username, p.login_username, p.avatar, p.vanity_slug, p.uid,
+               p.username, p.login_username, p.avatar, p.vanity_slug, p.uid, p.is_bot,
                us.settings->>'profileNameColor' AS profile_name_color,
                us.settings->>'profileNameFont' AS profile_name_font
         FROM chat_messages cm
@@ -10490,10 +10512,12 @@ async function rememberChatDmMessage(senderAccountId, recipientAccountId, client
   await touchChatDmThread(recipientAccountId, senderAccountId, client, { opened: false, messaged: true });
 }
 
+let deliverChatBotMessage = async () => {};
+
 async function insertChatMessage(accountId, body, client = pool, options = {}) {
   const thread = chatThreadFromInput(options, accountId);
   await ensureChatCanPost(accountId, client, thread.isDm ? 'dm' : thread.channel);
-  await ensureChatThreadAllowed(accountId, thread, client, options.adultAccess === true);
+  await ensureChatThreadAllowed(accountId, thread, client, options.adultAccess === true || options.botPost === true);
   const moderation = await moderateChatBody(accountId, body, options, client);
   const usedEmotes = await resolveChatEmotesForBody(accountId, moderation.body, client);
   const messageKind = ['message', 'system', 'trade_offer', 'gif'].includes(String(options.messageKind || options.message_kind || '').toLowerCase())
@@ -10522,7 +10546,9 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
       console.error(`DM thread update failed for ${accountId}:`, err.message || err);
     });
   }
-  return loadSingleChatMessage(result.rows[0].id, accountId, client);
+  const loaded = await loadSingleChatMessage(result.rows[0].id, accountId, client);
+  if (loaded) await deliverChatBotMessage(loaded).catch(() => {});
+  return loaded;
 }
 
 async function updateChatMessage(accountId, messageId, body, client = pool, options = {}) {
@@ -15795,11 +15821,14 @@ const strikeNotifications = createNotifications({
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
 strikeNotifications.register(app, requireChasterExtensionMainSession);
+const chasterStrikeXSwitch = name => /^(1|true|yes|on)$/i.test(String(process.env[name] || '').trim());
 const strikeXReports = require('./support/chasterstrike/x-reports').createXReports({
   pool, bot: strikeXBot, ensureSchema: ensureAuthSchemaReady, rateLimit,
   accountForChaster: chasterAccountIdForUser, saveSession: saveChasterExtensionSession,
   steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson,
-  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED
+  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  inboxEnabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_X_INBOX'),
+  postsEnabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_X_POSTS')
 });
 strikeXReports.register(app, requireChasterExtensionMainSession);
 const strikeBotOnboarding = require('./support/chasterstrike/bot-onboarding').createBotOnboarding({
@@ -15821,6 +15850,64 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
   transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
 });
+const strikeXCommands = require('./support/chasterstrike/x-commands').createXCommands({
+  pool, bot: strikeXBot, commands: strikeCommands, cards: strikeCards,
+  render: require('./support/chasterstrike/player-card').renderCard,
+  ensureSchema: ensureAuthSchemaReady,
+  enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  feedbackUserId: process.env.CHASTERSTRIKE_X_FEEDBACK_USER_ID,
+  pollSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_SECONDS),
+  idleSeconds: Number(process.env.CHASTERSTRIKE_X_POLL_IDLE_SECONDS),
+  inboxEnabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_X_INBOX')
+});
+const { createDiscordClient, saveDiscordState } = require('./support/chasterstrike/discord-client');
+const strikeDiscordClient = createDiscordClient({
+  token: process.env.CHASTERSTRIKE_DISCORD_BOT_TOKEN,
+  applicationId: process.env.CHASTERSTRIKE_DISCORD_APPLICATION_ID,
+  saveState: state => saveDiscordState(pool, state)
+});
+const strikeDiscord = require('./support/chasterstrike/discord-commands').createDiscordCommands({
+  pool, client: strikeDiscordClient, commands: strikeCommands, cards: strikeCards,
+  render: require('./support/chasterstrike/player-card').renderCard,
+  ensureSchema: ensureAuthSchemaReady, adult: accountHasAdultAccess,
+  enabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_DISCORD') && dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  feedbackUserId: process.env.CHASTERSTRIKE_DISCORD_FEEDBACK_USER_ID
+});
+const strikeDiscordLink = require('./support/chasterstrike/discord-link').createDiscordLink({
+  pool,
+  clientId: process.env.CHASTERSTRIKE_DISCORD_APPLICATION_ID,
+  clientSecret: process.env.CHASTERSTRIKE_DISCORD_CLIENT_SECRET,
+  redirectUri: process.env.CHASTERSTRIKE_DISCORD_REDIRECT_URI,
+  steamIdentity: strikeWorkspace.steamIdentity,
+  ensureSchema: ensureAuthSchemaReady,
+  rateLimit
+});
+strikeDiscordLink.register(app, requireChasterExtensionMainSession);
+// Omerta chat bots are not part of Atlantis. The requires stay inside this check.
+const omertaChatBotsActive = process.env.PRODUCT_PROFILE !== 'atlantis';
+const chatBots = omertaChatBotsActive ? require('./support/chat-bots').createChatBots({
+  pool,
+  product: () => 'omerta',
+  isAdmin: async steamId => accessRoleIsAdmin(await accessRole(steamId, pool)),
+  isValidPlayerId,
+  insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
+  broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
+  limits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY }
+}) : null;
+if (chatBots) {
+  deliverChatBotMessage = message => chatBots.observe(message);
+  chatBots.register(app, { requireUser, rateLimit });
+}
+const strikeOmerta = omertaChatBotsActive ? require('./support/chasterstrike/omerta-commands').createOmertaCommands({
+  pool,
+  bots: chatBots,
+  commands: strikeCommands,
+  ensureSchema: ensureAuthSchemaReady,
+  adult: accountHasAdultAccess,
+  enabled: () => chasterStrikeXSwitch('CHASTERSTRIKE_OMERTA') && dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+  product: () => 'omerta',
+  feedbackAccountId: process.env.CHASTERSTRIKE_OMERTA_FEEDBACK_ACCOUNT
+}) : null;
 
 const reconcileChasterStrikeHistory = require('./support/chasterstrike/reconcile-history').createHistoryReconciler({ pool, chasterApi: chasterExtensionApiJson });
 const loadStrikeSteamProfile = require('./support/chasterstrike/steam-profiles').createSteamProfileLoader(fetchSteamProfileSummaries);
@@ -15881,6 +15968,8 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       loadStrikeSteamProfile(identity.actorSteam),
       visibleHolderId && visibleHolderId === source.session?.lock?.keyholder?._id ? loadStrikeSteamProfile(identity.holderSteam) : null
     ]);
+    const discordPresence = await strikeDiscord.presence().catch(() => ({ configured: false, connected: false, commands: 'paused', health: 'unavailable' }));
+    discordPresence.linked = Boolean(identity.actorSteam) && await strikeDiscordLink.isLinked(identity.actorSteam).catch(() => false);
     return res.json(publicMainSession(source, recent.rows, {
       readiness,
       netTimeSeconds: recent.rows.length ? Number(recent.rows[0].lock_net_seconds) : 0,
@@ -15888,7 +15977,9 @@ app.post('/api/chasterstrike/extension/session', requireChasterExtensionMainSess
       holder: {...identity.holder, profile:holderProfile},
       notifications: { ...await strikeNotifications.preference(source), xReports: await strikeXReports.preference(source).catch(() => ({
         dm: false, public: false, linked: false, available: false, canPublish: source.role === 'wearer'
-      })) },
+      })), xBot: await strikeXReports.presence().catch(() => ({ configured: false, connected: false, inbox: 'paused', posts: 'paused', health: 'unavailable' })),
+        discordBot: discordPresence,
+        omertaBot: strikeOmerta ? await strikeOmerta.presence().catch(() => ({ configured: false, connected: false, commands: 'paused', health: 'unavailable' })) : { configured: false, connected: false, commands: 'paused', health: 'unavailable' } },
       presentation: await strikeNotifications.overview(source,recent.rows.map(row=>row.id)),
       disputes: await strikeDisputes.load(source),
       auth: {
@@ -17088,6 +17179,13 @@ app.delete('/api/me/account', requireUser, async (req, res) => {
     if (account.rows[0]?.deleted_at) {
       await client.query('ROLLBACK');
       return res.status(410).json({ error: 'Account is already deleted' });
+    }
+    try {
+      if (await accessRole(accountId, client) === 'owner') {
+        console.warn(`Account deletion for ${accountId} leaves the core owner role in place.`);
+      }
+    } catch (roleErr) {
+      console.warn(`Could not confirm owner role before deleting ${accountId}: ${roleErr.message}`);
     }
     const inventoryCount = await client.query(
       `SELECT COALESCE(SUM(quantity), 0)::int AS count
@@ -19850,7 +19948,7 @@ app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
     const steamId = isValidPlayerId(query) ? query : await resolvePublicPlayerIdByUsername(query);
     if (steamId === req.steamId) return res.status(400).json({ error: 'Choose another user' });
     const result = await pool.query(
-      `SELECT steam_id, username, login_username, vanity_slug, avatar, banned_at, ban_reason, uid
+      `SELECT steam_id, username, login_username, vanity_slug, avatar, banned_at, ban_reason, uid, is_bot
        FROM players
        WHERE steam_id = $1
        LIMIT 1`,
@@ -19867,7 +19965,8 @@ app.get('/api/chat/resolve-user', requireUser, async (req, res) => {
         accountBanned: !!player.banned_at,
         banReason: player.ban_reason || null,
         bannedAt: player.banned_at || null,
-        uid: player.uid || null
+        uid: player.uid || null,
+        isBot: player.is_bot === true
       }
     });
   } catch (err) {
@@ -19930,7 +20029,7 @@ app.get('/api/chat/dm-contacts', requireUser, async (req, res) => {
          WHERE steam_id IS NOT NULL AND steam_id <> $1
          GROUP BY steam_id
        )
-       SELECT c.steam_id, p.username, p.login_username, p.vanity_slug, p.avatar, p.uid,
+       SELECT c.steam_id, p.username, p.login_username, p.vanity_slug, p.avatar, p.uid, p.is_bot,
               c.opened_at, c.last_opened_at, c.last_message_at,
               c.has_history, c.is_friend, c.is_following
        FROM contacts c
@@ -19952,6 +20051,7 @@ app.get('/api/chat/dm-contacts', requireUser, async (req, res) => {
         profileUsername: row.vanity_slug || row.login_username || row.username || row.steam_id,
         avatar: row.avatar || null,
         uid: row.uid || null,
+        isBot: row.is_bot === true,
         hasHistory: row.has_history === true,
         isFriend: row.is_friend === true,
         isFollowing: row.is_following === true,
@@ -19974,7 +20074,7 @@ app.post('/api/chat/dm-threads', requireUser, async (req, res) => {
   try {
     await ensureAuthSchemaReady();
     const player = await pool.query(
-      `SELECT steam_id, username, login_username, vanity_slug, avatar, uid
+      `SELECT steam_id, username, login_username, vanity_slug, avatar, uid, is_bot
        FROM players
        WHERE steam_id = $1 AND deleted_at IS NULL
        LIMIT 1`,
@@ -19990,7 +20090,8 @@ app.post('/api/chat/dm-threads', requireUser, async (req, res) => {
         username: row.username || row.login_username || 'Steam User',
         profileUsername: row.vanity_slug || row.login_username || row.username || row.steam_id,
         avatar: row.avatar || null,
-        uid: row.uid || null
+        uid: row.uid || null,
+        isBot: row.is_bot === true
       }
     });
   } catch (err) {
@@ -23526,9 +23627,9 @@ app.post('/api/commodity-market/orders/:id/cancel', requireUser, async (req, res
 });
 
 app.get('/api/public/economy-dashboard', async (req, res) => {
-  setPublicReadCache(res, 60);
-  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   try {
+    setPublicCache(res, 60);
+    if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
     const [flow, reasons, treasury, market, lottery] = await Promise.all([
       pool.query(`SELECT
         COALESCE(SUM(CASE WHEN created_at >= NOW() - INTERVAL '24 hours' AND amount > 0 THEN amount ELSE 0 END),0) AS sources_24h,
@@ -23549,8 +23650,8 @@ app.get('/api/public/economy-dashboard', async (req, res) => {
     ]);
     res.json({ flow: flow.rows[0], reasons: reasons.rows, treasury: treasury.rows[0] || { balance: 0 }, commodity_market: market.rows[0], lottery: lottery.rows[0] || null });
   } catch (err) {
-    logEndpointError(req, err, 'Public economy dashboard failed');
-    res.status(500).json({ error: 'Failed to load economy dashboard' });
+    try { logEndpointError(req, err, 'Public economy dashboard failed'); } catch (_) {}
+    if (!res.headersSent) res.status(500).json({ error: 'Failed to load economy dashboard' });
   }
 });
 
@@ -24204,7 +24305,7 @@ rhythm.registerRhythmRoutes(app, {
     afterReward: steamId => { invalidatePublicEconomyCache(); clearPublicProfileCache(steamId); }
   }),
   requireUser, rateLimit, setNoStore,
-  isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
+  isAdmin: async steamId => accessRoleIsAdmin(await accessRole(steamId, pool)),
   log: err => console.error('Riff Rush request failed:', err.message)
 });
 function placeWorldCanvas(req,res,next){
@@ -28305,6 +28406,23 @@ app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
   }
 });
 
+// Resolves core.has_role with product 'omerta' and this SteamID64. mobs2r is
+// mapped only as omerta/76561199041513241, so has_role('codcity', steamId) is false.
+app.get('/api/private/access-role/:steamid64', requireApiKey, async (req, res) => {
+  const keyId = crypto.createHash('sha256').update(String(req.headers['x-api-key'] || '')).digest('hex').slice(0, 16);
+  if (!rateLimit(`private-access-role:${keyId}`, 60 * 1000, 60)) {
+    return res.status(429).json({ error: 'Too many access-role lookups' });
+  }
+  const steamId = String(req.params.steamid64 || '').trim();
+  if (!/^\d{17}$/.test(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  try {
+    res.json({ role: await accessRole(steamId, pool) });
+  } catch (err) {
+    logEndpointError(req, err, 'Access role lookup failed');
+    res.status(503).json({ error: 'Access role is temporarily unavailable' });
+  }
+});
+
 app.get('/api/private/balance/:steamId', requireApiKey, async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const steamId = String(req.params.steamId || '').trim();
@@ -28949,6 +29067,29 @@ function requireCodcityKey(req, res, next) {
   next();
 }
 
+// Ed25519 match reports. The shared Cod.City key is not enough to award XP.
+function requireCodcityMatchReport(req, res, next) {
+  const verdict = codcityMatch.authenticateReport({
+    headers: req.headers,
+    rawBody: req.rawBody,
+    now: Date.now()
+  });
+  if (!verdict.ok) {
+    const body = { error: verdict.error };
+    if (verdict.awards) {
+      body.ok = false;
+      body.awards = verdict.awards;
+    }
+    return res.status(verdict.status).json(body);
+  }
+  if (!rateLimit(`codcity-match-report:${verdict.keyId}`, 60 * 1000, 120)) {
+    return res.status(429).json({ error: 'Too many Cod.City match reports' });
+  }
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  req.codcityMatchReport = verdict;
+  next();
+}
+
 async function loadCodcityLink(accountId, db = pool) {
   const result = await db.query(
     `SELECT account_id, link_id, codcity_player_id, privacy, linked_at, last_launch_at, last_seen_at, unlinked_at
@@ -29076,9 +29217,10 @@ async function codcityInstancesEquipped(db, steamId, instanceIds) {
 }
 
 async function codcityDeveloperEnabled(accountId, db = pool) {
-  if (!codcityDeveloper.developerAccount(accountId)) return false;
   const result = await db.query('SELECT 1 FROM players WHERE steam_id = $1 AND deleted_at IS NULL AND banned_at IS NULL', [accountId]);
-  return result.rows.length > 0;
+  if (!result.rows.length) return false;
+  if (codcityDeveloper.developerAccount(accountId)) return true;
+  return await accessRole(accountId, db) === 'owner';
 }
 
 async function codcityItemRowsQuery(db, accountId) {
@@ -29853,78 +29995,167 @@ app.put('/api/integrations/codcity/profile', requireCodcityKey, async (req, res)
   }
 });
 
-app.post('/api/integrations/codcity/matches', requireCodcityKey, async (req, res) => {
-  let match;
-  try {
-    match = codcity.sanitizeMatch(req.body);
-  } catch (err) {
-    return res.status(err.statusCode || 400).json({ error: err.message });
-  }
+app.post('/api/integrations/codcity/matches', requireCodcityKey, (req, res) => {
+  res.status(410).json({ error: 'Cod.City match XP uses POST /api/integrations/codcity/match-reports' });
+});
+
+app.post('/api/integrations/codcity/match-reports', requireCodcityMatchReport, async (req, res) => {
+  const client = await pool.connect();
   try {
     await ensureAuthSchemaReady();
-    const link = await codcityAccountForLink(req, res);
-    if (!link) return;
-    // The match, its XP and any level-up drops land together or not at all.
-    let reward = null;
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      // The award ledger, not the trimmed history, decides whether a match is new.
-      const awarded = await client.query(
-        `INSERT INTO codcity_match_awards (account_id, match_id) VALUES ($1, $2)
-         ON CONFLICT (account_id, match_id) DO NOTHING
-         RETURNING match_id`,
-        [link.accountId, match.match_id]
-      );
-      if (awarded.rows.length) {
-        await client.query(
-          `INSERT INTO codcity_matches (account_id, match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-           ON CONFLICT (account_id, match_id) DO NOTHING`,
-          [link.accountId, match.match_id, match.mode, match.map, match.result, match.placement, match.score,
-            match.kills, match.deaths, match.assists, match.xp, match.duration_seconds, match.played_at]
-        );
-        reward = await awardCodcityMatchProgress(client, link.accountId, match);
-      }
-      await client.query('COMMIT');
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw err;
-    } finally {
-      client.release();
+    await client.query('BEGIN');
+    const result = await codcityMatch.recordMatchReport(client, {
+      keyId: req.codcityMatchReport.keyId,
+      nonce: req.codcityMatchReport.nonce,
+      signedAt: req.codcityMatchReport.signedAt,
+      report: req.codcityMatchReport.report,
+      grantLevel: (db, accountId, match) => awardCodcityMatchProgress(db, accountId, match)
+    });
+    if (result.replay) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Cod.City match report was already used' });
     }
-    const duplicate = !reward;
+    await client.query('COMMIT');
     // The reward is committed; follow-up bookkeeping must not turn it into an
     // error, or a retry would read as a duplicate and the drops would never show.
-    if (!duplicate) try {
-      await addCodcityNotifications(link.accountId, link.privacy, [
-        codcity.matchNotification(match, reward.gained),
-        ...reward.weapons_unlocked.map(codcityItems.weaponNotification),
-        ...reward.drops.map(drop => codcityItems.dropNotification({ level: drop.level, item_id: drop.item?.id, float: drop.float }))
-      ]);
-      await pool.query(
-        `DELETE FROM codcity_matches WHERE account_id = $1 AND match_id NOT IN (
-           SELECT match_id FROM codcity_matches WHERE account_id = $1 ORDER BY played_at DESC LIMIT 200
-         )`,
-        [link.accountId]
-      );
-      clearPublicProfileCache(link.accountId);
-      if (reward.drops.length) invalidatePublicEconomyCache();
+    if (result.followUps.length) try {
+      for (const item of result.followUps) {
+        await addCodcityNotifications(item.accountId, codcity.normalizePrivacy(item.privacy), [
+          codcity.matchNotification(item.match, item.gained),
+          ...item.weapons.map(codcityItems.weaponNotification),
+          ...item.drops.map(drop => codcityItems.dropNotification({ level: drop.level, item_id: drop.item?.id, float: drop.float }))
+        ]);
+        await pool.query(
+          `DELETE FROM codcity_matches WHERE account_id = $1 AND match_id NOT IN (
+             SELECT match_id FROM codcity_matches WHERE account_id = $1 ORDER BY played_at DESC LIMIT 200
+           )`,
+          [item.accountId]
+        );
+        clearPublicProfileCache(item.accountId);
+        if (item.drops.length) invalidatePublicEconomyCache();
+      }
     } catch (err) {
       logEndpointError(req, err, 'Cod.City match follow-up failed after commit');
     }
-    // Cod.City shows these on its end-of-match screen.
-    res.json({
-      success: true,
-      duplicate,
-      xp_gained: reward?.gained || 0,
-      progress: reward?.progress || null,
-      drops: reward?.drops || [],
-      weapons_unlocked: reward?.weapons_unlocked || []
-    });
+    res.status(200).json({ ok: true, awards: result.awards });
   } catch (err) {
-    logEndpointError(req, err, 'Cod.City match report failed');
-    res.status(500).json({ error: 'Could not record Cod.City match' });
+    await client.query('ROLLBACK').catch(() => {});
+    let status = Number(err.statusCode) || 500;
+    // cod.city treats 409 as a replayed nonce and commits ticket spends.
+    if (status === 409) status = 400;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City match report failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City match' : err.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.get('/api/integrations/codcity/eligibility/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.eligibility(pool, req.params.link, { server: req.query.server }));
+  } catch (err) {
+    const status = Number(err.statusCode) || 500;
+    if (status === 404) return res.status(200).json({ linked: false, banned: false, account_id: null });
+    if (status >= 500) logEndpointError(req, err, 'Cod.City eligibility lookup failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not check Cod.City eligibility' : err.message });
+  }
+});
+
+app.get('/api/integrations/codcity/progress/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.json(await codcityMatch.progress(pool, req.params.link));
+  } catch (err) {
+    const status = Number(err.statusCode) || 500;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City progress lookup failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not load Cod.City progress' : err.message });
+  }
+});
+
+// Unknown and unlinked links answer 200. cod.city treats 404 as "route not deployed".
+app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.accessForLink(pool, req.params.link));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City access role lookup failed');
+    res.status(200).json({ allowed: false, role: null });
+  }
+});
+
+// Literal path. Registered before /age/:link so "probe" is not a link id.
+app.get('/api/integrations/codcity/age/probe', requireCodcityKey, (req, res) => {
+  res.status(200).json({ ok: true });
+});
+
+// Same account check requireAdultAccess uses. No birthdate, account id, or other PII.
+app.get('/api/integrations/codcity/age/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.ageForLink(
+      pool,
+      req.params.link,
+      accountId => accountHasAdultAccess(accountId, pool)
+    ));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City age lookup failed');
+    res.status(200).json({ adult: false, checked_at: null });
+  }
+});
+
+// core.accounts uuid for a live link whose core status is active.
+// The path link is the only input. PastPort must treat illicit_id as a label.
+// Unknown, unlinked, suspended, and deleted accounts are 200 { illicit_id: null }.
+app.get('/api/integrations/codcity/illicit-id/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.readIllicitId(req, pool));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City illicit id lookup failed');
+    res.status(200).json({ illicit_id: null });
+  }
+});
+
+app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await codcityMatch.recordBan(client, req.body);
+    await client.query('COMMIT');
+    res.json(result);
+  } catch (err) {
+    // 403 refuses an owner target. 503 is a failed target role lookup.
+    // Either throw rolls back, so nothing is stored.
+    await client.query('ROLLBACK').catch(() => {});
+    const status = Number(err.statusCode) || 500;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City ban failed');
+    res.status(status).json(codcityMatch.banErrorBody(err));
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) => {
+  const serverName = typeof req.body?.server === 'string' ? req.body.server.trim() : '';
+  const auditBucket = /^[a-z][a-z0-9-]{0,31}$/.test(serverName) ? serverName : 'invalid';
+  // One bucket for the shared x-codcity-key, on top of the per-server bucket.
+  // Denied-attempt logs must not flood core.audit_log by rotating server names.
+  const auditCredential = crypto.createHash('sha256').update(String(req.headers['x-codcity-key'] || '')).digest('hex').slice(0, 32);
+  if (!rateLimit(`codcity-audit:credential:${auditCredential}`, 60 * 1000, 240)) {
+    return res.status(429).json({ error: 'Too many Cod.City audit events' });
+  }
+  if (!rateLimit(`codcity-audit:${auditBucket}`, 60 * 1000, 60)) {
+    return res.status(429).json({ error: 'Too many Cod.City audit events' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await codcityMatch.recordAuditEvent(client, req.body);
+    await client.query('COMMIT');
+    res.json(result);
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    const status = Number(err.statusCode) || 500;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City audit failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City audit' : err.message });
+  } finally {
+    client.release();
   }
 });
 
@@ -30670,6 +30901,20 @@ const chasterStrikeNotificationInterval = setInterval(() => {
   strikeXReports.tick().catch(() => console.warn('Xwitter report delivery deferred.'));
 }, 30000);
 chasterStrikeNotificationInterval.unref?.();
+const chasterStrikeXInboxInterval = setInterval(() => {
+  strikeXCommands.tick().catch(() => console.warn('X command polling deferred.'));
+}, 15000);
+chasterStrikeXInboxInterval.unref?.();
+const chasterStrikeDiscordInterval = setInterval(() => {
+  strikeDiscord.tick().catch(() => console.warn('Discord bot deferred.'));
+}, 15000);
+chasterStrikeDiscordInterval.unref?.();
+if (strikeOmerta) {
+  const chasterStrikeOmertaInterval = setInterval(() => {
+    strikeOmerta.tick().catch(() => console.warn('Omerta bot deferred.'));
+  }, 15000);
+  chasterStrikeOmertaInterval.unref?.();
+}
 const chasterStrikeCommandsInterval = setInterval(() => {
   strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
 }, 5000);
@@ -30722,6 +30967,18 @@ async function snapshotWeeklyLeaderboard() {
 
 if (cron) {
   cron.schedule('0 0 * * 1', snapshotWeeklyLeaderboard, { timezone: 'America/Regina' });
+  let codcityNoncePurgeWarned = false;
+  cron.schedule('* * * * *', async () => {
+    try {
+      await pool.query('SELECT public.codcity_purge_match_report_nonces()');
+      codcityNoncePurgeWarned = false;
+    } catch (err) {
+      if (!codcityNoncePurgeWarned) {
+        console.error('Cod.City match nonce purge failed:', err.message);
+        codcityNoncePurgeWarned = true;
+      }
+    }
+  });
 }
 
 server.listen(PORT, '0.0.0.0', () => {

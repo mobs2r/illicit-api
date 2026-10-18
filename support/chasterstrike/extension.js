@@ -169,8 +169,7 @@ function publicMainSession(value, analyses = [], context = {}) {
   const visibleHolder = plainObject(plainObject(source.lockForUser).keyholder);
   const holderLinks = holderId && visibleHolder._id === holderId ? {
     steam: /^7656119\d{10}$/.test(String(holder.steamId || '')) ? `https://steamcommunity.com/profiles/${holder.steamId}` : null,
-    chaster: cleanIdentifier(visibleHolder.username, 80) ? `https://chaster.app/user/${encodeURIComponent(visibleHolder.username)}` : null,
-    omerta: /^[1-9]\d{0,9}$/.test(String(holder.omertaUid || '')) ? `https://omerta.chat/?id=${holder.omertaUid}` : null
+    chaster: cleanIdentifier(visibleHolder.username, 80) ? `https://chaster.app/user/${encodeURIComponent(visibleHolder.username)}` : null
   } : null;
   const steamProfile = (profile, id) => publicSteamProfile(profile?.profileUrl === `https://steamcommunity.com/profiles/${id}`
     ? {steamId:id,username:profile.username,avatar:profile.avatarUrl} : null,id);
@@ -211,6 +210,32 @@ function publicMainSession(value, analyses = [], context = {}) {
         }))
       } : null,
       bot: publicBotProfile(context.notifications.bot),
+      xBot: {
+        handle: 'ChasterStrike',
+        configured: context.notifications.xBot?.configured === true,
+        connected: context.notifications.xBot?.connected === true,
+        inbox: context.notifications.xBot?.inbox === 'enabled' ? 'enabled' : 'paused',
+        posts: context.notifications.xBot?.posts === 'enabled' ? 'enabled' : 'paused',
+        health: ['ready', 'paused', 'offline', 'unavailable'].includes(context.notifications.xBot?.health) ? context.notifications.xBot.health : 'unavailable'
+      },
+      discordBot: {
+        name: 'ChasterStrike',
+        configured: context.notifications.discordBot?.configured === true,
+        connected: context.notifications.discordBot?.connected === true,
+        commands: context.notifications.discordBot?.commands === 'enabled' ? 'enabled' : 'paused',
+        health: ['ready', 'paused', 'offline', 'unavailable'].includes(context.notifications.discordBot?.health) ? context.notifications.discordBot.health : 'unavailable',
+        username: String(context.notifications.discordBot?.username || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 32) || null,
+        applicationId: /^[0-9]{17,20}$/.test(String(context.notifications.discordBot?.applicationId || '')) ? String(context.notifications.discordBot.applicationId) : null,
+        linked: context.notifications.discordBot?.linked === true
+      },
+      omertaBot: {
+        name: 'ChasterStrike',
+        configured: context.notifications.omertaBot?.configured === true,
+        connected: context.notifications.omertaBot?.connected === true,
+        commands: context.notifications.omertaBot?.commands === 'enabled' ? 'enabled' : 'paused',
+        health: ['ready', 'paused', 'offline', 'unavailable'].includes(context.notifications.omertaBot?.health) ? context.notifications.omertaBot.health : 'unavailable',
+        username: String(context.notifications.omertaBot?.username || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || null
+      },
       performance: context.notifications.performance !== false,
       options: {
         disputes: context.notifications.options?.disputes === true,

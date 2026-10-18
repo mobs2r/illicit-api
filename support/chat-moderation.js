@@ -6,18 +6,24 @@ const STREAM_PROVIDERS = new Set(['twitch', 'kick']);
 const PUBLIC_CHANNELS = new Set(['general', 'trade', 'nsfw']);
 const fail = (status, message) => Object.assign(new Error(message), { statusCode: status });
 
-function createChatModeration(pool, { atlantis = process.env.PRODUCT_PROFILE === 'atlantis', staffIds = String(process.env.ATLANTIS_CHAT_MODERATORS || '').split(',').map(id => id.trim()).filter(Boolean) } = {}) {
+function createChatModeration(pool, { atlantis = process.env.PRODUCT_PROFILE === 'atlantis', staffIds = String(process.env.ATLANTIS_CHAT_MODERATORS || '').split(',').map(id => id.trim()).filter(Boolean), accessRole = async () => null } = {}) {
   const allowedProviders = atlantis ? ['twitch'] : [...STREAM_PROVIDERS];
   async function role(accountId, db = pool) {
     if (!accountId) return { admin: false, staff: false, canModerate: false, canBan: false };
+    const granted = await accessRole(accountId, db);
     const result = await db.query(`SELECT p.is_admin, m.can_moderate, m.can_ban
       FROM players p LEFT JOIN chat_moderators m ON m.steam_id = p.steam_id
       WHERE p.steam_id = $1 AND p.deleted_at IS NULL`, [accountId]);
     const row = result.rows[0] || {};
-    const admin = row.is_admin === true;
+    const admin = row.is_admin === true || granted === 'owner' || granted === 'admin';
     const configuredStaff = atlantis && result.rows.length > 0 && staffIds.includes(accountId);
-    return { admin, staff: admin || configuredStaff || row.can_moderate === true || row.can_ban === true,
-      canModerate: admin || configuredStaff || row.can_moderate === true, canBan: admin || configuredStaff || row.can_ban === true };
+    // A core moderator can hide messages and open the staff tools. Timeouts,
+    // room bans, unbans, and the restriction list stay with admins (owner or
+    // admin), configured Atlantis staff, room owners, and chat_moderators.can_ban.
+    const coreModerator = granted === 'moderator' && row.can_moderate !== true && row.can_ban !== true;
+    return { admin, staff: admin || configuredStaff || coreModerator || row.can_moderate === true || row.can_ban === true,
+      canModerate: admin || configuredStaff || coreModerator || row.can_moderate === true,
+      canBan: admin || configuredStaff || row.can_ban === true };
   }
 
   async function room(channel, db = pool) {

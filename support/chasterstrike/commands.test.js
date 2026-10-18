@@ -83,6 +83,7 @@ test('help, missing match, missing history and attention states have actionable 
   assert.doesNotMatch(help,/cs2mvp|76561199615027621/i);
   assert.ok(help.split('\n').filter(line=>line.includes('!')).every(line=>line.startsWith('• !')));
   assert.match(help,/Rules \(keyholder \/ Self-Lock\):/);
+  const links=await service.answer('links',steamId,true);assert.match(links,/https:\/\/x\.com\/ChasterStrike/);assert.doesNotMatch(links,/omerta\.chat/);
   assert.equal(state.queries.length,0);
   state.log=null;assert.match(await service.answer('last',steamId,true),/No analyzed match/);
   state.connection=null;assert.match(await service.answer('status',steamId,true),/save your Steam codes/);
@@ -113,7 +114,8 @@ test('real command inbox to worker to Steam reply completes status and last with
   inbox.attach();
   assert.equal(inbox.health().commandWorkerReady,false);
   f.deps.transport=async(route,body)=>route==='/commands/poll'?inbox.poll():inbox.reply(body);
-  for(const [ordinal,message] of ['!status','!last'].entries())chat.emit('friendMessage',{steamid_friend:{getSteamID64:()=>steamId},message,ordinal,chat_entry_type:1,server_timestamp:new Date()});
+  const now=Date.now();
+  for(const [ordinal,message] of ['!status','!last'].entries())chat.emit('friendMessage',{steamid_friend:{getSteamID64:()=>steamId},message,ordinal,chat_entry_type:1,server_timestamp:new Date(now-(1-ordinal)*3000)});
   await f.service.tick();
   assert.equal(messages.length,2);assert.ok(messages.some(m=>m.includes('Resolver: ready')));assert.ok(messages.some(m=>m.includes('10 minutes removed')));
   assert.deepEqual(inbox.health(),{commandsReady:true,commandWorkerReady:true,feedbackReady:false});

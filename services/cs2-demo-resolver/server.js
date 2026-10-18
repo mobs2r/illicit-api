@@ -5,7 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { fetchValveReplay, normalizeShareCode, timingSafeTokenMatches } = require('./resolver');
+const { DEFAULT_DEMO_BYTES, demoByteCap, fetchValveReplay, normalizeShareCode, timingSafeTokenMatches } = require('./resolver');
 const { SteamGcResolver } = require('./steam-gc');
 const { SteamMessenger } = require('./messenger');
 const { SteamCommands } = require('./commands');
@@ -17,7 +17,7 @@ const PUBLIC_BASE_URL = String(process.env.PUBLIC_BASE_URL || '').trim().replace
 const DEMO_TTL_MS = Math.max(60_000, Number(process.env.DEMO_TTL_SECONDS || 600) * 1000);
 const DATA_DIRECTORY = path.resolve(process.env.DEMO_DATA_DIRECTORY || path.join(os.tmpdir(), 'illicit-cs2-resolver'));
 const MAX_COMPRESSED_BYTES = Math.min(512 * 1024 * 1024, Math.max(1024 * 1024, Number(process.env.MAX_COMPRESSED_DEMO_BYTES) || 512 * 1024 * 1024));
-const MAX_DECOMPRESSED_BYTES = Math.min(2048 * 1024 * 1024, Math.max(1024 * 1024, Number(process.env.MAX_DECOMPRESSED_DEMO_BYTES) || 2048 * 1024 * 1024));
+const MAX_DECOMPRESSED_BYTES = demoByteCap(process.env.MAX_DECOMPRESSED_DEMO_BYTES || process.env.MAX_CS2_DEMO_BYTES, DEFAULT_DEMO_BYTES);
 const MAX_PUBLISHED_DEMOS = Math.max(1, Math.min(4, Number(process.env.MAX_PUBLISHED_DEMOS) || 2));
 const published = new Map();
 let activeResolveRequests = 0;
@@ -81,6 +81,10 @@ async function resolveRequest(req, res) {
     }
     const token = crypto.randomBytes(32).toString('base64url');
     const stat = await fs.promises.stat(demoPath);
+    if (stat.size > MAX_DECOMPRESSED_BYTES) {
+      await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {});
+      throw Object.assign(new Error('Decompressed CS2 demo exceeds the configured size limit.'), { statusCode: 413 });
+    }
     console.log(`Replay ready: ${stat.size} bytes in ${Date.now() - startedAt}ms.`);
     published.set(token, { demoPath, directory, expiresAt: Date.now() + DEMO_TTL_MS });
     return json(res, 200, {

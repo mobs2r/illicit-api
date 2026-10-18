@@ -11,6 +11,15 @@ const { spawn } = require('child_process');
 
 const CS2_DEMO_MAGIC = Buffer.from('PBDEMS2\0', 'binary');
 const SHARE_CODE_PATTERN = /^CSGO(?:-[A-Za-z0-9]{5}){5}$/;
+const MIN_DEMO_BYTES = 1024 * 1024;
+const ABSOLUTE_MAX_DEMO_BYTES = 2048 * 1024 * 1024;
+const DEFAULT_DEMO_BYTES = 512 * 1024 * 1024;
+
+function demoByteCap(value, fallback = DEFAULT_DEMO_BYTES) {
+  const numeric = Number(value);
+  const chosen = Number.isFinite(numeric) && numeric > 0 ? numeric : fallback;
+  return Math.min(ABSOLUTE_MAX_DEMO_BYTES, Math.max(MIN_DEMO_BYTES, chosen));
+}
 
 function normalizeShareCode(value) {
   const code = String(value || '').trim();
@@ -146,8 +155,11 @@ async function decompressReplay(input, outputPath, options) {
 }
 
 module.exports = {
+  ABSOLUTE_MAX_DEMO_BYTES,
   CS2_DEMO_MAGIC,
+  DEFAULT_DEMO_BYTES,
   byteLimiter,
+  demoByteCap,
   decompressReplay,
   extractValveReplay,
   fetchValveReplay,

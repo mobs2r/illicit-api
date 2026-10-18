@@ -2,17 +2,19 @@
 const crypto = require('node:crypto');
 const { BOT_STEAM_ID } = require('./messenger');
 const { validCard, sendCard } = require('./card-message');
+const { parseBotCommand } = require('./command-parse');
+const { createCommandGuard } = require('./command-guard');
 class SteamCommands {
-  constructor(resolver, now = Date.now, feedback = null) {
+  constructor(resolver, now = Date.now, feedback = null, options = {}) {
     this.resolver = resolver;
     this.now = now;
     this.jobs = new Map();
     this.seen = new Map();
-    this.limits = new Map();
     this.attached = null;
     this.lastPoll = 0;
     this.feedback = feedback;
     this.maintaining = false;
+    this.guard = options.guard || createCommandGuard({ now, log: options.log, limits: options.limits, overrides: options.overrides });
   }
   attach() {
     const chat = this.resolver.steam?.chat;
@@ -27,37 +29,26 @@ class SteamCommands {
     if (!this.resolver.steamOnline || steam?.steamID?.getSteamID64() !== BOT_STEAM_ID
       || !/^7656119\d{10}$/.test(steamId || '') || steamId === BOT_STEAM_ID || steam.myFriends?.[steamId] !== 3
       || event.local_echo || event.chat_entry_type !== 1 || typeof event.message !== 'string'
-      || event.message.length > (/^\s*!feedback(?:\s|$)/i.test(event.message)?1024:100) || !event.message.trim().startsWith('!')
       || !Number.isFinite(timestamp) || now - timestamp > 300000 || timestamp > now + 30000
       || !Number.isInteger(event.ordinal) || event.ordinal < 0) return;
+    const parsed = parseBotCommand(event.message);
+    if (!parsed) return;
     this.prune();
     const key = `${steamId}:${timestamp}:${event.ordinal}`;
-    if (this.seen.has(key) || this.seen.size >= 10000 || this.jobs.size >= 1000) return;
-    const recent = (this.limits.get(steamId) || []).filter(t => now - t < 60000);
-    if (recent.length >= 6) return;
-    this.limits.set(steamId, [...recent, now]);
+    if (this.seen.has(key) || this.seen.size >= 10000) return;
     this.seen.set(key, now);
-    const feedback=/^\s*!feedback(?:\s+([\s\S]*))?$/i.exec(event.message);
-    if(feedback){
-      const id=crypto.randomUUID();
-      this.jobs.set(id,{id,steamId,command:'feedback',feedbackText:feedback[1]||'',createdAt:now,leaseUntil:0,state:'queued',timestamp});
-      return;
-    }
-    const input = event.message.trim().toLowerCase();
-    const match = /^!match\s+([1-5])$/.exec(input);
-    const pet = /^!(?:last|card)\s+([a-z0-9_.-]{1,80})$/.exec(input);
-    const name = /^!(status|last|help|queue|matches|rank|stats|result|settings|links|ping|card|history|commands|modes|rules)$/.exec(input)?.[1];
-    const setting=/^!(?:settings\s+)?(cards|private|performance|kick|coop|bombs|hostages|flashes|freeze|review|leaderboard)\s+(on|off)$/.exec(input);
-    const mode=/^!mode\s+(premier|competitive|wingman)\s+(on|off)$/.exec(input);
-    const command = pet?`last ${pet[1]}`:setting?`${setting[1]} ${setting[2]}`:mode?`mode ${mode[1]} ${mode[2]}`:match ? `match ${match[1]}` : ({card:'last',history:'matches',commands:'help'})[name] || name || 'help';
+    const commandKey = parsed.kind === 'unknown' ? 'unknown' : parsed.kind === 'feedback' ? `feedback:${String(parsed.text || '').trim().toLowerCase().slice(0, 80)}` : parsed.command;
+    if (!this.guard.consider(steamId, commandKey, timestamp).allow || this.jobs.size >= 1000) return;
     const id = crypto.randomUUID();
-    this.jobs.set(id, { id, steamId, command, createdAt: now, leaseUntil: 0, state: 'queued', timestamp });
+    const job = { id, steamId, command: parsed.command, createdAt: now, leaseUntil: 0, state: 'queued', timestamp };
+    if (parsed.kind === 'feedback') Object.assign(job, { command: 'feedback', feedbackText: parsed.text });
+    this.jobs.set(id, job);
   }
   prune() {
     const now = this.now();
     for (const [id, job] of this.jobs) if (now - job.createdAt > 300000) this.jobs.delete(id);
     for (const [key, time] of this.seen) if (now - time > 600000) this.seen.delete(key);
-    for (const [id, times] of this.limits) if (now - times.at(-1) > 60000) this.limits.delete(id);
+    this.guard.prune(now);
   }
   poll() {
     this.lastPoll = this.now();

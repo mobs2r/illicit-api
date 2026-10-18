@@ -27,7 +27,8 @@ test('feedback preserves case, forwards only to the verified alt, and never ente
 });
 test('feedback has per-sender limits without breaking normal match commands',async()=>{
   const f=fixture();f.inbox.receive(f.event('!feedback First',0));await f.inbox.maintain();
-  f.inbox.receive(f.event('!feedback Second',1));f.inbox.receive(f.event('!last',2));await f.inbox.maintain();
+  f.advance(3000);f.inbox.receive(f.event('!feedback Second',1));
+  f.advance(3000);f.inbox.receive(f.event('!last',2));await f.inbox.maintain();
   assert.match(f.sends.at(-1)[1],/Please wait/);assert.equal(f.sends.filter(s=>s[0]===FEEDBACK_STEAM_ID).length,1);
   assert.equal(f.inbox.poll().commands[0].command,'last');
   f.advance(300001);f.inbox.receive(f.event('!feedback Later',3));await f.inbox.maintain();

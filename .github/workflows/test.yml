@@ -22,4 +22,6 @@ jobs:
       - run: npm ci
       # The CS2 demo resolver keeps its own pnpm dependencies; its tests run in npm test.
       - run: npx -y pnpm@11.25.0 install --frozen-lockfile --dir services/cs2-demo-resolver
+      # npm test runs support/chasterstrike/*.test.js, support/chat-bots.test.js,
+      # support/atlantis/test/isolation.test.js, and services/cs2-demo-resolver/*.test.js.
       - run: npm test

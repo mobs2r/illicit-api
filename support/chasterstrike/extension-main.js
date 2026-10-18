@@ -321,12 +321,45 @@ function botProfileMarkup(bot = {}) {
   return `<div class="profile-heading"><a class="profile-link" href="https://steamcommunity.com/id/ChasterStrike/" target="_blank" rel="noopener noreferrer" title="Add Chaster-Strike on Steam">${profileAvatar(bot.avatarUrl,'Chaster-Strike')}<strong>Chaster-Strike</strong></a><span class="steam-level" aria-label="Steam level ${level??'unavailable'}" title="Steam level">${level??'—'}</span></div>
     <div class="bot-capacity"><div><span id="botOnline" class="bot-status ${online?'relief':''}" role="status"><span class="status-dot"></span>${label}</span><strong title="Friends / capacity">${count??'—'} <span>/ ${capacity??'—'}</span><span class="sr-only"> friends</span></strong></div>${known?`<progress value="${Math.min(count,capacity)}" max="${capacity}" aria-label="Friend capacity"></progress>`:''}</div>`;
 }
+function xBotMarkup(bot = {}) {
+  const connected=bot.connected===true;
+  const label=connected?'Connected':bot.configured===false?'Not configured':'Grant missing';
+  const health={ready:'Ready',paused:'Paused',offline:'Offline',unavailable:'Unavailable'}[bot.health]||'Unavailable';
+  const feature=(name,value)=>`<div><span>${esc(name)}</span>${value==='enabled'?'<strong>On</strong>':'<span class="coming-soon">(Coming soon!)</span>'}</div>`;
+  return `<div class="profile-heading"><a class="profile-link" href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer" title="@ChasterStrike on X">${profileAvatar(null,'X')}<strong>@ChasterStrike</strong></a></div>
+    <div class="bot-capacity"><div><span class="bot-status ${connected?'relief':''}" role="status"><span class="status-dot"></span>${label}</span></div>${feature('Inbox',bot.inbox)}${feature('Posts',bot.posts)}<div><span>Health</span><strong>${esc(health)}</strong></div></div>`;
+}
 function xReportSettings(data) {
   const x=data.notifications?.xReports;if(!x)return '';
-  const toggle=(key,label,help)=>`<label class="toggle"><input type="checkbox" name="${key}" ${x[key]?'checked':''} ${!x[key]&&(!x.available||!x.linked)?'disabled':''}><span><strong>${label}</strong><small>${help}</small></span></label>`;
   const states={queued:'Queued',preparing:'Preparing',sending:'Sending',sent:'Sent',unknown:'Unconfirmed; not resent',cancelled:'Cancelled',rejected:'Needs attention',expired:'Expired'};
-  const status=!x.linked?'Link Xwitter in Omerta Chat.':!x.available?'Xwitter bot unavailable.':(x.deliveries||[]).map(row=>`${row.channel==='public'?'Public':'DM'} · ${states[row.status]||'Waiting'}`).join(' / ');
-  return `<form id="xReportsForm" class="contract-form"><div class="section-heading"><h3><a href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer">Xwitter</a></h3>${!x.linked?'<a href="https://omerta.chat/?settings=connections&amp;provider=x" target="_blank" rel="noopener noreferrer" class="button secondary">Link ↗</a>':''}</div><div class="notification-toggles">${toggle('dm','DM reports','Receive your Steam-style card from @ChasterStrike. Uses your current card privacy settings.')}${x.canPublish?toggle('public','Public posts','Publish the full Steam-style card: Chaster username, keyholder, rank, stats, result and relief. Private links and credentials are never included.'):''}</div><div class="actions"><button type="submit" class="button">Save</button><span class="field-help" role="status">${esc(status)}</span></div></form>`;
+  const status=!x.linked?'X account is not linked.':!x.available?'Xwitter bot unavailable.':(x.deliveries||[]).map(row=>`${row.channel==='public'?'Public':'DM'} · ${states[row.status]||'Waiting'}`).join(' / ');
+  const postsOpen=data.notifications?.xBot?.posts==='enabled';
+  const dm=`<div class="toggle-soon"><label class="toggle is-disabled"><input type="checkbox" name="dm" disabled aria-disabled="true"><span><strong>DM reports</strong><small>Receive your Steam-style card from @ChasterStrike. Uses your current card privacy settings.</small></span></label><span class="coming-soon">(Coming soon!)</span></div>`;
+  const postBody=`<span><strong>Public posts</strong><small>Publish the full Steam-style card: Chaster username, keyholder, rank, stats, result and relief. Private links and credentials are never included.</small></span>`;
+  const post=x.canPublish?(postsOpen?`<label class="toggle"><input type="checkbox" name="public" ${x.public?'checked':''} ${!x.public&&(!x.available||!x.linked)?'disabled':''}>${postBody}</label>`:`<div class="toggle-soon"><label class="toggle is-disabled"><input type="checkbox" name="public" disabled aria-disabled="true">${postBody}</label><span class="coming-soon">(Coming soon!)</span></div>`):'';
+  const note=postsOpen?'Public posts do not include links. Direct messages and !commands are paused.':'Public posts, direct messages, and !commands are paused.';
+  return `<form id="xReportsForm" class="contract-form"><div class="section-heading"><h3><a href="https://x.com/ChasterStrike" target="_blank" rel="noopener noreferrer">Xwitter</a></h3></div><div class="notification-toggles">${dm}${post}</div><div class="actions"><button type="submit" class="button">Save</button><span class="field-help" role="status">${esc(status)}</span></div><p class="field-help">${note} <span class="coming-soon">(Coming soon!)</span></p></form>`;
+}
+function discordBotMarkup(bot = {}) {
+  const connected=bot.connected===true;
+  const label=bot.health==='paused'?'Paused':connected?'Connected':bot.configured===false?'Not configured':'Offline';
+  const health={ready:'Ready',paused:'Paused',offline:'Offline',unavailable:'Unavailable'}[bot.health]||'Unavailable';
+  const id=/^[0-9]{17,20}$/.test(String(bot.applicationId||''))?bot.applicationId:'';
+  const invite=connected&&id?`https://discord.com/oauth2/authorize?client_id=${id}&permissions=117760&scope=bot%20applications.commands`:'';
+  const name=esc(bot.username||'Chaster-Strike');
+  const heading=invite?`<a class="profile-link" href="${invite}" target="_blank" rel="noopener noreferrer" title="Invite Chaster-Strike">${profileAvatar(null,'D')}<strong>${name}</strong></a>`:`<div class="profile-link">${profileAvatar(null,'D')}<strong>${name}</strong></div>`;
+  const commands=bot.commands==='enabled'?'<strong>On</strong>':'<span class="coming-soon">(Coming soon!)</span>';
+  const linked=bot.linked===true;
+  const action=linked?'<p class="field-help">Discord is linked to this Steam account.</p>':'<p class="field-help"><button type="button" class="button secondary" id="discordLink">Link Discord</button></p>';
+  return `<div class="profile-heading">${heading}</div><div class="bot-capacity"><div><span class="bot-status ${connected?'relief':''}" role="status"><span class="status-dot"></span>${label}</span></div><div><span>Commands</span>${commands}</div><div><span>Health</span><strong>${esc(health)}</strong></div></div>${action}<p class="field-help">Link Discord to the Steam account used by this lock. Server commands run only in age-restricted channels. Lock details are sent by DM.</p>`;
+}
+function omertaBotMarkup(bot = {}) {
+  const connected=bot.connected===true;
+  const label=bot.health==='paused'?'Paused':connected?'Connected':bot.configured===false?'Not configured':'Offline';
+  const health={ready:'Ready',paused:'Paused',offline:'Offline',unavailable:'Unavailable'}[bot.health]||'Unavailable';
+  const commands=bot.commands==='enabled'?'<strong>On</strong>':'<span class="coming-soon">(Coming soon!)</span>';
+  const name=esc(bot.username||'Chaster-Strike');
+  return `<div class="profile-heading"><div class="profile-link">${profileAvatar(null,'O')}<strong>${name}</strong></div></div><div class="bot-capacity"><div><span class="bot-status ${connected?'relief':''}" role="status"><span class="status-dot"></span>${label}</span></div><div><span>Commands</span>${commands}</div><div><span>Health</span><strong>${esc(health)}</strong></div></div><p class="field-help">Direct messages and @mentions. Lock details stay in a DM, and only a verified adult receives them.</p>`;
 }
 function notificationSettings(data) {
   if(!data.notifications)return '';
@@ -339,8 +372,8 @@ function notificationSettings(data) {
   const bot=n.bot||{};
   const holderCard=keyholderCardMarkup(data);
   return `<form id="notificationsForm" class="contract-form">
-    <div class="settings-profiles${holderCard?' has-holder':''}"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section>${connectedProfileMarkup(data)}${holderCard}</div>
-    <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide the wearer, keyholder and rank on Steam and X DMs. Public X posts stay full when separately enabled.')}
+    <div class="settings-profiles${holderCard?' has-holder':''}"><div class="bot-status-row"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section><section class="bot-setting profile-setting" aria-label="X bot">${xBotMarkup(n.xBot)}</section><section class="bot-setting profile-setting" aria-label="Discord bot">${discordBotMarkup(n.discordBot)}</section><section class="bot-setting profile-setting" aria-label="Omerta bot">${omertaBotMarkup(n.omertaBot)}</section></div>${connectedProfileMarkup(data)}${holderCard}</div>
+    <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide the wearer, keyholder and rank on Steam, X, and Discord DMs. Public X posts stay full when separately enabled.')}
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
     <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>${xReportSettings(data)}`;
 }
@@ -469,6 +502,7 @@ function render(data) {
   for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
   document.getElementById('refreshSession').onclick=()=>refresh();
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;
+  const discordLogin=document.getElementById('discordLink'); if(discordLogin) discordLogin.onclick=linkDiscord;
   document.getElementById('matchSetup')?.addEventListener('submit',saveMatches);
   document.getElementById('matchSetup')?.elements.latestShareCode?.addEventListener('input',event=>{
     const normalized=normalizeShareCodeInput(event.target.value);
@@ -517,6 +551,11 @@ async function loginSteam() {
   const popup=window.open('about:blank','strike-steam','width=760,height=800');
   try {const data=await api('login');if(popup)popup.location=data.url;else throw new Error('Allow the Steam sign-in window, then retry.');}
   catch(e){popup?.close();document.getElementById('setupResult').textContent=e.message;}
+}
+async function linkDiscord() {
+  const popup=window.open('about:blank','strike-discord','width=520,height=780');
+  try {const data=await api('discord-link');if(!popup)throw new Error('Allow the Discord sign-in window, then retry.');if(!/^\/auth\/chasterstrike\/discord\?ticket=[a-f0-9]{64}$/.test(data.url||''))throw new Error('Discord linking is unavailable.');popup.location=data.url;}
+  catch(e){popup?.close();const status=document.getElementById('setupResult');if(status)status.textContent=e.message;}
 }
 async function saveForm(event, action, values) {
   event.preventDefault();if(saving)return;saving=true;
