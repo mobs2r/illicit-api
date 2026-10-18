@@ -63,12 +63,17 @@ with its own `x-codcity-key: $CODCITY_API_SECRET` header, never `API_SECRET`:
 - `POST /api/integrations/codcity/ticket/redeem` with `{ "ticket": "...", "codcity_player_id": "optional" }` returns `link_id`, a display identity, the player's Cod.City `locker` (see below), and the Arcade loadout only when the player allows it
 - `GET /api/integrations/codcity/loadout/:link_id` returns the current `locker`; call it when a player joins a match so a re-equip on omerta.chat shows up
 - `PUT /api/integrations/codcity/profile` with `{ "link_id", "stats": {}, "achievements": [] }` (each field optional; new achievements notify the player). Cosmetics are not synced: they are omerta inventory items
-- `POST /api/integrations/codcity/matches` with `{ "link_id", "match_id", "result": "win|loss|draw|abandoned", "mode", "map", "kills", "deaths", "assists", "xp", "placement", "duration_seconds", "played_at" }` (idempotent per `match_id`, permanently: a resent match returns `duplicate: true` and pays nothing, even after it has aged out of the 200-match history). The response carries `xp_gained`, `progress`, `drops` and `weapons_unlocked` for an end-of-match screen
+- `POST /api/integrations/codcity/matches` returns 410. It does not award XP
+- `POST /api/integrations/codcity/match-reports` is the only match XP path. The body is at most 64 KiB and is signed with Ed25519 (`CODCITY_MATCH_SIGNING_KEYS`, at most two key ids per server). Headers are `X-Codcity-Key-Id` (`<server>:<kid>`), `X-Codcity-Timestamp`, `X-Codcity-Nonce`, and `X-Codcity-Signature`. The signed lines are `codcity-match-report-v1`, `POST`, `/api/integrations/codcity/match-reports`, the timestamp, the nonce, the key id, and the lowercase hex SHA-256 of the raw body. Omerta computes XP. A repeated account and match returns `duplicate: true` and 0 XP. Training, bot-filled, and ineligible reports return 422 and award nothing
+- `GET /api/integrations/codcity/eligibility/:link` returns `{ "linked", "banned", "account_id" }`. `banned` covers `players.banned_at`, `core.global_bans`, and a `codcity_bans` row
+- `GET /api/integrations/codcity/progress/:link` returns `{ "progress": { "level", "xp", "prestige", "matches", "kills", ... } }`
+- `GET /api/integrations/codcity/access-role/:link` returns `{ "allowed", "role" }` from the Omerta access role, including `core.account_roles`
+- `POST /api/integrations/codcity/audit` with `{ "link_id", "action", "target_link_id", "detail" }` records `core.audit('codcity', actor illicit id, ...)`. `ban` and `unban` also persist `codcity_bans`
 - `POST /api/integrations/codcity/status` with `{ "state": "online|degraded|maintenance|offline", "players_online", "message" }` about once a minute; the hub shows "No signal" after three silent minutes
 
-`link_id` is an opaque per-link id; Cod.City never receives the omerta account
-id. After a player unlinks, every call with the old `link_id` returns 409 until
-they launch again, which issues a new `link_id`.
+`link_id` is an opaque per-link id. The eligibility route is the one that
+returns `account_id`. After a player unlinks, game calls with the old
+`link_id` return 409 until they launch again, which issues a new `link_id`.
 
 ### Cod.City inventory
 
@@ -104,9 +109,12 @@ salvage and trade up (only with other Cod.City items) like any other item.
   `pack-a-punch` and `waw-pack-a-punch` appear in the game code as written;
   the rest use the camo's name stem (`od` for Olive) and fall back to the
   stock finish if the loaded disc names them differently.
-- **Levels** come from match `xp`, capped at 2,500 XP and three levels per
-  match; abandoned matches earn nothing. Each level costs 250 XP more than the
-  last, up to 5,000.
+- **Levels** come from Omerta's match formula: 50 XP per kill in `tdm` and
+  `ffa`, 10 otherwise, plus 10 per headshot, 100 per completed round, 500 for
+  a win and 100 for a loss. A match pays at most `min(2500, 8 * duration_seconds)`
+  and at most three levels. The UTC day pays at most 50,000 XP. Rank stops at
+  40. Each level costs 250 XP more than the last, starting at 1,000 and
+  stopping at 5,000.
 - **Drops.** Every new level grants one CS:GO-style drop rolled on omerta's
   server: Common 50%, Uncommon 25%, Rare 15%, Epic 6.5%, Legendary 2.5%,
   Mythical 0.8%, Shiny 0.2%. Camos get a random float inside their range.

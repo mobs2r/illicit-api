@@ -1,0 +1,624 @@
+'use strict';
+
+// Cod.City match XP is awarded only from an Ed25519-signed match report.
+// The browser and CODCITY_API_SECRET cannot mint account XP.
+
+const crypto = require('node:crypto');
+const codcityItems = require('./codcity-items');
+
+const REPORT_VERSION = 'codcity-match-report-v1';
+const REPORT_PATH = '/api/integrations/codcity/match-reports';
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_KEYS_PER_SERVER = 2;
+const TIMESTAMP_SKEW_SECONDS = 60;
+const NONCE_TTL_SECONDS = 120;
+const PLAYED_MAX_AGE_MS = 60 * 60 * 1000;
+const PLAYED_MAX_FUTURE_MS = 5 * 60 * 1000;
+const DAILY_XP_CAP = 50000;
+const MATCH_XP_CAP = 2500;
+const XP_PER_SECOND = 8;
+const KILL_XP_TDM_FFA = 50;
+const KILL_XP_OTHER = 10;
+const HEADSHOT_XP = 10;
+const ROUND_XP = 100;
+const WIN_BONUS = 500;
+const LOSS_BONUS = 100;
+const FAST_MODES = new Set(['tdm', 'ffa']);
+const RESULTS = new Set(['win', 'loss', 'draw', 'abandoned']);
+const SERVER_ID = /^[a-z][a-z0-9-]{0,31}$/;
+const KEY_ID = /^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
+const NONCE_ID = /^[A-Za-z0-9_-]{22,43}$/;
+const LINK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MATCH_ID = /^[A-Za-z0-9_-]{1,80}$/;
+const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+
+const DUMMY_KEY = crypto.generateKeyPairSync('ed25519').publicKey;
+
+function header(headers, name) {
+  const value = headers?.[name] ?? headers?.[name.toLowerCase()];
+  return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '');
+}
+
+function rawBytes(rawBody) {
+  if (Buffer.isBuffer(rawBody)) return rawBody;
+  if (typeof rawBody === 'string') return Buffer.from(rawBody);
+  return Buffer.alloc(0);
+}
+
+function publicKeyFromRaw(raw) {
+  if (!Buffer.isBuffer(raw) || raw.length !== 32) return null;
+  return crypto.createPublicKey({
+    key: Buffer.concat([ED25519_SPKI_PREFIX, raw]),
+    format: 'der',
+    type: 'spki'
+  });
+}
+
+function decodeKey(value) {
+  const text = String(value || '').trim();
+  if (!/^[A-Za-z0-9+/=_-]+$/.test(text)) return null;
+  for (const encoding of ['base64', 'base64url']) {
+    const raw = Buffer.from(text, encoding);
+    if (raw.length === 32) return raw;
+  }
+  return null;
+}
+
+// alpha:2026-10=<b64 raw pubkey>,... with at most two key ids per server.
+function signingKeys(env = process.env) {
+  const keys = new Map();
+  const perServer = new Map();
+  for (const part of String(env.CODCITY_MATCH_SIGNING_KEYS || '').split(',')) {
+    const piece = part.trim();
+    if (!piece) continue;
+    const split = piece.indexOf('=');
+    if (split <= 0) continue;
+    const keyId = piece.slice(0, split).trim();
+    if (!KEY_ID.test(keyId)) continue;
+    const server = keyId.slice(0, keyId.indexOf(':'));
+    const seen = perServer.get(server) || [];
+    if (!seen.includes(keyId) && seen.length >= MAX_KEYS_PER_SERVER) continue;
+    const key = publicKeyFromRaw(decodeKey(piece.slice(split + 1)));
+    if (!key) continue;
+    if (!seen.includes(keyId)) seen.push(keyId);
+    perServer.set(server, seen);
+    keys.set(keyId, key);
+  }
+  return keys;
+}
+
+function bodyHash(rawBody) {
+  return crypto.createHash('sha256').update(rawBytes(rawBody)).digest('hex');
+}
+
+function signedPayload({ timestamp, nonce, keyId, rawBody }) {
+  return [
+    REPORT_VERSION,
+    'POST',
+    REPORT_PATH,
+    String(timestamp),
+    nonce,
+    keyId,
+    bodyHash(rawBody)
+  ].join('\n');
+}
+
+function verifySignature(key, payload, signature) {
+  try {
+    return crypto.verify(null, Buffer.from(payload), key || DUMMY_KEY, signature);
+  } catch {
+    return false;
+  }
+}
+
+function reject(status, error, awards) {
+  return awards ? { ok: false, status, error, awards } : { ok: false, status, error };
+}
+
+function integer(value, max) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) return null;
+  return value;
+}
+
+function shortText(value, max) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text || text.length > max) return null;
+  return text;
+}
+
+function hasXpField(value) {
+  if (!value || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some(hasXpField);
+  if (Object.prototype.hasOwnProperty.call(value, 'xp')) return true;
+  return Object.values(value).some(hasXpField);
+}
+
+function zeroAwards(players) {
+  return (players || []).map(player => ({
+    link_id: typeof player?.link_id === 'string' ? player.link_id : '',
+    xp: 0,
+    duplicate: false,
+    progress: null
+  }));
+}
+
+function validateReport(body, keyId, now) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return reject(400, 'Cod.City match report is invalid');
+  if (hasXpField(body)) return reject(400, 'Cod.City match report cannot include XP');
+  if (body.v !== 1) return reject(400, 'Cod.City match report version is not supported');
+  const server = shortText(body.server, 32);
+  const keyServer = String(keyId).split(':')[0];
+  if (!server || !SERVER_ID.test(server) || server !== keyServer) {
+    return reject(400, 'Cod.City match report server does not match the signing key');
+  }
+  if (typeof body.match_id !== 'string' || !MATCH_ID.test(body.match_id)) {
+    return reject(400, 'Cod.City match report match_id is invalid');
+  }
+  const authority = typeof body.authority === 'boolean'
+    ? (body.authority ? 'true' : '')
+    : shortText(body.authority, 64);
+  if (!authority) return reject(400, 'Cod.City match report authority is invalid');
+  for (const flag of ['eligible', 'training', 'bot_fill']) {
+    if (typeof body[flag] !== 'boolean') return reject(400, `Cod.City match report ${flag} must be boolean`);
+  }
+  const mode = shortText(body.mode, 40);
+  const map = shortText(body.map, 80);
+  if (!mode || !map) return reject(400, 'Cod.City match report mode and map are required');
+  const startedAt = Date.parse(body.started_at);
+  const endedAt = Date.parse(body.ended_at);
+  if (!Number.isFinite(startedAt) || !Number.isFinite(endedAt) || endedAt < startedAt) {
+    return reject(400, 'Cod.City match report times are invalid');
+  }
+  const duration = integer(body.duration_seconds, 24 * 60 * 60);
+  const rounds = integer(body.completed_rounds, 1000);
+  if (duration === null || rounds === null) return reject(400, 'Cod.City match report duration or rounds are invalid');
+  if (body.winner !== null && body.winner !== undefined && shortText(body.winner, 32) === null) {
+    return reject(400, 'Cod.City match report winner is invalid');
+  }
+  if (!Array.isArray(body.players) || body.players.length < 1 || body.players.length > 10) {
+    return reject(400, 'Cod.City match report must include 1 to 10 players');
+  }
+  const seen = new Set();
+  const players = [];
+  for (const player of body.players) {
+    if (!player || typeof player !== 'object' || Array.isArray(player)) {
+      return reject(400, 'Cod.City match report player is invalid');
+    }
+    const linkId = String(player.link_id || '').trim().toLowerCase();
+    if (!LINK_ID.test(linkId) || seen.has(linkId)) return reject(400, 'Cod.City match report link_id values must be unique');
+    seen.add(linkId);
+    const result = typeof player.result === 'string' ? player.result.trim().toLowerCase() : '';
+    if (!RESULTS.has(result)) return reject(400, 'Cod.City match report result is invalid');
+    const kills = integer(player.kills, 100000);
+    const deaths = integer(player.deaths, 100000);
+    const headshots = integer(player.headshots, 100000);
+    const score = integer(player.score, 10000000);
+    if (kills === null || deaths === null || headshots === null || score === null) {
+      return reject(400, 'Cod.City match report player stats are invalid');
+    }
+    if (headshots > kills) return reject(400, 'Cod.City match report headshots cannot exceed kills');
+    const team = player.team === undefined || player.team === null || player.team === '' ? '' : shortText(player.team, 32);
+    if (team === null) return reject(400, 'Cod.City match report team is invalid');
+    players.push({ link_id: linkId, team, result, kills, deaths, headshots, score });
+  }
+  if (endedAt < now - PLAYED_MAX_AGE_MS || endedAt > now + PLAYED_MAX_FUTURE_MS) {
+    return reject(400, 'Cod.City match report is outside the played-at window');
+  }
+  const report = {
+    server,
+    match_id: body.match_id,
+    authority,
+    eligible: body.eligible,
+    training: body.training,
+    bot_fill: body.bot_fill,
+    mode: mode.toLowerCase(),
+    map,
+    started_at: new Date(startedAt).toISOString(),
+    ended_at: new Date(endedAt).toISOString(),
+    duration_seconds: duration,
+    completed_rounds: rounds,
+    winner: body.winner == null ? null : shortText(body.winner, 32),
+    players
+  };
+  if (!report.eligible) return reject(422, 'This match is not eligible for XP', zeroAwards(players));
+  if (report.training) return reject(422, 'Training matches award no XP', zeroAwards(players));
+  if (report.bot_fill) return reject(422, 'Bot-filled matches award no XP', zeroAwards(players));
+  return { ok: true, report };
+}
+
+function authenticateReport({ headers, rawBody, env = process.env, now = Date.now() } = {}) {
+  const body = rawBytes(rawBody);
+  if (body.length > MAX_BODY_BYTES) return reject(400, 'Cod.City match report is too large');
+  if (!body.length) return reject(400, 'Cod.City match report is empty');
+  const keys = signingKeys(env);
+  if (!keys.size) return reject(503, 'Cod.City match signing is not configured');
+  const keyId = header(headers, 'x-codcity-key-id').trim();
+  const timestampText = header(headers, 'x-codcity-timestamp').trim();
+  const nonce = header(headers, 'x-codcity-nonce').trim();
+  const signatureText = header(headers, 'x-codcity-signature').trim();
+  const timestamp = /^[0-9]{1,12}$/.test(timestampText) ? Number(timestampText) : NaN;
+  const signature = /^[A-Za-z0-9_-]{80,90}$/.test(signatureText) ? Buffer.from(signatureText, 'base64url') : Buffer.alloc(0);
+  const payload = signedPayload({
+    timestamp: timestampText,
+    nonce,
+    keyId,
+    rawBody: body
+  });
+  const keyKnown = KEY_ID.test(keyId) && NONCE_ID.test(nonce) && keys.has(keyId);
+  const key = keyKnown ? keys.get(keyId) : null;
+  const signatureOk = verifySignature(key, payload, signature.length === 64 ? signature : Buffer.alloc(64));
+  if (!keyKnown || signature.length !== 64 || !signatureOk) return reject(401, 'Invalid Cod.City match signature');
+  const skew = Math.abs(Math.floor(now / 1000) - timestamp);
+  if (!Number.isFinite(timestamp) || skew > TIMESTAMP_SKEW_SECONDS) {
+    return reject(401, 'Cod.City match timestamp is outside the allowed window');
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(body.toString('utf8'));
+  } catch {
+    return reject(400, 'Cod.City match report is invalid');
+  }
+  const validated = validateReport(parsed, keyId, now);
+  if (!validated.ok) return validated;
+  return {
+    ok: true,
+    keyId,
+    nonce,
+    signedAt: timestamp,
+    report: validated.report
+  };
+}
+
+function resultBonus(result) {
+  if (result === 'win') return WIN_BONUS;
+  if (result === 'loss') return LOSS_BONUS;
+  return 0;
+}
+
+function matchXpCap(durationSeconds) {
+  return Math.min(MATCH_XP_CAP, XP_PER_SECOND * Math.max(0, Math.floor(Number(durationSeconds) || 0)));
+}
+
+// Server-side XP. The report's own xp field is rejected before this runs.
+function xpForPlayer(report, player) {
+  const perKill = FAST_MODES.has(report.mode) ? KILL_XP_TDM_FFA : KILL_XP_OTHER;
+  return (player.kills * perKill)
+    + (player.headshots * HEADSHOT_XP)
+    + (report.completed_rounds * ROUND_XP)
+    + resultBonus(player.result);
+}
+
+function reportProgress(payload, stats = {}) {
+  return {
+    level: payload.level,
+    xp: payload.xp,
+    prestige: payload.prestige,
+    xp_into_level: payload.xp_into_level,
+    xp_for_next: payload.xp_for_next,
+    matches: Number(stats.matches) || 0,
+    kills: Number(stats.kills) || 0,
+    deaths: Number(stats.deaths) || 0,
+    headshots: Number(stats.headshots) || 0
+  };
+}
+
+async function withSavepoint(db, name, fn) {
+  let savepoint = false;
+  try {
+    await db.query(`SAVEPOINT ${name}`);
+    savepoint = true;
+  } catch (err) {
+    if (/aborted/i.test(String(err && err.message))) throw err;
+  }
+  try {
+    const result = await fn();
+    if (savepoint) await db.query(`RELEASE SAVEPOINT ${name}`);
+    return result;
+  } catch (err) {
+    if (savepoint) {
+      await db.query(`ROLLBACK TO SAVEPOINT ${name}`);
+      await db.query(`RELEASE SAVEPOINT ${name}`);
+    }
+    throw err;
+  }
+}
+
+async function loadLink(db, linkId) {
+  const result = await db.query(
+    `SELECT l.account_id, l.privacy,
+            (l.linked_at IS NOT NULL AND l.unlinked_at IS NULL AND p.deleted_at IS NULL) AS linked,
+            (p.banned_at IS NOT NULL) AS player_banned,
+            (p.deleted_at IS NOT NULL) AS deleted
+     FROM codcity_links l
+     JOIN players p ON p.steam_id = l.account_id
+     WHERE l.link_id = $1`,
+    [linkId]
+  );
+  return result.rows[0] || null;
+}
+
+async function globallyBanned(db, accountId) {
+  const result = await withSavepoint(db, 'codcity_global_ban', () => db.query(
+    `SELECT EXISTS (
+       SELECT 1
+       FROM core.product_accounts pa
+       JOIN core.global_bans gb ON gb.illicit_id = pa.illicit_id
+       WHERE pa.product = 'omerta'
+         AND pa.product_account_id = $1
+         AND (gb.expires_at IS NULL OR gb.expires_at > now())
+     ) AS banned`,
+    [accountId]
+  ));
+  return result.rows[0]?.banned === true;
+}
+
+async function codcityBanned(db, accountId) {
+  const result = await db.query(
+    `SELECT 1 FROM codcity_bans WHERE account_id = $1 AND lifted_at IS NULL LIMIT 1`,
+    [accountId]
+  );
+  return result.rows.length > 0;
+}
+
+async function progressStats(db, accountId) {
+  const progress = await db.query(
+    'SELECT xp, level, prestige, prestige_xp FROM codcity_progress WHERE account_id = $1',
+    [accountId]
+  );
+  const stats = await db.query(
+    `SELECT COUNT(*)::int AS matches,
+            COALESCE(SUM(kills), 0)::int AS kills,
+            COALESCE(SUM(deaths), 0)::int AS deaths,
+            COALESCE(SUM(headshots), 0)::int AS headshots
+     FROM codcity_match_awards
+     WHERE account_id = $1`,
+    [accountId]
+  );
+  return reportProgress(
+    codcityItems.progressPayload(progress.rows[0]?.xp || 0, progress.rows[0] || {}),
+    stats.rows[0]
+  );
+}
+
+async function dailyAwarded(db, accountId) {
+  const result = await db.query(
+    `SELECT COALESCE(SUM(xp), 0)::int AS awarded
+     FROM codcity_match_awards
+     WHERE account_id = $1
+       AND awarded_at >= (date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc')`,
+    [accountId]
+  );
+  return Number(result.rows[0]?.awarded) || 0;
+}
+
+function unavailable(message) {
+  const err = new Error(message);
+  err.statusCode = 503;
+  return err;
+}
+
+async function awardPlayer(db, accountId, report, player, grantLevel) {
+  const existing = await db.query(
+    'SELECT 1 FROM codcity_match_awards WHERE account_id = $1 AND match_id = $2',
+    [accountId, report.match_id]
+  );
+  if (existing.rows.length) {
+    return { xp: 0, duplicate: true, progress: await progressStats(db, accountId), followUp: null };
+  }
+  const room = Math.max(0, DAILY_XP_CAP - await dailyAwarded(db, accountId));
+  const offered = Math.min(xpForPlayer(report, player), matchXpCap(report.duration_seconds), room);
+  const reward = await grantLevel(db, accountId, {
+    match_id: report.match_id,
+    xp: offered,
+    result: player.result === 'abandoned' ? 'draw' : player.result
+  });
+  const gained = Math.max(0, Math.floor(Number(reward?.gained) || 0));
+  await db.query(
+    `INSERT INTO codcity_match_awards (account_id, match_id, xp, training, kills, deaths, headshots)
+     VALUES ($1, $2, $3, false, $4, $5, $6)`,
+    [accountId, report.match_id, gained, player.kills, player.deaths, player.headshots]
+  );
+  await db.query(
+    `INSERT INTO codcity_matches
+       (account_id, match_id, mode, map, result, placement, score, kills, deaths, assists, xp, duration_seconds, played_at)
+     VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, 0, $9, $10, LEAST($11::timestamptz, now()))
+     ON CONFLICT (account_id, match_id) DO NOTHING`,
+    [accountId, report.match_id, report.mode, report.map, player.result, player.score,
+      player.kills, player.deaths, gained, report.duration_seconds, report.ended_at]
+  );
+  return {
+    xp: gained,
+    duplicate: false,
+    progress: await progressStats(db, accountId),
+    followUp: {
+      gained,
+      drops: reward?.drops || [],
+      weapons: reward?.weapons_unlocked || []
+    }
+  };
+}
+
+// Nonce insert and awards share the caller's transaction. A conflict rolls
+// the awards back with the nonce, and the route answers 409.
+async function recordMatchReport(db, { keyId, nonce, signedAt, report, grantLevel }) {
+  const inserted = await db.query(
+    `INSERT INTO codcity_match_report_nonces (key_id, nonce, expires_at)
+     VALUES ($1, $2, to_timestamp($3) + interval '120 seconds')
+     ON CONFLICT (key_id, nonce) DO NOTHING
+     RETURNING key_id`,
+    [keyId, nonce, signedAt]
+  );
+  if (!inserted.rows.length) return { replay: true, awards: [], followUps: [] };
+  const resolved = [];
+  for (const player of report.players) {
+    resolved.push({ player, link: await loadLink(db, player.link_id) });
+  }
+  const accountIds = [...new Set(resolved.map(row => row.link?.account_id).filter(Boolean))].sort();
+  for (const accountId of accountIds) {
+    await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [accountId]);
+  }
+  const awards = [];
+  const followUps = [];
+  for (const row of resolved) {
+    const link = row.link;
+    if (!link?.account_id || link.linked !== true) {
+      awards.push({ link_id: row.player.link_id, xp: 0, duplicate: false, progress: null });
+      continue;
+    }
+    let banned = link.player_banned === true;
+    if (!banned) {
+      try {
+        banned = await codcityBanned(db, link.account_id) || await globallyBanned(db, link.account_id);
+      } catch (err) {
+        throw unavailable(`Cod.City ban check failed: ${err.message}`);
+      }
+    }
+    if (banned) {
+      awards.push({ link_id: row.player.link_id, xp: 0, duplicate: false, progress: null });
+      continue;
+    }
+    const award = await awardPlayer(db, link.account_id, report, row.player, grantLevel);
+    awards.push({
+      link_id: row.player.link_id,
+      xp: award.xp,
+      duplicate: award.duplicate,
+      progress: award.progress
+    });
+    if (award.followUp) {
+      followUps.push({
+        accountId: link.account_id,
+        privacy: link.privacy,
+        match: {
+          match_id: report.match_id,
+          mode: report.mode,
+          map: report.map,
+          result: row.player.result,
+          kills: row.player.kills,
+          deaths: row.player.deaths,
+          score: row.player.score
+        },
+        ...award.followUp
+      });
+    }
+  }
+  return { replay: false, awards, followUps };
+}
+
+function linkOrThrow(linkId) {
+  const id = String(linkId || '').trim().toLowerCase();
+  if (!LINK_ID.test(id)) {
+    const err = new Error('Invalid link_id');
+    err.statusCode = 400;
+    throw err;
+  }
+  return id;
+}
+
+async function resolveLink(db, linkId) {
+  const id = linkOrThrow(linkId);
+  const link = await loadLink(db, id);
+  if (!link?.account_id || link.deleted === true) return null;
+  return { account_id: link.account_id, linked: link.linked === true };
+}
+
+async function eligibility(db, linkId) {
+  const id = linkOrThrow(linkId);
+  const link = await loadLink(db, id);
+  if (!link?.account_id || link.deleted === true) return { linked: false, banned: false, account_id: null };
+  let banned = link.player_banned === true;
+  try {
+    if (!banned) banned = await codcityBanned(db, link.account_id);
+    if (!banned) banned = await globallyBanned(db, link.account_id);
+  } catch (err) {
+    throw unavailable(`Cod.City ban check failed: ${err.message}`);
+  }
+  return {
+    linked: link.linked === true,
+    banned,
+    account_id: link.account_id
+  };
+}
+
+async function progress(db, linkId) {
+  const id = linkOrThrow(linkId);
+  const link = await loadLink(db, id);
+  if (!link?.account_id || link.linked !== true) return { progress: null };
+  return { progress: await progressStats(db, link.account_id) };
+}
+
+async function accessForLink(db, linkId, lookupRole) {
+  const id = linkOrThrow(linkId);
+  const link = await loadLink(db, id);
+  if (!link?.account_id || link.deleted === true) return { allowed: false, role: null };
+  const role = await lookupRole(link.account_id, db);
+  const allowed = role === 'owner' || role === 'admin' || role === 'moderator';
+  return { allowed, role: allowed ? role : null };
+}
+
+async function illicitId(db, accountId) {
+  const result = await withSavepoint(db, 'codcity_illicit', () => db.query(
+    `SELECT illicit_id::text AS illicit_id
+     FROM core.product_accounts
+     WHERE product = 'omerta' AND product_account_id = $1
+     ORDER BY linked_at
+     LIMIT 1`,
+    [accountId]
+  ));
+  return result.rows[0]?.illicit_id || null;
+}
+
+async function recordAudit(db, { actorAccountId, action, targetAccountId, detail }) {
+  const actor = await illicitId(db, actorAccountId);
+  if (!actor) {
+    const err = new Error('This account has no Illicit ID');
+    err.statusCode = 409;
+    throw err;
+  }
+  const target = targetAccountId ? await illicitId(db, targetAccountId) : null;
+  if (action === 'ban') {
+    await db.query(
+      `INSERT INTO codcity_bans (account_id, banned_by, reason, banned_at, lifted_at)
+       VALUES ($1, $2, $3, now(), NULL)
+       ON CONFLICT (account_id) DO UPDATE
+       SET banned_at = now(), banned_by = EXCLUDED.banned_by, reason = EXCLUDED.reason, lifted_at = NULL`,
+      [targetAccountId, actorAccountId, String(detail?.reason || '').slice(0, 200)]
+    );
+  } else if (action === 'unban') {
+    await db.query(
+      `UPDATE codcity_bans SET lifted_at = now() WHERE account_id = $1 AND lifted_at IS NULL`,
+      [targetAccountId]
+    );
+  }
+  await db.query(
+    `SELECT core.audit('codcity', $1::uuid, $2, $3::uuid, $4::jsonb)`,
+    [actor, action, target, JSON.stringify(detail || {})]
+  );
+}
+
+module.exports = {
+  REPORT_PATH,
+  MAX_BODY_BYTES,
+  DAILY_XP_CAP,
+  MATCH_XP_CAP,
+  XP_PER_SECOND,
+  KILL_XP_TDM_FFA,
+  KILL_XP_OTHER,
+  HEADSHOT_XP,
+  ROUND_XP,
+  WIN_BONUS,
+  LOSS_BONUS,
+  TIMESTAMP_SKEW_SECONDS,
+  NONCE_TTL_SECONDS,
+  signingKeys,
+  signedPayload,
+  authenticateReport,
+  xpForPlayer,
+  matchXpCap,
+  recordMatchReport,
+  resolveLink,
+  eligibility,
+  progress,
+  accessForLink,
+  recordAudit
+};

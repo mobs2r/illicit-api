@@ -1,0 +1,367 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const codcityMatch = require('./codcity-match');
+const codcityItems = require('./codcity-items');
+
+const NOW = Date.parse('2026-10-18T12:00:00.000Z');
+const LINK_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const LINK_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+function keyPair() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const raw = publicKey.export({ format: 'der', type: 'spki' }).subarray(-32);
+  return { privateKey, b64: raw.toString('base64') };
+}
+
+function reportBody(overrides = {}) {
+  return {
+    v: 1,
+    server: 'alpha',
+    match_id: 'match-1',
+    authority: 'dedicated',
+    eligible: true,
+    training: false,
+    bot_fill: false,
+    mode: 'tdm',
+    map: 'Nuketown',
+    started_at: new Date(NOW - 10 * 60 * 1000).toISOString(),
+    ended_at: new Date(NOW - 60 * 1000).toISOString(),
+    duration_seconds: 540,
+    completed_rounds: 0,
+    winner: 'allies',
+    players: [{
+      link_id: LINK_A,
+      team: 'allies',
+      result: 'win',
+      kills: 2,
+      deaths: 1,
+      headshots: 1,
+      score: 200
+    }],
+    ...overrides
+  };
+}
+
+function signedRequest(privateKey, body, { keyId = 'alpha:2026-10', timestamp = Math.floor(NOW / 1000), nonce = 'nonce-value-aaaaaaaaaa' } = {}) {
+  const rawBody = Buffer.from(JSON.stringify(body));
+  const payload = codcityMatch.signedPayload({ timestamp, nonce, keyId, rawBody });
+  const signature = crypto.sign(null, Buffer.from(payload), privateKey).toString('base64url');
+  return {
+    rawBody,
+    headers: {
+      'x-codcity-key-id': keyId,
+      'x-codcity-timestamp': String(timestamp),
+      'x-codcity-nonce': nonce,
+      'x-codcity-signature': signature
+    }
+  };
+}
+
+function envFor(keys) {
+  return { CODCITY_MATCH_SIGNING_KEYS: keys };
+}
+
+test('the signed string is the seven canonical lines and has no trailing newline', () => {
+  const rawBody = Buffer.from('{"v":1}');
+  const payload = codcityMatch.signedPayload({
+    timestamp: 1700000000,
+    nonce: 'nonce-value-aaaaaaaaaa',
+    keyId: 'alpha:2026-10',
+    rawBody
+  });
+  assert.equal(payload.endsWith('\n'), false);
+  assert.deepEqual(payload.split('\n'), [
+    'codcity-match-report-v1',
+    'POST',
+    '/api/integrations/codcity/match-reports',
+    '1700000000',
+    'nonce-value-aaaaaaaaaa',
+    'alpha:2026-10',
+    crypto.createHash('sha256').update(rawBody).digest('hex')
+  ]);
+});
+
+test('a signed report verifies and a tampered body or unknown key does not', () => {
+  const alpha = keyPair();
+  const other = keyPair();
+  const env = envFor(`alpha:2026-10=${alpha.b64},bravo:2026-10=${other.b64}`);
+  const request = signedRequest(alpha.privateKey, reportBody());
+  const ok = codcityMatch.authenticateReport({ ...request, env, now: NOW });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.report.server, 'alpha');
+  assert.equal(ok.report.players[0].kills, 2);
+
+  const tampered = Buffer.from(request.rawBody.toString('utf8').replace('"kills":2', '"kills":9'));
+  const bad = codcityMatch.authenticateReport({ headers: request.headers, rawBody: tampered, env, now: NOW });
+  assert.equal(bad.status, 401);
+
+  const wrongKey = signedRequest(other.privateKey, reportBody(), { keyId: 'alpha:2026-10' });
+  assert.equal(codcityMatch.authenticateReport({ ...wrongKey, env, now: NOW }).status, 401);
+});
+
+test('only two key ids are loaded per server and the timestamp window is 60 seconds', () => {
+  const first = keyPair();
+  const second = keyPair();
+  const third = keyPair();
+  const env = envFor(`alpha:2026-10=${first.b64},alpha:2026-11=${second.b64},alpha:2026-12=${third.b64}`);
+  const keys = codcityMatch.signingKeys(env);
+  assert.equal(keys.has('alpha:2026-10'), true);
+  assert.equal(keys.has('alpha:2026-11'), true);
+  assert.equal(keys.has('alpha:2026-12'), false);
+  const late = signedRequest(third.privateKey, reportBody(), { keyId: 'alpha:2026-12' });
+  assert.equal(codcityMatch.authenticateReport({ ...late, env, now: NOW }).status, 401);
+
+  const alpha = signedRequest(first.privateKey, reportBody(), { timestamp: Math.floor(NOW / 1000) + 61 });
+  const skewed = codcityMatch.authenticateReport({ ...alpha, env, now: NOW });
+  assert.equal(skewed.status, 401);
+  assert.match(skewed.error, /window/);
+});
+
+test('reports over 64 KiB, with xp, the wrong server, or an old played_at are rejected', () => {
+  const alpha = keyPair();
+  const env = envFor(`alpha:2026-10=${alpha.b64}`);
+  const huge = Buffer.alloc(codcityMatch.MAX_BODY_BYTES + 1, 0x61);
+  assert.equal(codcityMatch.authenticateReport({
+    headers: {},
+    rawBody: huge,
+    env,
+    now: NOW
+  }).status, 400);
+
+  const withXp = signedRequest(alpha.privateKey, reportBody({ xp: 100 }));
+  assert.equal(codcityMatch.authenticateReport({ ...withXp, env, now: NOW }).status, 400);
+
+  const otherServer = signedRequest(alpha.privateKey, reportBody({ server: 'bravo' }));
+  assert.equal(codcityMatch.authenticateReport({ ...otherServer, env, now: NOW }).status, 400);
+
+  const stale = signedRequest(alpha.privateKey, reportBody({
+    started_at: new Date(NOW - 70 * 60 * 1000).toISOString(),
+    ended_at: new Date(NOW - 61 * 60 * 1000).toISOString()
+  }));
+  assert.match(codcityMatch.authenticateReport({ ...stale, env, now: NOW }).error, /played-at/);
+  const future = signedRequest(alpha.privateKey, reportBody({
+    ended_at: new Date(NOW + 6 * 60 * 1000).toISOString(),
+    started_at: new Date(NOW).toISOString()
+  }));
+  assert.equal(codcityMatch.authenticateReport({ ...future, env, now: NOW }).status, 400);
+});
+
+test('training, bot fill, and ineligible reports return 422 and zero XP', () => {
+  const alpha = keyPair();
+  const env = envFor(`alpha:2026-10=${alpha.b64}`);
+  for (const patch of [{ training: true }, { bot_fill: true }, { eligible: false }]) {
+    const request = signedRequest(alpha.privateKey, reportBody(patch));
+    const verdict = codcityMatch.authenticateReport({ ...request, env, now: NOW });
+    assert.equal(verdict.status, 422);
+    assert.equal(verdict.awards[0].xp, 0);
+    assert.equal(verdict.awards[0].link_id, LINK_A);
+  }
+});
+
+test('XP is kills, headshots, rounds, and the win or loss bonus, then the duration cap', () => {
+  const report = reportBody();
+  const player = report.players[0];
+  assert.equal(codcityMatch.xpForPlayer(report, player), 2 * 50 + 10 + 500);
+  assert.equal(codcityMatch.xpForPlayer({ ...report, mode: 'ffa' }, player), 610);
+  assert.equal(codcityMatch.xpForPlayer(
+    { ...report, mode: 'sd', completed_rounds: 3 },
+    { ...player, result: 'loss', kills: 2, headshots: 1 }
+  ), 2 * 10 + 10 + 300 + 100);
+  assert.equal(codcityMatch.matchXpCap(10), 80);
+  assert.equal(codcityMatch.matchXpCap(1000), 2500);
+  assert.equal(Math.min(codcityMatch.xpForPlayer(report, { ...player, kills: 100, headshots: 10 }), codcityMatch.matchXpCap(10)), 80);
+});
+
+test('one match still cannot jump more than three levels or pass rank 40', () => {
+  assert.equal(codcityItems.MAX_LEVELS_PER_MATCH, 3);
+  const capped = codcityItems.applyMatchXp(0, { xp: 50000, result: 'win' });
+  assert.ok(capped.toLevel - capped.fromLevel <= 3);
+  assert.equal(capped.gained, 2500);
+  const top = codcityItems.applyMatchXp(100000000, { xp: 2500, result: 'win' });
+  assert.equal(top.gained, 0);
+  assert.equal(top.toLevel, 40);
+});
+
+function scriptedDb(steps) {
+  const queries = [];
+  return {
+    queries,
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (/^(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT)/i.test(sql.trim())) return { rows: [] };
+      const step = steps.shift();
+      if (!step) throw new Error(`unexpected query: ${sql}`);
+      if (step.match && !step.match.test(sql)) throw new Error(`expected ${step.match} in ${sql}`);
+      return step.result || { rows: [] };
+    }
+  };
+}
+
+test('a replayed nonce returns 409 material and does not award', async () => {
+  const db = scriptedDb([
+    { match: /INSERT INTO codcity_match_report_nonces/, result: { rows: [] } }
+  ]);
+  const result = await codcityMatch.recordMatchReport(db, {
+    keyId: 'alpha:2026-10',
+    nonce: 'nonce-value-aaaaaaaaaa',
+    signedAt: 1700000000,
+    report: reportBody(),
+    grantLevel: () => { throw new Error('should not award'); }
+  });
+  assert.equal(result.replay, true);
+  assert.deepEqual(db.queries[0].params, ['alpha:2026-10', 'nonce-value-aaaaaaaaaa', 1700000000]);
+  assert.match(db.queries[0].sql, /interval '120 seconds'/);
+});
+
+test('the award locks the account, caps the UTC day on awarded_at, and stores the granted XP', async () => {
+  let granted = null;
+  const db = scriptedDb([
+    { match: /INSERT INTO codcity_match_report_nonces/, result: { rows: [{ key_id: 'alpha:2026-10' }] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '76561198000000000', privacy: {}, linked: true, player_banned: false, deleted: false }] } },
+    { match: /pg_advisory_xact_lock\(hashtext/, result: { rows: [{}] } },
+    { match: /FROM codcity_bans/, result: { rows: [] } },
+    { match: /core\.global_bans/, result: { rows: [{ banned: false }] } },
+    { match: /FROM codcity_match_awards WHERE account_id/, result: { rows: [] } },
+    { match: /SUM\(xp\)/, result: { rows: [{ awarded: 49000 }] } },
+    { match: /INSERT INTO codcity_match_awards/, result: { rows: [{}] } },
+    { match: /INSERT INTO codcity_matches/, result: { rows: [{}] } },
+    { match: /FROM codcity_progress/, result: { rows: [{ xp: 610, prestige: 1, prestige_xp: 0 }] } },
+    { match: /SUM\(kills\)/, result: { rows: [{ matches: 1, kills: 2, deaths: 1, headshots: 1 }] } }
+  ]);
+  const report = { ...reportBody(), players: reportBody().players };
+  const result = await codcityMatch.recordMatchReport(db, {
+    keyId: 'alpha:2026-10',
+    nonce: 'nonce-value-aaaaaaaaaa',
+    signedAt: Math.floor(NOW / 1000),
+    report,
+    grantLevel: async (_db, accountId, match) => {
+      granted = { accountId, match };
+      return { gained: Math.min(match.xp, 610), drops: [], weapons_unlocked: [] };
+    }
+  });
+  assert.equal(result.replay, false);
+  assert.equal(granted.match.xp, 610);
+  assert.equal(result.awards[0].xp, 610);
+  assert.equal(result.awards[0].duplicate, false);
+  assert.equal(result.awards[0].progress.level, codcityItems.progressPayload(610).level);
+  assert.equal(result.awards[0].progress.kills, 2);
+  const ledger = db.queries.find(query => query.sql.includes('INSERT INTO codcity_match_awards'));
+  assert.equal(ledger.params[2], 610);
+  assert.equal(ledger.params[3], 2);
+  assert.match(db.queries.map(query => query.sql).join('\n'), /awarded_at >= \(date_trunc\('day'/);
+  const history = db.queries.find(query => query.sql.includes('INSERT INTO codcity_matches'));
+  assert.match(history.sql, /LEAST\(\$11::timestamptz, now\(\)\)/);
+});
+
+test('a repeated account and match is a duplicate worth zero XP', async () => {
+  const db = scriptedDb([
+    { match: /INSERT INTO codcity_match_report_nonces/, result: { rows: [{ key_id: 'alpha:2026-10' }] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '76561198000000000', privacy: {}, linked: true, player_banned: false, deleted: false }] } },
+    { match: /pg_advisory_xact_lock\(hashtext/, result: { rows: [{}] } },
+    { match: /FROM codcity_bans/, result: { rows: [] } },
+    { match: /core\.global_bans/, result: { rows: [{ banned: false }] } },
+    { match: /FROM codcity_match_awards WHERE account_id/, result: { rows: [{ '?': 1 }] } },
+    { match: /FROM codcity_progress/, result: { rows: [{ xp: 610, prestige: 0, prestige_xp: 0 }] } },
+    { match: /SUM\(kills\)/, result: { rows: [{ matches: 1, kills: 2, deaths: 1, headshots: 1 }] } }
+  ]);
+  const result = await codcityMatch.recordMatchReport(db, {
+    keyId: 'alpha:2026-10',
+    nonce: 'nonce-value-bbbbbbbbbb',
+    signedAt: Math.floor(NOW / 1000),
+    report: reportBody(),
+    grantLevel: () => { throw new Error('duplicate must not grant'); }
+  });
+  assert.equal(result.awards[0].duplicate, true);
+  assert.equal(result.awards[0].xp, 0);
+  assert.equal(result.followUps.length, 0);
+});
+
+test('eligibility covers a global ban and a persisted Cod.City ban', async () => {
+  const linked = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, player_banned: false, deleted: false }] } },
+    { match: /FROM codcity_bans/, result: { rows: [{}] } }
+  ]);
+  const codcityBan = await codcityMatch.eligibility(linked, LINK_A);
+  assert.deepEqual(codcityBan, { linked: true, banned: true, account_id: '765' });
+
+  const globalBan = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, player_banned: false, deleted: false }] } },
+    { match: /FROM codcity_bans/, result: { rows: [] } },
+    { match: /core\.global_bans/, result: { rows: [{ banned: true }] } }
+  ]);
+  assert.equal((await codcityMatch.eligibility(globalBan, LINK_B)).banned, true);
+
+  const missing = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.eligibility(missing, LINK_A), { linked: false, banned: false, account_id: null });
+});
+
+test('access role and admin audit use the link and core.audit', async () => {
+  const access = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, deleted: false }] } }
+  ]);
+  const role = await codcityMatch.accessForLink(access, LINK_A, async () => 'admin');
+  assert.deepEqual(role, { allowed: true, role: 'admin' });
+
+  const audit = scriptedDb([
+    { match: /core\.product_accounts/, result: { rows: [{ illicit_id: 'b306bd00-43e4-46a2-a6b2-919b192f6145' }] } },
+    { match: /core\.product_accounts/, result: { rows: [{ illicit_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }] } },
+    { match: /INSERT INTO codcity_bans/, result: { rows: [] } },
+    { match: /core\.audit\('codcity'/, result: { rows: [] } }
+  ]);
+  await codcityMatch.recordAudit(audit, {
+    actorAccountId: '765',
+    action: 'ban',
+    targetAccountId: '766',
+    detail: { reason: 'cheating' }
+  });
+  const call = audit.queries.find(query => query.sql.includes("core.audit('codcity'"));
+  assert.equal(call.params[0], 'b306bd00-43e4-46a2-a6b2-919b192f6145');
+  assert.equal(call.params[1], 'ban');
+  assert.equal(call.params[2], 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+});
+
+test('the migration alters the live awards table and forces RLS on the new tables', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018190000_codcity_match_progression.sql'), 'utf8');
+  assert.match(sql, /psql -1 -v ON_ERROR_STOP=1/);
+  assert.doesNotMatch(sql, /CREATE TABLE(?: IF NOT EXISTS)? public\.codcity_match_awards/i);
+  assert.match(sql, /ALTER TABLE public\.codcity_match_awards[\s\S]*ADD COLUMN IF NOT EXISTS xp integer NOT NULL DEFAULT 0/);
+  assert.match(sql, /ADD COLUMN IF NOT EXISTS training boolean NOT NULL DEFAULT false/);
+  assert.match(sql, /PRIMARY KEY \(key_id, nonce\)/);
+  assert.match(sql, /FORCE ROW LEVEL SECURITY/);
+  assert.match(sql, /SECURITY DEFINER/);
+  assert.match(sql, /SET search_path = public, pg_temp/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.codcity_purge_match_report_nonces\(\) FROM PUBLIC/);
+  assert.match(sql, /OWNER TO postgres/);
+  assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\s*;/im);
+});
+
+test('match reports are signed, the shared key cannot award, and the read routes stay on the Cod.City key', () => {
+  const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  const report = server.slice(
+    server.indexOf("app.post('/api/integrations/codcity/match-reports'"),
+    server.indexOf("app.post('/api/integrations/codcity/status'")
+  );
+  assert.match(report, /requireCodcityMatchReport/);
+  assert.match(report, /recordMatchReport/);
+  assert.match(report, /awardCodcityMatchProgress/);
+  assert.match(report, /Cod\.City match follow-up failed after commit/);
+  const legacy = server.slice(
+    server.indexOf("app.post('/api/integrations/codcity/matches'"),
+    server.indexOf("app.post('/api/integrations/codcity/match-reports'")
+  );
+  assert.match(legacy, /status\(410\)/);
+  assert.doesNotMatch(legacy, /awardCodcityMatchProgress|INSERT INTO codcity_match_awards/);
+  for (const path of ['eligibility/:link', 'progress/:link', 'access-role/:link']) {
+    assert.match(server, new RegExp(`app\\.get\\('/api/integrations/codcity/${path}', requireCodcityKey`));
+  }
+  assert.match(server, /app\.post\('\/api\/integrations\/codcity\/audit', requireCodcityKey/);
+  assert.match(server, /codcity_purge_match_report_nonces/);
+  assert.doesNotMatch(server, /DELETE FROM codcity_match_awards/);
+});
