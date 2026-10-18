@@ -37,3 +37,7 @@ support/integrations/webfishing_lure/gdweave/bridge/obj/
 
 # Local agent worktrees
 .claude/worktrees/
+
+# Trust-checker runtime. Case files contain linked Steam IDs and stay off the desk's public pages.
+trust-checker/data/
+trust-checker/.cache/
