@@ -1,4 +1,5 @@
 SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 -- Peen Fortress tables live in the chasterstrike schema so they can move with
 -- the lock code. The app role has no BYPASSRLS, so each table has an explicit
@@ -12,6 +13,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_rules (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE chasterstrike.peen_fortress_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.peen_fortress_rules FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON chasterstrike.peen_fortress_rules FROM PUBLIC, anon, authenticated;
 
 CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_matches (
@@ -34,6 +36,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_matches (
   UNIQUE (account_id, source, external_id)
 );
 ALTER TABLE chasterstrike.peen_fortress_matches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.peen_fortress_matches FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON chasterstrike.peen_fortress_matches FROM PUBLIC, anon, authenticated;
 CREATE INDEX IF NOT EXISTS peen_fortress_matches_session ON chasterstrike.peen_fortress_matches(session_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS peen_fortress_matches_account ON chasterstrike.peen_fortress_matches(account_id, created_at DESC);
@@ -45,6 +48,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_cursors (
   last_polled_at timestamptz
 );
 ALTER TABLE chasterstrike.peen_fortress_cursors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.peen_fortress_cursors FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON chasterstrike.peen_fortress_cursors FROM PUBLIC, anon, authenticated;
 
 CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_bridge_events (
@@ -55,6 +59,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_bridge_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE chasterstrike.peen_fortress_bridge_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.peen_fortress_bridge_events FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON chasterstrike.peen_fortress_bridge_events FROM PUBLIC, anon, authenticated;
 CREATE INDEX IF NOT EXISTS peen_fortress_bridge_events_session ON chasterstrike.peen_fortress_bridge_events(session_id);
 

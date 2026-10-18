@@ -8,6 +8,7 @@ const { acceptBridgeEvent } = require('./bridge');
 const { listProfileDemos } = require('./demos-tf');
 const { listPlayerLogs, loadPlayerLog } = require('./logs-tf');
 const { buildPlan, demoOverlapsSession, instantInSession, normalizeRules } = require('./rules');
+const { authority, reliefTokenAccount } = require('./keyholder');
 const { matchText, statsText, statusText } = require('./text');
 
 const STEAM_ID = /^7656119\d{10}$/;
@@ -36,21 +37,6 @@ function publicMatch(row) {
     weaponDeaths: stats.weaponDeaths || {},
     deathTimeline: Array.isArray(stats.deathTimeline) ? stats.deathTimeline.slice(0, 80) : []
   };
-}
-
-function authority(locks, lockId, options = {}) {
-  if (options.staff === true) return { ok: true, staff: true, selfLock: false, verifiedKeyholder: false, lock: null };
-  const lock = (Array.isArray(locks) ? locks : []).find(item => item && String(item.id) === String(lockId));
-  if (!lock) return { ok: false, staff: false, selfLock: false, verifiedKeyholder: false, lock: null };
-  const wearerId = String(lock.wearerProfile?.id || '');
-  const holderId = String(lock.keyholderProfile?.id || '');
-  // verifiedKeyholder is set only when this account's Chaster token has the
-  // keyholder scope and the lock came back from the keyholder lock search.
-  const verifiedKeyholder = lock.verifiedKeyholder === true;
-  const selfLock = !verifiedKeyholder && Boolean(wearerId) && (
-    lock.keyholderAbsent === true || (lock.role === 'wearer' && holderId !== '' && holderId === wearerId)
-  );
-  return { ok: verifiedKeyholder || selfLock, staff: false, selfLock, verifiedKeyholder, lock };
 }
 
 function createPeenFortress(deps) {
@@ -382,6 +368,14 @@ function createPeenFortress(deps) {
     return statusText({ active: true, pendingApproval: Number(pending.rows[0]?.total) || 0, last: rows[0] || null });
   }
 
+  async function linkedChasterId(steamId) {
+    if (typeof deps.chasterIds !== 'function') return null;
+    let ids = [];
+    try { ids = await deps.chasterIds(steamId); } catch (_) { return null; }
+    const unique = [...new Set((Array.isArray(ids) ? ids : []).map(id => String(id || '').trim()).filter(Boolean))];
+    return unique.length === 1 ? unique[0] : null;
+  }
+
   async function controlFor(steamId, lockId) {
     let staff = false;
     if (deps.isAdmin) {
@@ -389,7 +383,7 @@ function createPeenFortress(deps) {
     }
     let locks = [];
     try { locks = await deps.locksFor?.(steamId) || []; } catch (_) { locks = []; }
-    return authority(locks, lockId, { staff });
+    return authority(locks, lockId, { staff, linkedChasterId: await linkedChasterId(steamId) });
   }
 
   async function rulesGet(req, res) {
@@ -496,19 +490,24 @@ function createPeenFortress(deps) {
       const auth = await controlFor(req.steamId, match.chaster_lock_id);
       if (!auth.ok) return res.status(403).json({ error: 'Only the keyholder can approve TF2 time removal.' });
       if (!removalActions(match.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
+      if (!reliefTokenAccount(auth, req.steamId)) {
+        return res.json({ success: true, remoteLockChanged: false, recorded: true });
+      }
       const claimed = await claimMatch(id, ['awaiting_approval']);
       if (!claimed) return res.status(409).json({ error: 'This match is not waiting for approval' });
       const claimedAuth = await controlFor(req.steamId, claimed.chaster_lock_id);
-      if (!claimedAuth.ok || !removalActions(claimed.plan).length) {
+      const tokenAccount = reliefTokenAccount(claimedAuth, req.steamId);
+      if (!claimedAuth.ok || !tokenAccount || !removalActions(claimed.plan).length) {
         await query(
           `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'awaiting_approval' WHERE id = $1 AND action_status = 'applying'`,
           [id]
         );
-        return res.status(claimedAuth.ok ? 409 : 403).json({ error: claimedAuth.ok ? 'There is no time removal to approve' : 'Only the keyholder can approve TF2 time removal.' });
+        if (!claimedAuth.ok) return res.status(403).json({ error: 'Only the keyholder can approve TF2 time removal.' });
+        if (!removalActions(claimed.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
+        return res.json({ success: true, remoteLockChanged: false, recorded: true });
       }
       const held = removalActions(claimed.plan);
       const applied = Array.isArray(claimed.applied_actions) ? [...claimed.applied_actions] : [];
-      const tokenAccount = claimedAuth.verifiedKeyholder || claimedAuth.selfLock ? req.steamId : claimed.account_id;
       try {
         for (const action of held) {
           await deps.applyAction(tokenAccount, claimed.chaster_lock_id, action);

@@ -404,10 +404,10 @@ test('staff can approve held time removal and edit rules', async () => {
   const res = mockRes();
   await fortress.approvePost({ steamId: OTHER, params: { id } }, res);
   assert.equal(res.statusCode, 200);
-  assert.equal(applied.length, 1);
-  assert.equal(applied[0][0], STEAM);
-  assert.equal(applied[0][2].name, 'remove_time');
-  assert.equal(db.status(), 'applied');
+  assert.equal(res.body.recorded, true);
+  assert.equal(res.body.remoteLockChanged, false);
+  assert.equal(applied.length, 0);
+  assert.equal(db.status(), 'awaiting_approval');
 });
 
 test('a self-locked wearer can approve their own time removal', async () => {
@@ -419,6 +419,7 @@ test('a self-locked wearer can approve their own time removal', async () => {
     adult: async () => true,
     isAdmin: async () => false,
     locksFor: async () => [{ id: 'lock-1', role: 'wearer', keyholderAbsent: true, wearerProfile: { id: 'same' }, keyholderProfile: {} }],
+    chasterIds: async () => ['same'],
     applyAction: async (...args) => applied.push(args)
   });
   const rules = mockRes();
@@ -430,6 +431,28 @@ test('a self-locked wearer can approve their own time removal', async () => {
   assert.equal(applied.length, 1);
   assert.equal(applied[0][0], STEAM);
   assert.equal(db.status(), 'applied');
+});
+
+test('a self-lock wearer with the wrong or extra Chaster id cannot approve', async () => {
+  const id = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  const lock = { id: 'lock-1', role: 'wearer', keyholderAbsent: true, wearerProfile: { id: 'same' }, keyholderProfile: {} };
+  for (const chasterIds of [async () => ['other'], async () => ['same', 'second']]) {
+    const db = reliefDb(id);
+    const applied = [];
+    const fortress = createPeenFortress({
+      pool: db,
+      adult: async () => true,
+      isAdmin: async () => false,
+      locksFor: async () => [lock],
+      chasterIds,
+      applyAction: async () => applied.push('no')
+    });
+    const res = mockRes();
+    await fortress.approvePost({ steamId: STEAM, params: { id } }, res);
+    assert.equal(res.statusCode, 403);
+    assert.equal(applied.length, 0);
+    assert.equal(db.status(), 'awaiting_approval');
+  }
 });
 
 test('a session bridge kill is recorded and does not remove lock time', async () => {

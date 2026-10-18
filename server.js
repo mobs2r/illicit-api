@@ -11528,13 +11528,16 @@ async function fetchChasterLocks(accountId) {
     : Array.isArray(personalPayload.locks) ? personalPayload.locks
       : Array.isArray(personalPayload.data) ? personalPayload.data
         : [];
+  const { describeFetchedLock, optionalKeyholderLocks } = require('./support/tf2/keyholder');
   let keyholderRows = [];
   if (oauth.keyholderEnabled) {
-    const keyholderPayload = await chasterApiJson(accessToken, '/keyholder/locks/search', {
-      method: 'POST',
-      body: JSON.stringify({ criteria: {}, status: 'locked', page: 0, limit: 50 })
+    keyholderRows = await optionalKeyholderLocks(async () => {
+      const keyholderPayload = await chasterApiJson(accessToken, '/keyholder/locks/search', {
+        method: 'POST',
+        body: JSON.stringify({ criteria: {}, status: 'locked', page: 0, limit: 50 })
+      });
+      return Array.isArray(keyholderPayload?.locks) ? keyholderPayload.locks : [];
     });
-    keyholderRows = Array.isArray(keyholderPayload?.locks) ? keyholderPayload.locks : [];
   }
   const merged = new Map();
   for (const rawLock of [...personalRows, ...keyholderRows]) {
@@ -11542,14 +11545,7 @@ async function fetchChasterLocks(accountId) {
     const source = rawLock?.lock || rawLock?.data || rawLock || {};
     const lock = normalizeChasterLock(rawLock, null, isKeyholderLock ? 'keyholder' : null);
     if (!lock.id) continue;
-    const wearerId = lock.wearerProfile?.id || '';
-    const holderId = lock.keyholderProfile?.id || '';
-    // The wearer list is not proof of keyholder authority. Only a lock returned
-    // by the keyholder search, which requires the keyholder OAuth scope, is.
-    lock.verifiedKeyholder = isKeyholderLock === true;
-    lock.keyholderAbsent = source.keyholder === null;
-    lock.selfLock = !isKeyholderLock && Boolean(wearerId) && (source.keyholder === null || (Boolean(holderId) && holderId === wearerId));
-    if (!isKeyholderLock && lock.role === 'keyholder') lock.role = 'wearer';
+    describeFetchedLock(lock, { isKeyholderLock, keyholderValue: source.keyholder });
     merged.set(lock.id, lock);
   }
   const locks = [...merged.values()];
@@ -15857,6 +15853,10 @@ const peenFortress = require('./support/tf2/service').createPeenFortress({
   applyAction: applyChasterStrikeAction,
   locksFor: fetchChasterLocks,
   isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
+  chasterIds: async steamId => (await pool.query(
+    `SELECT provider_user_id FROM auth_identities WHERE account_id = $1 AND provider = 'chaster' AND provider_user_id <> ''`,
+    [steamId]
+  )).rows.map(row => row.provider_user_id),
   rateLimit,
   setNoStore,
   enabled: () => dbConnected && process.env.PRODUCT_PROFILE !== 'atlantis' && !['0', 'false', 'no', 'off'].includes(String(process.env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase()),

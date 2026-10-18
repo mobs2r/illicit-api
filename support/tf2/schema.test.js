@@ -8,17 +8,19 @@ const test = require('node:test');
 test('peen fortress tables are locked down and the adult routes are wired', () => {
   assert.equal(fs.existsSync(path.join(__dirname, 'schema.sql')), false);
   const migration = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/20261018050000_peen_fortress.sql'), 'utf8');
-  assert.match(migration, /^SET LOCAL lock_timeout = '3s';/);
+  assert.match(migration, /^SET LOCAL lock_timeout = '3s';\nSET LOCAL statement_timeout = '60s';/);
   assert.match(migration, /CREATE INDEX IF NOT EXISTS peen_fortress_bridge_events_session ON chasterstrike\.peen_fortress_bridge_events\(session_id\)/);
   assert.doesNotMatch(migration, /cs2_app/);
   assert.match(migration, /'awaiting_approval', 'applying', 'applied'/);
   assert.match(migration, /CREATE SCHEMA IF NOT EXISTS chasterstrike/);
   for (const table of ['peen_fortress_rules', 'peen_fortress_matches', 'peen_fortress_cursors', 'peen_fortress_bridge_events']) {
     assert.match(migration, new RegExp(`ALTER TABLE chasterstrike\\.${table} ENABLE ROW LEVEL SECURITY`));
+    assert.match(migration, new RegExp(`ALTER TABLE chasterstrike\\.${table} FORCE ROW LEVEL SECURITY`));
     assert.match(migration, new RegExp(`REVOKE ALL ON chasterstrike\\.${table} FROM PUBLIC, anon, authenticated`));
     assert.match(migration, new RegExp(`CREATE POLICY omerta_app_all ON chasterstrike\\.${table}\\s+FOR ALL TO omerta_app USING \\(true\\) WITH CHECK \\(true\\)`));
   }
   assert.equal((migration.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 4);
+  assert.equal((migration.match(/FORCE ROW LEVEL SECURITY/g) || []).length, 4);
   assert.match(migration, /GRANT USAGE ON SCHEMA chasterstrike TO omerta_app/);
   assert.match(migration, /NOLOGIN NOBYPASSRLS/);
   const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
