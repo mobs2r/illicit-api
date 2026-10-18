@@ -15722,14 +15722,7 @@ const garrysLock = require('./support/garrys_lock/service').createGarrysLockServ
   pool,
   applyAction: applyChasterStrikeAction,
   findExtensionSession: findActiveChasterStrikeExtensionSession,
-  isAdmin: async accountId => {
-    if ((await accessRole(accountId, pool)) === 'owner') return true;
-    const found = await pool.query(
-      'SELECT is_admin FROM players WHERE steam_id = $1 AND deleted_at IS NULL LIMIT 1',
-      [accountId]
-    );
-    return found.rows[0]?.is_admin === true;
-  },
+  isAdmin: accountId => isReliefAdmin(accountId, pool),
   chasterClient: {
     async getLock(accountId, lockId) {
       const accessToken = await getProviderAccessToken(accountId, 'chaster');
