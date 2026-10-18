@@ -1,0 +1,94 @@
+import { sha256 } from '../src/crypto.js';
+import { loadConfig } from '../src/config.js';
+import { buildApp } from '../src/app.js';
+
+export const OPERATOR_SECRET = 'super-secret-value';
+export const OPERATOR_KEY_ID = 'abcd1234';
+export const CONSENT_SECRET = 'omerta-consent-secret';
+
+export function operatorToken(secret = OPERATOR_SECRET, keyId = OPERATOR_KEY_ID) {
+  return `mc_${keyId}.${secret}`;
+}
+
+export function consentToken(secret = CONSENT_SECRET, product = 'omerta') {
+  return `cs_${product}.${secret}`;
+}
+
+export function operatorKey(overrides = {}) {
+  return {
+    key_id: OPERATOR_KEY_ID,
+    operator_id: '11111111-1111-1111-1111-111111111111',
+    key_hash: sha256(OPERATOR_SECRET),
+    scopes: ['cloud.lookup'],
+    revoked: false,
+    operator_status: 'active',
+    rate_limit_per_min: 60,
+    quota_limit: 100,
+    quota_period: 'day',
+    ...overrides
+  };
+}
+
+export function testConfig(overrides = {}) {
+  return {
+    ...loadConfig({
+      MUSHRUM_CLOUD_DEFAULT_SHARE: '0',
+      MUSHRUM_AUDIT_PEPPER: 'test-pepper',
+      MUSHRUM_CONSENT_SECRET_OMERTA: CONSENT_SECRET,
+      MUSHRUM_DASH_ADMIN_HASH: overrides.dashAdminHash || ''
+    }),
+    ...overrides
+  };
+}
+
+export function fakeDb(handlers = {}) {
+  const calls = [];
+  const db = {
+    calls,
+    async operatorKey(keyId) {
+      calls.push(['operatorKey', keyId]);
+      return handlers.operatorKey ? handlers.operatorKey(keyId) : operatorKey();
+    },
+    async consumeQuota(keyId) {
+      calls.push(['consumeQuota', keyId]);
+      return handlers.consumeQuota ? handlers.consumeQuota(keyId) : { allowed: true, used: 1, quota_limit: 100 };
+    },
+    async cloudLookup(args) {
+      calls.push(['cloudLookup', args]);
+      return handlers.cloudLookup ? handlers.cloudLookup(args) : { outcome: 'no_data' };
+    },
+    async sharingState(args) {
+      calls.push(['sharingState', args]);
+      return handlers.sharingState ? handlers.sharingState(args) : {
+        linked: true,
+        explicit: false,
+        effective_share: false,
+        default_share: false,
+        outcome: 'no_data'
+      };
+    },
+    async setSharing(args) {
+      calls.push(['setSharing', args]);
+      if (handlers.setSharing) return handlers.setSharing(args);
+    },
+    async appeal(args) {
+      calls.push(['appeal', args]);
+      if (handlers.appeal) return handlers.appeal(args);
+    },
+    async trustCounts() {
+      calls.push(['trustCounts']);
+      return handlers.trustCounts ? handlers.trustCounts() : [];
+    },
+    async rollupDay(day) {
+      calls.push(['rollupDay', day]);
+    }
+  };
+  return db;
+}
+
+export async function appWith(handlers = {}, configOverrides = {}) {
+  const db = fakeDb(handlers);
+  const config = testConfig(configOverrides);
+  const app = buildApp({ config, db, log: false });
+  return { app, db, config };
+}
