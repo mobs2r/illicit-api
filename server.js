@@ -2231,10 +2231,11 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/x-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/discord-schema.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261017120000_chat_bots.sql'), 'utf8'));
-  // Same boot apply as the chat bot tables. Names in this file are unqualified.
-  // If boot DDL moves into `npm run migrate`, take this readFileSync with the others.
-  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261018140000_bot_developer.sql'), 'utf8'));
-  await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261018200000_bot_admin_disable_and_ai_claims.sql'), 'utf8'));
+  // Same boot apply as the chat bot tables. Names in these files are unqualified.
+  // One transaction so the file's lock_timeout covers the DDL, then drops.
+  // If boot DDL moves into `npm run migrate`, take these readFileSync calls with the others.
+  await applySqlFile('supabase/migrations/20261018140000_bot_developer.sql');
+  await applySqlFile('supabase/migrations/20261018200000_bot_admin_disable_and_ai_claims.sql');
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015194728_account_recovery_emails.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261015201455_codcity_identity_onboarding.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261008154000_codcity_hub.sql'), 'utf8'));
@@ -2246,19 +2247,56 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
 }
 
-async function ensureAuthSchemaReady() {
-  if (!authSchemaReadyPromise) {
-    authSchemaReadyPromise = prepareAuthSchema()
-      .then(() => {
-        console.log('Auth schema ready');
-        return true;
-      })
-      .catch((err) => {
-        authSchemaReadyPromise = null;
-        console.error('Failed to prepare auth schema:', err.message);
-        throw err;
-      });
+const AUTH_SCHEMA_RETRY_MS = 60_000;
+let authSchemaRetryAt = 0;
+let authSchemaRetryTimer = null;
+
+async function applySqlFile(relativePath) {
+  const sql = fs.readFileSync(path.join(__dirname, relativePath), 'utf8');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(sql);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
   }
+}
+
+function scheduleAuthSchemaRetry() {
+  if (authSchemaRetryTimer) return;
+  const wait = Math.max(AUTH_SCHEMA_RETRY_MS, authSchemaRetryAt - Date.now());
+  authSchemaRetryTimer = setTimeout(() => {
+    authSchemaRetryTimer = null;
+    authSchemaRetryAt = 0;
+    ensureAuthSchemaReady().catch(() => {});
+  }, wait);
+  authSchemaRetryTimer.unref?.();
+}
+
+async function ensureAuthSchemaReady() {
+  if (authSchemaReadyPromise) return authSchemaReadyPromise;
+  if (Date.now() < authSchemaRetryAt) {
+    const error = new Error('Auth schema is waiting to retry.');
+    error.statusCode = 503;
+    throw error;
+  }
+  authSchemaReadyPromise = prepareAuthSchema()
+    .then(() => {
+      authSchemaRetryAt = 0;
+      console.log('Auth schema ready');
+      return true;
+    })
+    .catch((err) => {
+      authSchemaReadyPromise = null;
+      authSchemaRetryAt = Date.now() + AUTH_SCHEMA_RETRY_MS;
+      console.error('Failed to prepare auth schema:', err.message);
+      scheduleAuthSchemaRetry();
+      throw err;
+    });
   return authSchemaReadyPromise;
 }
 

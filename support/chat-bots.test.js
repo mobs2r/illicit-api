@@ -30,6 +30,18 @@ function memory() {
   };
   async function query(sql, args = []) {
     const text = sql.replace(/\s+/g, ' ').trim();
+    if (text.startsWith('INSERT INTO chat_bot_audit')) {
+      state.audits = state.audits || [];
+      state.audits.push({ botId: args[0], actorId: args[1], action: args[2], detail: JSON.parse(args[3] || '{}') });
+      return { rows: [] };
+    }
+    if (text.includes('to_regprocedure')) return { rows: [{ proc: state.auditProc || null }] };
+    if (text.includes('core.product_accounts')) return { rows: state.illicitId ? [{ illicit_id: state.illicitId }] : [] };
+    if (text.includes('core.audit(')) {
+      state.coreAudits = state.coreAudits || [];
+      state.coreAudits.push(args);
+      return { rows: [{ ok: true }] };
+    }
     if (text === 'BEGIN') { snapshot = save(); return { rows: [] }; }
     if (text === 'COMMIT') { snapshot = null; return { rows: [] }; }
     if (text === 'ROLLBACK') { if (snapshot) restore(snapshot); snapshot = null; return { rows: [] }; }
@@ -178,7 +190,7 @@ test('only an administrator can create a bot, and the token is returned once as 
   assert.equal(typeof authed.tokenId, 'string');
   assert.equal(authed.tokenId.length > 0, true);
   assert.equal(await bots.authenticate(created.token + 'nope', 'send'), null);
-  const rotated = await bots.rotate({ actorId: 'admin', botId: created.bot.id });
+  const rotated = await bots.rotate({ actorId: 'admin', botId: created.bot.id, reason: 'replace the platform token' });
   assert.notEqual(rotated.token, created.token);
   assert.equal(await bots.authenticate(created.token, 'inbox'), null);
   assert.equal((await bots.authenticate(rotated.token, 'inbox')).accountId, 'chatbot:helper');
@@ -298,9 +310,9 @@ test('disabling or rotating a bot tells the desk to drop live sessions', async (
     onTokensChanged: id => rotated.push(id)
   });
   const created = await bots.create({ actorId: 'admin', slug: 'helper', displayName: 'Helper' });
-  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: false });
-  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: true });
-  await bots.rotate({ actorId: 'admin', botId: created.bot.id });
+  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: false, reason: 'pause the platform bot' });
+  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: true, reason: 'restore the platform bot' });
+  await bots.rotate({ actorId: 'admin', botId: created.bot.id, reason: 'replace the platform token' });
   assert.deepEqual(silenced, [created.bot.id, `on:${created.bot.id}`]);
   assert.deepEqual(rotated, [created.bot.id]);
   assert.deepEqual(state.notices, [`disable:${created.bot.id}`, `enable:${created.bot.id}`, `rotate:${created.bot.id}`]);
@@ -308,15 +320,50 @@ test('disabling or rotating a bot tells the desk to drop live sessions', async (
 
   const held = service();
   const made = await held.bots.create({ actorId: 'admin', slug: 'held', displayName: 'Held' });
-  await held.bots.setEnabled({ actorId: 'admin', botId: made.bot.id, enabled: false });
+  await held.bots.setEnabled({ actorId: 'admin', botId: made.bot.id, enabled: false, reason: 'hold the platform bot' });
   const row = held.state.bots.find(bot => bot.id === made.bot.id);
   assert.ok(row.admin_disabled_at);
   row.enabled = true;
   assert.equal(await held.bots.authenticate(made.token, 'inbox'), null);
-  await assert.rejects(held.bots.rotate({ actorId: 'admin', botId: made.bot.id }), error => error.statusCode === 403);
-  await held.bots.setEnabled({ actorId: 'admin', botId: made.bot.id, enabled: true });
+  await assert.rejects(held.bots.rotate({ actorId: 'admin', botId: made.bot.id, reason: 'try while held' }), error => error.statusCode === 403);
+  await held.bots.setEnabled({ actorId: 'admin', botId: made.bot.id, enabled: true, reason: 'release the platform bot' });
   const restored = held.state.bots.find(bot => bot.id === made.bot.id);
   assert.equal(restored.admin_disabled_at, null);
   assert.equal(restored.enabled, true);
   assert.equal((await held.bots.authenticate(made.token, 'inbox')).accountId, 'chatbot:held');
+});
+
+test('an admin cannot rotate a user-owned bot, and admin cuts are audited', async () => {
+  const { bots, state } = service();
+  state.auditProc = 'core.audit(text,uuid,text,uuid,jsonb)';
+  state.illicitId = 'b306bd00-43e4-46a2-a6b2-919b192f6145';
+  const created = await bots.create({ actorId: 'admin', slug: 'helper', displayName: 'Helper' });
+  await assert.rejects(bots.rotate({ actorId: 'admin', botId: created.bot.id }), error => error.statusCode === 400);
+  const live = () => state.bots.find(row => row.id === created.bot.id);
+  live().owner_account_id = 'member';
+  await assert.rejects(
+    bots.rotate({ actorId: 'admin', botId: created.bot.id, reason: 'mint a token' }),
+    error => error.statusCode === 403 && /Revoke/.test(error.message)
+  );
+  assert.equal(state.tokens.filter(token => !token.revoked_at).length, 1);
+  const revoked = await bots.revoke({ actorId: 'admin', botId: created.bot.id, reason: 'cut off the member bot' });
+  assert.equal(revoked.revoked, true);
+  assert.equal(state.tokens.filter(token => !token.revoked_at).length, 0);
+  assert.ok(live().admin_disabled_at);
+  assert.equal(state.audits.some(row => row.action === 'token_revoke' && row.detail.reason === 'cut off the member bot' && row.detail.override === true), true);
+  assert.deepEqual(state.coreAudits[0], [state.illicitId, 'bot_override_token_revoke', created.bot.id, 'cut off the member bot']);
+
+  live().owner_account_id = 'admin';
+  live().admin_disabled_at = null;
+  const rotated = await bots.rotate({ actorId: 'admin', botId: created.bot.id, reason: 'platform bot leaked' });
+  assert.match(rotated.token, /^omb_/);
+  assert.equal(state.audits.some(row => row.action === 'token_rotate' && row.detail.reason === 'platform bot leaked'), true);
+  assert.equal(state.coreAudits.some(args => args[1] === 'bot_override_token_rotate' && args[3] === 'platform bot leaked'), true);
+  await assert.rejects(bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: false }), error => error.statusCode === 400);
+  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: false, reason: 'hold it' });
+  await bots.setEnabled({ actorId: 'admin', botId: created.bot.id, enabled: true, reason: 'restore it' });
+  assert.equal(state.audits.filter(row => row.action === 'bot_disable' && row.detail.reason === 'hold it').length, 1);
+  assert.equal(state.audits.filter(row => row.action === 'bot_enable' && row.detail.reason === 'restore it').length, 1);
+  assert.equal(state.coreAudits.some(args => args[1] === 'bot_override_bot_disable' && args[3] === 'hold it'), true);
+  assert.equal(state.coreAudits.some(args => args[1] === 'bot_override_bot_enable' && args[3] === 'restore it'), true);
 });

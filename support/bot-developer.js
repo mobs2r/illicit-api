@@ -442,7 +442,6 @@ function createBotDeveloper(deps) {
   }
   async function revokeToken({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
-    refuseWhileAdminDisabled(row);
     if (row.adminOverride) {
       await pool.query(`UPDATE chat_bots SET enabled = false, admin_disabled_at = NOW(), admin_disabled_by = $2, admin_disabled_reason = $3 WHERE id = $1`,
         [botId, actorId, row.overrideReason]);
@@ -690,6 +689,7 @@ function createBotDeveloper(deps) {
   }
   async function deleteApplication({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
+    if (row.adminOverride) throw fail(403, 'Disable or revoke this bot. An override cannot delete it.');
     await publishCut(pool, botId, 'disable');
     cutOff(botId, { silence: true });
     await audit(botId, actorId, 'bot_delete', null, stamp(row, { botId: row.id, slug: row.slug, accountId: row.account_id }));
@@ -1236,14 +1236,15 @@ function createBotDeveloper(deps) {
     }, 'reaction_add');
   }
   function socketIp(ws, req) {
-    // Railway's edge appends the client it saw. The leftmost hop is caller-controlled,
-    // so requestClientIp (first entry) must not key a lockout limit.
-    const header = req?.headers?.['x-forwarded-for'];
-    const raw = Array.isArray(header) ? header.join(',') : String(header || '');
-    const hops = raw.split(',').map(part => part.trim()).filter(Boolean);
-    const edge = hops.length ? hops[hops.length - 1] : '';
+    // Railway documents X-Real-IP as the client address. X-Forwarded-For is not a
+    // per-client key: its rightmost hop can be a shared proxy, such as Cloudflare
+    // in front of Railway. A caller on the private network (*.railway.internal)
+    // can set X-Real-IP.
+    const header = req?.headers?.['x-real-ip'];
+    const raw = Array.isArray(header) ? header[header.length - 1] : header;
+    const real = String(raw || '').trim().replace(/^::ffff:/, '');
     const fallback = req?.socket?.remoteAddress || req?.connection?.remoteAddress || ws?._socket?.remoteAddress || '';
-    return String(edge || fallback || 'unknown').replace(/^::ffff:/, '').slice(0, 80);
+    return String(real || fallback || 'unknown').replace(/^::ffff:/, '').slice(0, 80);
   }
   function handleGateway(ws, req) {
     if (blocked()) { ws.close(1008, 'Gateway unavailable'); return; }

@@ -2,6 +2,8 @@
 -- Apply with: psql -1 -v ON_ERROR_STOP=1
 -- Idempotent. Unqualified names follow search_path. Do not schema-qualify them.
 
+SELECT set_config('lock_timeout','3s',true);
+
 ALTER TABLE chat_bots
   ADD COLUMN IF NOT EXISTS admin_disabled_at timestamptz,
   ADD COLUMN IF NOT EXISTS admin_disabled_by text,

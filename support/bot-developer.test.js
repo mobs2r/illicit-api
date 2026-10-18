@@ -612,6 +612,11 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
   assert.match(server, /20261018140000_bot_developer\.sql/);
   const claims = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018200000_bot_admin_disable_and_ai_claims.sql'), 'utf8');
+  const firstSql = text => text.replace(/--[^\n]*/g, '').trim().split(';')[0].trim();
+  assert.equal(firstSql(sql), "SELECT set_config('lock_timeout','3s',true)");
+  assert.equal(firstSql(claims), "SELECT set_config('lock_timeout','3s',true)");
+  assert.match(server, /AUTH_SCHEMA_RETRY_MS = 60_000/);
+  assert.match(server, /authSchemaRetryAt = Date\.now\(\) \+ AUTH_SCHEMA_RETRY_MS/);
   assert.doesNotMatch(claims, /\bpublic\./);
   assert.match(claims, /admin_disabled_at/);
   assert.match(claims, /CREATE TABLE IF NOT EXISTS chat_bot_ai_claims/);
@@ -1139,14 +1144,16 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
   assert.equal(nsfw.statusCode, 403);
   assert.match(nsfw.body.error, /18\+/);
 
+  const beforeDelete = admin.pool.queries.length;
   const removed = await admin.call('DELETE', '/api/developers/bots/:id', {
     steamId: 'admin',
     params: { id: BOT_ID },
     body: { reason: 'retired the bot' }
   });
-  assert.equal(removed.statusCode, 200);
-  assert.equal(removed.body.deleted, true);
-  for (const action of ['token_revoke', 'ai_save', 'ai_delete', 'bot_delete']) {
+  assert.equal(removed.statusCode, 403);
+  assert.match(removed.body.error, /cannot delete/);
+  assert.equal(admin.pool.queries.slice(beforeDelete).some(query => query.text.startsWith('DELETE FROM chat_bots')), false);
+  for (const action of ['token_revoke', 'ai_save', 'ai_delete']) {
     const row = desk.audits.find(item => item.action === action);
     assert.ok(row, action);
     assert.equal(row.actorId, 'admin');
@@ -1709,7 +1716,8 @@ test('an admin disable sticks until an admin enables the bot', async () => {
   assert.equal(webhook.statusCode, 403);
   assert.equal(invite.statusCode, 403);
   assert.equal(key.statusCode, 403);
-  assert.equal(revoke.statusCode, 403);
+  assert.equal(revoke.statusCode, 200);
+  assert.equal(revoke.body.revoked, true);
   assert.equal(locked.pool.queries.some(query => query.text.startsWith('UPDATE chat_bots') && query.args[4] === 'public'), false);
   assert.equal(locked.pool.queries.some(query => query.text.includes('INSERT INTO chat_bot_webhooks')), false);
   const removed = await locked.call('DELETE', '/api/developers/bots/:id', {
@@ -1753,7 +1761,7 @@ test('gateway sockets are capped and the handshake is rate limited', async () =>
   assert.equal(blocked.closed, true);
 
   const shared = harness({ maxSocketsPerBot: 8, maxSocketsPerIp: 1 });
-  const behind = forwarded => {
+  const behind = (realIp, extraHeaders = {}) => {
     const socket = {
       closed: false,
       sent: [],
@@ -1764,25 +1772,21 @@ test('gateway sockets are capped and the handshake is rate limited', async () =>
     };
     shared.dev.handleGateway(socket, {
       socket: { remoteAddress: '10.0.0.1' },
-      headers: { 'x-forwarded-for': forwarded }
+      headers: { 'x-real-ip': realIp, ...extraHeaders }
     });
     return socket;
   };
-  const clientA = behind('198.51.100.10');
-  const clientB = behind('1.2.3.4, 198.51.100.20');
+  const clientA = behind(' ::ffff:198.51.100.10 ');
+  const clientB = behind('198.51.100.20', { 'x-forwarded-for': '198.51.100.10, 203.0.113.9' });
   await clientA.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
   await clientB.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
-  const spoofedLeft = behind('198.51.100.10, 203.0.113.50');
-  const spoofedRight = behind('203.0.113.77, 198.51.100.10');
-  await spoofedLeft.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
-  await spoofedRight.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  const sameAsA = behind('198.51.100.10', { 'x-forwarded-for': '203.0.113.50' });
+  await sameAsA.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
   assert.equal(clientA.closed, false);
   assert.equal(clientB.closed, false);
-  assert.equal(spoofedLeft.closed, false);
-  assert.equal(spoofedRight.closed, true);
+  assert.equal(sameAsA.closed, true);
   assert.equal(clientA.ip, '198.51.100.10');
   assert.equal(clientB.ip, '198.51.100.20');
-  assert.equal(spoofedLeft.ip, '203.0.113.50');
 
   let authCalls = 0;
   let releaseAuth;

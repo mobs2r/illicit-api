@@ -4,6 +4,8 @@
 -- Boot still applies this file the same way as 20261017120000_chat_bots.sql.
 -- If boot-time DDL moves to `npm run migrate`, include this file there and drop the matching readFileSync in server.js.
 
+SELECT set_config('lock_timeout','3s',true);
+
 ALTER TABLE chat_bots
   ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS avatar_glyph text NOT NULL DEFAULT '',
