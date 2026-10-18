@@ -1,11 +1,14 @@
 -- Apply as the owner of the core schema, in one transaction. This is not a
 -- supabase/migrations file: Atlantis does not have these functions.
 --
--- trust_checker can read, insert, and update its own case rows, but a decided
--- row is not writable again. Sessions can be inserted and deleted so logout
--- works on every replica. Cache and cursor rows replace the per-service disk.
--- EXECUTE on core.review_trust lets a desk decision reach trust_scores.
+-- trust_checker is the scraper. It writes external bans (already granted),
+-- pending case rows, the fetch cache, and the rotation cursor. It cannot
+-- decide a case and it cannot EXECUTE review or appeal.
+-- trust_desk reads cases, updates a pending row to a decision, stores session
+-- hashes, and is the only role this script grants EXECUTE on
+-- core.review_trust and core.appeal_trust.
 -- The reviewer argument has to be an existing core.accounts illicit_id.
+-- Set the trust_desk password outside this file.
 
 begin;
 
@@ -43,7 +46,7 @@ create index if not exists trust_cases_illicit_id
   on core.trust_cases (illicit_id);
 
 create table if not exists core.trust_sessions (
-  session_id text primary key,
+  session_hash text primary key,
   csrf text not null,
   expires_at timestamptz not null,
   created_at timestamptz not null default now()
@@ -66,9 +69,34 @@ create table if not exists core.trust_cursors (
 );
 
 do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'core' and table_name = 'trust_sessions' and column_name = 'session_id'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'core' and table_name = 'trust_sessions' and column_name = 'session_hash'
+  ) then
+    alter table core.trust_sessions rename column session_id to session_hash;
+  end if;
+end $$;
+
+do $$
 declare
   rel text;
 begin
+  if not exists (select 1 from pg_roles where rolname = 'trust_checker') then
+    raise exception 'role trust_checker is missing';
+  end if;
+  if not exists (select 1 from pg_roles where rolname = 'trust_desk') then
+    create role trust_desk
+      login
+      nosuperuser
+      nocreatedb
+      nocreaterole
+      noinherit;
+  end if;
+
   foreach rel in array array['trust_cases', 'trust_sessions', 'trust_cache', 'trust_cursors']
   loop
     execute format('revoke all on table core.%I from public', rel);
@@ -78,15 +106,57 @@ begin
     if exists (select 1 from pg_roles where rolname = 'authenticated') then
       execute format('revoke all on table core.%I from authenticated', rel);
     end if;
+    if exists (select 1 from pg_roles where rolname = 'service_role') then
+      execute format('revoke all on table core.%I from service_role', rel);
+    end if;
     execute format('alter table core.%I enable row level security', rel);
   end loop;
 end $$;
 
+grant usage on schema core to trust_desk;
+
+revoke all on table core.trust_sessions from trust_checker;
+revoke all on table core.trust_cache from trust_desk;
+revoke all on table core.trust_cursors from trust_desk;
+
 grant select, insert, update on core.trust_cases to trust_checker;
-grant select, insert, delete on core.trust_sessions to trust_checker;
+grant select, update on core.trust_cases to trust_desk;
+grant select, insert, delete on core.trust_sessions to trust_desk;
 grant select, insert, update, delete on core.trust_cache to trust_checker;
 grant select, insert, update on core.trust_cursors to trust_checker;
-grant execute on function core.review_trust(uuid, uuid, text, text, numeric, text) to trust_checker;
+
+-- EXECUTE is granted to trust_desk and taken from the public web roles,
+-- the scraper, and core_api. The owner keeps its existing privilege.
+do $$
+declare
+  fn regprocedure;
+  role_name text;
+begin
+  if to_regprocedure('core.review_trust(uuid,uuid,text,text,numeric,text)') is null then
+    raise exception 'core.review_trust(uuid,uuid,text,text,numeric,text) is missing';
+  end if;
+  if to_regprocedure('core.appeal_trust(uuid,text)') is null then
+    raise exception 'core.appeal_trust(uuid,text) is missing';
+  end if;
+
+  for fn in
+    select p.oid::regprocedure
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'core'
+      and p.proname in ('review_trust', 'appeal_trust')
+  loop
+    execute format('revoke all on function %s from public', fn);
+    foreach role_name in array array['anon', 'authenticated', 'service_role', 'trust_checker', 'core_api']
+    loop
+      if exists (select 1 from pg_roles where rolname = role_name) then
+        execute format('revoke all on function %s from %I', fn, role_name);
+      end if;
+    end loop;
+    execute format('grant execute on function %s to trust_desk', fn);
+    execute format('alter function %s set search_path = core, pg_temp', fn);
+  end loop;
+end $$;
 
 do $$
 begin
@@ -107,38 +177,52 @@ begin
       with check (status = 'pending');
   end if;
 
+  drop policy if exists trust_checker_update_pending_cases on core.trust_cases;
+  create policy trust_checker_update_pending_cases
+    on core.trust_cases for update to trust_checker
+    using (status = 'pending')
+    with check (status = 'pending');
+
   if not exists (
     select 1 from pg_policies
-    where schemaname = 'core' and tablename = 'trust_cases' and policyname = 'trust_checker_update_pending_cases'
+    where schemaname = 'core' and tablename = 'trust_cases' and policyname = 'trust_desk_select_cases'
   ) then
-    create policy trust_checker_update_pending_cases
-      on core.trust_cases for update to trust_checker
-      using (status = 'pending')
-      with check (status in ('pending', 'confirmed', 'dismissed', 'disputed'));
+    create policy trust_desk_select_cases
+      on core.trust_cases for select to trust_desk using (true);
+  end if;
+
+  drop policy if exists trust_desk_update_cases on core.trust_cases;
+  create policy trust_desk_update_cases
+    on core.trust_cases for update to trust_desk
+    using (status = 'pending')
+    with check (status in ('pending', 'confirmed', 'dismissed', 'disputed'));
+
+  drop policy if exists trust_checker_select_sessions on core.trust_sessions;
+  drop policy if exists trust_checker_insert_sessions on core.trust_sessions;
+  drop policy if exists trust_checker_delete_sessions on core.trust_sessions;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'core' and tablename = 'trust_sessions' and policyname = 'trust_desk_select_sessions'
+  ) then
+    create policy trust_desk_select_sessions
+      on core.trust_sessions for select to trust_desk using (true);
   end if;
 
   if not exists (
     select 1 from pg_policies
-    where schemaname = 'core' and tablename = 'trust_sessions' and policyname = 'trust_checker_select_sessions'
+    where schemaname = 'core' and tablename = 'trust_sessions' and policyname = 'trust_desk_insert_sessions'
   ) then
-    create policy trust_checker_select_sessions
-      on core.trust_sessions for select to trust_checker using (true);
+    create policy trust_desk_insert_sessions
+      on core.trust_sessions for insert to trust_desk with check (true);
   end if;
 
   if not exists (
     select 1 from pg_policies
-    where schemaname = 'core' and tablename = 'trust_sessions' and policyname = 'trust_checker_insert_sessions'
+    where schemaname = 'core' and tablename = 'trust_sessions' and policyname = 'trust_desk_delete_sessions'
   ) then
-    create policy trust_checker_insert_sessions
-      on core.trust_sessions for insert to trust_checker with check (true);
-  end if;
-
-  if not exists (
-    select 1 from pg_policies
-    where schemaname = 'core' and tablename = 'trust_sessions' and policyname = 'trust_checker_delete_sessions'
-  ) then
-    create policy trust_checker_delete_sessions
-      on core.trust_sessions for delete to trust_checker using (true);
+    create policy trust_desk_delete_sessions
+      on core.trust_sessions for delete to trust_desk using (true);
   end if;
 
   if not exists (

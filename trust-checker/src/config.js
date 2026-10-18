@@ -15,7 +15,9 @@ function loadConfig(env = process.env) {
   const privateRaw = String(env.TRUST_PRIVATE_PORT || "").trim();
   return {
     databaseUrl: String(env.TRUST_CHECKER_DATABASE_URL || "").trim(),
+    deskDatabaseUrl: String(env.TRUST_DESK_DATABASE_URL || "").trim(),
     dbCaCert: String(env.TRUST_DB_CA_CERT || "").trim(),
+    trustedProxy: String(env.TRUST_TRUSTED_PROXY || "").trim(),
     steamApiKey: String(env.STEAM_API_KEY || "").trim(),
     steamHistoryKey: String(env.STEAMHISTORY_API_KEY || "").trim(),
     steamHistoryUrl: String(env.STEAMHISTORY_API_URL || "").trim(),

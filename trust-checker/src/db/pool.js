@@ -10,25 +10,45 @@ function normalizeCa(caCert) {
   return fs.readFileSync(text, "utf8");
 }
 
-function sslOption(connectionString, caCert) {
-  const url = String(connectionString || "");
-  if (/sslmode=disable/i.test(url)) return false;
-  const needsTls = /supabase\.(co|com)/i.test(url) || /sslmode=require/i.test(url);
-  if (!needsTls) return undefined;
+function stripSslParams(connectionString) {
+  const raw = String(connectionString || "").trim();
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "postgresql:" || url.protocol === "postgres:") {
+      for (const key of [...url.searchParams.keys()]) {
+        if (/^(sslmode|sslrootcert)$/i.test(key)) url.searchParams.delete(key);
+      }
+      return url.toString();
+    }
+  } catch {
+    // Keyword connection strings are not URLs.
+  }
+  return raw
+    .replace(/(^|[\s])sslmode=\S+/gi, " ")
+    .replace(/(^|[\s])sslrootcert=\S+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function connectionConfig(connectionString, caCert) {
   const ca = normalizeCa(caCert);
   if (!ca.includes("BEGIN CERTIFICATE")) {
     throw new Error("TRUST_DB_CA_CERT must be the PEM of the database CA");
   }
-  return { rejectUnauthorized: true, ca };
+  return {
+    connectionString: stripSslParams(connectionString),
+    ssl: { ca, rejectUnauthorized: true },
+  };
 }
 
-function createPool(connectionString, caCert) {
+function createPool(connectionString, caCert, applicationName = "trust_checker") {
+  const config = connectionConfig(connectionString, caCert);
   return new Pool({
-    connectionString,
+    connectionString: config.connectionString,
     max: 2,
-    application_name: "trust_checker",
-    ssl: sslOption(connectionString, caCert),
+    application_name: applicationName,
+    ssl: config.ssl,
   });
 }
 
-module.exports = { createPool, sslOption, normalizeCa };
+module.exports = { createPool, connectionConfig, stripSslParams, normalizeCa };
