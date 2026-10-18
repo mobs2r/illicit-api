@@ -236,7 +236,7 @@ test('Atlantis cannot create, observe, address, or register bots', async () => {
 test('the migration locks bot tables and the chat UI flags bot accounts', () => {
   const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261017120000_chat_bots.sql'), 'utf8');
   for (const table of ['chat_bots', 'chat_bot_tokens', 'chat_bot_prompts', 'chat_bot_events', 'chat_bot_sends', 'chasterstrike_omerta_bot', 'chasterstrike_omerta_inbound', 'chasterstrike_omerta_feedback']) {
-    assert.match(sql, new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
+    assert.match(sql, new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${table}`));
   }
   assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 8);
   assert.equal((sql.match(/REVOKE ALL/g) || []).length, 8);

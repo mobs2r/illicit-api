@@ -60,3 +60,15 @@ test('migrate owns the boot DDL and chooses a schema from qualified probes', () 
   assert.match(PLAYER_SCHEMA_PROBE, /to_regclass\('omerta\.players'\)/);
   assert.match(PLAYER_SCHEMA_PROBE, /to_regclass\('public\.players'\)/);
 });
+
+test('migrate ledger names every migration on disk and the PR 180 bot migrations', () => {
+  const onDisk = fs.readdirSync(path.join(root, 'supabase/migrations')).filter(name => name.endsWith('.sql'));
+  assert.ok(onDisk.length > 0);
+  for (const name of onDisk) {
+    assert.match(bootstrap, new RegExp(name.replace(/\./g, '\\.')), name);
+  }
+  assert.match(bootstrap, /20261018140000_bot_developer\.sql/);
+  assert.match(bootstrap, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
+  assert.doesNotMatch(server, /20261018140000_bot_developer\.sql/);
+  assert.doesNotMatch(server, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
+});

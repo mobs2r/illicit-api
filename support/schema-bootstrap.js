@@ -56,6 +56,28 @@ async function ensureSessionTable() {
   console.log('Session table ready');
 }
 
+async function applyMigrationFiles(files) {
+  for (const file of files) {
+    const full = path.join(root, 'supabase/migrations', file);
+    if (!fs.existsSync(full)) {
+      const fromPull180 = file === '20261018140000_bot_developer.sql'
+        || file === '20261018200000_bot_admin_disable_and_ai_claims.sql';
+      throw new Error(fromPull180
+        ? `Missing supabase/migrations/${file}. PR #186 depends on PR #180 merging first.`
+        : `Missing supabase/migrations/${file}`);
+    }
+    // One transaction so SET LOCAL lock_timeout in the psql -1 migrations actually applies.
+    await pool.query('BEGIN');
+    try {
+      await pool.query(fs.readFileSync(full, 'utf8'));
+      await pool.query('COMMIT');
+    } catch (err) {
+      await pool.query('ROLLBACK').catch(() => {});
+      throw err;
+    }
+  }
+}
+
 async function runOptionalAuthSchemaQuery(sql, label) {
   try {
     await pool.query(sql);
@@ -972,6 +994,29 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261009120000_crypto_donation_chains.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
+  // Files above are the former boot list, in boot order. The tail is every other
+  // migration on omerta, in timestamp order, plus PR #180's bot migrations.
+  // SQL file bytes are omerta's. Do not rewrite an applied migration to drop public.
+  // 20261018140000 and 20261018200000 are not in this branch; #186 depends on #180 merging first.
+  await applyMigrationFiles([
+    '20260912020822_place_board.sql',
+    '20260912024523_multiplayer_world.sql',
+    '20260912050151_place_inspector_indexes.sql',
+    '20260912133838_kick_emote_entitlements.sql',
+    '20260912135601_timed_coin_boosters.sql',
+    '20260913150957_chat_room_moderation.sql',
+    '20260918144729_account_bans.sql',
+    '20260919135130_commerce_ledger_function_search_path.sql',
+    '20260920145250_place_canvas_maps.sql',
+    '20260927171214_chat_user_safety.sql',
+    '20261006150500_chat_admin_panel.sql',
+    '20261009180423_gknuckle_bugz_wallet.sql',
+    '20261018140000_bot_developer.sql',
+    '20261018153000_core_account_roles.sql',
+    '20261018190000_codcity_match_progression.sql',
+    '20261018200000_bot_admin_disable_and_ai_claims.sql',
+    '20261018200500_core_active_illicit_id.sql'
+  ]);
 }
 
 async function applyArcadeEconomySchema() {

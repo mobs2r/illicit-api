@@ -1,6 +1,6 @@
-create table if not exists crypto_donation_intents (
+create table if not exists public.crypto_donation_intents (
   id uuid primary key default gen_random_uuid(),
-  account_id text not null references players(steam_id) on delete cascade,
+  account_id text not null references public.players(steam_id) on delete cascade,
   chain text not null check (chain in ('btc', 'eth', 'sol')),
   recipient_address text not null,
   intended_usd numeric(20,2) not null check (intended_usd >= 2),
@@ -13,14 +13,14 @@ create table if not exists crypto_donation_intents (
 );
 
 create index if not exists crypto_donation_intents_account_created_idx
-  on crypto_donation_intents (account_id, created_at desc);
+  on public.crypto_donation_intents (account_id, created_at desc);
 create unique index if not exists crypto_donation_intents_active_amount_idx
-  on crypto_donation_intents (chain, expected_atomic) where status = 'pending';
+  on public.crypto_donation_intents (chain, expected_atomic) where status = 'pending';
 
-create table if not exists crypto_donations (
+create table if not exists public.crypto_donations (
   id uuid primary key default gen_random_uuid(),
-  intent_id uuid not null unique references crypto_donation_intents(id) on delete restrict,
-  account_id text not null references players(steam_id) on delete restrict,
+  intent_id uuid not null unique references public.crypto_donation_intents(id) on delete restrict,
+  account_id text not null references public.players(steam_id) on delete restrict,
   chain text not null check (chain in ('btc', 'eth', 'sol')),
   transaction_id text not null,
   recipient_address text not null,
@@ -37,11 +37,11 @@ create table if not exists crypto_donations (
 );
 
 create index if not exists crypto_donations_account_verified_idx
-  on crypto_donations (account_id, verified_at desc);
+  on public.crypto_donations (account_id, verified_at desc);
 
-alter table crypto_donation_intents enable row level security;
-alter table crypto_donations enable row level security;
-revoke all on table crypto_donation_intents from anon, authenticated;
-revoke all on table crypto_donations from anon, authenticated;
-grant select, insert, update, delete on table crypto_donation_intents to service_role;
-grant select, insert, update, delete on table crypto_donations to service_role;
+alter table public.crypto_donation_intents enable row level security;
+alter table public.crypto_donations enable row level security;
+revoke all on table public.crypto_donation_intents from anon, authenticated;
+revoke all on table public.crypto_donations from anon, authenticated;
+grant select, insert, update, delete on table public.crypto_donation_intents to service_role;
+grant select, insert, update, delete on table public.crypto_donations to service_role;
