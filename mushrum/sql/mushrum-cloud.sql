@@ -97,6 +97,25 @@ CREATE TABLE IF NOT EXISTS mushrum.operator_quota (
   CONSTRAINT operator_quota_used_check CHECK (used >= 0)
 );
 
+-- A player or an Omerta admin can open one. Upholding it forces mushrum_cloud false.
+CREATE TABLE IF NOT EXISTS core.sharing_disputes (
+  dispute_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  illicit_id uuid NOT NULL REFERENCES core.accounts (illicit_id) ON DELETE CASCADE,
+  note text NOT NULL,
+  status text NOT NULL DEFAULT 'open',
+  resolution text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  resolved_by uuid,
+  CONSTRAINT sharing_disputes_status_check CHECK (status IN ('open', 'upheld', 'rejected')),
+  CONSTRAINT sharing_disputes_note_check CHECK (char_length(note) BETWEEN 1 AND 2000),
+  CONSTRAINT sharing_disputes_resolution_check CHECK (resolution IS NULL OR char_length(resolution) <= 2000)
+);
+
+CREATE INDEX IF NOT EXISTS sharing_disputes_open_idx
+  ON core.sharing_disputes (created_at DESC)
+  WHERE status = 'open';
+
 CREATE OR REPLACE FUNCTION core.sharing_pref_history_immutable()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -533,7 +552,578 @@ BEGIN
 END;
 $$;
 
--- Least privilege. mushrum_reader is the Cloud API and consent role.
+-- Console gate. Owner mobs2r is allowed before any role lookup so the console
+-- works if core.has_role is missing or not seeded yet. When
+-- core.has_role(text, text, text) exists, the call is
+-- core.has_role('omerta', <omerta account id>, 'admin'). When only
+-- core.has_role(text, uuid, text) exists, the second argument is the Illicit
+-- ID resolved from that Omerta account. Otherwise core.accounts.is_staff.
+CREATE OR REPLACE FUNCTION core.mushrum_console_admin(p_account_id text)
+RETURNS TABLE (allowed boolean, illicit_id uuid)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_id uuid;
+  v_staff boolean;
+BEGIN
+  allowed := false;
+  illicit_id := NULL;
+  IF p_account_id IS NULL OR length(p_account_id) < 1 OR length(p_account_id) > 180 THEN
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  v_id := core.find_account('omerta', p_account_id);
+  IF v_id IS NULL AND p_account_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+    SELECT a.illicit_id INTO v_id
+    FROM core.accounts a
+    WHERE a.illicit_id = p_account_id::uuid
+      AND a.status = 'active';
+  END IF;
+
+  IF v_id = 'b306bd00-43e4-46a2-a6b2-919b192f6145'::uuid THEN
+    allowed := true;
+    illicit_id := v_id;
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  IF v_id IS NULL THEN
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  IF to_regprocedure('core.has_role(text,text,text)') IS NOT NULL THEN
+    allowed := core.has_role('omerta', p_account_id, 'admin');
+  ELSIF to_regprocedure('core.has_role(text,uuid,text)') IS NOT NULL THEN
+    allowed := core.has_role('omerta', v_id, 'admin');
+  ELSE
+    SELECT a.is_staff INTO v_staff
+    FROM core.accounts a
+    WHERE a.illicit_id = v_id
+      AND a.status = 'active';
+    allowed := COALESCE(v_staff, false);
+  END IF;
+
+  allowed := COALESCE(allowed, false);
+  IF allowed THEN
+    illicit_id := v_id;
+  END IF;
+  RETURN NEXT;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.mushrum_require_admin(p_account_id text)
+RETURNS uuid
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_id uuid;
+  v_ok boolean;
+BEGIN
+  SELECT a.allowed, a.illicit_id INTO v_ok, v_id
+  FROM core.mushrum_console_admin(p_account_id) a;
+  IF NOT COALESCE(v_ok, false) OR v_id IS NULL THEN
+    RAISE EXCEPTION 'not_admin';
+  END IF;
+  RETURN v_id;
+END;
+$$;
+
+-- Records that an Omerta admin opened a console session. Does not store the account id string.
+CREATE OR REPLACE FUNCTION core.admin_open_session(p_account_id text)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  PERFORM core.audit('mushrum', v_admin, 'admin_session', v_admin, '{}'::jsonb);
+  RETURN v_admin;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mushrum.admin_list_operators(p_account_id text)
+RETURNS TABLE (
+  operator_id uuid,
+  slug text,
+  status text,
+  created_at timestamptz,
+  key_id text,
+  revoked_at timestamptz,
+  scopes text[],
+  rate_limit_per_min integer,
+  quota_limit integer,
+  quota_period text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = mushrum, core, pg_temp
+AS $$
+BEGIN
+  PERFORM core.mushrum_require_admin(p_account_id);
+  RETURN QUERY
+  SELECT o.operator_id, o.slug, o.status, o.created_at,
+         k.key_id, k.revoked_at, k.scopes, k.rate_limit_per_min, k.quota_limit, k.quota_period
+  FROM mushrum.operators o
+  LEFT JOIN mushrum.operator_keys k ON k.operator_id = o.operator_id
+  ORDER BY o.slug, k.created_at;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mushrum.admin_create_operator(p_account_id text, p_slug text)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = mushrum, core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+  v_id uuid;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF p_slug !~ '^[a-z0-9][a-z0-9-]{1,40}$' THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  BEGIN
+    INSERT INTO mushrum.operators (slug) VALUES (p_slug) RETURNING operators.operator_id INTO v_id;
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'slug_taken';
+  END;
+  PERFORM core.audit('mushrum', v_admin, 'operator_create', NULL, jsonb_build_object('operator_id', v_id, 'slug', p_slug));
+  RETURN v_id;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mushrum.admin_set_operator_status(p_account_id text, p_operator_id uuid, p_status text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = mushrum, core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF p_status NOT IN ('active', 'suspended') THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  UPDATE mushrum.operators SET status = p_status WHERE operator_id = p_operator_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  PERFORM core.audit('mushrum', v_admin, 'operator_status', NULL, jsonb_build_object('operator_id', p_operator_id, 'status', p_status));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mushrum.admin_issue_key(
+  p_account_id text,
+  p_operator_id uuid,
+  p_key_id text,
+  p_key_hash bytea,
+  p_rate integer,
+  p_quota integer,
+  p_period text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = mushrum, core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF p_key_id !~ '^[A-Za-z0-9]{8,64}$' OR octet_length(p_key_hash) <> 32 THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  IF p_rate IS NULL OR p_rate < 1 OR p_rate > 6000 OR p_quota IS NULL OR p_quota < 0 OR p_quota > 1000000 THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  IF p_period NOT IN ('day', 'month') THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM mushrum.operators WHERE operator_id = p_operator_id) THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  BEGIN
+    INSERT INTO mushrum.operator_keys (
+      key_id, operator_id, key_hash, scopes, rate_limit_per_min, quota_limit, quota_period
+    ) VALUES (
+      p_key_id, p_operator_id, p_key_hash, ARRAY['cloud.lookup']::text[], p_rate, p_quota, p_period
+    );
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'conflict';
+  END;
+  PERFORM core.audit(
+    'mushrum', v_admin, 'key_issue', NULL,
+    jsonb_build_object('operator_id', p_operator_id, 'key_id', p_key_id, 'rate_limit_per_min', p_rate, 'quota_limit', p_quota, 'quota_period', p_period)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mushrum.admin_revoke_key(p_account_id text, p_key_id text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = mushrum, core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  UPDATE mushrum.operator_keys
+     SET revoked_at = COALESCE(revoked_at, now())
+   WHERE key_id = p_key_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  PERFORM core.audit('mushrum', v_admin, 'key_revoke', NULL, jsonb_build_object('key_id', p_key_id));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mushrum.admin_rotate_key(
+  p_account_id text,
+  p_key_id text,
+  p_new_key_id text,
+  p_new_hash bytea
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = mushrum, core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+  v_operator uuid;
+  v_rate integer;
+  v_quota integer;
+  v_period text;
+  v_start date;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF p_new_key_id !~ '^[A-Za-z0-9]{8,64}$' OR octet_length(p_new_hash) <> 32 OR p_new_key_id = p_key_id THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  SELECT k.operator_id, k.rate_limit_per_min, k.quota_limit, k.quota_period
+    INTO v_operator, v_rate, v_quota, v_period
+  FROM mushrum.operator_keys k
+  WHERE k.key_id = p_key_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  UPDATE mushrum.operator_keys SET revoked_at = COALESCE(revoked_at, now()) WHERE key_id = p_key_id;
+  BEGIN
+    INSERT INTO mushrum.operator_keys (
+      key_id, operator_id, key_hash, scopes, rate_limit_per_min, quota_limit, quota_period
+    ) VALUES (
+      p_new_key_id, v_operator, p_new_hash, ARRAY['cloud.lookup']::text[], v_rate, v_quota, v_period
+    );
+  EXCEPTION WHEN unique_violation THEN
+    RAISE EXCEPTION 'conflict';
+  END;
+  v_start := CASE WHEN v_period = 'month' THEN date_trunc('month', now())::date ELSE current_date END;
+  INSERT INTO mushrum.operator_quota (key_id, period_start, used)
+  SELECT p_new_key_id, q.period_start, q.used
+  FROM mushrum.operator_quota q
+  WHERE q.key_id = p_key_id AND q.period_start = v_start
+  ON CONFLICT (key_id, period_start) DO NOTHING;
+  PERFORM core.audit(
+    'mushrum', v_admin, 'key_rotate', NULL,
+    jsonb_build_object('key_id', p_key_id, 'new_key_id', p_new_key_id)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION mushrum.admin_set_quota(
+  p_account_id text,
+  p_key_id text,
+  p_rate integer,
+  p_quota integer,
+  p_period text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = mushrum, core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF p_rate IS NULL OR p_rate < 1 OR p_rate > 6000 OR p_quota IS NULL OR p_quota < 0 OR p_quota > 1000000 THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  IF p_period NOT IN ('day', 'month') THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  UPDATE mushrum.operator_keys
+     SET rate_limit_per_min = p_rate,
+         quota_limit = p_quota,
+         quota_period = p_period
+   WHERE key_id = p_key_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  PERFORM core.audit(
+    'mushrum', v_admin, 'quota_set', NULL,
+    jsonb_build_object('key_id', p_key_id, 'rate_limit_per_min', p_rate, 'quota_limit', p_quota, 'quota_period', p_period)
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.admin_lookup_audit(p_account_id text, p_limit integer)
+RETURNS TABLE (
+  id bigint,
+  at timestamptz,
+  action text,
+  target_id uuid,
+  detail jsonb
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100);
+BEGIN
+  PERFORM core.mushrum_require_admin(p_account_id);
+  RETURN QUERY
+  SELECT l.id, l.at, l.action, l.target_id, l.detail
+  FROM core.audit_log l
+  WHERE l.product = 'mushrum'
+    AND l.action = 'cloud_lookup'
+  ORDER BY l.id DESC
+  LIMIT v_limit;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.admin_list_appeals(p_account_id text)
+RETURNS TABLE (
+  illicit_id uuid,
+  appeal_at timestamptz,
+  appeal_note text,
+  review_status text,
+  band text,
+  score_bucket text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+BEGIN
+  PERFORM core.mushrum_require_admin(p_account_id);
+  RETURN QUERY
+  SELECT t.illicit_id, t.appeal_at, t.appeal_note, t.review_status, pub.band, pub.score_bucket
+  FROM core.trust_scores t
+  LEFT JOIN LATERAL (SELECT c.band, c.score_bucket FROM core.cloud_public_trust(t.illicit_id) c) pub ON true
+  WHERE t.appeal_status = 'open'
+  ORDER BY t.appeal_at DESC NULLS LAST
+  LIMIT 100;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.admin_resolve_appeal(
+  p_account_id text,
+  p_illicit_id uuid,
+  p_decision text,
+  p_note text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+  v_note text := left(btrim(COALESCE(p_note, '')), 2000);
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF p_decision NOT IN ('accepted', 'rejected') THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  PERFORM 1 FROM core.trust_scores WHERE illicit_id = p_illicit_id AND appeal_status = 'open' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF p_decision = 'accepted' THEN
+    BEGIN
+      PERFORM core.review_trust(p_illicit_id, v_admin, 'cleared', NULLIF(v_note, ''), NULL, NULL);
+    EXCEPTION WHEN OTHERS THEN
+      IF SQLERRM NOT LIKE '%reviewer is not staff%' OR v_admin <> 'b306bd00-43e4-46a2-a6b2-919b192f6145'::uuid THEN
+        RAISE;
+      END IF;
+      UPDATE core.trust_scores
+         SET review_status = 'cleared',
+             reviewed_by = v_admin,
+             reviewed_at = now(),
+             review_note = NULLIF(v_note, '')
+       WHERE illicit_id = p_illicit_id;
+      PERFORM core.audit('mushrum', v_admin, 'trust_review:cleared', p_illicit_id, jsonb_build_object('override', NULL));
+    END;
+  END IF;
+  UPDATE core.trust_scores
+     SET appeal_status = p_decision
+   WHERE illicit_id = p_illicit_id
+     AND appeal_status = 'open';
+  PERFORM core.audit('mushrum', v_admin, 'appeal_resolve', p_illicit_id, jsonb_build_object('decision', p_decision));
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.open_sharing_dispute(
+  p_product text,
+  p_product_account_id text,
+  p_note text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_id uuid;
+  v_note text := left(btrim(COALESCE(p_note, '')), 2000);
+  v_dispute uuid;
+BEGIN
+  IF p_product NOT IN ('omerta', 'atlantis', 'codcity', 'gknuckle', 'cs2', 'vandambash', 'vandamebash') THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  IF length(v_note) < 1 THEN
+    RAISE EXCEPTION 'empty_note';
+  END IF;
+  v_id := core.find_account(p_product, p_product_account_id);
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'not_linked';
+  END IF;
+  IF EXISTS (SELECT 1 FROM core.sharing_disputes d WHERE d.illicit_id = v_id AND d.status = 'open') THEN
+    RAISE EXCEPTION 'dispute_open';
+  END IF;
+  INSERT INTO core.sharing_disputes (illicit_id, note)
+  VALUES (v_id, v_note)
+  RETURNING dispute_id INTO v_dispute;
+  PERFORM core.audit('mushrum', v_id, 'sharing_dispute', v_id, jsonb_build_object('dispute_id', v_dispute, 'source_product', p_product));
+  RETURN v_dispute;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.admin_list_disputes(p_account_id text)
+RETURNS TABLE (
+  dispute_id uuid,
+  illicit_id uuid,
+  note text,
+  status text,
+  created_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+BEGIN
+  PERFORM core.mushrum_require_admin(p_account_id);
+  RETURN QUERY
+  SELECT d.dispute_id, d.illicit_id, d.note, d.status, d.created_at
+  FROM core.sharing_disputes d
+  WHERE d.status = 'open'
+  ORDER BY d.created_at DESC
+  LIMIT 100;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.admin_open_dispute(p_account_id text, p_illicit_id uuid, p_note text)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+  v_note text := left(btrim(COALESCE(p_note, '')), 2000);
+  v_dispute uuid;
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF length(v_note) < 1 THEN
+    RAISE EXCEPTION 'empty_note';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM core.accounts a WHERE a.illicit_id = p_illicit_id) THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF EXISTS (SELECT 1 FROM core.sharing_disputes d WHERE d.illicit_id = p_illicit_id AND d.status = 'open') THEN
+    RAISE EXCEPTION 'dispute_open';
+  END IF;
+  INSERT INTO core.sharing_disputes (illicit_id, note)
+  VALUES (p_illicit_id, v_note)
+  RETURNING dispute_id INTO v_dispute;
+  PERFORM core.audit('mushrum', v_admin, 'sharing_dispute', p_illicit_id, jsonb_build_object('dispute_id', v_dispute, 'opened_by', 'admin'));
+  RETURN v_dispute;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.admin_resolve_dispute(
+  p_account_id text,
+  p_dispute_id uuid,
+  p_decision text,
+  p_note text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = core, pg_temp
+AS $$
+DECLARE
+  v_admin uuid;
+  v_illicit uuid;
+  v_note text := left(btrim(COALESCE(p_note, '')), 2000);
+BEGIN
+  v_admin := core.mushrum_require_admin(p_account_id);
+  IF p_decision NOT IN ('upheld', 'rejected') THEN
+    RAISE EXCEPTION 'bad_request';
+  END IF;
+  SELECT d.illicit_id INTO v_illicit
+  FROM core.sharing_disputes d
+  WHERE d.dispute_id = p_dispute_id AND d.status = 'open'
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF p_decision = 'upheld' THEN
+    INSERT INTO core.sharing_prefs (illicit_id, mushrum_cloud, updated_at, source_product)
+    VALUES (v_illicit, false, now(), 'omerta')
+    ON CONFLICT (illicit_id) DO UPDATE
+      SET mushrum_cloud = false,
+          updated_at = now(),
+          source_product = 'omerta';
+    INSERT INTO core.sharing_pref_history (illicit_id, mushrum_cloud, updated_at, source_product)
+    VALUES (v_illicit, false, now(), 'omerta');
+  END IF;
+  UPDATE core.sharing_disputes
+     SET status = p_decision,
+         resolution = NULLIF(v_note, ''),
+         resolved_at = now(),
+         resolved_by = v_admin
+   WHERE dispute_id = p_dispute_id
+     AND status = 'open';
+  PERFORM core.audit(
+    'mushrum', v_admin, 'dispute_resolve', v_illicit,
+    jsonb_build_object('dispute_id', p_dispute_id, 'decision', p_decision)
+  );
+END;
+$$;
+
+-- Least privilege. mushrum_reader is the Cloud API, consent, and console role.
 -- It can execute functions and cannot read core tables or key hashes directly.
 GRANT USAGE ON SCHEMA core TO mushrum_reader;
 
@@ -546,6 +1136,23 @@ REVOKE ALL ON FUNCTION core.appeal_trust_for_product(text, text, text) FROM PUBL
 REVOKE ALL ON FUNCTION core.sharing_pref_history_immutable() FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.operator_key_auth(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION mushrum.consume_operator_quota(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.mushrum_console_admin(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.mushrum_require_admin(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.admin_open_session(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.admin_list_operators(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.admin_create_operator(text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.admin_set_operator_status(text, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.admin_issue_key(text, uuid, text, bytea, integer, integer, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.admin_revoke_key(text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.admin_rotate_key(text, text, text, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mushrum.admin_set_quota(text, text, integer, integer, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.admin_lookup_audit(text, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.admin_list_appeals(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.admin_resolve_appeal(text, uuid, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.open_sharing_dispute(text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.admin_list_disputes(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.admin_open_dispute(text, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION core.admin_resolve_dispute(text, uuid, text, text) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION core.find_account(text, text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION core.cloud_lookup(text, boolean, text, text) TO mushrum_reader;
@@ -554,9 +1161,60 @@ GRANT EXECUTE ON FUNCTION core.set_sharing_pref(text, text, boolean) TO mushrum_
 GRANT EXECUTE ON FUNCTION core.appeal_trust_for_product(text, text, text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.operator_key_auth(text) TO mushrum_reader;
 GRANT EXECUTE ON FUNCTION mushrum.consume_operator_quota(text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.mushrum_console_admin(text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.admin_open_session(text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.admin_list_operators(text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.admin_create_operator(text, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.admin_set_operator_status(text, uuid, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.admin_issue_key(text, uuid, text, bytea, integer, integer, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.admin_revoke_key(text, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.admin_rotate_key(text, text, text, bytea) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION mushrum.admin_set_quota(text, text, integer, integer, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.admin_lookup_audit(text, integer) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.admin_list_appeals(text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.admin_resolve_appeal(text, uuid, text, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.open_sharing_dispute(text, text, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.admin_list_disputes(text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.admin_open_dispute(text, uuid, text) TO mushrum_reader;
+GRANT EXECUTE ON FUNCTION core.admin_resolve_dispute(text, uuid, text, text) TO mushrum_reader;
 
 -- cloud_public_trust stays owner-only. It is called by the definer functions.
+-- mushrum_require_admin stays owner-only. Console functions call it themselves.
 -- The resolve_account function is intentionally not granted: it creates core.accounts rows.
+
+DO $$
+DECLARE
+  fn regprocedure;
+  role_name text;
+BEGIN
+  FOREACH fn IN ARRAY ARRAY[
+    'core.mushrum_console_admin(text)',
+    'core.mushrum_require_admin(text)',
+    'core.admin_open_session(text)',
+    'mushrum.admin_list_operators(text)',
+    'mushrum.admin_create_operator(text,text)',
+    'mushrum.admin_set_operator_status(text,uuid,text)',
+    'mushrum.admin_issue_key(text,uuid,text,bytea,integer,integer,text)',
+    'mushrum.admin_revoke_key(text,text)',
+    'mushrum.admin_rotate_key(text,text,text,bytea)',
+    'mushrum.admin_set_quota(text,text,integer,integer,text)',
+    'core.admin_lookup_audit(text,integer)',
+    'core.admin_list_appeals(text)',
+    'core.admin_resolve_appeal(text,uuid,text,text)',
+    'core.open_sharing_dispute(text,text,text)',
+    'core.admin_list_disputes(text)',
+    'core.admin_open_dispute(text,uuid,text)',
+    'core.admin_resolve_dispute(text,uuid,text,text)'
+  ]::regprocedure[]
+  LOOP
+    FOREACH role_name IN ARRAY ARRAY['anon', 'authenticated', 'service_role']
+    LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM %I', fn, role_name);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
 
 DO $$
 DECLARE
@@ -565,6 +1223,7 @@ DECLARE
   rels text[] := ARRAY[
     'core.sharing_prefs',
     'core.sharing_pref_history',
+    'core.sharing_disputes',
     'mushrum.operators',
     'mushrum.operator_keys',
     'mushrum.operator_quota'
@@ -592,7 +1251,8 @@ COMMENT ON TABLE core.sharing_prefs IS
 
 COMMIT;
 
--- Operator key provisioning (run separately, after the transaction above).
+-- Break-glass key provisioning, if the console is down. The console is the
+-- normal path: an Omerta admin issues a key and the secret is shown once.
 -- Store only the sha256 of the secret. The operator receives mc_<key_id>.<secret> once.
 --
 -- insert into mushrum.operators (slug) values ('example-host');

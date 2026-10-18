@@ -10,7 +10,7 @@ npm test
 npm start
 ```
 
-`GET /health` is the process check. `POST /v1/cloud/lookup` is the operator API. `GET` and `PUT /v1/sharing` are the sister-service consent API. `/dash` shows trust counts only.
+`GET /health` is the process check. `POST /v1/cloud/lookup` is the operator API. `GET` and `PUT /v1/sharing` are the sister-service consent API. `/dash` shows trust counts only. `/admin` is the Omerta-admin console for keys, quotas, lookup audit, appeals, and opt-out disputes. It is gated on `core.has_role('omerta', <omerta account id>, 'admin')`, with `core.accounts.is_staff` until that function exists. The owner account `b306bd00-43e4-46a2-a6b2-919b192f6145` has every console action.
 
 ## Railway
 

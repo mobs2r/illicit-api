@@ -75,6 +75,71 @@ export function fakeDb(handlers = {}) {
       calls.push(['appeal', args]);
       if (handlers.appeal) return handlers.appeal(args);
     },
+    async openDispute(args) {
+      calls.push(['openDispute', args]);
+      return handlers.openDispute ? handlers.openDispute(args) : '33333333-3333-3333-3333-333333333333';
+    },
+    async consoleAdmin(accountId) {
+      calls.push(['consoleAdmin', accountId]);
+      return handlers.consoleAdmin ? handlers.consoleAdmin(accountId) : { allowed: false, illicit_id: null };
+    },
+    async openAdminSession(accountId) {
+      calls.push(['openAdminSession', accountId]);
+      if (handlers.openAdminSession) return handlers.openAdminSession(accountId);
+      return { illicit_id: 'b306bd00-43e4-46a2-a6b2-919b192f6145' };
+    },
+    async listOperators(accountId) {
+      calls.push(['listOperators', accountId]);
+      return handlers.listOperators ? handlers.listOperators(accountId) : [];
+    },
+    async createOperator(args) {
+      calls.push(['createOperator', args]);
+      return handlers.createOperator ? handlers.createOperator(args) : '22222222-2222-2222-2222-222222222222';
+    },
+    async setOperatorStatus(args) {
+      calls.push(['setOperatorStatus', args]);
+      if (handlers.setOperatorStatus) return handlers.setOperatorStatus(args);
+    },
+    async issueKey(args) {
+      calls.push(['issueKey', args]);
+      if (handlers.issueKey) return handlers.issueKey(args);
+    },
+    async revokeKey(args) {
+      calls.push(['revokeKey', args]);
+      if (handlers.revokeKey) return handlers.revokeKey(args);
+    },
+    async rotateKey(args) {
+      calls.push(['rotateKey', args]);
+      if (handlers.rotateKey) return handlers.rotateKey(args);
+    },
+    async setQuota(args) {
+      calls.push(['setQuota', args]);
+      if (handlers.setQuota) return handlers.setQuota(args);
+    },
+    async lookupAudit(accountId) {
+      calls.push(['lookupAudit', accountId]);
+      return handlers.lookupAudit ? handlers.lookupAudit(accountId) : [];
+    },
+    async listAppeals(accountId) {
+      calls.push(['listAppeals', accountId]);
+      return handlers.listAppeals ? handlers.listAppeals(accountId) : [];
+    },
+    async resolveAppeal(args) {
+      calls.push(['resolveAppeal', args]);
+      if (handlers.resolveAppeal) return handlers.resolveAppeal(args);
+    },
+    async listDisputes(accountId) {
+      calls.push(['listDisputes', accountId]);
+      return handlers.listDisputes ? handlers.listDisputes(accountId) : [];
+    },
+    async adminOpenDispute(args) {
+      calls.push(['adminOpenDispute', args]);
+      return handlers.adminOpenDispute ? handlers.adminOpenDispute(args) : '44444444-4444-4444-4444-444444444444';
+    },
+    async resolveDispute(args) {
+      calls.push(['resolveDispute', args]);
+      if (handlers.resolveDispute) return handlers.resolveDispute(args);
+    },
     async trustCounts() {
       calls.push(['trustCounts']);
       return handlers.trustCounts ? handlers.trustCounts() : [];
