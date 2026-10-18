@@ -1,19 +1,60 @@
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
+-- Apply only via supabase migration up / db push, or
+-- psql -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261018171000_trust_cases.sql,
+-- from an omerta-based checkout. Do not paste this file into the SQL editor.
+--
 -- trust_checker is the scraper. It writes external bans (already granted),
 -- pending case rows, the fetch cache, and the rotation cursor. It cannot
--- decide a case and it cannot EXECUTE review or appeal.
+-- decide a case and it cannot EXECUTE review or appeal. A new pending row
+-- takes the default note and audit; the cron is not granted those columns.
 -- trust_desk reads cases, updates a pending row to a decision, stores session
--- hashes, and is the only role this migration grants EXECUTE on
--- core.review_trust and core.appeal_trust.
--- The reviewer argument has to be an existing core.accounts illicit_id that
--- is an Omerta admin. When core.has_role(text, uuid, text) exists, that is
--- core.has_role('omerta', p_reviewer, 'admin'). The owner account satisfies
--- every role. Until that function exists, core.accounts.is_staff must be true.
+-- hashes, and is granted EXECUTE on core.review_trust and
+-- core.trust_reviewer_is_admin. The desk does not call core.appeal_trust, so
+-- this migration does not grant that function.
+-- The reviewer argument is a core.accounts illicit_id. The staff check
+-- resolves that account's Omerta product_account_id and calls
+-- core.has_role(text, text, text) as core.has_role('omerta', account id, 'admin'),
+-- the same convention as 20261018160000. has_role treats an owner row as admin.
+-- is_staff is used only when that function is missing, and the fallback raises
+-- a warning. A false result or a raised error is a denial.
 -- Set the trust_desk password outside this file.
 -- Depends on the core schema. Reads for the scraper are in
 -- supabase/migrations/20261018170000_trust_enable_reads.sql.
+--
+-- Apply-time wrapper check. This file does not replace
+-- core.appeal_trust_for_product (that body belongs to 20261018160000, when
+-- present). A runtime owner check would mean forking the wrapper here. The
+-- apply-time check is enough: the migration runs in one transaction, so a
+-- failed assertion rolls back before any grant, revoke, or other change. If a
+-- later change turns the wrapper into SECURITY INVOKER, the appeal call fails
+-- closed, because EXECUTE on core.appeal_trust stays revoked from the caller
+-- roles, including trust_desk. Re-applying this file repeats the check.
+
+do $$
+begin
+  if exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'core' and p.proname = 'appeal_trust_for_product'
+  ) and exists (
+    select 1
+    from pg_proc wrapper
+    join pg_namespace wn on wn.oid = wrapper.pronamespace
+    join pg_proc appeal on appeal.proname = 'appeal_trust'
+    join pg_namespace an on an.oid = appeal.pronamespace and an.nspname = 'core'
+    where wn.nspname = 'core'
+      and wrapper.proname = 'appeal_trust_for_product'
+      and (
+        wrapper.prosecdef is not true
+        or wrapper.proowner is distinct from appeal.proowner
+      )
+  ) then
+    raise exception 'core.appeal_trust_for_product must be security definer and owned by the same role as core.appeal_trust';
+  end if;
+end $$;
 
 do $$
 begin
@@ -125,9 +166,11 @@ revoke all on table core.trust_cursors from trust_desk;
 
 grant select on core.trust_cases to trust_checker;
 -- A previous apply may have granted INSERT and UPDATE on every column.
+-- The cron writes its own columns. note and audit keep their defaults so a
+-- pending insert cannot seed a desk note or an audit history.
 revoke insert, update on core.trust_cases from trust_checker;
 grant insert (
-  id, illicit_id, steam_id64, status, score, band, db_score, note, signals, breakdown, audit
+  id, illicit_id, steam_id64, status, score, band, db_score, signals, breakdown
 ) on core.trust_cases to trust_checker;
 grant update (
   steam_id64, score, band, db_score, signals, breakdown, updated_at
@@ -140,7 +183,9 @@ grant select, insert, update, delete on core.trust_cache to trust_checker;
 grant select, insert, update on core.trust_cursors to trust_checker;
 
 -- Same staff/admin check the desk runs at startup. SECURITY DEFINER so
--- trust_desk can ask without a table grant on core.accounts.
+-- trust_desk can ask without a table grant on core.accounts or
+-- core.product_accounts. p_reviewer is an illicit_id. has_role's second
+-- argument is the Omerta product account id, not that uuid.
 create or replace function core.trust_reviewer_is_admin(p_reviewer uuid)
 returns boolean
 language plpgsql
@@ -149,20 +194,48 @@ security definer
 set search_path = core, pg_temp
 as $fn$
 declare
+  account_id text;
   allowed boolean;
 begin
   if p_reviewer is null then
     return false;
   end if;
-  if to_regprocedure('core.has_role(text,uuid,text)') is not null then
-    return coalesce(core.has_role('omerta', p_reviewer, 'admin'), false);
+  if to_regprocedure('core.has_role(text,text,text)') is null then
+    raise warning 'core.has_role(text,text,text) is missing; trust_reviewer_is_admin is using is_staff';
+    select is_staff into allowed
+    from core.accounts
+    where illicit_id = p_reviewer;
+    return coalesce(allowed, false);
   end if;
-  select is_staff into allowed
-  from core.accounts
-  where illicit_id = p_reviewer;
-  return coalesce(allowed, false);
+  select pa.product_account_id into account_id
+  from core.product_accounts pa
+  where pa.illicit_id = p_reviewer
+    and pa.product = 'omerta'
+  order by pa.linked_at
+  limit 1;
+  if account_id is null or btrim(account_id) = '' then
+    return false;
+  end if;
+  begin
+    return coalesce(core.has_role('omerta', account_id, 'admin'), false);
+  exception
+    when others then
+      raise warning 'core.has_role(text,text,text) failed; trust_reviewer_is_admin is denying';
+      return false;
+  end;
 end
 $fn$;
+
+revoke all on function core.trust_reviewer_is_admin(uuid) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function core.trust_reviewer_is_admin(uuid) from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on function core.trust_reviewer_is_admin(uuid) from authenticated;
+  end if;
+end $$;
 
 -- Same argument list as the deployed function, plus p_clear_override default
 -- false so a six-argument call still works. A null override does not erase a
@@ -216,6 +289,17 @@ begin
 end
 $fn$;
 
+revoke all on function core.review_trust(uuid, uuid, text, text, numeric, text, boolean) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function core.review_trust(uuid, uuid, text, text, numeric, text, boolean) from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on function core.review_trust(uuid, uuid, text, text, numeric, text, boolean) from authenticated;
+  end if;
+end $$;
+
 drop function if exists core.review_trust(uuid, uuid, text, text, numeric, text);
 
 -- The new 7-arg function is the only review_trust. Grant it to trust_desk
@@ -231,12 +315,13 @@ begin
   end if;
 end $$;
 
--- EXECUTE is granted to trust_desk and taken from the public web roles,
--- the scraper, and core_api. The owner keeps its privilege.
+-- EXECUTE on review_trust and trust_reviewer_is_admin is granted to
+-- trust_desk and taken from the public web roles, the scraper, and core_api.
+-- The desk does not call appeal_trust, so that function is revoked from
+-- trust_desk as well. The owner keeps its privilege.
 -- Mushrum POST /v1/sharing/appeal calls core.appeal_trust_for_product, which
--- calls core.appeal_trust. Revoking EXECUTE from core_api is safe only while
--- that wrapper stays SECURITY DEFINER and owned by the same role as
--- core.appeal_trust. core.review_trust stays trust_desk only.
+-- calls core.appeal_trust. The wrapper owner check already ran at the top of
+-- this file. core.review_trust stays trust_desk only.
 do $$
 declare
   fn regprocedure;
@@ -247,26 +332,6 @@ begin
   end if;
   if to_regprocedure('core.appeal_trust(uuid,text)') is null then
     raise exception 'core.appeal_trust(uuid,text) is missing';
-  end if;
-  if exists (
-    select 1
-    from pg_proc p
-    join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'core' and p.proname = 'appeal_trust_for_product'
-  ) and exists (
-    select 1
-    from pg_proc wrapper
-    join pg_namespace wn on wn.oid = wrapper.pronamespace
-    join pg_proc appeal on appeal.proname = 'appeal_trust'
-    join pg_namespace an on an.oid = appeal.pronamespace and an.nspname = 'core'
-    where wn.nspname = 'core'
-      and wrapper.proname = 'appeal_trust_for_product'
-      and (
-        wrapper.prosecdef is not true
-        or wrapper.proowner is distinct from appeal.proowner
-      )
-  ) then
-    raise exception 'core.appeal_trust_for_product must be security definer and owned by the same role as core.appeal_trust';
   end if;
 
   for fn in
@@ -286,8 +351,10 @@ begin
     if exists (select 1 from pg_roles where rolname = 'trust_desk') then
       if fn::text like 'core.review_trust(%' then
         execute 'grant execute on function core.review_trust(uuid,uuid,text,text,numeric,text,boolean) to trust_desk';
-      else
+      elsif fn::text like 'core.trust_reviewer_is_admin(%' then
         execute format('grant execute on function %s to trust_desk', fn);
+      else
+        execute format('revoke all on function %s from trust_desk', fn);
       end if;
     end if;
     execute format('alter function %s set search_path = core, pg_temp', fn);
