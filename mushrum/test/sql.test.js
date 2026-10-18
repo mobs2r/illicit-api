@@ -53,6 +53,47 @@ test('cloud lookup is security definer, pins search_path, and audits without the
   assert.match(sql, /REVOKE ALL ON TABLE %s FROM %I/);
 });
 
+test('console admin uses has_role, falls back to is_staff, and always admits the owner', () => {
+  const gate = functionBody('core.mushrum_console_admin');
+  const owner = gate.indexOf('b306bd00-43e4-46a2-a6b2-919b192f6145');
+  const byAccount = gate.indexOf("core.has_role('omerta', p_account_id, 'admin')");
+  const byId = gate.indexOf("core.has_role('omerta', v_id, 'admin')");
+  const staff = gate.indexOf('is_staff');
+  assert.ok(owner > -1 && owner < byAccount && byAccount < byId && byId < staff);
+  assert.match(gate, /to_regprocedure\('core\.has_role\(text,text,text\)'\)/);
+  assert.match(gate, /to_regprocedure\('core\.has_role\(text,uuid,text\)'\)/);
+  assert.match(gate, /SECURITY DEFINER/);
+  assert.match(gate, /SET search_path = core, pg_temp/);
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_require_admin/);
+  for (const name of [
+    'mushrum.admin_issue_key',
+    'mushrum.admin_revoke_key',
+    'mushrum.admin_rotate_key',
+    'mushrum.admin_set_quota',
+    'mushrum.admin_create_operator',
+    'mushrum.admin_set_operator_status',
+    'core.admin_resolve_appeal',
+    'core.admin_resolve_dispute',
+    'core.admin_open_dispute',
+    'core.admin_open_session'
+  ]) {
+    const body = functionBody(name);
+    assert.match(body, /mushrum_require_admin/);
+    assert.match(body, /core\.audit\(/);
+    assert.match(body, /SECURITY DEFINER/);
+    assert.match(body, /SET search_path = /);
+    assert.doesNotMatch(body, /insert\s+into\s+core\.accounts/i);
+  }
+  assert.doesNotMatch(functionBody('mushrum.admin_list_operators'), /key_hash/);
+  assert.doesNotMatch(functionBody('core.admin_list_appeals'), /components|external_ids|product_accounts/);
+  assert.match(functionBody('core.admin_resolve_dispute'), /mushrum_cloud,\s*false|mushrum_cloud = false/);
+  assert.match(functionBody('core.admin_resolve_appeal'), /core\.review_trust\(/);
+  assert.match(functionBody('core.admin_resolve_appeal'), /b306bd00-43e4-46a2-a6b2-919b192f6145/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS core\.sharing_disputes/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.mushrum_console_admin\(text\) TO mushrum_reader/);
+  assert.match(sql, /core\.sharing_disputes/);
+});
+
 test('sharing preference table matches the requested columns and keeps history', () => {
   assert.match(sql, /CREATE TABLE IF NOT EXISTS core\.sharing_prefs \([\s\S]*illicit_id uuid[\s\S]*mushrum_cloud boolean[\s\S]*updated_at timestamptz[\s\S]*source_product text/);
   assert.match(sql, /CREATE TABLE IF NOT EXISTS core\.sharing_pref_history/);

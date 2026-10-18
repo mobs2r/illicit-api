@@ -54,6 +54,30 @@ export async function verifyPassword(password, hash) {
   return false;
 }
 
+export function signAdminToken(fields, secret) {
+  const payload = Buffer.from(JSON.stringify(fields)).toString('base64url');
+  const sig = crypto.createHmac('sha256', String(secret)).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function readAdminToken(token, secret, now = Date.now()) {
+  if (!token || !secret || !String(token).includes('.')) return null;
+  const [payload, sig] = String(token).split('.');
+  if (!payload || !sig || String(token).split('.').length !== 2) return null;
+  const expected = crypto.createHmac('sha256', String(secret)).update(payload).digest('base64url');
+  const left = Buffer.from(sig);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length || !crypto.timingSafeEqual(left, right)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < now) return null;
+    if (typeof parsed.accountId !== 'string' || typeof parsed.kind !== 'string') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export function signSession(expiresAt, adminHash) {
   const payload = Buffer.from(JSON.stringify({ exp: expiresAt })).toString('base64url');
   const sig = crypto.createHmac('sha256', adminHash).update(payload).digest('base64url');

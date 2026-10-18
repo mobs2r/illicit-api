@@ -5,6 +5,7 @@ import { readSession, signSession, subjectHash, verifyBearerSecret, verifyKeySec
 import { lookupBody, sharingBody } from './responses.js';
 import { createRateLimiter } from './ratelimit.js';
 import { loginPage, countsPage } from './dash.js';
+import { registerAdmin } from './admin.js';
 
 const OPERATOR_TOKEN = /^mc_([A-Za-z0-9]{8,64})\.([A-Za-z0-9_-]{16,200})$/;
 const CONSENT_TOKEN = new RegExp(`^cs_(${PRODUCTS.join('|')})\\.([A-Za-z0-9_-]{16,200})$`);
@@ -55,7 +56,8 @@ export function buildApp({ config, db, now = () => Date.now(), log = false }) {
   const clientCodes = new Set([
     'unauthorized', 'forbidden', 'bad_request', 'rate_limited', 'quota_exceeded',
     'not_linked', 'not_found', 'empty_note', 'database_unconfigured',
-    'audit_unconfigured', 'dash_unconfigured'
+    'audit_unconfigured', 'dash_unconfigured', 'admin_unconfigured',
+    'slug_taken', 'dispute_open', 'conflict'
   ]);
   app.setErrorHandler((err, request, reply) => {
     const status = Number(err.statusCode) || 500;
@@ -166,6 +168,15 @@ export function buildApp({ config, db, now = () => Date.now(), log = false }) {
     return { ok: true, advisory: 'A correction request was recorded for review. It does not change the advisory trust result by itself.' };
   });
 
+  app.post('/v1/sharing/dispute', async (request) => {
+    const product = requireConsent(request);
+    const productAccountId = accountId(request.body?.productAccountId || request.body?.product_account_id);
+    const note = String(request.body?.note || '').trim();
+    if (!note || note.length > 2000) throw httpError('bad_request', 400);
+    const disputeId = await db.openDispute({ product, productAccountId, note });
+    return { ok: true, disputeId };
+  });
+
   function dashCookie(reply, token) {
     const secure = config.secureCookies ? '; Secure' : '';
     reply.header('set-cookie', `mushrum_dash=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/dash; Max-Age=${SESSION_MS / 1000}${secure}`);
@@ -202,6 +213,8 @@ export function buildApp({ config, db, now = () => Date.now(), log = false }) {
     clearDashCookie(reply);
     return reply.redirect('/dash');
   });
+
+  registerAdmin(app, { config, db, now, httpError, accountId, requireConsent, bearer, cookie });
 
   return app;
 }
