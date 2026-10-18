@@ -17,8 +17,9 @@ const { accountFromCases, signalsFrom } = require("../cases/store");
 //   p_reviewer uuid,          -- TRUST_DESK_ADMIN_ID, an omerta admin account
 //   p_status text,            -- cleared | confirmed | pending | none
 //   p_note text,
-//   p_override numeric,
-//   p_override_reason text
+//   p_override numeric,       -- null keeps the stored override
+//   p_override_reason text,   -- null keeps the stored reason
+//   p_clear_override boolean default false
 // ) returns void
 //
 // sql/trust-cases.sql grants EXECUTE on review_trust and appeal_trust to
@@ -53,7 +54,16 @@ const SQL = {
     values ($1::text, $2::numeric, $3::text)
     on conflict (key) do nothing
   `,
-  canReview: `select has_function_privilege(current_user, 'core.review_trust(uuid,uuid,text,text,numeric,text)', 'EXECUTE') as ok`,
+  canReview: `
+    select exists (
+      select 1
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'core'
+        and p.proname = 'review_trust'
+        and has_function_privilege(p.oid, 'EXECUTE')
+    ) as ok
+  `,
   reviewerIsAdmin: `select core.trust_reviewer_is_admin($1::uuid) as ok`,
   review: `select core.review_trust($1::uuid, $2::uuid, $3::text, $4::text, $5::numeric, $6::text)`,
   casesForAccount: `
@@ -110,7 +120,6 @@ const SQL = {
     update core.trust_cases
     set status = $2,
         note = $3,
-        updated_at = now(),
         audit = coalesce(audit, '[]'::jsonb) || $4::jsonb
     where id = $1::uuid
       and status = 'pending'
