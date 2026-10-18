@@ -77,7 +77,7 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
     'unauthorized', 'forbidden', 'missing_scope', 'bad_request', 'rate_limited', 'quota_exceeded',
     'not_linked', 'not_found', 'empty_note', 'database_unconfigured',
     'audit_unconfigured', 'dash_unconfigured', 'admin_unconfigured',
-    'slug_taken', 'dispute_open', 'conflict'
+    'slug_taken', 'dispute_open', 'conflict', 'unsupported_media_type'
   ]);
   app.setErrorHandler((err, request, reply) => {
     const status = Number(err.statusCode) || 500;
@@ -156,6 +156,13 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
     if (!ACCOUNT_ID.test(id)) throw httpError('bad_request', 400);
     return id;
   }
+
+  app.addHook('onRequest', async (request) => {
+    const path = request.url.split('?')[0];
+    if (request.method !== 'POST' || path !== '/v1/cloud/lookup') return;
+    const contentType = header(request, 'content-type');
+    if (!/^application\/json\b/i.test(contentType)) throw httpError('unsupported_media_type', 415);
+  });
 
   app.post('/v1/cloud/lookup', async (request, reply) => {
     if (!config.auditPepper) throw httpError('audit_unconfigured', 503);

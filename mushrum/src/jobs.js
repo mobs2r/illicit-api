@@ -5,10 +5,16 @@ export function utcDay(now, offsetDays) {
 
 // Refreshes mushrum.daily_trust_stats through the existing rollup. The service
 // does not accept generic product events.
-export async function runTrustRollup(db, now = new Date()) {
+export async function runTrustRollup(db, now = new Date(), log = console) {
   const days = [utcDay(now, -1), utcDay(now, 0)];
   for (const day of days) await db.rollupDay(day);
-  if (db.purgeExpired) await db.purgeExpired();
+  if (typeof db.purgeExpired === 'function') {
+    try {
+      await db.purgeExpired();
+    } catch (err) {
+      log.error?.({ err: err?.message || String(err) }, 'nonce purge failed');
+    }
+  }
   return days;
 }
 
@@ -21,7 +27,7 @@ export function startInlineCron(db, log = console, now = () => new Date()) {
     if (lastRun === stamp) return;
     lastRun = stamp;
     try {
-      const days = await runTrustRollup(db, current);
+      const days = await runTrustRollup(db, current, log);
       log.info?.({ days }, 'trust rollup finished');
     } catch (err) {
       lastRun = '';

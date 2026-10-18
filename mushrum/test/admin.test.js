@@ -377,49 +377,40 @@ test('console tickets are single-use, account-bound, short-lived, and signed wit
   await unconfigured.app.close();
 });
 
-test('a missing or throwing role check is logged, and a normal denial stays closed', async () => {
+test('a missing or throwing role check is logged and denies, and a normal denial is quiet', async () => {
   const seen = [];
-  const { app } = await appWith(allowedDb({
-    consoleAdmin: () => ({ allowed: true, illicit_id: ILLICIT, fallback: 'roles_missing' })
-  }), {}, { onAdminFallback: (row) => seen.push(row) });
-  const session = await signIn(app);
-  const issued = await app.inject({
-    method: 'POST',
-    url: '/v1/admin/keys',
-    headers: { authorization: `Bearer ${session.bearer}` },
-    payload: {
-      operatorId: OPERATOR,
-      publicKey: OPERATOR_PUBLIC_KEY.toString('hex'),
-      scopes: ['id:read', 'trust:read'],
-      rateLimitPerMin: 60,
-      quotaLimit: 10,
-      quotaPeriod: 'day'
-    }
-  });
-  assert.equal(issued.statusCode, 200);
-  assert.ok(seen.length >= 3);
-  assert.ok(seen.every(row => row.fallback === 'roles_missing' && row.allowed === true));
-  await app.close();
-
-  const deniedSeen = [];
-  const denied = await appWith({
-    consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: null })
-  }, { ownerIds: [ILLICIT] }, { onAdminFallback: (row) => deniedSeen.push(row) });
-  const closed = await denied.app.inject({
+  const missing = await appWith({
+    consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: 'roles_missing' })
+  }, {}, { onAdminFallback: (row) => seen.push(row) });
+  const closed = await missing.app.inject({
     method: 'POST',
     url: '/v1/admin/session',
     headers: { authorization: `Bearer ${consentToken()}` },
     payload: { productAccountId: ACCOUNT }
   });
   assert.equal(closed.statusCode, 403);
+  assert.deepEqual(seen, [{ fallback: 'roles_missing', allowed: false }]);
+  await missing.app.close();
+
+  const deniedSeen = [];
+  const denied = await appWith({
+    consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: null })
+  }, {}, { onAdminFallback: (row) => deniedSeen.push(row) });
+  const quiet = await denied.app.inject({
+    method: 'POST',
+    url: '/v1/admin/session',
+    headers: { authorization: `Bearer ${consentToken()}` },
+    payload: { productAccountId: ACCOUNT }
+  });
+  assert.equal(quiet.statusCode, 403);
   assert.deepEqual(deniedSeen, []);
   await denied.app.close();
 
   const fallbackDenied = [];
-  const missing = await appWith({
+  const errored = await appWith({
     consoleAdmin: () => ({ allowed: false, illicit_id: null, fallback: 'roles_error' })
-  }, { ownerIds: [] }, { onAdminFallback: (row) => fallbackDenied.push(row) });
-  const stillClosed = await missing.app.inject({
+  }, {}, { onAdminFallback: (row) => fallbackDenied.push(row) });
+  const stillClosed = await errored.app.inject({
     method: 'POST',
     url: '/v1/admin/session',
     headers: { authorization: `Bearer ${consentToken()}` },
@@ -427,7 +418,34 @@ test('a missing or throwing role check is logged, and a normal denial stays clos
   });
   assert.equal(stillClosed.statusCode, 403);
   assert.deepEqual(fallbackDenied, [{ fallback: 'roles_error', allowed: false }]);
-  await missing.app.close();
+  await errored.app.close();
+});
+
+test('unauthenticated admin calls share an IP bucket and ignore productAccountId', async () => {
+  const { app } = await appWith(allowedDb());
+  for (let i = 0; i < 60; i += 1) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/v1/admin/access?productAccountId=${ACCOUNT}`,
+      remoteAddress: '203.0.113.9'
+    });
+    assert.equal(res.statusCode, 401);
+  }
+  const sameHint = await app.inject({
+    method: 'GET',
+    url: '/v1/admin/access?productAccountId=76561198000000099',
+    remoteAddress: '203.0.113.9'
+  });
+  assert.equal(sameHint.statusCode, 429);
+  const otherIp = await app.inject({
+    method: 'GET',
+    url: `/v1/admin/access?productAccountId=${ACCOUNT}`,
+    remoteAddress: '203.0.113.10',
+    headers: { authorization: `Bearer ${consentToken()}` }
+  });
+  assert.equal(otherIp.statusCode, 200);
+  assert.deepEqual(otherIp.json(), { allowed: true });
+  await app.close();
 });
 
 test('anonymous admin traffic is rate limited without locking a signed-in admin', async () => {

@@ -389,25 +389,37 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
     return { operators, audit, appeals, disputes };
   }
 
-  function hintedAccount(request) {
-    const raw = request.query?.productAccountId || request.query?.product_account_id
-      || request.body?.productAccountId || request.body?.product_account_id || '';
-    const id = Array.isArray(raw) ? String(raw[0] ?? '') : String(raw ?? '');
-    return accountIdSafe(id) ? id : '';
+  function chargeAdmin(key) {
+    if (!adminLimit.allow(key).ok) throw httpError('rate_limited', 429);
   }
 
+  // Session traffic is per account. Everything else on /admin and /v1/admin is
+  // the client IP, including a productAccountId hint. The two consent routes
+  // wait until the token has been checked, then use the verified account.
   app.addHook('preHandler', async (request) => {
     const path = request.url.split('?')[0];
     const adminPage = path === '/admin' || path.startsWith('/admin/');
     const adminApi = path === '/v1/admin' || path.startsWith('/v1/admin/');
     if (!adminPage && !adminApi) return;
+    if (path === '/v1/admin/access' || path === '/v1/admin/session') return;
     const session = sessionFrom(request);
-    let key;
-    if (session?.accountId) key = `admin:acct:${session.accountId}`;
-    else if (adminApi && hintedAccount(request)) key = `admin:hint:${hintedAccount(request)}`;
-    else key = `admin:ip:${request.ip}`;
-    if (!adminLimit.allow(key).ok) throw httpError('rate_limited', 429);
+    const key = session?.accountId ? `admin:acct:${session.accountId}` : `admin:ip:${request.ip}`;
+    chargeAdmin(key);
   });
+
+  async function consentedAdmin(request, readId) {
+    let id = '';
+    try {
+      const product = requireConsent(request);
+      id = readId();
+      chargeAdmin(`admin:acct:${id}`);
+      if (product !== 'omerta') throw httpError('forbidden', 403);
+      return id;
+    } catch (err) {
+      if (!id) chargeAdmin(`admin:ip:${request.ip}`);
+      throw err;
+    }
+  }
 
   function quotaFields(body) {
     return {
@@ -418,18 +430,14 @@ export function registerAdmin(app, { config, db, now, httpError, accountId, requ
   }
 
   app.get('/v1/admin/access', async (request) => {
-    const product = requireConsent(request);
-    if (product !== 'omerta') throw httpError('forbidden', 403);
-    const id = accountId(request.query.productAccountId || request.query.product_account_id);
+    const id = await consentedAdmin(request, () => accountId(request.query.productAccountId || request.query.product_account_id));
     const who = await db.consoleAdmin(id);
     noteFallback(request, who);
     return { allowed: who?.allowed === true };
   });
 
   app.post('/v1/admin/session', async (request) => {
-    const product = requireConsent(request);
-    if (product !== 'omerta') throw httpError('forbidden', 403);
-    const id = accountId(request.body?.productAccountId || request.body?.product_account_id);
+    const id = await consentedAdmin(request, () => accountId(request.body?.productAccountId || request.body?.product_account_id));
     if (!mintAllowed(id)) throw httpError('rate_limited', 429);
     const who = await db.consoleAdmin(id);
     noteFallback(request, who);

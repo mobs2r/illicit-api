@@ -37,18 +37,6 @@ export function parseDefaultShare(value) {
   return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
 }
 
-const OWNER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-// Comma-separated Illicit IDs. Invalid entries are ignored. Empty means no owners.
-export function parseOwnerIds(value) {
-  const ids = [];
-  for (const part of String(value ?? '').split(',')) {
-    const id = part.trim().toLowerCase();
-    if (OWNER_ID.test(id)) ids.push(id);
-  }
-  return ids;
-}
-
 export function loadConfig(env = process.env) {
   const port = Number(env.PORT || 3000);
   const consentSecrets = {};
@@ -62,7 +50,6 @@ export function loadConfig(env = process.env) {
     dashAdminHash: String(env.MUSHRUM_DASH_ADMIN_HASH || ''),
     defaultShare: parseDefaultShare(env.MUSHRUM_CLOUD_DEFAULT_SHARE),
     auditPepper: parseSecret(env.MUSHRUM_AUDIT_PEPPER),
-    ownerIds: parseOwnerIds(env.ILLICIT_OWNER_IDS),
     consoleTicketSecret: parseSecret(env.MUSHRUM_CONSOLE_TICKET_SECRET),
     consentSecrets,
     inlineCron: env.MUSHRUM_INLINE_CRON !== '0',

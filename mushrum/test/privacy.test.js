@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lookupBody, ADVISORY } from '../src/responses.js';
-import { loadConfig, parseDefaultShare, parseOwnerIds } from '../src/config.js';
+import { loadConfig, parseDefaultShare } from '../src/config.js';
 import { subjectHash } from '../src/crypto.js';
 
 test('lookup bodies drop anything outside the advisory projection', () => {
@@ -71,17 +71,8 @@ test('default share fails closed unless explicitly enabled', () => {
   }
   const config = loadConfig({});
   assert.equal(config.defaultShare, false);
-  assert.deepEqual(config.ownerIds, []);
   assert.equal(config.consoleTicketSecret, '');
-});
-
-test('owner ids are a comma-separated allowlist of illicit ids', () => {
-  assert.deepEqual(parseOwnerIds(undefined), []);
-  assert.deepEqual(parseOwnerIds('not-a-uuid, , also-bad'), []);
-  assert.deepEqual(
-    parseOwnerIds(' B306BD00-43E4-46A2-A6B2-919B192F6145, nope, 11111111-1111-1111-1111-111111111111 '),
-    ['b306bd00-43e4-46a2-a6b2-919b192f6145', '11111111-1111-1111-1111-111111111111']
-  );
+  assert.equal(Object.hasOwn(config, 'ownerIds'), false);
 });
 
 test('live review statuses pass through and anything else is dropped', () => {

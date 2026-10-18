@@ -137,6 +137,37 @@ test('nightly rollup refreshes trust counts and does not ingest events', async (
   assert.deepEqual(db.calls.map(call => call[0]), ['rollupDay', 'rollupDay', 'purgeExpired']);
 });
 
+test('a failed purge does not fail the rollup', async () => {
+  const { db } = await appWith({
+    purgeExpired() {
+      throw new Error('purge down');
+    }
+  });
+  const logged = [];
+  const days = await runTrustRollup(db, new Date('2026-10-17T03:00:00.000Z'), {
+    error(payload, message) {
+      logged.push([message, payload.err]);
+    }
+  });
+  assert.deepEqual(days, ['2026-10-16', '2026-10-17']);
+  assert.deepEqual(db.calls.map(call => call[0]), ['rollupDay', 'rollupDay', 'purgeExpired']);
+  assert.deepEqual(logged, [['nonce purge failed', 'purge down']]);
+});
+
+test('lookup rejects a body that is not json before checking the signature', async () => {
+  const { app, db } = await appWith();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/cloud/lookup',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-mushrum-key-id': 'abcd1234' },
+    payload: 'steamId64=76561198000000000'
+  });
+  assert.equal(res.statusCode, 415);
+  assert.equal(res.json().error, 'unsupported_media_type');
+  assert.equal(db.calls.some(call => call[0] === 'operatorKey'), false);
+  await app.close();
+});
+
 test('generic event ingest is not part of this service', async () => {
   const { app } = await appWith();
   const res = await app.inject({ method: 'POST', url: '/v1/events', payload: { events: [] } });
