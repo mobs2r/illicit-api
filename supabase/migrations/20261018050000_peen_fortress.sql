@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.peen_fortress_matches (
   demo_sha256 text,
   stats jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(stats) = 'object'),
   plan jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(plan) = 'object'),
-  action_status text NOT NULL DEFAULT 'pending' CHECK (action_status IN ('pending', 'awaiting_parse', 'awaiting_approval', 'applied', 'partial', 'failed', 'skipped')),
+  action_status text NOT NULL DEFAULT 'pending' CHECK (action_status IN ('pending', 'awaiting_parse', 'awaiting_approval', 'applying', 'applied', 'partial', 'failed', 'skipped')),
   applied_actions jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(applied_actions) = 'array'),
   action_error text,
   created_at timestamptz NOT NULL DEFAULT now(),

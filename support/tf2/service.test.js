@@ -59,7 +59,8 @@ test('discovery stays inside the adult gate and applies an in-window logs.tf pen
     [/peen_fortress_rules/, () => ({ rows: [] })],
     [/peen_fortress_cursors/, () => ({ rows: [{ last_log_id: 0, last_demo_id: 0 }] })],
     [/INSERT INTO chasterstrike.peen_fortress_matches/, () => ({ rows: [{ id: 'match-1' }] })],
-    [/UPDATE peen_fortress_matches/, () => ({ rows: [] })],
+    [/SET action_status = 'applying'/, () => ({ rows: [{ id: 'match-1', account_id: STEAM, chaster_lock_id: 'lock-1', plan: {}, applied_actions: [] }] })],
+    [/action_status = 'applying'/, () => ({ rows: [{ id: 'match-1' }] })],
     [/locked_launch_events/, () => ({ rows: [] })]
   ]);
   const fortress = createPeenFortress({
@@ -93,6 +94,10 @@ test('discovery stays inside the adult gate and applies an in-window logs.tf pen
   assert.equal(JSON.stringify(inserted.params).includes('secret-other'), false);
   assert.equal(applied.length, 1);
   assert.equal(applied[0][2].name, 'add_time');
+  const claim = db.calls.find(call => call.sql.includes("SET action_status = 'applying'"));
+  assert.deepEqual(claim.params[1], ['pending']);
+  const outcome = db.calls.find(call => call.sql.includes('action_status = $2') && call.sql.includes("action_status = 'applying'"));
+  assert.equal(outcome.params[1], 'applied');
   assert.ok(fetches >= 2);
 });
 
@@ -232,4 +237,101 @@ test('a wearer cannot edit rules, and a self-upload reward waits for the keyhold
   assert.equal(pub.kills, 1);
   assert.equal(JSON.stringify(pub).includes('secret'), false);
   assert.equal(JSON.stringify(pub).includes('demoUrl'), false);
+});
+
+test('two approvals cannot apply the same time removal', async () => {
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const plan = {
+    heldActions: [{ name: 'remove_time', seconds: -60 }],
+    actions: [{ name: 'remove_time', seconds: -60 }]
+  };
+  let status = 'awaiting_approval';
+  let applies = 0;
+  let selects = 0;
+  let releaseReads;
+  const bothRead = new Promise(resolve => { releaseReads = resolve; });
+  const db = {
+    async query(sql, params) {
+      if (sql.includes('SELECT m.id')) {
+        const seen = status;
+        selects += 1;
+        if (selects === 2) releaseReads();
+        if (selects < 2) await bothRead;
+        return { rows: [{ id, account_id: STEAM, action_status: seen, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+      }
+      if (sql.includes("SET action_status = 'applying'")) {
+        if (status !== 'awaiting_approval') return { rows: [] };
+        status = 'applying';
+        return { rows: [{ id, account_id: STEAM, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+      }
+      if (sql.includes('action_status = $2') && sql.includes("action_status = 'applying'")) {
+        if (status !== 'applying') return { rows: [] };
+        status = params[1];
+        return { rows: [{ id }] };
+      }
+      if (sql.includes("SET action_status = 'awaiting_approval'") && sql.includes("action_status = 'applying'")) {
+        if (status !== 'applying') return { rows: [] };
+        status = 'awaiting_approval';
+        return { rows: [{ id }] };
+      }
+      return { rows: [] };
+    }
+  };
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    locksFor: async () => [{ id: 'lock-1', role: 'keyholder', wearerProfile: { id: 'wearer' }, keyholderProfile: { id: 'keyholder' } }],
+    applyAction: async () => { applies += 1; }
+  });
+  const req = { steamId: STEAM, params: { id } };
+  const first = mockRes();
+  const second = mockRes();
+  await Promise.all([fortress.approvePost(req, first), fortress.approvePost(req, second)]);
+  assert.deepEqual([first.statusCode, second.statusCode].sort(), [200, 409]);
+  assert.equal(applies, 1);
+  assert.equal(status, 'applied');
+  const again = mockRes();
+  await fortress.approvePost(req, again);
+  assert.equal(again.statusCode, 409);
+  assert.equal(applies, 1);
+});
+
+test('a Chaster rejection is recorded only while the approval is still applying', async () => {
+  const id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const plan = { heldActions: [{ name: 'remove_time', seconds: -30 }], actions: [{ name: 'remove_time', seconds: -30 }] };
+  let status = 'awaiting_approval';
+  let applies = 0;
+  const db = {
+    async query(sql, params) {
+      if (sql.includes('SELECT m.id')) {
+        return { rows: [{ id, account_id: STEAM, action_status: status, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+      }
+      if (sql.includes("SET action_status = 'applying'")) {
+        if (status !== 'awaiting_approval') return { rows: [] };
+        status = 'applying';
+        return { rows: [{ id, account_id: STEAM, plan, applied_actions: [], chaster_lock_id: 'lock-1' }] };
+      }
+      if (sql.includes('action_status = $2') && sql.includes("action_status = 'applying'")) {
+        if (status !== 'applying') return { rows: [] };
+        status = params[1];
+        return { rows: [{ id }] };
+      }
+      return { rows: [] };
+    }
+  };
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    locksFor: async () => [{ id: 'lock-1', role: 'keyholder', wearerProfile: { id: 'wearer' }, keyholderProfile: { id: 'keyholder' } }],
+    applyAction: async () => { applies += 1; throw new Error('Chaster rejected the action'); }
+  });
+  const res = mockRes();
+  await fortress.approvePost({ steamId: STEAM, params: { id } }, res);
+  assert.equal(res.statusCode, 502);
+  assert.equal(status, 'failed');
+  assert.equal(applies, 1);
+  const retry = mockRes();
+  await fortress.approvePost({ steamId: STEAM, params: { id } }, retry);
+  assert.equal(retry.statusCode, 409);
+  assert.equal(applies, 1);
 });

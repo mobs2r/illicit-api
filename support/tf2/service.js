@@ -96,6 +96,36 @@ function createPeenFortress(deps) {
     return plan.autoActions?.length ? 'pending' : plan.status;
   }
 
+  function removalActions(plan) {
+    if (Array.isArray(plan?.heldActions) && plan.heldActions.length) return plan.heldActions;
+    return (Array.isArray(plan?.actions) ? plan.actions : []).filter(action => action?.name === 'remove_time');
+  }
+
+  async function claimMatch(id, states) {
+    const result = await query(
+      `UPDATE chasterstrike.peen_fortress_matches AS m
+       SET action_status = 'applying'
+       FROM locked_launch_sessions s
+       WHERE m.id = $1 AND m.session_id = s.id AND m.action_status = ANY($2::text[])
+       RETURNING m.id, m.account_id, m.plan, m.applied_actions, s.chaster_lock_id`,
+      [id, states]
+    );
+    return result.rows[0] || null;
+  }
+
+  async function writeOutcome(id, status, applied, errorText) {
+    const result = await query(
+      `UPDATE chasterstrike.peen_fortress_matches
+       SET action_status = $2, applied_actions = $3::jsonb,
+           applied_at = CASE WHEN $2 = 'applied' THEN NOW() ELSE applied_at END,
+           action_error = $4
+       WHERE id = $1 AND action_status = 'applying'
+       RETURNING id`,
+      [id, status, JSON.stringify(applied || []), errorText]
+    );
+    return Boolean(result.rows[0]);
+  }
+
   async function remember(match) {
     const inserted = await query(
       `INSERT INTO chasterstrike.peen_fortress_matches (
@@ -112,24 +142,18 @@ function createPeenFortress(deps) {
     if (!inserted.rows.length) return null;
     const id = inserted.rows[0].id;
     if (match.status === 'pending' && match.plan.autoActions?.length && match.lockId) {
+      const claimed = await claimMatch(id, ['pending']);
+      if (!claimed) return id;
       const applied = [];
       try {
         for (const action of match.plan.autoActions) {
-          await deps.applyAction(match.accountId, match.lockId, action);
+          await deps.applyAction(claimed.account_id || match.accountId, claimed.chaster_lock_id || match.lockId, action);
           applied.push(action);
         }
         const status = match.plan.heldActions?.length ? 'awaiting_approval' : 'applied';
-        await query(
-          `UPDATE chasterstrike.peen_fortress_matches
-           SET action_status = $2, applied_actions = $3::jsonb, applied_at = CASE WHEN $2 = 'applied' THEN NOW() ELSE NULL END, action_error = NULL
-           WHERE id = $1`,
-          [id, status, JSON.stringify(applied)]
-        );
+        await writeOutcome(id, status, applied, null);
       } catch (error) {
-        await query(
-          `UPDATE chasterstrike.peen_fortress_matches SET action_status = $2, applied_actions = $3::jsonb, action_error = $4 WHERE id = $1`,
-          [id, applied.length ? 'partial' : 'failed', JSON.stringify(applied), String(error.message || 'Chaster rejected the action').slice(0, 180)]
-        );
+        await writeOutcome(id, applied.length ? 'partial' : 'failed', applied, String(error.message || 'Chaster rejected the action').slice(0, 180)).catch(() => {});
       }
     }
     return id;
@@ -428,17 +452,29 @@ function createPeenFortress(deps) {
       if (match.action_status !== 'awaiting_approval') return res.status(409).json({ error: 'This match is not waiting for approval' });
       const locks = await deps.locksFor?.(req.steamId);
       if (!authority(locks, match.chaster_lock_id).ok) return res.status(403).json({ error: 'Only the keyholder can approve TF2 time removal.' });
-      const held = Array.isArray(match.plan?.heldActions) && match.plan.heldActions.length ? match.plan.heldActions : (match.plan?.actions || []).filter(action => action?.name === 'remove_time');
-      if (!held.length) return res.status(409).json({ error: 'There is no time removal to approve' });
-      const applied = Array.isArray(match.applied_actions) ? [...match.applied_actions] : [];
-      for (const action of held) {
-        await deps.applyAction(match.account_id, match.chaster_lock_id, action);
-        applied.push(action);
+      if (!removalActions(match.plan).length) return res.status(409).json({ error: 'There is no time removal to approve' });
+      const claimed = await claimMatch(id, ['awaiting_approval']);
+      if (!claimed) return res.status(409).json({ error: 'This match is not waiting for approval' });
+      if (!authority(locks, claimed.chaster_lock_id).ok || !removalActions(claimed.plan).length) {
+        await query(
+          `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'awaiting_approval' WHERE id = $1 AND action_status = 'applying'`,
+          [id]
+        );
+        const denied = !authority(locks, claimed.chaster_lock_id).ok;
+        return res.status(denied ? 403 : 409).json({ error: denied ? 'Only the keyholder can approve TF2 time removal.' : 'There is no time removal to approve' });
       }
-      await query(
-        `UPDATE chasterstrike.peen_fortress_matches SET action_status = 'applied', applied_actions = $2::jsonb, applied_at = NOW(), action_error = NULL WHERE id = $1`,
-        [id, JSON.stringify(applied)]
-      );
+      const held = removalActions(claimed.plan);
+      const applied = Array.isArray(claimed.applied_actions) ? [...claimed.applied_actions] : [];
+      try {
+        for (const action of held) {
+          await deps.applyAction(claimed.account_id, claimed.chaster_lock_id, action);
+          applied.push(action);
+        }
+      } catch (error) {
+        await writeOutcome(id, applied.length ? 'partial' : 'failed', applied, String(error.message || 'Chaster rejected the action').slice(0, 180)).catch(() => {});
+        throw error;
+      }
+      if (!await writeOutcome(id, 'applied', applied, null)) return res.status(409).json({ error: 'This match is not waiting for approval' });
       res.json({ success: true, remoteLockChanged: true, applied });
     } catch (error) {
       res.status(error.statusCode || 502).json({ error: error.statusCode === 403 ? error.message : 'Could not approve the TF2 time change' });
