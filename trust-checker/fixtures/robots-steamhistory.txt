@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /api/
+Disallow: /search/
+
+User-agent: IllicitTrustChecker
+Allow: /public
+Disallow: /

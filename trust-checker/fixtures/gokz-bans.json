@@ -1,0 +1,15 @@
+[
+  {
+    "id": 9,
+    "ban_type": "cheating",
+    "expires_on": null,
+    "ip": "203.0.113.8",
+    "steamid64": "76561198000000001",
+    "player_name": "pixel",
+    "steam_id": "STEAM_0:1:19867136",
+    "notes": "aimbot in the spawn",
+    "stats": "hidden",
+    "created_on": "2024-01-15T00:00:00Z",
+    "updated_on": "2024-01-15T00:00:00Z"
+  }
+]

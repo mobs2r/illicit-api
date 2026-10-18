@@ -1,0 +1,19 @@
+{
+  "name": "trust-checker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scheduled external-ban checker and password-protected review desk. Writes flags only.",
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "job": "node src/job.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "hash-wasm": "^4.12.0",
+    "pg": "^8.13.1"
+  }
+}

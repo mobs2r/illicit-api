@@ -1,0 +1,14 @@
+{
+  "players": [
+    {
+      "SteamId": "76561198000000001",
+      "CommunityBanned": false,
+      "VACBanned": true,
+      "NumberOfVACBans": 1,
+      "DaysSinceLastBan": 10,
+      "NumberOfGameBans": 1,
+      "EconomyBan": "banned",
+      "personaName": "pixel"
+    }
+  ]
+}
