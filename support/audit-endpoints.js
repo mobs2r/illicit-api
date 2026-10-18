@@ -145,6 +145,8 @@ const intentionallyPublicMutations = new Set([
   'POST /api/auth/recovery/reset',
   // Authenticated with Didit's timestamped HMAC signature, not a user token.
   'POST /api/adult-verification/didit/webhook',
+  // Authenticated with the MAX webhook secret header, not a user token.
+  'POST /api/max/webhook',
   'POST /api/locked-launch/bridge/:id/events',
   'POST /api/logout',
   'POST /api/game/pachinko-score',

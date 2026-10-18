@@ -2,6 +2,8 @@
 
 const { spawn } = require('child_process');
 const path = require('path');
+const deployedProduct = require('./deployed-product');
+const signInProviders = new Set(deployedProduct.signInProviders);
 
 const root = path.resolve(__dirname, '..');
 const port = 32000 + (process.pid % 1000);
@@ -18,9 +20,13 @@ const child = spawn(process.execPath, ['server.js'], {
     GOOGLE_CLIENT_ID: 'smoke-google-client',
     GOOGLE_CLIENT_SECRET: 'smoke-google-secret',
     GOOGLE_CALLBACK_URL: baseUrl,
+    DISCORD_CLIENT_ID: 'smoke-discord-client',
+    DISCORD_CLIENT_SECRET: 'smoke-discord-secret',
     YANDEX_CLIENT_ID: 'smoke-yandex-client',
     YANDEX_CLIENT_SECRET: 'smoke-yandex-secret',
     VK_CLIENT_ID: '123456',
+    TELEGRAM_BOT_TOKEN: '123456789:AAFakeTokenForTestsOnly',
+    TELEGRAM_BOT_USERNAME: 'vandam_login_bot',
     BATTLENET_CLIENT_ID: 'smoke-battlenet-client',
     BATTLENET_CLIENT_SECRET: 'smoke-battlenet-secret',
     OSU_CLIENT_ID: '12345',
@@ -146,26 +152,35 @@ async function run() {
   assert(allowed.status === 200, `Expected public auth config 200, received ${allowed.status}`);
   assert(!/(?:chaster|e621|lovense|pishock)/i.test(allowedBody), 'Public auth config exposed an adult provider');
   const authConfig = JSON.parse(allowedBody);
-  assert(authConfig.providers?.wallet?.enabled === true, 'Configured WalletConnect is not advertised as available');
-  const walletChallenge = await fetch(`${baseUrl}/api/auth/wallet/challenge`, {
-    method: 'POST',
-    headers: { Origin: 'https://allowed-smoke.example', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ address: '0x0000000000000000000000000000000000000001', chainId: 1 })
-  });
-  assert(walletChallenge.status === 200, `Expected SIWE challenge 200, received ${walletChallenge.status}`);
-  const siwe = await walletChallenge.json();
-  assert(siwe.message.startsWith('allowed-smoke.example wants you to sign in with your Ethereum account:'), 'SIWE did not bind the trusted browser origin');
-  assert(siwe.message.includes('URI: https://allowed-smoke.example'), 'SIWE URI did not bind the trusted browser origin');
-  const invalidProof = await fetch(`${baseUrl}/api/auth/wallet/verify`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challengeId: siwe.challengeId, message: 'tampered', signature: '0x' })
-  });
-  assert(invalidProof.status === 400, 'A tampered SIWE challenge was accepted');
-  const replayedProof = await fetch(`${baseUrl}/api/auth/wallet/verify`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ challengeId: siwe.challengeId, message: siwe.message, signature: '0x' })
-  });
-  assert(replayedProof.status === 400, 'A rejected SIWE challenge was not consumed');
+  assert(authConfig.product?.id === deployedProduct.id, 'Auth config did not name this product');
+  assert((authConfig.providers?.wallet?.enabled === true) === signInProviders.has('wallet'), 'Wallet sign-in did not follow this product allowlist');
+  if (signInProviders.has('wallet')) {
+    const walletChallenge = await fetch(`${baseUrl}/api/auth/wallet/challenge`, {
+      method: 'POST',
+      headers: { Origin: 'https://allowed-smoke.example', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: '0x0000000000000000000000000000000000000001', chainId: 1 })
+    });
+    assert(walletChallenge.status === 200, `Expected SIWE challenge 200, received ${walletChallenge.status}`);
+    const siwe = await walletChallenge.json();
+    assert(siwe.message.startsWith('allowed-smoke.example wants you to sign in with your Ethereum account:'), 'SIWE did not bind the trusted browser origin');
+    assert(siwe.message.includes('URI: https://allowed-smoke.example'), 'SIWE URI did not bind the trusted browser origin');
+    const invalidProof = await fetch(`${baseUrl}/api/auth/wallet/verify`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: siwe.challengeId, message: 'tampered', signature: '0x' })
+    });
+    assert(invalidProof.status === 400, 'A tampered SIWE challenge was accepted');
+    const replayedProof = await fetch(`${baseUrl}/api/auth/wallet/verify`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: siwe.challengeId, message: siwe.message, signature: '0x' })
+    });
+    assert(replayedProof.status === 400, 'A rejected SIWE challenge was not consumed');
+  } else {
+    const walletChallenge = await fetch(`${baseUrl}/api/auth/wallet/challenge`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ address: '0x0000000000000000000000000000000000000001', chainId: 1 })
+    });
+    assert(walletChallenge.status === 404, 'Wallet sign-in stayed available on a product that does not offer it');
+  }
   assert(authConfig.recovery?.recoveryKeys === true, 'One-time recovery keys are not advertised');
   assert(authConfig.recovery?.emailEnabled === false, 'Email recovery enabled without a configured sender');
   assert(authConfig.recovery?.smsEnabled === false, 'SMS recovery enabled without a configured provider');
@@ -177,24 +192,16 @@ async function run() {
   assert(ageProviders.certifiedRequired === true && ageProviders.selfAttestationEnabled === false, 'Production-style age-provider catalog allowed self-attestation');
   assert(ageProviders.providers?.length === 1 && ageProviders.providers[0]?.id === 'didit', 'Configured Didit adapter was not exposed in the age-provider chooser');
   assert(!JSON.stringify(ageProviders).includes('smoke-didit'), 'Age-provider catalog exposed a server credential');
-  assert(authConfig.providers?.yandex?.enabled === true, 'Yandex OAuth did not enable with its app credentials');
-  assert(authConfig.providers?.yandex?.callbackUrl === `${baseUrl}/auth/yandex/callback`, 'Yandex callback fallback is incorrect');
-  assert(authConfig.providers?.vk?.enabled === true, 'VK ID did not enable with its application ID');
-  assert(authConfig.providers?.vk?.callbackUrl === `${baseUrl}/auth/vk/callback`, 'VK callback fallback is incorrect');
-  for (const provider of ['battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok']) {
-    assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
-    assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
+  for (const provider of ['steam', 'google', 'discord', 'yandex', 'vk', 'telegram', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy']) {
+    const config = authConfig.providers?.[provider];
+    const offered = signInProviders.has(provider);
+    assert((config?.enabled === true) === offered, `${provider} enablement did not follow the ${deployedProduct.id} sign-in list`);
+    if (provider !== 'steam') assert(config?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
   }
-  const expandedOAuthProviders = [
-    'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack',
-    'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'apple',
-    'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
-    'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy'
-  ];
-  for (const provider of expandedOAuthProviders) {
-    assert(authConfig.providers?.[provider]?.enabled === true, `${provider} OAuth did not enable with its app credentials`);
-    assert(authConfig.providers?.[provider]?.callbackUrl === `${baseUrl}/auth/${provider}/callback`, `${provider} callback fallback is incorrect`);
-  }
+  const blockedProvider = signInProviders.has('vk') ? 'google' : 'vk';
+  const blocked = await fetch(`${baseUrl}/auth/${blockedProvider}`, { redirect: 'manual' });
+  assert(blocked.status === 302, `${blockedProvider} should redirect instead of starting`);
+  assert(new RegExp(`${blockedProvider}_not_configured`).test(blocked.headers.get('location') || ''), `${blockedProvider} redirect did not explain that it is unavailable`);
   for (const provider of ['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy']) {
     assert(authConfig.providers?.[provider]?.linkOnly === true, `${provider} must stay account-link-only`);
   }
@@ -336,8 +343,7 @@ async function run() {
     const source = await response.text();
     assert(response.status === 200, `Expected ${download.id} HTML download 200, received ${response.status}`);
     assert(new RegExp(`attachment; filename="${download.downloadFileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`, 'i').test(response.headers.get('content-disposition') || ''), `${download.id} did not use its stable ResupplyLocker filename`);
-    const routeMessageType = download.id === 'resupplylocker-tumblr' ? 'atlantis:route' : 'omerta:route';
-    assert(source.includes(routeMessageType), `${download.id} omitted deep-link forwarding`);
+    assert(source.includes('omerta:route'), `${download.id} omitted deep-link forwarding`);
     if (download.embedId) {
       assert(source.includes(`?embed=${download.embedId}`), `${download.id} did not receive its host-specific embed mode`);
       assert(source.includes(`const EMBED_ID = '${download.embedId}'`), `${download.id} did not receive its host-specific route-sync ID`);
@@ -438,6 +444,7 @@ async function run() {
   const healthBody = await health.json();
   assert(health.status === 200, `Expected live server health 200, received ${health.status}`);
   assert(healthBody.liveness === 'ok' && healthBody.status === 'degraded' && healthBody.db === 'disconnected', 'Liveness payload did not preserve degraded database state');
+  assert(healthBody.product === deployedProduct.id, 'Health payload did not name this product');
   const readiness = await fetch(`${baseUrl}/ready`);
   const readinessBody = await readiness.json();
   assert(readiness.status === 503, `Expected disconnected strict readiness 503, received ${readiness.status}`);
@@ -508,7 +515,32 @@ async function run() {
   const artRoute = await fetch(`${baseUrl}/?art`);
   const artHtml = await artRoute.text();
   assert(artRoute.status === 200, `Expected naked art query route 200, received ${artRoute.status}`);
-  assert(/\bart:\s*["']furry["']/.test(artHtml), 'Served application omitted the art route alias');
+  const retired = new Set(deployedProduct.retiredSurfaces || []);
+  if (retired.has('art')) {
+    assert(!/\bart:\s*["']furry["']/.test(artHtml), 'Served application still opens the art gallery');
+    assert(!artHtml.includes('id="tabFurry"') && !artHtml.includes('id="furryView"'), 'Art navigation was still served');
+    assert((await fetch(`${baseUrl}/api/art/contributions`)).status === 404, 'Art API stayed available');
+    assert((await fetch(`${baseUrl}/art`)).status === 404, 'Art page route stayed available');
+  } else {
+    assert(/\bart:\s*["']furry["']/.test(artHtml), 'Served application omitted the art route alias');
+  }
+  if (retired.has('donations')) {
+    assert(!artHtml.includes('id="tabDonations"') && !artHtml.includes('id="donationsView"'), 'Donation navigation was still served');
+    assert((await fetch(`${baseUrl}/api/public/crypto-donations/config`)).status === 404, 'Donation API stayed available');
+  }
+  if (retired.has('guide') || retired.has('alyx')) {
+    assert(!artHtml.includes('id="assistantToggle"') && !artHtml.includes('id="omertaAssistant"'), 'Alyx guide was still served');
+    assert((await fetch(`${baseUrl}/api/guide`)).status === 404, 'Alyx guide API stayed available');
+    assert(!/\bAlyx\b/.test(artHtml) && !/lepine/i.test(artHtml), 'Founder name was still served');
+    const languageScript = await fetch(`${baseUrl}/interface-languages.js`);
+    assert(languageScript.status === 200 && !/\bAlyx\b/.test(await languageScript.text()), 'Language catalog still names the founder');
+  }
+  if (retired.has('legal')) {
+    assert(!artHtml.includes('id="tabInfo"') && !artHtml.includes('id="infoView"') && !artHtml.includes("id: 'info'"), 'Legal and about navigation was still served');
+    assert((await fetch(`${baseUrl}/info`)).status === 404, 'Info page route stayed available');
+    assert((await fetch(`${baseUrl}/legal`)).status === 404, 'Legal page route stayed available');
+    assert((await fetch(`${baseUrl}/faq`)).status === 404, 'FAQ page route stayed available');
+  }
 
   const chasterStrikeApp = await fetch(`${baseUrl}/chaster-strike`);
   const chasterStrikeHtml = await chasterStrikeApp.text();

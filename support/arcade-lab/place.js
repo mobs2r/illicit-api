@@ -701,12 +701,15 @@ export async function mount() {
       !/^https:\/\//.test(config.tileUrl)
     )
       throw new Error("Map configuration changed. Reload before painting.");
+    if (config.attribution) {
+      const credits = document.querySelector('.map-credits');
+      if (credits) credits.innerHTML = config.attribution;
+    }
     const base = L.tileLayer(config.tileUrl, {
       maxNativeZoom: 19,
       maxZoom: 21,
       noWrap: true,
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
+      attribution: config.attribution || '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
     }).addTo(map);
     base.setZIndex(100);
     layer.setZIndex(500);

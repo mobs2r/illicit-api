@@ -19,6 +19,78 @@ Coins are a closed grind economy, not a cash product. No coin packs, paid luck, 
 </p>
 <br>
 
+# Vandambash
+
+This branch is **Vandambash** (`vandambash.com`), a separate chat world forked from Omerta. It does not share accounts, sessions, wallets, or balances with Omerta, Atlantis, or Vandamebash. The interface, mail, and SEO tags are Russian (`lang="ru"`). The sketchy Illicit look stays; the name does not.
+
+The art gallery, the in-app guide, donations, and the legal and about pages are not part of this world. Their nav tabs, pages, footer links, and Quick Find entries are omitted from the served app. `/art`, `/furry`, `/donate`, `/donations`, `/info`, `/faq`, `/legal`, `/support`, `/about`, `/privacy`, `/terms`, `/api/art/*`, `/api/admin/art/*`, `/api/guide`, and the crypto-donation APIs answer 404. Embed wrappers still frame the app. They no longer open those sections. The founder biography is not served, and the founder's name is omitted from pages, mail, the manifest, and this README.
+
+## Deploy on Railway
+
+1. Create a **new** Railway service from the `vandambash` branch. Do not change the live Omerta, Atlantis, or `main` services.
+2. Create a **new** Supabase project. Set `DATABASE_URL` to that project's server connection string only. Apply `support/start-up.sql` there. The process refuses to boot in production if that database already has player rows without a Vandambash marker, or if the marker names another product.
+3. Set `NODE_ENV=production`, a fresh `API_SECRET`, and a different `SESSION_SECRET` of at least 32 characters. Set `FRONTEND_URL` and `API_BASE_URL` to `https://vandambash.com` after the custom domain is attached. `GET /health` must report `"product": "vandambash"`.
+4. Session cookies are `vandambash.sid` and `vandambash_session_token`. They are not Omerta's cookies. The Postgres session table is still named `session` inside this database only.
+
+Social sign-in follows Omerta's account-first rule: email and password create the account, then Steam, VK ID, Yandex ID, or Telegram can sign in after they are linked. A brand-new social identity does not create a player. Providers outside this list stay disabled even if their env vars are present. VK and Yandex belong on Vandambash only.
+
+## Sign-in providers
+
+Register these callback URLs on the public origin (`https://vandambash.com` once the domain is attached, or the Railway HTTPS origin until then). No trailing slash.
+
+| Provider | Console | Callback |
+|---|---|---|
+| Steam OpenID | [Steam Web API key](https://steamcommunity.com/dev/apikey) | `https://vandambash.com/auth/steam/callback` (realm `https://vandambash.com/`) |
+| VK ID | [VK ID application cabinet](https://id.vk.com/) | `https://vandambash.com/auth/vk/callback` |
+| Yandex ID | [Yandex OAuth](https://oauth.yandex.com/) | `https://vandambash.com/auth/yandex/callback` |
+| Telegram Login | [@BotFather](https://t.me/BotFather) `/setdomain` → `vandambash.com` | `https://vandambash.com/auth/telegram/callback` |
+
+Steam OpenID does not use a client secret. The return URL must sit on the realm. VK ID uses OAuth 2.1 with PKCE and the numeric application id; this server does not send a VK client secret. Yandex uses the client id and secret. Telegram Login checks the bot token HMAC. Use a new bot and new OAuth apps. Do not reuse Omerta's credentials.
+
+### Variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | New Supabase/Postgres database for Vandambash only |
+| `API_SECRET` | Yes in production | Private API key, at least 32 characters, different from `SESSION_SECRET` |
+| `SESSION_SECRET` | Yes in production | Session secret, at least 32 characters |
+| `API_BASE_URL` | Yes in production | Public origin used to build callbacks, `https://vandambash.com` |
+| `FRONTEND_URL` | Yes in production | Where sign-in returns, `https://vandambash.com` |
+| `STEAM_API_KEY` | For profile enrichment | Steam Web API key. OpenID sign-in itself does not need it |
+| `STEAM_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/steam/callback` |
+| `STEAM_REALM` | Optional | Defaults to `<API_BASE_URL>/` |
+| `VK_CLIENT_ID` | For VK ID | Numeric VK ID application id |
+| `VK_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/vk/callback` |
+| `YANDEX_CLIENT_ID` | For Yandex ID | Yandex OAuth client id |
+| `YANDEX_CLIENT_SECRET` | For Yandex ID | Yandex OAuth client secret |
+| `YANDEX_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/yandex/callback` |
+| `TELEGRAM_BOT_TOKEN` | For Telegram Login | Bot token from BotFather. Also used for sticker packs. Never commit it |
+| `TELEGRAM_BOT_USERNAME` | For Telegram Login | Bot username without `@` |
+| `TELEGRAM_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/telegram/callback` |
+
+Google, Discord, and every other OAuth client in `.env.example` are ignored for sign-in on this branch.
+
+### Russian services
+
+These belong to Vandambash only. Each one stays off until its own variables are set. Nothing here talks to Sber, YooMoney, T-Bank, VTB, Mir, or GigaChat.
+
+| Service | Where to register | What to set | Callback or URL |
+|---|---|---|---|
+| VK ID (VK, OK, Mail.ru) | [VK ID cabinet](https://id.vk.com/) | `VK_CLIENT_ID` | `https://vandambash.com/auth/vk/callback` |
+| VK Mini App | Same cabinet, mini app, protected key | `VK_MINIAPP_APP_ID`, `VK_MINIAPP_SECRET` | Site URL `https://vandambash.com/` |
+| VK Video embeds | No key. Set `VK_VIDEO_EMBEDS=1` | Flag only | Embeds `https://vk.com/video_ext.php` |
+| Rutube embeds | No key. Set `RUTUBE_EMBEDS=1` | Flag only | Embeds `https://rutube.ru/play/embed/` |
+| Yandex Maps | [Yandex Maps API](https://developer.tech.yandex.ru/services/3) | `YANDEX_MAPS_API_KEY` | Place canvas tiles. There is no other map. |
+| SpeechKit | [Yandex Cloud](https://console.cloud.yandex.ru/) | `YANDEX_SPEECHKIT=1`, `YANDEX_SPEECHKIT_API_KEY`, `YANDEX_SPEECHKIT_FOLDER_ID` | Server-side `POST /api/speech/transcribe` |
+| Yandex Translate | Same Cloud folder | `YANDEX_TRANSLATE=1`, `YANDEX_TRANSLATE_API_KEY`, `YANDEX_TRANSLATE_FOLDER_ID` | `POST /api/chat/translate` |
+| YandexGPT | Same Cloud folder | `YANDEX_GPT=1`, `YANDEX_GPT_API_KEY`, `YANDEX_GPT_FOLDER_ID` | `POST /api/assistant/message` |
+| MAX bot | [@MasterBot](https://max.ru/) in MAX, chatbot settings | `MAX_BOT_TOKEN`, `MAX_WEBHOOK_SECRET` | Webhook `https://vandambash.com/api/max/webhook` |
+| Yandex Metrica | [Metrica](https://metrica.yandex.com/) | `YANDEX_METRICA_COUNTER_ID` | Counter loads in the page |
+
+VK ID's hosted screen is where a player picks a VK, OK, or Mail.ru account. The button on this fork reads `VK ID (ВК, OK и Mail.ru)` and the authorize request sends `lang=ru`. A VK Mini App launch verifies `sign` on the server, then signs the player in as that VK user. MAX login verifies `initData` the same way Telegram verifies its login hash, and only when the page is opened inside MAX. The chat tools Перевести, Голос, and Спросить appear only after their flags are on.
+
+The rest of this file describes the shared engine.
+
 # Illicit API
 
 A unified cross-platform currency & economy system powering [illicit.page](https://illicit.page) — tracks player balances, runs live arcade games in the browser, handles multi-provider authentication (Steam, Google, Discord), and exposes a clean private API for any game server to plug into. Built with Node.js, Express, Supabase (PostgreSQL), and WebSockets.
@@ -696,47 +768,3 @@ Microsoft references:
 - [Signed server calls](https://learn.microsoft.com/en-us/gaming/gdk/docs/services/fundamentals/s2s-auth-calls/s2s-calls/live-title-service-calls-xbox-live)
 - [Product visibility and service authentication](https://learn.microsoft.com/en-us/gaming/gdk/docs/store/commerce/service-to-service/xstore-authenticating-your-service)
 - [Collections publisherQuery](https://learn.microsoft.com/en-us/gaming/gdk/docs/store/commerce/service-to-service/microsoft-store-apis/xstore-v9-query-for-products)
-
-<!-- alyx-guide:start -->
-## Alyx Guide
-
-### start: How to Start
-
-Sign in through Settings using an enabled provider. Link additional accounts from Account & OAuth while signed in, so they attach to the same wallet.
-
-### coins: Earning Coins
-
-Check the Daily Board for quests and the spinner for your next available reward. Arcade wagers can lose coins as well as win them. Connected games only award supported, server-validated activity.
-
-### inventory: Your Backpack
-
-Inspect a card for condition, quality, paint, mint date, and available actions. Wear applies to eligible items; some qualities do not wear. Set display-name and vanity-URL tags are unique. Repair and salvage eligibility is shown on each item.
-
-### market: The Market
-
-Browse item pages, compare listings and buy orders, and inspect completed-trade history. History shows actual completed trades, not asking prices. Filters apply to loaded listings; load more for a larger set. Sign in to trade.
-
-### trades: Trading With Friends
-
-Open a public profile to follow, add a friend, send coins, or propose a trade. Following and friendship are different: friend requests need approval. Private inventories may not be visible.
-
-### arcade: The Arcade
-
-Choose a game from Arcade. Read its current wager limits and rules before playing. Your wallet is shared, and active game integrations may restrict simultaneous arcade activity.
-
-### webfishing: WEBFISHING
-
-The Resupply Locker bridge is a work-in-progress integration. It uses a separate Illicit profile overlay while preserving native save data. Availability depends on the installed mod, server configuration, and Steam authentication; check Downloads for setup.
-
-### chat: Community Chat
-
-Use public channels or direct messages. Linked Steam and Twitch accounts can supply eligible emotes, including Twitch global emotes. Availability depends on provider access; use game/channel filters to find emotes quickly.
-
-### privacy: Your Privacy
-
-Settings controls public activity, inventory, and linked-account visibility. Review sessions and recovery options there too. Account deletion keeps a tombstoned UID; items already transferred to other people remain with their owners.
-
-### help: Need a Hand?
-
-This is a searchable reference guide, not a live support agent. If an action fails, keep the exact error and retry once. Never share OAuth secrets or session tokens. Check the site status before repeating a purchase.
-<!-- alyx-guide:end -->

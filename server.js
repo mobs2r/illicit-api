@@ -23,6 +23,13 @@ const { promisify } = require('util');
 const QRCode = require('qrcode');
 const { SiweMessage } = require('siwe');
 const { version: APP_VERSION } = require('./package.json');
+const deployedProduct = require('./support/deployed-product');
+const { recoveryEmail, recoverySms, phoneSms, applyProductSignInPolicy, productAllowsSignIn } = require('./support/product-messages');
+const { claimProductDatabase } = require('./support/product-database');
+const { skinHtml, manifestDocument, faviconDocument, scrubFounderName } = require('./support/product-skin');
+const telegramLogin = require('./support/auth/telegram-login');
+const vandambashRu = require('./support/vandambash-ru');
+const PRODUCT_USER_AGENT = `${deployedProduct.mark}/1.0 (+${deployedProduct.canonicalOrigin})`;
 const {
   CHAINS: CRYPTO_CHAINS,
   atomicToDecimal,
@@ -138,19 +145,34 @@ process.on('uncaughtException', (err) => {
 });
 
 const app = express();
+app.use((req, res, next) => {
+  const retiredSurfaces = new Set(deployedProduct.retiredSurfaces || []);
+  const pathName = req.path || '';
+  if (retiredSurfaces.has('art') && (pathName === '/art' || pathName === '/furry' || pathName.startsWith('/api/art') || pathName.startsWith('/api/admin/art'))) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (retiredSurfaces.has('donations') && (pathName === '/donate' || pathName === '/donations' || pathName.includes('crypto-donations'))) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if ((retiredSurfaces.has('guide') || retiredSurfaces.has('alyx')) && pathName === '/api/guide') {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  if (retiredSurfaces.has('legal') && ['/info', '/faq', '/legal', '/support', '/about', '/privacy', '/terms'].includes(pathName)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  return next();
+});
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server, maxPayload: 8192 });
 const startedAt = Date.now();
 const mainHtmlPath = path.join(__dirname, 'index.html');
-const manifestPath = path.join(__dirname, 'manifest.webmanifest');
-
 function sendFrontendMissingPage(res) {
   res.status(503).type('html').send(`<!DOCTYPE html>
-<html lang="en">
+<html lang="${deployedProduct.htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OMERTA frontend missing</title>
+  <title>${deployedProduct.messages.frontendMissingTitle}</title>
   <style>
     body {
       margin: 0;
@@ -189,10 +211,10 @@ function sendFrontendMissingPage(res) {
 </head>
 <body>
   <div class="panel">
-    <div class="header">⚡ OMERTA</div>
+    <div class="header">${deployedProduct.messages.frontendMissingHeader}</div>
     <div class="body">
-      <strong>The API is online, but <code>index.html</code> is missing from this deployment.</strong><br>
-      Add <code>index.html</code> beside <code>server.js</code> and redeploy so mmm.page can load the widget instead of a blank embed.
+      <strong>${deployedProduct.messages.frontendMissingBody}</strong><br>
+      <code>index.html</code>
     </div>
   </div>
 </body>
@@ -376,7 +398,7 @@ const {
   RAILWAY_PUBLIC_DOMAIN,
   ALLOWED_ORIGINS = '',
   EMBED_ALLOWED_ORIGINS = '',
-  FRONTEND_URL = 'https://omerta.chat',
+  FRONTEND_URL = deployedProduct.canonicalOrigin,
   API_SECRET,
   SESSION_SECRET,
   WEB_SESSION_TTL_DAYS,
@@ -642,6 +664,10 @@ const SOUNDCLOUD_CALLBACK_URL = resolveOAuthCallbackUrl('soundcloud', SOUNDCLOUD
 const TUMBLR_CALLBACK_URL = resolveOAuthCallbackUrl('tumblr', TUMBLR_CALLBACK_URL_ENV);
 const YANDEX_CALLBACK_URL = resolveOAuthCallbackUrl('yandex', YANDEX_CALLBACK_URL_ENV);
 const VK_CALLBACK_URL = resolveOAuthCallbackUrl('vk', VK_CALLBACK_URL_ENV);
+const TELEGRAM_BOT_TOKEN_VALUE = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+const TELEGRAM_BOT_USERNAME = String(process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '').trim();
+const TELEGRAM_CALLBACK_URL = resolveOAuthCallbackUrl('telegram', process.env.TELEGRAM_CALLBACK_URL);
+const TELEGRAM_BOT_ID = telegramLogin.botIdFromToken(TELEGRAM_BOT_TOKEN_VALUE);
 const BATTLENET_CALLBACK_URL = resolveOAuthCallbackUrl('battlenet', BATTLENET_CALLBACK_URL_ENV);
 const OSU_CALLBACK_URL = resolveOAuthCallbackUrl('osu', OSU_CALLBACK_URL_ENV);
 const STRAVA_CALLBACK_URL = resolveOAuthCallbackUrl('strava', STRAVA_CALLBACK_URL_ENV);
@@ -683,8 +709,8 @@ const SESSION_SECRET_FALLBACK = crypto.createHash('sha256')
     API_SECRET,
     STEAM_API_KEY,
     DATABASE_CONNECTION_URL,
-    'omerta-session-v1'
-  ].filter(Boolean).join('|') || 'omerta-session-dev')
+    `${deployedProduct.id}-session-v1`
+  ].filter(Boolean).join('|') || `${deployedProduct.id}-session-dev`)
   .digest('hex');
 const SESSION_COOKIE_SECRET = SESSION_SECRET || SESSION_SECRET_FALLBACK;
 const RECOVERY_HASH_SECRET = crypto.createHash('sha256')
@@ -723,8 +749,9 @@ if (productionConfigProblems.length) {
 const SESSION_TTL_DAYS = Math.max(1, Math.min(365, parseInt(WEB_SESSION_TTL_DAYS, 10) || 1));
 const WEBFISHING_TOKEN_TTL_DAYS_VALUE = Math.max(7, Math.min(365, parseInt(WEBFISHING_TOKEN_TTL_DAYS, 10) || 180));
 const WEBFISHING_STEAM_APP_ID_VALUE = String(WEBFISHING_STEAM_APP_ID || '3146520');
-const SESSION_TOKEN_COOKIE = 'omerta_session_token';
-const ADULT_SESSION_COOKIE = 'omerta_adult_session';
+const SESSION_TOKEN_COOKIE = deployedProduct.sessionTokenCookie;
+const ADULT_SESSION_COOKIE = deployedProduct.adultSessionCookie;
+const AUTH_RETURN_COOKIE = deployedProduct.authReturnCookie;
 const ADULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const AUTH_LINK_TICKET_TTL_MS = 2 * 60 * 1000;
 const authLinkTickets = new Map();
@@ -767,17 +794,8 @@ const configuredAllowedOrigins = parseConfiguredOrigins(ALLOWED_ORIGINS, 'ALLOWE
 const configuredEmbedOrigins = parseConfiguredOrigins(EMBED_ALLOWED_ORIGINS, 'EMBED_ALLOWED_ORIGINS');
 
 const allowedOrigins = new Set([
-  'https://illicit.page',
-  'https://www.illicit.page',
-  // First-party custom domain. Keep both apex and www available so Railway
-  // can serve the same deployment while DNS is being moved or redirected.
-  'https://omerta.chat',
-  'https://www.omerta.chat',
-  'https://illicit.up.railway.app',
-  'https://resupply.locker',
-  'https://www.resupply.locker',
-  'https://crab.quest',
-  'https://mmm.page',
+  deployedProduct.apexOrigin,
+  deployedProduct.wwwOrigin,
   'http://localhost:3000',
   'http://localhost:5500',
   API_ORIGIN,
@@ -790,13 +808,8 @@ const allowedOrigins = new Set([
 // one operator's page does not implicitly trust every tenant on that host.
 const embedFrameAncestors = Array.from(new Set([
   "'self'",
-  'https://illicit.page',
-  'https://www.illicit.page',
-  'https://omerta.chat',
-  'https://www.omerta.chat',
-  'https://resupply.locker',
-  'https://www.resupply.locker',
-  'https://mmm.page',
+  deployedProduct.apexOrigin,
+  deployedProduct.wwwOrigin,
   'https://*.mmm.page',
   // Tumblr's theme editor previews the custom blog from the platform origin.
   // mobs2r.tumblr.com is the project's published first-party Tumblr relay;
@@ -906,7 +919,7 @@ app.use((req, res, next) => {
 // X-Forwarded-Proto. Browsers that came in over plain HTTP go to HTTPS on the
 // same allowed host; health checks (no header) and anything but GET/HEAD are
 // left alone so API clients and webhooks never break.
-const HTTPS_REDIRECT_HOSTS = new Set(['omerta.chat', 'www.omerta.chat', 'illicit.up.railway.app', 'ill.up.railway.app']);
+const HTTPS_REDIRECT_HOSTS = new Set(deployedProduct.httpsHosts);
 // Tor mirror (services/tor-onion). ONION_URL is this site's v3 onion origin;
 // clearnet HTTPS pages advertise it so Tor Browser offers the .onion version.
 const ONION_ORIGIN = (() => {
@@ -935,9 +948,9 @@ app.get(['/.well-known/security.txt', '/security.txt'], (req, res) => {
   res.type('text/plain').set('Cache-Control', 'public, max-age=86400').send([
     'Contact: https://github.com/mobs2r',
     `Expires: ${expires}`,
-    'Preferred-Languages: en',
-    'Canonical: https://omerta.chat/.well-known/security.txt',
-    'Policy: https://omerta.chat/?legal',
+    `Preferred-Languages: ${deployedProduct.preferredLanguages}`,
+    `Canonical: ${deployedProduct.canonicalOrigin}/.well-known/security.txt`,
+    `Policy: ${deployedProduct.canonicalOrigin}/?legal`,
     ''
   ].join('\n'));
 });
@@ -948,12 +961,12 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), hid=(self), gamepad=(self)');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+    `script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com${vandambashRu.scriptSources(process.env, deployedProduct).map(origin => ` ${origin}`).join('')}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https: wss:",
     "media-src 'self' blob: https:",
-    "frame-src 'self' https://cod.city https://www.cod.city https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org",
+    `frame-src 'self' https://cod.city https://www.cod.city https://open.spotify.com https://w.soundcloud.com https://music.yandex.ru https://music.yandex.com https://www.youtube-nocookie.com https://embed.music.apple.com https://widget.deezer.com https://www.mixcloud.com https://verify.walletconnect.com https://verify.walletconnect.org https://secure.walletconnect.com https://secure.walletconnect.org${vandambashRu.frameSources(process.env, deployedProduct).map(origin => ` ${origin}`).join('')}`,
     "font-src 'self' data: https://fonts.gstatic.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
@@ -1062,10 +1075,19 @@ function scheduleDbReconnect() {
     dbReconnectTimer = null;
     try {
       const client = await pool.connect();
+      try {
+        await claimProductDatabase(client, deployedProduct);
+      } catch (claimError) {
+        client.release();
+        console.error(claimError.message);
+        if (process.env.NODE_ENV === 'production') process.exit(1);
+        scheduleDbReconnect();
+        return;
+      }
       client.release();
       dbConnected = true;
       dbReconnectAttempts = 0;
-      console.log('Database connection recovered');
+      console.log(`Database connection recovered for ${deployedProduct.id}`);
       resumeDatabaseBootstrap('reconnect');
     } catch (err) {
       console.error(`Database reconnect attempt ${dbReconnectAttempts} failed:`, err.message);
@@ -1081,14 +1103,23 @@ pool.on('error', (err) => {
   scheduleDbReconnect();
 });
 
+function acceptProductDatabase(client, release) {
+  claimProductDatabase(client, deployedProduct).then(result => {
+    dbConnected = true;
+    console.log(`Database connected for ${deployedProduct.id} (${result.state})`);
+  }).catch(claimError => {
+    dbConnected = false;
+    console.error(claimError.message);
+    if (process.env.NODE_ENV === 'production') process.exit(1);
+  }).finally(() => release());
+}
+
 pool.connect((err, client, release) => {
   if (err) {
     console.error('Database connection failed:', err.message);
     scheduleDbReconnect();
   } else {
-    dbConnected = true;
-    console.log('Database connected successfully');
-    release();
+    acceptProductDatabase(client, release);
   }
 });
 
@@ -3754,6 +3785,7 @@ function resumeDatabaseBootstrap(reason = 'recovery') {
 }
 
 app.use(session({
+  name: deployedProduct.sessionCookieName,
   store: new pgSession({
     pool,
     tableName: 'session',
@@ -3778,9 +3810,9 @@ passport.deserializeUser((obj, done) => done(null, obj));
 
 const authProviders = new Set(['local']);
 const AUTH_PROVIDER_NAMES = new Set([
-  'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic',
+  'steam', 'google', 'discord', 'chaster', 'reddit', 'xbox', 'epic', 'telegram',
   'psn', 'roblox', 'facebook', 'gog', 'x', 'github', 'bsky', 'wallet',
-  'twitch', 'kick', 'spotify', 'soundcloud', 'tumblr', 'yandex', 'vk', 'battlenet',
+  'twitch', 'kick', 'spotify', 'soundcloud', 'tumblr', 'yandex', 'vk', 'max', 'battlenet',
   'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab',
   'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
   'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple',
@@ -4090,7 +4122,7 @@ function authConfigSnapshot() {
     { name: 'STEAM_WEB_API_KEY', value: STEAM_WEB_API_KEY },
     { name: 'STEAM_KEY', value: STEAM_KEY }
   ]);
-  return {
+  const snapshot = {
     appVersion: APP_VERSION,
     providers: {
       steam: {
@@ -4210,6 +4242,15 @@ function authConfigSnapshot() {
         scope: 'email',
         missing: vkMissing
       },
+      telegram: {
+        enabled: Boolean(TELEGRAM_BOT_ID && TELEGRAM_BOT_USERNAME),
+        callbackUrl: TELEGRAM_CALLBACK_URL,
+        username: TELEGRAM_BOT_USERNAME,
+        missing: [
+          ...(!TELEGRAM_BOT_ID ? ['TELEGRAM_BOT_TOKEN'] : []),
+          ...(!TELEGRAM_BOT_USERNAME ? ['TELEGRAM_BOT_USERNAME'] : [])
+        ]
+      },
       battlenet: {
         enabled: battlenetMissing.length === 0,
         callbackUrl: BATTLENET_CALLBACK_URL,
@@ -4289,6 +4330,8 @@ function authConfigSnapshot() {
       authenticatorStandard: 'TOTP (RFC 6238)'
     }
   };
+  applyProductSignInPolicy(snapshot, deployedProduct);
+  return snapshot;
 }
 
 function publicAuthConfigSnapshot() {
@@ -4775,7 +4818,7 @@ async function fetchMonkeytypeApi(pathname, apeKey) {
     headers: {
       Accept: 'application/json',
       Authorization: `ApeKey ${apeKey}`,
-      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+      'User-Agent': PRODUCT_USER_AGENT
     },
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
@@ -5177,7 +5220,8 @@ const DIRECT_OAUTH_PROVIDERS = {
     userInfoUrl: 'https://id.vk.ru/oauth2/user_info',
     scope: 'email',
     pkce: true,
-    pkceMethod: 's256'
+    pkceMethod: 's256',
+    authParams: deployedProduct.htmlLang === 'ru' ? { lang: 'ru' } : undefined
   },
   battlenet: {
     clientId: BATTLENET_CLIENT_ID,
@@ -5530,6 +5574,10 @@ const DIRECT_OAUTH_PROVIDERS = {
 for (const [provider, config] of Object.entries(DIRECT_OAUTH_PROVIDERS)) {
   if (config.clientId && (config.clientSecret || config.clientSecretOptional)) authProviders.add(provider);
 }
+for (const provider of [...authProviders]) {
+  if (!productAllowsSignIn(deployedProduct, provider)) authProviders.delete(provider);
+}
+if (productAllowsSignIn(deployedProduct, 'telegram') && TELEGRAM_BOT_ID && TELEGRAM_BOT_USERNAME) authProviders.add('telegram');
 
 const rateLimits = new Map();
 const B1_CLASSID_FALLBACK = '2077366083';
@@ -6620,9 +6668,7 @@ async function sendRecoveryEmail(to, resetUrl, { verificationCode = '' } = {}) {
     body: JSON.stringify({
       from: PASSWORD_RESET_FROM_EMAIL,
       to: [to],
-      subject: verificationCode ? 'Verify your OMERTA recovery email' : 'Reset your OMERTA password',
-      text: verificationCode ? `Your OMERTA recovery email verification code is ${verificationCode}. It expires in 15 minutes. If you did not request this, ignore this email.` : `A password reset was requested for your OMERTA account. Open this link within ${RECOVERY_CHALLENGE_MINUTES} minutes: ${resetUrl}\n\nIf you did not request this, ignore this email.`,
-      html: verificationCode ? `<p>Your OMERTA recovery email verification code:</p><p><strong>${verificationCode}</strong></p><p>Expires in 15 minutes. If you did not request this, ignore this email.</p>` : `<p>A password reset was requested for your OMERTA account.</p><p><a href="${safeUrl}">Reset your password</a> within ${RECOVERY_CHALLENGE_MINUTES} minutes.</p><p>If you did not request this, ignore this email.</p>`
+      ...recoveryEmail(deployedProduct, { verificationCode, resetUrl, safeUrl, minutes: RECOVERY_CHALLENGE_MINUTES })
     }),
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
   });
@@ -7554,7 +7600,7 @@ async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)' }
+      headers: { 'User-Agent': PRODUCT_USER_AGENT }
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
@@ -7571,7 +7617,7 @@ async function fetchTextWithTimeout(url, options = {}, timeoutMs = 8000) {
       ...options,
       signal: controller.signal,
       headers: {
-        'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)',
+        'User-Agent': PRODUCT_USER_AGENT,
         ...(options.headers || {})
       }
     });
@@ -7590,7 +7636,7 @@ async function fetchJsonRequestWithTimeout(url, options = {}, timeoutMs = 15000)
       ...options,
       signal: controller.signal,
       headers: {
-        'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)',
+        'User-Agent': PRODUCT_USER_AGENT,
         ...(options.headers || {})
       }
     });
@@ -12183,20 +12229,20 @@ function beginAuth(provider, options = {}) {
       }
       req.session.authLinkAccountId = linkContext.accountId;
     }
-    res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
+    res.cookie(AUTH_RETURN_COOKIE, safeReturnTo, authReturnCookieOptions());
     passport.authenticate(provider, options)(req, res, next);
   };
 }
 
 async function beginSteamOpenId(req, res) {
-  if (!STEAM_CALLBACK_URL || !STEAM_REALM) {
+  if (!productAllowsSignIn(deployedProduct, 'steam') || !STEAM_CALLBACK_URL || !STEAM_REALM) {
     return res.redirect(redirectWithParams(req.query.returnTo || FRONTEND_URL, { error: 'steam_not_configured' }));
   }
   const safeReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
   req.session.authReturnTo = safeReturnTo;
   req.session.authLinkAccountId = null;
   const finish = () => {
-    res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
+    res.cookie(AUTH_RETURN_COOKIE, safeReturnTo, authReturnCookieOptions());
     const params = new URLSearchParams({
       'openid.ns': 'http://specs.openid.net/auth/2.0',
       'openid.mode': 'checkid_setup',
@@ -12267,9 +12313,9 @@ async function getSteamPublicProfile(steamId) {
 
 async function completeSteamOpenId(req, res) {
   if (req.query.strikeState) return strikeWorkspace.callback(req, res);
-  const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, 'omerta_auth_return_to') || FRONTEND_URL);
+  const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, AUTH_RETURN_COOKIE) || FRONTEND_URL);
   if (!dbConnected) {
-    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
     return res.redirect(redirectWithParams(returnTo, { error: 'database_not_connected' }));
   }
 
@@ -12286,7 +12332,7 @@ async function completeSteamOpenId(req, res) {
     }, { linkAccountId: req.session.authLinkAccountId || null, codcityReturnTo: returnTo, req });
     req.session.authReturnTo = null;
     req.session.authLinkAccountId = null;
-    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
     if (completion.onboardingTicket) return res.redirect(codcityOnboardingUrl(completion.onboardingTicket));
     if (completion.requiresTwoFactor) {
       return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'steam' }));
@@ -12295,11 +12341,230 @@ async function completeSteamOpenId(req, res) {
     return res.redirect(redirectWithParams(returnTo, { signedIn: 1, steamId, provider: 'steam' }));
   } catch (error) {
     req.session.authLinkAccountId = null;
-    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
     console.error('steam openid login failed:', error.message, error.code ? `(${error.code})` : '');
     return res.redirect(redirectWithParams(returnTo, { error: classifyAuthError(error) }));
   }
 }
+
+function telegramAuthConfigured() {
+  return productAllowsSignIn(deployedProduct, 'telegram') && Boolean(TELEGRAM_BOT_ID && TELEGRAM_BOT_USERNAME);
+}
+
+function telegramBridgePage() {
+  const lang = deployedProduct.htmlLang;
+  const waiting = deployedProduct.messages.telegramWaiting;
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${deployedProduct.name}</title></head><body><p>${waiting}</p><script>(function(){var encoded=new URLSearchParams(location.hash.replace(/^#/,'')).get('tgAuthResult');if(!encoded){location.replace('/?error=telegram_missing');return;}var normalized=encoded.replace(/-/g,'+').replace(/_/g,'/');var payload;try{payload=JSON.parse(atob(normalized));}catch(e){location.replace('/?error=telegram_invalid');return;}fetch('/auth/telegram/complete',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(payload)}).then(function(response){return response.json();}).then(function(data){location.replace(data.redirect||'/?error=telegram_failed');}).catch(function(){location.replace('/?error=telegram_failed');});})();</script></body></html>`;
+}
+
+async function beginTelegramLogin(req, res) {
+  if (!telegramAuthConfigured()) {
+    return res.redirect(redirectWithParams(req.query.returnTo || FRONTEND_URL, { error: 'telegram_not_configured' }));
+  }
+  const safeReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
+  req.session.authReturnTo = safeReturnTo;
+  req.session.authLinkAccountId = null;
+  if (req.query.linkTicket) {
+    const linkContext = consumeAuthLinkTicket(req.query.linkTicket, 'telegram');
+    if (!linkContext) return res.redirect(redirectWithParams(safeReturnTo, { error: 'link_session_expired' }));
+    req.session.authLinkAccountId = linkContext.accountId;
+  }
+  res.cookie(AUTH_RETURN_COOKIE, safeReturnTo, authReturnCookieOptions());
+  const callback = new URL(TELEGRAM_CALLBACK_URL);
+  return res.redirect(telegramLogin.telegramAuthorizationUrl({
+    botId: TELEGRAM_BOT_ID,
+    origin: callback.origin,
+    callbackUrl: TELEGRAM_CALLBACK_URL
+  }));
+}
+
+async function finishTelegramLogin(req, res, payload) {
+  const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, AUTH_RETURN_COOKIE) || FRONTEND_URL);
+  const fail = code => redirectWithParams(returnTo, { error: code });
+  if (!telegramAuthConfigured()) return { redirect: fail('telegram_not_configured') };
+  if (!dbConnected) return { redirect: fail('database_not_connected') };
+  let profile;
+  try {
+    profile = telegramLogin.verifyTelegramLogin(payload, TELEGRAM_BOT_TOKEN_VALUE);
+  } catch (err) {
+    return { redirect: fail(err.code === 'TELEGRAM_EXPIRED' ? 'telegram_expired' : 'telegram_invalid') };
+  }
+  try {
+    const completion = await saveAuthenticatedUser({
+      provider: 'telegram',
+      providerUserId: profile.id,
+      accountId: cleanAccountId('telegram', profile.id),
+      username: profile.username || profile.firstName || 'Telegram',
+      avatar: profile.photoUrl || null,
+      email: null
+    }, { linkAccountId: req.session.authLinkAccountId || null, codcityReturnTo: returnTo, req });
+    req.session.authReturnTo = null;
+    req.session.authLinkAccountId = null;
+    res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
+    if (completion.onboardingTicket) return { redirect: codcityOnboardingUrl(completion.onboardingTicket) };
+    if (completion.requiresTwoFactor) return { redirect: redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'telegram' }) };
+    setAuthSessionCookie(res, completion.token);
+    return { redirect: redirectWithParams(returnTo, { signedIn: 1, provider: 'telegram' }) };
+  } catch (error) {
+    req.session.authLinkAccountId = null;
+    res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
+    console.error('telegram login failed:', error.message, error.code ? `(${error.code})` : '');
+    return { redirect: fail(classifyAuthError(error)) };
+  }
+}
+
+async function completeTelegramLogin(req, res) {
+  if (!rateLimit(`telegram-auth:${requestClientIp(req)}`, 60 * 1000, 30)) return res.sendStatus(429);
+  const fields = telegramLogin.loginFieldsFromQuery(req.query);
+  if (fields.hash && fields.id) {
+    const result = await finishTelegramLogin(req, res, fields);
+    return res.redirect(result.redirect);
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('html').send(telegramBridgePage());
+}
+
+async function completeTelegramLoginPost(req, res) {
+  if (!rateLimit(`telegram-auth:${requestClientIp(req)}`, 60 * 1000, 30)) return res.sendStatus(429);
+  const result = await finishTelegramLogin(req, res, req.body || {});
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ redirect: result.redirect });
+}
+
+async function finishVkMiniAppLogin(req, res, query) {
+  const returnTo = getSafeReturnTo(FRONTEND_URL);
+  if (!dbConnected) return { redirect: redirectWithParams(returnTo, { error: 'database_not_connected' }) };
+  try {
+    const profile = vandambashRu.verifyVkLaunchParams(query, process.env.VK_MINIAPP_SECRET, { appId: process.env.VK_MINIAPP_APP_ID });
+    const completion = await saveAuthenticatedUser({
+      provider: 'vk',
+      providerUserId: profile.userId,
+      accountId: cleanAccountId('vk', profile.userId),
+      username: `vk${profile.userId}`,
+      avatar: null,
+      email: null
+    }, { req });
+    if (completion.onboardingTicket) return { redirect: codcityOnboardingUrl(completion.onboardingTicket) };
+    if (completion.requiresTwoFactor) return { redirect: redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'vk' }) };
+    setAuthSessionCookie(res, completion.token);
+    return { redirect: redirectWithParams(returnTo, { signedIn: 1, provider: 'vk' }) };
+  } catch (error) {
+    const code = error.code === 'VK_MINIAPP_EXPIRED' ? 'vk_miniapp_expired' : error.code?.startsWith('VK_MINIAPP') ? 'vk_miniapp_invalid' : classifyAuthError(error);
+    return { redirect: redirectWithParams(returnTo, { error: code }) };
+  }
+}
+
+async function finishMaxLogin(req, res, initData) {
+  const returnTo = getSafeReturnTo(FRONTEND_URL);
+  if (!dbConnected) return { redirect: redirectWithParams(returnTo, { error: 'database_not_connected' }) };
+  try {
+    const profile = vandambashRu.verifyMaxInitData(initData, process.env.MAX_BOT_TOKEN);
+    const completion = await saveAuthenticatedUser({
+      provider: 'max',
+      providerUserId: profile.userId,
+      accountId: cleanAccountId('max', profile.userId),
+      username: profile.username || profile.firstName || `max${profile.userId}`,
+      avatar: null,
+      email: null
+    }, { req });
+    if (completion.onboardingTicket) return { redirect: codcityOnboardingUrl(completion.onboardingTicket) };
+    if (completion.requiresTwoFactor) return { redirect: redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: 'max' }) };
+    setAuthSessionCookie(res, completion.token);
+    return { redirect: redirectWithParams(returnTo, { signedIn: 1, provider: 'max' }) };
+  } catch (error) {
+    const code = error.code === 'MAX_EXPIRED' ? 'max_expired' : error.code?.startsWith('MAX') ? 'max_invalid' : classifyAuthError(error);
+    return { redirect: redirectWithParams(returnTo, { error: code }) };
+  }
+}
+
+app.post('/auth/vk-miniapp', async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).vkMiniApp) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`vk-miniapp:${requestClientIp(req)}`, 60 * 1000, 20)) return res.sendStatus(429);
+  const result = await finishVkMiniAppLogin(req, res, req.body || {});
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ redirect: result.redirect });
+});
+
+app.post('/auth/max/complete', async (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).max) return res.status(404).json({ error: 'Not found' });
+  if (!rateLimit(`max-auth:${requestClientIp(req)}`, 60 * 1000, 20)) return res.sendStatus(429);
+  const result = await finishMaxLogin(req, res, req.body?.initData);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ redirect: result.redirect });
+});
+
+app.post('/api/max/webhook', (req, res) => {
+  if (!vandambashRu.serviceConfig(process.env, deployedProduct).max) return res.status(404).json({ error: 'Not found' });
+  if (!vandambashRu.verifyMaxWebhookSecret(req.get('x-max-bot-api-secret'), process.env.MAX_WEBHOOK_SECRET)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/max/notify', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).max ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
+  if (!rateLimit(`max-notify:${req.steamId}`, 60 * 1000, 10)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.maxNotificationRequest({ token: process.env.MAX_BOT_TOKEN, userId: req.body?.userId, text: req.body?.text });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    if (!response.ok) return res.status(502).json({ error: 'MAX did not accept the notification' });
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(400).json({ error: 'Could not send the MAX notification' });
+  }
+});
+
+app.post('/api/speech/transcribe', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).speech ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
+  if (!rateLimit(`speech:${req.steamId}`, 60 * 1000, 8)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.speechRequest({
+      apiKey: process.env.YANDEX_SPEECHKIT_API_KEY,
+      folderId: process.env.YANDEX_SPEECHKIT_FOLDER_ID,
+      audioBase64: req.body?.audioBase64
+    });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(502).json({ error: 'SpeechKit is unavailable' });
+    res.json({ text: String(data.result || '').slice(0, 300) });
+  } catch (error) {
+    res.status(400).json({ error: 'Voice clip is empty or too long' });
+  }
+});
+
+app.post('/api/chat/translate', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).translate ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
+  if (!rateLimit(`translate:${req.steamId}`, 60 * 1000, 20)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.translateRequest({
+      apiKey: process.env.YANDEX_TRANSLATE_API_KEY,
+      folderId: process.env.YANDEX_TRANSLATE_FOLDER_ID,
+      text: req.body?.text,
+      target: req.body?.target || 'ru'
+    });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(502).json({ error: 'Translate is unavailable' });
+    res.json({ text: String(data.translations?.[0]?.text || '').slice(0, 1000) });
+  } catch (error) {
+    res.status(400).json({ error: 'Translation request is invalid' });
+  }
+});
+
+app.post('/api/assistant/message', (req, res, next) => vandambashRu.serviceConfig(process.env, deployedProduct).gpt ? next() : res.status(404).json({ error: 'Not found' }), requireUser, async (req, res) => {
+  if (!rateLimit(`yandexgpt:${req.steamId}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Please wait' });
+  try {
+    const request = vandambashRu.gptRequest({
+      apiKey: process.env.YANDEX_GPT_API_KEY,
+      folderId: process.env.YANDEX_GPT_FOLDER_ID,
+      model: process.env.YANDEX_GPT_MODEL || 'yandexgpt-lite',
+      prompt: req.body?.prompt
+    });
+    const response = await fetch(request.url, { method: 'POST', headers: request.headers, body: request.body });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(502).json({ error: 'YandexGPT is unavailable' });
+    res.json({ text: String(data.result?.alternatives?.[0]?.message?.text || '').slice(0, 1000) });
+  } catch (error) {
+    res.status(400).json({ error: 'Empty prompt' });
+  }
+});
 
 function directOAuthConfig(provider) {
   const normalized = normalizeProvider(provider);
@@ -12316,6 +12581,9 @@ function oauthStateStore(req) {
 }
 
 async function beginDirectOAuth(req, res, provider) {
+  if (!productAllowsSignIn(deployedProduct, String(provider || '').toLowerCase())) {
+    return res.redirect(redirectWithParams(req.query.returnTo || FRONTEND_URL, { error: `${provider}_not_configured` }));
+  }
   const config = directOAuthConfig(provider);
   const safeReturnTo = getSafeReturnTo(req.query.returnTo || req.headers.referer || FRONTEND_URL);
   if (!config) return res.redirect(redirectWithParams(safeReturnTo, { error: `${provider}_not_configured` }));
@@ -12350,7 +12618,7 @@ async function beginDirectOAuth(req, res, provider) {
     createdAt: Date.now(),
     codeVerifier
   };
-  res.cookie('omerta_auth_return_to', safeReturnTo, authReturnCookieOptions());
+  res.cookie(AUTH_RETURN_COOKIE, safeReturnTo, authReturnCookieOptions());
 
   const url = new URL(config.authorizationUrl);
   url.searchParams.set(config.authorizationClientIdParam || 'client_id', config.clientId);
@@ -12393,7 +12661,7 @@ async function exchangeDirectOAuthCode(config, code, codeVerifier = null, contex
   const headers = {
     'Content-Type': 'application/x-www-form-urlencoded',
     'Accept': 'application/json',
-    'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+    'User-Agent': PRODUCT_USER_AGENT
   };
   if (config.basicAuth) {
     headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`;
@@ -12482,7 +12750,7 @@ async function linearProfileFromToken(tokenSet) {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+      'User-Agent': PRODUCT_USER_AGENT
     },
     body: JSON.stringify({ query: '{ viewer { id name email avatarUrl } }' }),
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
@@ -12515,7 +12783,7 @@ async function dropboxProfileFromToken(tokenSet) {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+      'User-Agent': PRODUCT_USER_AGENT
     },
     body: 'null',
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
@@ -12547,7 +12815,7 @@ async function fetchOAuthUserInfo(config, tokenSet) {
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json',
-        'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)'
+        'User-Agent': PRODUCT_USER_AGENT
       },
       body: new URLSearchParams({ access_token: accessToken }),
       signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
@@ -12560,7 +12828,7 @@ async function fetchOAuthUserInfo(config, tokenSet) {
     headers: {
       Authorization: `${config.accessTokenScheme || 'Bearer'} ${accessToken}`,
       Accept: 'application/json',
-      'User-Agent': 'OmertaWidget/1.0 (+https://illicit.page)',
+      'User-Agent': PRODUCT_USER_AGENT,
       ...extraHeaders
     },
     signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
@@ -12721,11 +12989,14 @@ function normalizeDirectOAuthProfile(provider, profile) {
 }
 
 async function completeDirectOAuth(req, res, provider) {
+  if (!productAllowsSignIn(deployedProduct, String(provider || '').toLowerCase())) {
+    return res.redirect(redirectWithParams(FRONTEND_URL, { error: `${provider}_not_configured` }));
+  }
   const config = directOAuthConfig(provider);
   const state = String(firstQueryValue(req.query.state) || '');
   const store = oauthStateStore(req);
   const savedState = store[state];
-  const returnTo = getSafeReturnTo(savedState?.returnTo || readCookie(req, 'omerta_auth_return_to') || FRONTEND_URL);
+  const returnTo = getSafeReturnTo(savedState?.returnTo || readCookie(req, AUTH_RETURN_COOKIE) || FRONTEND_URL);
   delete store[state];
 
   if (!config) return res.redirect(redirectWithParams(returnTo, { error: `${provider}_not_configured` }));
@@ -12759,7 +13030,7 @@ async function completeDirectOAuth(req, res, provider) {
       codcityReturnTo: returnTo,
       req
     });
-    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
     if (completion.onboardingTicket) return res.redirect(codcityOnboardingUrl(completion.onboardingTicket));
     if (completion.requiresTwoFactor) {
       return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider: config.provider }));
@@ -12767,7 +13038,7 @@ async function completeDirectOAuth(req, res, provider) {
     setAuthSessionCookie(res, completion.token);
     return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId: completion.accountId, provider: config.provider }));
   } catch (error) {
-    res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+    res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
     console.error(`${provider} oauth login failed:`, error.message);
     return res.redirect(redirectWithParams(returnTo, { error: classifyAuthError(error) || 'auth_failed' }));
   }
@@ -12835,14 +13106,14 @@ async function saveAuthenticatedUser(user, options = {}) {
 
 function completeAuth(provider) {
   return (req, res, next) => {
-    const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, 'omerta_auth_return_to') || FRONTEND_URL);
+    const returnTo = getSafeReturnTo(req.session.authReturnTo || readCookie(req, AUTH_RETURN_COOKIE) || FRONTEND_URL);
     passport.authenticate(provider, { session: false }, async (err, user) => {
       if (err || !user) {
-        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+        res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { error: 'auth_failed' }));
       }
       if (!dbConnected) {
-        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+        res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
         return res.redirect(redirectWithParams(returnTo, { error: 'database_not_connected' }));
       }
       try {
@@ -12850,7 +13121,7 @@ function completeAuth(provider) {
         const completion = await saveAuthenticatedUser(user, { linkAccountId, codcityReturnTo: returnTo, req });
         req.session.authReturnTo = null;
         req.session.authLinkAccountId = null;
-        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+        res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
         if (completion.onboardingTicket) return res.redirect(codcityOnboardingUrl(completion.onboardingTicket));
         if (completion.requiresTwoFactor) {
           return res.redirect(redirectWithParams(returnTo, { twoFactor: completion.challenge, provider }));
@@ -12859,7 +13130,7 @@ function completeAuth(provider) {
         return res.redirect(redirectWithParams(returnTo, { signedIn: 1, accountId: completion.accountId, provider }));
       } catch (error) {
         req.session.authLinkAccountId = null;
-        res.clearCookie('omerta_auth_return_to', authReturnCookieOptions(false));
+        res.clearCookie(AUTH_RETURN_COOKIE, authReturnCookieOptions(false));
         console.error(`${provider} login save failed: ${error.message}`, error.code ? `(${error.code})` : '');
         return res.redirect(redirectWithParams(returnTo, { error: classifyAuthError(error) }));
       }
@@ -13495,6 +13766,7 @@ app.post('/api/auth/link-ticket', requireUser, async (req, res) => {
 });
 
 app.post('/api/auth/wallet/challenge', async (req, res) => {
+  if (!productAllowsSignIn(deployedProduct, 'wallet')) return res.status(404).json({ error: 'Not found' });
   setNoStore(res);
   if (!WALLETCONNECT_PROJECT_ID) return res.status(503).json({ error: 'WalletConnect is not configured yet.' });
   if (!rateLimit(`wallet-challenge:${requestClientIp(req)}`, 60 * 1000, 12)) return res.status(429).json({ error: 'Wallet sign-in is cooling down.' });
@@ -13541,6 +13813,7 @@ app.post('/api/auth/wallet/challenge', async (req, res) => {
 });
 
 app.post('/api/auth/wallet/verify', async (req, res) => {
+  if (!productAllowsSignIn(deployedProduct, 'wallet')) return res.status(404).json({ error: 'Not found' });
   setNoStore(res);
   const challengeId = String(req.body?.challengeId || '');
   const challenge = walletAuthChallenges.get(challengeId);
@@ -14572,7 +14845,7 @@ app.post('/api/auth/recovery/request', async (req, res) => {
           resetUrl.searchParams.set('reset', token);
           await sendRecoveryEmail(target, resetUrl.toString());
         } else {
-          await sendRecoverySms(target, `Your OMERTA password reset code is ${secret}. It expires in ${RECOVERY_CHALLENGE_MINUTES} minutes.`);
+          await sendRecoverySms(target, recoverySms(deployedProduct, secret, RECOVERY_CHALLENGE_MINUTES));
         }
       } catch (deliveryError) {
         await pool.query('DELETE FROM account_recovery_challenges WHERE id = $1', [challengeId]).catch(() => {});
@@ -14735,7 +15008,7 @@ app.post('/api/me/2fa/setup', requireUser, async (req, res) => {
     if (player.rows[0]?.totp_enabled_at) return res.status(409).json({ error: 'Two-factor authentication is already enabled' });
     const secret = generateTotpSecret();
     const accountName = player.rows[0]?.login_username || player.rows[0]?.username || `UID ${req.steamId}`;
-    const otpAuthUri = buildOtpAuthUri(secret, String(accountName).slice(0, 80), { issuer: 'OMERTA' });
+    const otpAuthUri = buildOtpAuthUri(secret, String(accountName).slice(0, 80), { issuer: deployedProduct.messages.totpIssuer });
     const qrDataUrl = await QRCode.toDataURL(otpAuthUri, {
       errorCorrectionLevel: 'M',
       margin: 1,
@@ -14990,7 +15263,7 @@ app.post('/api/me/phone/request', requireUser, async (req, res) => {
     const secret = String(crypto.randomInt(100000, 1000000));
     const challengeId = await createRecoveryChallenge(pool, req.steamId, 'phone_verify', secret, phone, PHONE_VERIFICATION_MINUTES);
     try {
-      await sendRecoverySms(phone, `Your OMERTA phone verification code is ${secret}. It expires in ${PHONE_VERIFICATION_MINUTES} minutes.`);
+      await sendRecoverySms(phone, phoneSms(deployedProduct, secret, PHONE_VERIFICATION_MINUTES));
     } catch (deliveryError) {
       await pool.query('DELETE FROM account_recovery_challenges WHERE id = $1', [challengeId]).catch(() => {});
       throw deliveryError;
@@ -15303,6 +15576,9 @@ app.get('/auth/yandex', (req, res) => beginDirectOAuth(req, res, 'yandex'));
 app.get('/auth/yandex/callback', (req, res) => completeDirectOAuth(req, res, 'yandex'));
 app.get('/auth/vk', (req, res) => beginDirectOAuth(req, res, 'vk'));
 app.get('/auth/vk/callback', (req, res) => completeDirectOAuth(req, res, 'vk'));
+app.get('/auth/telegram', beginTelegramLogin);
+app.get('/auth/telegram/callback', completeTelegramLogin);
+app.post('/auth/telegram/complete', completeTelegramLoginPost);
 app.get('/auth/battlenet', (req, res) => beginDirectOAuth(req, res, 'battlenet'));
 app.get('/auth/battlenet/callback', (req, res) => completeDirectOAuth(req, res, 'battlenet'));
 app.get('/auth/osu', (req, res) => beginDirectOAuth(req, res, 'osu'));
@@ -17850,6 +18126,8 @@ function cleanHttpUrl(value, maxLength = 1000) {
 }
 
 function resolveMusicMediaUrl(value) {
+  const preferredVideo = vandambashRu.resolvePreferredVideo(value, process.env);
+  if (preferredVideo) return preferredVideo;
   const externalUrl = cleanHttpUrl(value);
   if (!externalUrl) return null;
   const parsed = new URL(externalUrl);
@@ -24127,7 +24405,8 @@ function placeWorldCanvas(req,res,next){
   next();
 }
 app.get('/api/place/world/config',(req,res)=>{
-  res.json({size:3072000,regionSize:1500,regions:2048,price:1,canvases:['main','adult'],tileUrl:process.env.PLACE_MAP_TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
+  const maps = vandambashRu.serviceConfig(process.env, deployedProduct).maps ? vandambashRu.yandexMapConfig(process.env.YANDEX_MAPS_API_KEY) : null;
+  res.json({size:3072000,regionSize:1500,regions:2048,price:1,canvases:['main','adult'],tileUrl:process.env.PLACE_MAP_TILE_URL||maps?.tileUrl||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attribution:maps?.attribution||''});
 });
 app.get('/api/place/world',placeWorldCanvas,async(req,res)=>{
   if(!rateLimit(`place-world-read:${req.ip}`,60000,60))return res.status(429).json({error:'Please wait before refreshing.'});
@@ -30094,6 +30373,7 @@ function applicationHealthSnapshot() {
     applicationReady,
     payload: {
       status: applicationReady ? 'ok' : 'degraded',
+      product: deployedProduct.id,
       liveness: 'ok',
       readiness: applicationReady ? 'ready' : 'degraded',
       db: dbConnected ? 'connected' : 'disconnected',
@@ -30165,23 +30445,33 @@ app.get('/ready', (req, res) => {
   res.status(health.applicationReady ? 200 : 503).json(health.payload);
 });
 
+let skinnedWidgetHtml = '';
+let skinnedWidgetMtime = 0;
+function readSkinnedWidgetHtml() {
+  const stat = fs.statSync(mainHtmlPath);
+  if (!skinnedWidgetHtml || stat.mtimeMs !== skinnedWidgetMtime) {
+    skinnedWidgetHtml = skinHtml(fs.readFileSync(mainHtmlPath, 'utf8'), deployedProduct);
+    skinnedWidgetMtime = stat.mtimeMs;
+  }
+  return skinnedWidgetHtml;
+}
+
 function sendWidgetHtml(res) {
   if (fs.existsSync(mainHtmlPath)) {
     res.setHeader('Cache-Control', 'no-cache');
-    const builtHtmlPath = path.join(__dirname, 'dist', 'widget.html');
-    const freshBuild = fs.existsSync(builtHtmlPath) && fs.statSync(builtHtmlPath).mtimeMs >= fs.statSync(mainHtmlPath).mtimeMs;
-    return res.sendFile(freshBuild ? builtHtmlPath : mainHtmlPath);
+    res.type('html');
+    return res.send(readSkinnedWidgetHtml());
   }
   return sendFrontendMissingPage(res);
 }
 
 function sendCustom404(res) {
   res.status(404).type('html').send(`<!DOCTYPE html>
-<html lang="en">
+<html lang="${deployedProduct.htmlLang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>404 | illicit.page</title>
+  <title>${deployedProduct.messages.notFoundTitle}</title>
   <style>
     html, body { background:#000; color:#fff; height:100%; margin:0; }
     body { align-items:center; display:flex; font-family:Arial, sans-serif; justify-content:center; text-align:center; }
@@ -30429,9 +30719,18 @@ app.get('/library-assets/hls.min.js', (req, res) => {
   return res.type('application/javascript').sendFile(require.resolve('hls.js/dist/hls.min.js'));
 });
 
+app.get('/vandambash-services.js', (req, res) => {
+  if (deployedProduct.id !== 'vandambash') return res.status(404).type('application/javascript').send('');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'vandambash-client.js'));
+});
+
 app.get('/interface-languages.js', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
-  return res.type('application/javascript').sendFile(path.join(__dirname, 'support', 'interface-languages.js'));
+  let source = fs.readFileSync(path.join(__dirname, 'support', 'interface-languages.js'), 'utf8');
+  const retiredNames = deployedProduct.retiredSurfaces || [];
+  if (retiredNames.includes('guide') || retiredNames.includes('alyx')) source = scrubFounderName(source);
+  return res.type('application/javascript').send(source);
 });
 
 app.get('/walletconnect-client.js', (req, res) => {
@@ -30475,10 +30774,14 @@ for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles))
   });
 }
 
-app.get('/manifest.webmanifest', (req, res) => {
-  if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });
+app.get('/favicon.svg', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=300');
-  res.type('application/manifest+json').sendFile(manifestPath);
+  res.type('image/svg+xml').send(faviconDocument(deployedProduct));
+});
+
+app.get('/manifest.webmanifest', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('application/manifest+json').json(manifestDocument(deployedProduct));
 });
 
 app.get([
