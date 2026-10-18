@@ -3,6 +3,7 @@
 // One grammar for Steam friend chat, X, Discord, and Omerta. Steam lowercases the command body;
 // !feedback keeps the original text because it is forwarded to the devs.
 const NAME = /^(status|last|help|queue|matches|rank|stats|result|settings|links|ping|card|history|commands|modes|rules)$/;
+const TF2 = /^tf2(?:\s+(last|stats))?$/;
 const ALIAS = { card: 'last', history: 'matches', commands: 'help' };
 const TOGGLE = /^(?:settings\s+)?(cards|private|performance|kick|coop|bombs|hostages|flashes|freeze|topfrag|bottomfrag|negativekd|streak|humiliation|teamkills|review|leaderboard)\s+(on|off)$/;
 const TASK = /^(?:settings\s+)?task\s+(off|win|positive_kd|top_frag)(?::([1-9]|10))?$/;
@@ -22,8 +23,9 @@ function parseBotCommand(message) {
   const mode = MODE.exec(input);
   const match = MATCH.exec(input);
   const name = NAME.exec(input)?.[1];
-  if (!pet && !toggle && !task && !mode && !match && !name) return { kind: 'unknown' };
-  const command = pet ? `last ${pet[1]}` : toggle ? `${toggle[1]} ${toggle[2]}` : task ? `task ${task[1]}${task[2] ? ':' + task[2] : ''}` : mode ? `mode ${mode[1]} ${mode[2]}` : match ? `match ${match[1]}` : (ALIAS[name] || name);
+  const tf2 = TF2.exec(input);
+  if (!pet && !toggle && !task && !mode && !match && !name && !tf2) return { kind: 'unknown' };
+  const command = tf2 ? (tf2[1] ? `tf2 ${tf2[1]}` : 'tf2') : pet ? `last ${pet[1]}` : toggle ? `${toggle[1]} ${toggle[2]}` : task ? `task ${task[1]}${task[2] ? ':' + task[2] : ''}` : mode ? `mode ${mode[1]} ${mode[2]}` : match ? `match ${match[1]}` : (ALIAS[name] || name);
   return { kind: 'command', command };
 }
 

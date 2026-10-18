@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Bot desk</title>
+  <link rel="stylesheet" href="/developers/style.css">
+  <script src="/developers/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Omerta <small>bot desk · bring your own key</small></div>
+    <div class="stamp">NO REAL NAMES</div>
+  </header>
+  <main id="gate" class="gate" hidden>
+    <h1>Sign in first</h1>
+    <p class="muted">The desk only opens for an Omerta session.</p>
+    <a class="btn" href="/">Open Omerta</a>
+  </main>
+  <main id="app" hidden>
+    <p class="muted" id="blurb">A bot is an account with a leash. The token is shown once. The room owner picks what it may do.</p>
+    <div class="layout">
+      <section class="panel">
+        <h2>Applications</h2>
+        <form id="create" class="row">
+          <label>Slug <input name="slug" required minlength="2" maxlength="31" pattern="[a-z0-9][a-z0-9-]{1,30}" placeholder="night-clerk"></label>
+          <label>Name <input name="displayName" required maxlength="40" placeholder="night clerk"></label>
+          <label>Mark
+            <select name="avatarGlyph">
+              <option value="skull">skull</option>
+              <option value="dice">dice</option>
+              <option value="eye">eye</option>
+              <option value="moon">moon</option>
+              <option value="key">key</option>
+              <option value="card">card</option>
+            </select>
+          </label>
+          <label>Note <input name="description" maxlength="400" placeholder="watches the door"></label>
+          <button class="btn" type="submit">Cut a bot</button>
+        </form>
+        <p class="status" id="status" role="status"></p>
+        <div id="once" class="token" hidden></div>
+        <div class="cards" id="list"></div>
+      </section>
+      <section class="panel">
+        <h2>Room</h2>
+        <div class="room" id="roomPeek" aria-label="Bot in a room">
+          <div class="room-head">#back-room</div>
+          <p class="muted">Invite a bot, then the room owner approves the leash.</p>
+        </div>
+        <p><a href="/developers/room">Open the room</a></p>
+      </section>
+    </div>
+    <section class="panel" id="detail" hidden></section>
+  </main>
+</body>
+</html>
