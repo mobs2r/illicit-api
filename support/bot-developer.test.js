@@ -279,6 +279,7 @@ function harness(options = {}) {
   const sent = [];
   const bots = {
     async authenticate(token, scope) {
+      if (options.authenticate) return options.authenticate(token, scope);
       if (token !== GOOD) return null;
       const scopes = options.scopes || ['inbox', 'send', 'edit_own', 'delete_own', 'manage_messages'];
       if (scope && !scopes.includes(scope)) return null;
@@ -1038,15 +1039,34 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
     params: { id: BOT_ID },
     body: { visibility: 'public', reason: 'public listing was wrong' }
   });
-  assert.equal(edited.statusCode, 200);
-  assert.equal(admin.pool.queries.some(query => query.text.startsWith('UPDATE chat_bots') && query.args[4] === 'public'), true);
+  assert.equal(edited.statusCode, 403);
+  assert.match(edited.body.error, /disable, revoke, or lower caps/);
+  assert.equal(admin.pool.queries.some(query => query.text.startsWith('UPDATE chat_bots') && query.args[4] === 'public'), false);
   const rotated = await admin.call('POST', '/api/developers/bots/:id/token', {
     steamId: 'admin',
     params: { id: BOT_ID },
     body: { reason: 'token leaked' }
   });
-  assert.equal(rotated.statusCode, 200);
-  assert.match(rotated.body.token, /^omb_/);
+  assert.equal(rotated.statusCode, 403);
+  assert.equal(rotated.body.token, undefined);
+  const templated = await admin.call('PUT', '/api/developers/bots/:id/template', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { template: 'dice', reason: 'change the template' }
+  });
+  assert.equal(templated.statusCode, 403);
+  const hooked = await admin.call('PUT', '/api/developers/bots/:id/webhook', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { url: 'https://example.com/hooks/admin', events: ['message_create'], reason: 'point the webhook' }
+  });
+  assert.equal(hooked.statusCode, 403);
+  const invited = await admin.call('POST', '/api/developers/bots/:id/invites', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { permissions: ['read_messages'], reason: 'invite it in' }
+  });
+  assert.equal(invited.statusCode, 403);
   const revoked = await admin.call('POST', '/api/developers/bots/:id/revoke', {
     steamId: 'admin',
     params: { id: BOT_ID },
@@ -1126,7 +1146,7 @@ test('admins can override any bot, and cannot read a stored key or skip 18+', as
   });
   assert.equal(removed.statusCode, 200);
   assert.equal(removed.body.deleted, true);
-  for (const action of ['bot_update', 'token_rotate', 'token_revoke', 'ai_save', 'ai_delete', 'bot_delete']) {
+  for (const action of ['token_revoke', 'ai_save', 'ai_delete', 'bot_delete']) {
     const row = desk.audits.find(item => item.action === action);
     assert.ok(row, action);
     assert.equal(row.actorId, 'admin');
@@ -1643,6 +1663,13 @@ test('an admin disable sticks until an admin enables the bot', async () => {
     body: { reason: 'rotate while disabled' }
   });
   assert.equal(adminToken.statusCode, 403);
+  const lowered = await desk.call('PUT', '/api/developers/bots/:id/ai', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { dailyMessages: 1, reason: 'lower while disabled' }
+  });
+  assert.equal(lowered.statusCode, 200);
+  assert.ok(owner.admin_disabled_at);
   const enabled = await desk.call('POST', '/api/developers/bots/:id/enabled', {
     steamId: 'admin',
     params: { id: BOT_ID },
@@ -1650,6 +1677,47 @@ test('an admin disable sticks until an admin enables the bot', async () => {
   });
   assert.equal(enabled.statusCode, 200);
   assert.equal(owner.admin_disabled_at, null);
+
+  const held = { ...OWNER, admin_disabled_at: '2026-10-18T04:00:00Z' };
+  const locked = harness({ owner: held });
+  const profile = await locked.call('PATCH', '/api/developers/bots/:id', {
+    params: { id: BOT_ID },
+    body: { visibility: 'public' }
+  });
+  const template = await locked.call('PUT', '/api/developers/bots/:id/template', {
+    params: { id: BOT_ID },
+    body: { template: 'dice' }
+  });
+  const webhook = await locked.call('PUT', '/api/developers/bots/:id/webhook', {
+    params: { id: BOT_ID },
+    body: { url: 'https://example.com/hooks/owner', events: ['message_create'] }
+  });
+  const invite = await locked.call('POST', '/api/developers/bots/:id/invites', {
+    params: { id: BOT_ID },
+    body: { permissions: ['read_messages'] }
+  });
+  const key = await locked.call('PUT', '/api/developers/bots/:id/ai', {
+    params: { id: BOT_ID },
+    body: { provider: 'openai', apiKey: USER_KEY }
+  });
+  const revoke = await locked.call('POST', '/api/developers/bots/:id/revoke', {
+    params: { id: BOT_ID },
+    body: {}
+  });
+  assert.equal(profile.statusCode, 403);
+  assert.equal(template.statusCode, 403);
+  assert.equal(webhook.statusCode, 403);
+  assert.equal(invite.statusCode, 403);
+  assert.equal(key.statusCode, 403);
+  assert.equal(revoke.statusCode, 403);
+  assert.equal(locked.pool.queries.some(query => query.text.startsWith('UPDATE chat_bots') && query.args[4] === 'public'), false);
+  assert.equal(locked.pool.queries.some(query => query.text.includes('INSERT INTO chat_bot_webhooks')), false);
+  const removed = await locked.call('DELETE', '/api/developers/bots/:id', {
+    params: { id: BOT_ID },
+    body: {}
+  });
+  assert.equal(removed.statusCode, 200);
+  assert.equal(removed.body.deleted, true);
 });
 
 test('gateway sockets are capped and the handshake is rate limited', async () => {
@@ -1683,6 +1751,68 @@ test('gateway sockets are capped and the handshake is rate limited', async () =>
   paced.dev.handleGateway(blocked);
   assert.equal(allowed.closed, false);
   assert.equal(blocked.closed, true);
+
+  const shared = harness({ maxSocketsPerBot: 8, maxSocketsPerIp: 1 });
+  const behind = forwarded => {
+    const socket = {
+      closed: false,
+      sent: [],
+      handlers: {},
+      on(event, fn) { this.handlers[event] = fn; },
+      send(data) { this.sent.push(data); },
+      close() { this.closed = true; }
+    };
+    shared.dev.handleGateway(socket, {
+      socket: { remoteAddress: '10.0.0.1' },
+      headers: { 'x-forwarded-for': forwarded }
+    });
+    return socket;
+  };
+  const clientA = behind('198.51.100.10');
+  const clientB = behind('1.2.3.4, 198.51.100.20');
+  await clientA.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  await clientB.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  const spoofedLeft = behind('198.51.100.10, 203.0.113.50');
+  const spoofedRight = behind('203.0.113.77, 198.51.100.10');
+  await spoofedLeft.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  await spoofedRight.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  assert.equal(clientA.closed, false);
+  assert.equal(clientB.closed, false);
+  assert.equal(spoofedLeft.closed, false);
+  assert.equal(spoofedRight.closed, true);
+  assert.equal(clientA.ip, '198.51.100.10');
+  assert.equal(clientB.ip, '198.51.100.20');
+  assert.equal(spoofedLeft.ip, '203.0.113.50');
+
+  let authCalls = 0;
+  let releaseAuth;
+  const pendingAuth = new Promise(resolve => { releaseAuth = resolve; });
+  const once = harness({
+    authenticate: async token => {
+      authCalls += 1;
+      await pendingAuth;
+      if (token !== GOOD) return null;
+      return { id: BOT_ID, accountId: 'chatbot:night-clerk', slug: 'night-clerk', enabled: true, scopes: ['inbox'], tokenId: 'token-1' };
+    }
+  });
+  const racing = {
+    closed: false,
+    sent: [],
+    handlers: {},
+    on(event, fn) { this.handlers[event] = fn; },
+    send(data) { this.sent.push(data); },
+    close() { this.closed = true; }
+  };
+  once.dev.handleGateway(racing, { socket: { remoteAddress: '203.0.113.9' } });
+  const firstFrame = racing.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  const secondFrame = racing.handlers.message(JSON.stringify({ type: 'identify', token: GOOD }));
+  assert.equal(authCalls, 1);
+  releaseAuth();
+  await firstFrame;
+  await secondFrame;
+  assert.equal(authCalls, 1);
+  assert.equal(racing.closed, false);
+  assert.equal(racing.sent.length, 1);
 });
 
 test('webhook reads take the reason from the query and an admin read is audited', async () => {

@@ -44,6 +44,12 @@ const MAX_BOTS = 5;
 function fail(status, message) {
   return Object.assign(new Error(message), { statusCode: status });
 }
+function refuseOverrideEdit(row) {
+  if (row?.adminOverride) throw fail(403, 'An override can only disable, revoke, or lower caps.');
+}
+function refuseWhileAdminDisabled(row) {
+  if (row?.admin_disabled_at && !row.adminOverride) throw fail(403, 'An administrator disabled this bot.');
+}
 function limitNumber(value, fallback, min, max) {
   if (value === undefined || value === null || value === '') return fallback;
   const number = Number(value);
@@ -392,6 +398,8 @@ function createBotDeveloper(deps) {
   }
   async function updateApplication({ actorId, botId, patch, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseOverrideEdit(row);
+    refuseWhileAdminDisabled(row);
     const description = patch.description === undefined ? row.description : clean(patch.description, 400);
     const glyph = patch.avatarGlyph === undefined ? row.avatar_glyph : (GLYPHS.has(patch.avatarGlyph) ? patch.avatarGlyph : '');
     const visibility = patch.visibility === undefined ? row.visibility : (patch.visibility === 'public' ? 'public' : 'private');
@@ -416,6 +424,7 @@ function createBotDeveloper(deps) {
   }
   async function issueToken({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseOverrideEdit(row);
     if (row.admin_disabled_at) throw fail(403, 'An administrator disabled this bot.');
     const issued = await transaction(async db => {
       await db.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
@@ -433,6 +442,7 @@ function createBotDeveloper(deps) {
   }
   async function revokeToken({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseWhileAdminDisabled(row);
     if (row.adminOverride) {
       await pool.query(`UPDATE chat_bots SET enabled = false, admin_disabled_at = NOW(), admin_disabled_by = $2, admin_disabled_reason = $3 WHERE id = $1`,
         [botId, actorId, row.overrideReason]);
@@ -463,6 +473,8 @@ function createBotDeveloper(deps) {
   }
   async function createInvite({ actorId, botId, permissions, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseOverrideEdit(row);
+    refuseWhileAdminDisabled(row);
     const grants = permissionsOf(permissions);
     const code = newInviteCode();
     await pool.query(`INSERT INTO chat_bot_invites (bot_id, code, permissions, created_by, expires_at)
@@ -547,6 +559,8 @@ function createBotDeveloper(deps) {
   }
   async function setTemplate({ actorId, botId, template, config, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseOverrideEdit(row);
+    refuseWhileAdminDisabled(row);
     const key = template ? String(template) : null;
     if (key && !TEMPLATE_SET.has(key)) throw fail(400, 'Unknown template.');
     const stored = config && typeof config === 'object' ? config : {};
@@ -589,6 +603,7 @@ function createBotDeveloper(deps) {
         dailySpendCents: nextSpend
       };
     }
+    refuseWhileAdminDisabled(row);
     if (!PROVIDERS[provider]) throw fail(400, 'Choose a model provider.');
     let storedBase = null;
     if (provider === 'compatible') {
@@ -638,6 +653,7 @@ function createBotDeveloper(deps) {
   }
   async function deleteKey({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseWhileAdminDisabled(row);
     if (row.ai_provider) await pool.query('DELETE FROM chat_bot_secrets WHERE bot_id = $1 AND provider = $2', [botId, row.ai_provider]);
     await pool.query('UPDATE chat_bots SET ai_provider = NULL, ai_base_url = NULL WHERE id = $1', [botId]);
     await audit(botId, actorId, 'ai_delete', null, stamp(row));
@@ -647,7 +663,7 @@ function createBotDeveloper(deps) {
   async function setEnabled({ actorId, botId, enabled, reason }) {
     const row = await owned(actorId, botId, { reason });
     const next = enabled === true;
-    if (next && row.admin_disabled_at && !row.adminOverride) {
+    if (row.admin_disabled_at && !row.adminOverride) {
       throw fail(403, 'An administrator disabled this bot.');
     }
     let updated;
@@ -762,6 +778,7 @@ function createBotDeveloper(deps) {
   async function testModel({ actorId, botId, prompt, reason }) {
     const row = await owned(actorId, botId, { reason });
     if (row.adminOverride) throw fail(403, 'Stored model keys are write-only.');
+    refuseWhileAdminDisabled(row);
     const result = await runModel(row, clean(prompt, 500) || 'Say ready in one line.');
     await audit(botId, actorId, 'ai_test', null, { provider: result.provider, last4: result.last4 });
     return { reply: result.reply, last4: result.last4, provider: result.provider, model: result.model };
@@ -910,6 +927,8 @@ function createBotDeveloper(deps) {
   }
   async function setWebhook({ actorId, botId, url, events, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseOverrideEdit(row);
+    refuseWhileAdminDisabled(row);
     const target = await assertPublicHttpsResolved(url, lookup);
     const picked = (Array.isArray(events) && events.length ? events : ['message_create']).map(String).filter(event => EVENTS.has(event));
     if (!picked.length) throw fail(400, 'Choose an event.');
@@ -937,6 +956,8 @@ function createBotDeveloper(deps) {
   }
   async function clearWebhook({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseOverrideEdit(row);
+    refuseWhileAdminDisabled(row);
     await pool.query('DELETE FROM chat_bot_webhooks WHERE bot_id = $1', [botId]);
     await audit(row.id, actorId, 'webhook_clear', null, stamp(row));
     await finishOverride(row, actorId, 'webhook_clear');
@@ -944,6 +965,8 @@ function createBotDeveloper(deps) {
   }
   async function confirmWebhook({ actorId, botId, reason }) {
     const row = await owned(actorId, botId, { reason });
+    refuseOverrideEdit(row);
+    refuseWhileAdminDisabled(row);
     const hook = (await pool.query(`UPDATE chat_bot_webhooks SET enabled = true, updated_at = NOW()
       WHERE bot_id = $1 RETURNING url, events, enabled`, [botId])).rows[0];
     if (!hook) throw fail(404, 'No webhook to confirm.');
@@ -1213,7 +1236,14 @@ function createBotDeveloper(deps) {
     }, 'reaction_add');
   }
   function socketIp(ws, req) {
-    return String(req?.socket?.remoteAddress || req?.connection?.remoteAddress || ws?._socket?.remoteAddress || 'unknown');
+    // Railway's edge appends the client it saw. The leftmost hop is caller-controlled,
+    // so requestClientIp (first entry) must not key a lockout limit.
+    const header = req?.headers?.['x-forwarded-for'];
+    const raw = Array.isArray(header) ? header.join(',') : String(header || '');
+    const hops = raw.split(',').map(part => part.trim()).filter(Boolean);
+    const edge = hops.length ? hops[hops.length - 1] : '';
+    const fallback = req?.socket?.remoteAddress || req?.connection?.remoteAddress || ws?._socket?.remoteAddress || '';
+    return String(edge || fallback || 'unknown').replace(/^::ffff:/, '').slice(0, 80);
   }
   function handleGateway(ws, req) {
     if (blocked()) { ws.close(1008, 'Gateway unavailable'); return; }
@@ -1223,14 +1253,22 @@ function createBotDeveloper(deps) {
       return;
     }
     let identified = false;
+    let identifying = false;
     const timer = setTimeout(() => { if (!identified) ws.close(1008, 'Identify first.'); }, 10_000);
     timer.unref?.();
     ws.on('message', async raw => {
       let data;
       try { data = JSON.parse(String(raw || '')); } catch { return; }
-      if (!data || data.type !== 'identify' || identified) return;
+      if (!data || data.type !== 'identify' || identified || identifying) return;
+      identifying = true;
       const token = tokenFromHeader(`Bot ${String(data.token || '')}`) || tokenFromHeader(String(data.token || ''));
-      const bot = token ? await deps.bots.authenticate(token, 'inbox') : null;
+      let bot = null;
+      try {
+        bot = token ? await deps.bots.authenticate(token, 'inbox') : null;
+      } catch {
+        identifying = false;
+        return;
+      }
       if (!bot || silenced.has(bot.id) || bot.enabled === false) { ws.close(1008, 'Bot token required.'); return; }
       let botCount = 0;
       let ipCount = 0;
