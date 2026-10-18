@@ -115,16 +115,20 @@ function parseCatalog(source) {
 }
 
 const routes = [];
-for (let index = 0; index < lines.length; index += 1) {
-  const match = lines[index].match(/^\s*app\.(get|post|put|patch|delete|options)\(\s*(['"`])([^'"`]+)\2\s*,(.*)$/);
-  if (!match) continue;
-  routes.push({
-    line: index + 1,
-    method: match[1].toUpperCase(),
-    path: match[3],
-    handlers: match[4]
-  });
+function collectRoutes(sourceLines, fileLabel) {
+  for (let index = 0; index < sourceLines.length; index += 1) {
+    const match = sourceLines[index].match(/^\s*app\.(get|post|put|patch|delete|options)\(\s*(['"`])([^'"`]+)\2\s*,(.*)$/);
+    if (!match) continue;
+    routes.push({
+      line: fileLabel ? `${fileLabel}:${index + 1}` : index + 1,
+      method: match[1].toUpperCase(),
+      path: match[3],
+      handlers: match[4]
+    });
+  }
 }
+collectRoutes(lines, '');
+collectRoutes(fs.readFileSync(path.join(root, 'support', 'css', 'routes.js'), 'utf8').split(/\r?\n/), 'support/css/routes.js');
 
 const routeKeys = new Map();
 for (const route of routes) {
@@ -152,6 +156,8 @@ const intentionallyPublicMutations = new Set([
   // Authenticated with Didit's timestamped HMAC signature, not a user token.
   'POST /api/adult-verification/didit/webhook',
   'POST /api/locked-launch/bridge/:id/events',
+  // Classic CS:S / 1.6 servers authenticate with a bridge token, not a user session.
+  'POST /api/locked-launch/bridge/classic/events',
   'POST /api/logout',
   'POST /api/game/pachinko-score',
   'POST /api/integrations/webfishing/steam-auth'

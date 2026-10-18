@@ -1,0 +1,52 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { PRESETS } = require('../chasterstrike/rules');
+const { scoreClassicEvent, roundLossSeconds, normalizeRules, classicAutoPenaltiesEnabled } = require('./rules');
+
+test('deaths, headshot deaths, bomb outcomes, and round losses reuse CS2 preset amounts', () => {
+  const balanced = { preset: 'balanced' };
+  assert.equal(scoreClassicEvent('player_death', { role: 'victim', weapon: 'ak47' }, balanced).seconds, PRESETS.balanced.death);
+  const headshot = scoreClassicEvent('player_death', { role: 'victim', headshot: true, weapon: 'deagle' }, balanced);
+  assert.equal(headshot.seconds, PRESETS.balanced.death + PRESETS.balanced.headshot);
+  assert.equal(headshot.kind, 'penalty');
+  const kill = scoreClassicEvent('player_death', { role: 'attacker', headshot: true }, balanced);
+  assert.equal(kill.seconds, -(PRESETS.balanced.kill + PRESETS.balanced.headshot));
+  assert.equal(kill.kind, 'relief');
+  assert.equal(scoreClassicEvent('player_death', { role: 'attacker', teamkill: true }, balanced).seconds, 0);
+  assert.equal(scoreClassicEvent('bomb_planted', { role: 'planter' }, balanced).seconds, -60);
+  assert.equal(scoreClassicEvent('bomb_defused', { role: 'defuser' }, balanced).seconds, -90);
+  assert.equal(scoreClassicEvent('bomb_exploded', { team: 'CT' }, balanced).seconds, 0);
+  assert.equal(scoreClassicEvent('hostage_rescued', { role: 'rescuer' }, balanced).seconds, -90);
+  assert.equal(scoreClassicEvent('round_end', { won: false, winner: 'T' }, balanced).seconds, roundLossSeconds('balanced'));
+  assert.equal(roundLossSeconds('balanced'), Math.round(PRESETS.balanced.loss / 16));
+  assert.equal(scoreClassicEvent('round_end', { won: false, winner: 'draw' }, balanced).seconds, 0);
+  assert.equal(scoreClassicEvent('round_mvp', { role: 'player' }, balanced).seconds, PRESETS.balanced.mvp);
+  assert.equal(scoreClassicEvent('player_death', { role: 'victim' }, { preset: 'strict' }).seconds, PRESETS.strict.death);
+});
+
+test('keyholder toggles remove the matching CS2 consequence', () => {
+  const rules = normalizeRules({
+    preset: 'merciful',
+    deathEnabled: false,
+    headshotDeathEnabled: false,
+    bombEnabled: false,
+    hostageEnabled: false,
+    roundLossEnabled: false,
+    mvpEnabled: false,
+    autoPenalties: false
+  });
+  assert.equal(rules.autoPenalties, false);
+  for (const [type, payload] of [
+    ['player_death', { role: 'victim', headshot: true }],
+    ['player_death', { role: 'attacker', headshot: true }],
+    ['bomb_planted', { role: 'planter' }],
+    ['bomb_defused', { role: 'defuser' }],
+    ['hostage_rescued', { role: 'rescuer' }],
+    ['round_end', { won: false, winner: 'CT' }],
+    ['round_mvp', {}]
+  ]) assert.equal(scoreClassicEvent(type, payload, rules).seconds, 0, type);
+  assert.throws(() => normalizeRules({ preset: 'cruel' }), /preset/);
+  assert.equal(classicAutoPenaltiesEnabled({ CLASSIC_CS_AUTO_PENALTIES: 'off' }), false);
+  assert.equal(classicAutoPenaltiesEnabled({}), true);
+});

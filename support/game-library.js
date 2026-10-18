@@ -7,6 +7,7 @@ const GAMES = Object.freeze({
   cs2: { name: 'Counter-Strike 2', steamId: '730' },
   tf2: { name: 'Team Fortress 2', steamId: '440', youtube: 'YHf7e67T54Y' },
   css: { name: 'Counter-Strike: Source', steamId: '240' },
+  cs16: { name: 'Counter-Strike 1.6', steamId: '10' },
   csgo: { name: 'Counter-Strike: Global Offensive', steamId: '4465480' },
   l4d: { name: 'Left 4 Dead', steamId: '500' },
   l4d2: { name: 'Left 4 Dead 2', steamId: '550' },

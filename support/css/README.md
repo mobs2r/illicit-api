@@ -1,0 +1,49 @@
+# Counter-Strike: Source and Counter-Strike 1.6 Locked Launch
+
+CS2 Chaster-Strike can verify a match because Valve share codes, Game Coordinator replays, and `@laihoe/demoparser2` exist. Counter-Strike: Source and Counter-Strike 1.6 have none of those. This bridge accepts events from a plugin on a participating server. It does not parse `.dem` files and it does not auto-apply anything from a player-recorded demo.
+
+`@laihoe/demoparser2` 0.41.3, already used for CS2, does not parse Source CS:S demos or GoldSrc CS 1.6 demos. No maintained parser in this repo turns either format into CS2-equivalent verified stats. Community header readers and GoldSrc frame walkers exist and are not wired in.
+
+## Trust model
+
+A community server must not receive every opted-in SteamID, and it must not be able to penalize a player who did not opt into that server.
+
+1. An adult account registers a server and receives a server id plus a one-time bridge token. The token stays on the game server (`X-Locked-Launch-Token` and `Authorization: Bearer`). Query tokens are rejected.
+2. A player starts a Locked Launch session for `css` or `cs16` and opts into one server id. The roster for that server token lists aliases only for players opted into that server, capped at 32 players.
+3. Events are stored only when the SteamID is in that roster. A personal session bridge token reports only that one account and is never treated as a verified server, so time removal does not auto-apply from it.
+4. An account can register at most five servers. One post accepts at most 12 events.
+
+Aliases cover SteamID64, `STEAM_0:Y:Z`, `STEAM_1:Y:Z`, and `[U:1:account]`. `STEAM_0` and `STEAM_1` are the same public account. `STEAM_ID_LAN`, `STEAM_ID_PENDING`, `VALVE_ID_LAN`, bots, and `STEAM_2` are rejected.
+
+## Rules
+
+Presets reuse the CS2 Chaster-Strike numbers in `support/chasterstrike/rules.js`. Balanced is death 180, kill 150, headshot 15, match loss 600, MVP -120, cap 10800. Bomb and hostage seconds match `support/chasterstrike/event-tape.js`: plant -60, defuse -90, rescue -90. A round loss is `round(preset.loss / 16)` so about sixteen lost rounds equal one CS2 match loss (balanced 38, merciful 19, strict 75). A bomb explosion is recorded as 0 seconds because the following round loss is the penalty. A teamkill gives the attacker no kill credit. A round win is not a reward. A draw is not a loss.
+
+Penalties (seconds above 0) auto-apply only when the keyholder left auto penalties on, `CLASSIC_CS_AUTO_PENALTIES` allows it, and the session has a Chaster lock. Relief (seconds below 0) auto-applies only when staff marked that server verified. Everything else stays `pending_approval` until the Omerta account that owns the session approves it. That account is the one whose Chaster token is used. Chaster returns 403 when that token cannot remove time; start the session from an account that can.
+
+MVP is not a stock CS:S or CS 1.6 event. The SourceMod plugin hooks `round_mvp` and does nothing when the event is absent. The AMXX plugin exposes `illicit_locked_launch_mvp` for another plugin to call.
+
+## Server setup
+
+Apply `supabase/migrations/20261018040000_chasterstrike_classic_counterstrike.sql` before the first request. The API does not create these tables at boot. They live in the `chasterstrike` schema with row level security forced and an `omerta_app` policy.
+
+CS:S, with SourceMod and SteamWorks:
+
+```
+illicit_locked_launch_url "https://your-api-origin"
+illicit_locked_launch_token "the-one-time-server-token"
+```
+
+Compile `support/integrations/counter_strike/sourcemod/scripting/illicit_locked_launch.sp`. It sits beside the economy plugin and does not change coin rewards.
+
+CS 1.6: see `support/cs16/README.md`.
+
+## Environment
+
+`CLASSIC_CS_AUTO_PENALTIES` — unset or `1` allows the keyholder auto-penalty toggle to add time. `0`, `false`, `no`, or `off` forces every penalty to wait for approval. There is no shared API secret for this bridge.
+
+## HTTP
+
+`GET /api/locked-launch/bridge/classic/roster` returns `{ gameId, verified, ids }`. `POST /api/locked-launch/bridge/classic/events` accepts `{ events: [{ eventId, type, steamId, payload }] }`. Both require the bridge token header. User routes under `/api/locked-launch/classic/` require a signed-in 18+ session. Staff verification is `POST /api/locked-launch/classic/servers/:id/verify`.
+
+`!status` in the shared Chaster-Strike bot can add `Counter-Strike: Source: active Locked Launch session.` or the 1.6 line. It does not include lock time, tokens, or lock ids.

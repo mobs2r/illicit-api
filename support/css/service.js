@@ -1,0 +1,506 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const { toSteamId64, steamAliases, STEAM64_RE } = require('./steamid');
+const { normalizeRules, defaultRules, scoreClassicEvent, classicAutoPenaltiesEnabled } = require('./rules');
+
+const GAMES = new Set(['css', 'cs16']);
+const EVENT_TYPES = new Set([
+  'round_start', 'round_end', 'player_death', 'bomb_planted', 'bomb_defused',
+  'bomb_exploded', 'hostage_rescued', 'team_change', 'round_mvp'
+]);
+const EVENT_ID_RE = /^[A-Za-z0-9_.:-]{8,80}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const STEAM_EXPR = `COALESCE(ai.provider_user_id, CASE WHEN s.account_id ~ '^[0-9]{17}$' THEN s.account_id END)`;
+const ACTIVE_SQL = `s.status IN ('created', 'active')
+  AND (s.chaster_required = true OR s.ends_at IS NULL OR s.ends_at > NOW())`;
+
+function fail(status, message) {
+  const error = new Error(message);
+  error.statusCode = status;
+  return error;
+}
+
+function hashToken(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
+}
+
+function tokensMatch(suppliedHash, storedHash) {
+  const supplied = Buffer.from(String(suppliedHash || ''));
+  const stored = Buffer.from(String(storedHash || ''));
+  return supplied.length === stored.length && supplied.length > 0 && crypto.timingSafeEqual(supplied, stored);
+}
+
+function cleanLabel(value) {
+  const label = String(value || '').replace(/[^\w .'-]/g, '').trim().slice(0, 40);
+  return label || 'Counter-Strike server';
+}
+
+function publicServer(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    gameId: row.game_id,
+    label: row.label,
+    verified: row.verified === true,
+    createdAt: row.created_at || null
+  };
+}
+
+function publicJudgement(row) {
+  return {
+    id: row.id,
+    gameId: row.game_id,
+    kind: row.kind,
+    seconds: Number(row.seconds) || 0,
+    disposition: row.disposition,
+    label: row.label || '',
+    createdAt: row.created_at || null
+  };
+}
+
+function sessionActive(session, now) {
+  if (!session || !['created', 'active'].includes(session.status)) return false;
+  if (session.chaster_required === true || session.chaster_required === undefined) return true;
+  if (!session.ends_at) return true;
+  return new Date(session.ends_at).getTime() > now;
+}
+
+function createPgStore(pool) {
+  return {
+    async countServers(accountId) {
+      const result = await pool.query('SELECT COUNT(*)::int AS total FROM chasterstrike.locked_launch_servers WHERE account_id = $1', [accountId]);
+      return Number(result.rows[0]?.total) || 0;
+    },
+    async insertServer(row) {
+      await pool.query(
+        `INSERT INTO chasterstrike.locked_launch_servers (id, account_id, game_id, label, token_hash)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [row.id, row.account_id, row.game_id, row.label, row.token_hash]
+      );
+    },
+    async serversForAccount(accountId) {
+      const result = await pool.query(
+        `SELECT id, game_id, label, verified, created_at
+         FROM chasterstrike.locked_launch_servers WHERE account_id = $1 ORDER BY created_at DESC LIMIT 20`,
+        [accountId]
+      );
+      return result.rows;
+    },
+    async setVerified(id, verified, by) {
+      const result = await pool.query(
+        `UPDATE chasterstrike.locked_launch_servers
+         SET verified = $2, verified_by = $3, verified_at = CASE WHEN $2 THEN NOW() ELSE NULL END
+         WHERE id = $1
+         RETURNING id, game_id, label, verified, created_at`,
+        [id, verified === true, by || null]
+      );
+      return result.rows[0] || null;
+    },
+    async serverByTokenHash(tokenHash) {
+      const result = await pool.query(
+        `SELECT id, account_id, game_id, label, token_hash, verified
+         FROM chasterstrike.locked_launch_servers WHERE token_hash = $1 LIMIT 1`,
+        [tokenHash]
+      );
+      return result.rows[0] || null;
+    },
+    async sessionByTokenHash(tokenHash) {
+      const result = await pool.query(
+        `SELECT s.id, s.account_id, s.game_id, s.status, s.chaster_lock_id, s.chaster_required, s.ends_at, s.bridge_token_hash,
+                ${STEAM_EXPR} AS steam_id
+         FROM public.locked_launch_sessions s
+         LEFT JOIN LATERAL (
+           SELECT provider_user_id FROM public.auth_identities
+           WHERE account_id = s.account_id AND provider = 'steam'
+           ORDER BY last_login_at DESC NULLS LAST LIMIT 1
+         ) ai ON true
+         WHERE s.bridge_token_hash = $1 AND s.game_id IN ('css', 'cs16')
+         LIMIT 1`,
+        [tokenHash]
+      );
+      return result.rows[0] || null;
+    },
+    async saveRules(accountId, gameId, config) {
+      await pool.query(
+        `INSERT INTO chasterstrike.locked_launch_rules (account_id, game_id, config)
+         VALUES ($1, $2, $3::jsonb)
+         ON CONFLICT (account_id, game_id) DO UPDATE SET config = EXCLUDED.config, updated_at = NOW()`,
+        [accountId, gameId, JSON.stringify(config)]
+      );
+    },
+    async rulesFor(accountId, gameId) {
+      const result = await pool.query(
+        'SELECT config FROM chasterstrike.locked_launch_rules WHERE account_id = $1 AND game_id = $2 LIMIT 1',
+        [accountId, gameId]
+      );
+      return result.rows[0]?.config || null;
+    },
+    async sessionForAccount(sessionId, accountId) {
+      const result = await pool.query(
+        `SELECT id, account_id, game_id, status, chaster_lock_id, chaster_required, ends_at
+         FROM public.locked_launch_sessions WHERE id = $1 AND account_id = $2 LIMIT 1`,
+        [sessionId, accountId]
+      );
+      return result.rows[0] || null;
+    },
+    async serverById(id) {
+      const result = await pool.query(
+        'SELECT id, game_id, label, verified FROM chasterstrike.locked_launch_servers WHERE id = $1 LIMIT 1',
+        [id]
+      );
+      return result.rows[0] || null;
+    },
+    async upsertOptIn(sessionId, serverId) {
+      await pool.query(
+        `INSERT INTO chasterstrike.locked_launch_optins (session_id, server_id)
+         VALUES ($1, $2)
+         ON CONFLICT (session_id) DO UPDATE SET server_id = EXCLUDED.server_id, created_at = NOW()`,
+        [sessionId, serverId]
+      );
+    },
+    async optedPlayers(serverId, gameId) {
+      const result = await pool.query(
+        `SELECT s.id, s.account_id, s.game_id, s.status, s.chaster_lock_id, s.chaster_required, s.ends_at,
+                ${STEAM_EXPR} AS steam_id
+         FROM chasterstrike.locked_launch_optins o
+         JOIN public.locked_launch_sessions s ON s.id = o.session_id
+         LEFT JOIN LATERAL (
+           SELECT provider_user_id FROM public.auth_identities
+           WHERE account_id = s.account_id AND provider = 'steam'
+           ORDER BY last_login_at DESC NULLS LAST LIMIT 1
+         ) ai ON true
+         WHERE o.server_id = $1 AND s.game_id = $2 AND ${ACTIVE_SQL}
+         LIMIT 32`,
+        [serverId, gameId]
+      );
+      return result.rows;
+    },
+    async insertJudgement(row) {
+      const result = await pool.query(
+        `INSERT INTO chasterstrike.locked_launch_judgements (
+           id, session_id, event_key, game_id, steam_id, kind, seconds, disposition,
+           server_id, server_verified, label, detail
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)
+         ON CONFLICT (session_id, event_key) DO NOTHING
+         RETURNING id`,
+        [
+          row.id, row.session_id, row.event_key, row.game_id, row.steam_id, row.kind, row.seconds,
+          row.disposition, row.server_id, row.server_verified === true, row.label, JSON.stringify(row.detail || {})
+        ]
+      );
+      return result.rows[0]?.id || null;
+    },
+    async markJudgement(id, disposition, actionError) {
+      await pool.query(
+        `UPDATE chasterstrike.locked_launch_judgements
+         SET disposition = $2, action_error = $3, decided_at = NOW()
+         WHERE id = $1`,
+        [id, disposition, actionError || null]
+      );
+    },
+    async judgementForAccount(id, accountId) {
+      const result = await pool.query(
+        `SELECT j.id, j.session_id, j.game_id, j.kind, j.seconds, j.disposition, j.label, j.created_at,
+                s.account_id, s.chaster_lock_id
+         FROM chasterstrike.locked_launch_judgements j
+         JOIN public.locked_launch_sessions s ON s.id = j.session_id
+         WHERE j.id = $1 AND s.account_id = $2
+         LIMIT 1`,
+        [id, accountId]
+      );
+      return result.rows[0] || null;
+    },
+    async pendingForAccount(accountId, gameId) {
+      const result = await pool.query(
+        `SELECT j.id, j.game_id, j.kind, j.seconds, j.disposition, j.label, j.created_at
+         FROM chasterstrike.locked_launch_judgements j
+         JOIN public.locked_launch_sessions s ON s.id = j.session_id
+         WHERE s.account_id = $1 AND j.game_id = $2 AND j.disposition = 'pending_approval'
+         ORDER BY j.created_at DESC LIMIT 20`,
+        [accountId, gameId]
+      );
+      return result.rows;
+    }
+  };
+}
+
+function createMemoryStore() {
+  const servers = [];
+  const rules = new Map();
+  const sessions = [];
+  const optins = new Map();
+  const judgements = [];
+  return {
+    servers, rules, sessions, optins, judgements,
+    async countServers(accountId) { return servers.filter(row => row.account_id === accountId).length; },
+    async insertServer(row) { servers.push({ ...row, verified: false, created_at: new Date().toISOString() }); },
+    async serversForAccount(accountId) { return servers.filter(row => row.account_id === accountId); },
+    async setVerified(id, verified, by) {
+      const row = servers.find(item => item.id === id);
+      if (!row) return null;
+      row.verified = verified === true;
+      row.verified_by = by || null;
+      return row;
+    },
+    async serverByTokenHash(tokenHash) { return servers.find(row => row.token_hash === tokenHash) || null; },
+    async sessionByTokenHash(tokenHash) { return sessions.find(row => row.bridge_token_hash === tokenHash) || null; },
+    async saveRules(accountId, gameId, config) { rules.set(`${accountId}:${gameId}`, config); },
+    async rulesFor(accountId, gameId) { return rules.get(`${accountId}:${gameId}`) || null; },
+    async sessionForAccount(sessionId, accountId) {
+      return sessions.find(row => row.id === sessionId && row.account_id === accountId) || null;
+    },
+    async serverById(id) { return servers.find(row => row.id === id) || null; },
+    async upsertOptIn(sessionId, serverId) { optins.set(sessionId, serverId); },
+    async optedPlayers(serverId, gameId) {
+      return sessions.filter(row => row.game_id === gameId && optins.get(row.id) === serverId).slice(0, 32);
+    },
+    async insertJudgement(row) {
+      if (judgements.some(item => item.session_id === row.session_id && item.event_key === row.event_key)) return null;
+      judgements.push({ ...row, created_at: new Date().toISOString() });
+      return row.id;
+    },
+    async markJudgement(id, disposition, actionError) {
+      const row = judgements.find(item => item.id === id);
+      if (row) {
+        row.disposition = disposition;
+        row.action_error = actionError || null;
+      }
+    },
+    async judgementForAccount(id, accountId) {
+      const row = judgements.find(item => item.id === id);
+      if (!row) return null;
+      const session = sessions.find(item => item.id === row.session_id && item.account_id === accountId);
+      if (!session) return null;
+      return { ...row, account_id: session.account_id, chaster_lock_id: session.chaster_lock_id };
+    },
+    async pendingForAccount(accountId, gameId) {
+      return judgements.filter(row => {
+        const session = sessions.find(item => item.id === row.session_id);
+        return session?.account_id === accountId && row.game_id === gameId && row.disposition === 'pending_approval';
+      });
+    }
+  };
+}
+
+function createClassicService(options) {
+  const store = options.store;
+  const now = options.now || Date.now;
+  const randomId = options.randomId || (() => crypto.randomUUID());
+  const autoPenaltiesEnabled = options.autoPenaltiesEnabled || (() => classicAutoPenaltiesEnabled());
+  const applyLockTime = options.applyLockTime || (async () => { throw fail(503, 'Chaster actions are unavailable'); });
+  const recordEvent = options.recordEvent || (async () => {});
+
+  function activeMemoryRow(row) {
+    return sessionActive(row, now());
+  }
+
+  async function authenticate(token) {
+    const tokenHash = hashToken(token);
+    const server = await store.serverByTokenHash(tokenHash);
+    if (server && tokensMatch(tokenHash, server.token_hash)) {
+      return { kind: 'server', server, verified: server.verified === true };
+    }
+    const session = await store.sessionByTokenHash(tokenHash);
+    if (session && tokensMatch(tokenHash, session.bridge_token_hash) && activeMemoryRow(session) && STEAM64_RE.test(String(session.steam_id || ''))) {
+      return { kind: 'session', session, verified: false, steamId: session.steam_id };
+    }
+    return null;
+  }
+
+  async function rulesFor(accountId, gameId) {
+    return normalizeRules((await store.rulesFor(accountId, gameId)) || defaultRules());
+  }
+
+  async function applyJudgement(judgement, session) {
+    const seconds = Math.abs(Number(judgement.seconds) || 0);
+    if (!seconds || !session?.chaster_lock_id) {
+      await store.markJudgement(judgement.id, 'recorded', session?.chaster_lock_id ? null : 'no_lock');
+      return 'recorded';
+    }
+    const name = judgement.seconds > 0 ? 'add_time' : 'remove_time';
+    try {
+      await applyLockTime(session.account_id, session.chaster_lock_id, {
+        name,
+        seconds,
+        reason: judgement.label
+      });
+      await store.markJudgement(judgement.id, 'applied', null);
+      return 'applied';
+    } catch (error) {
+      await store.markJudgement(judgement.id, 'apply_failed', String(error.message || 'Chaster action failed').slice(0, 180));
+      return 'apply_failed';
+    }
+  }
+
+  return {
+    async registerServer(accountId, input) {
+      const gameId = String(input.gameId || '');
+      if (!GAMES.has(gameId)) throw fail(400, 'Unsupported Counter-Strike game');
+      if (await store.countServers(accountId) >= 5) throw fail(409, 'This account already has five Counter-Strike servers');
+      const row = {
+        id: randomId(),
+        account_id: accountId,
+        game_id: gameId,
+        label: cleanLabel(input.label),
+        token_hash: ''
+      };
+      const bridgeToken = crypto.randomBytes(24).toString('base64url');
+      row.token_hash = hashToken(bridgeToken);
+      await store.insertServer(row);
+      return {
+        serverId: row.id,
+        gameId,
+        label: row.label,
+        bridgeToken,
+        rosterUrl: '/api/locked-launch/bridge/classic/roster',
+        eventsUrl: '/api/locked-launch/bridge/classic/events'
+      };
+    },
+    async verifyServer(id, verified, actor) {
+      if (!UUID_RE.test(String(id || ''))) throw fail(400, 'Unknown Counter-Strike server');
+      const row = await store.setVerified(id, verified === true, actor || null);
+      if (!row) throw fail(404, 'Unknown Counter-Strike server');
+      return publicServer(row);
+    },
+    async saveRules(accountId, input) {
+      const gameId = String(input.gameId || '');
+      if (!GAMES.has(gameId)) throw fail(400, 'Unsupported Counter-Strike game');
+      const rules = normalizeRules(input);
+      await store.saveRules(accountId, gameId, rules);
+      return { gameId, rules };
+    },
+    async status(accountId, gameId) {
+      if (!GAMES.has(gameId)) throw fail(400, 'Unsupported Counter-Strike game');
+      const [rules, servers, pending] = await Promise.all([
+        rulesFor(accountId, gameId),
+        store.serversForAccount(accountId),
+        store.pendingForAccount(accountId, gameId)
+      ]);
+      return {
+        gameId,
+        rules,
+        roundLossSeconds: require('./rules').roundLossSeconds(rules.preset),
+        servers: servers.filter(row => row.game_id === gameId).map(publicServer),
+        pending: pending.map(publicJudgement)
+      };
+    },
+    async optIn(accountId, input) {
+      const sessionId = String(input.sessionId || '');
+      const serverId = String(input.serverId || '');
+      if (!UUID_RE.test(sessionId) || !UUID_RE.test(serverId)) throw fail(400, 'Choose an active session and a participating server');
+      const [session, server] = await Promise.all([
+        store.sessionForAccount(sessionId, accountId),
+        store.serverById(serverId)
+      ]);
+      if (!session || !GAMES.has(session.game_id) || !activeMemoryRow(session)) throw fail(404, 'Active Counter-Strike session not found');
+      if (!server || server.game_id !== session.game_id) throw fail(404, 'That server is not registered for this game');
+      await store.upsertOptIn(session.id, server.id);
+      return { sessionId: session.id, serverId: server.id, gameId: session.game_id, verified: server.verified === true };
+    },
+    async roster(token) {
+      const auth = await authenticate(token);
+      if (!auth) throw fail(401, 'Invalid Locked Launch bridge token');
+      if (auth.kind === 'session') {
+        return { gameId: auth.session.game_id, verified: false, ids: steamAliases(auth.steamId) };
+      }
+      const players = (await store.optedPlayers(auth.server.id, auth.server.game_id)).filter(activeMemoryRow);
+      const ids = [];
+      for (const player of players) {
+        for (const alias of steamAliases(player.steam_id)) {
+          if (!ids.includes(alias)) ids.push(alias);
+        }
+      }
+      return { gameId: auth.server.game_id, verified: auth.verified, ids: ids.slice(0, 128) };
+    },
+    async ingest(token, body) {
+      const auth = await authenticate(token);
+      if (!auth) throw fail(401, 'Invalid Locked Launch bridge token');
+      const events = body?.events;
+      if (!Array.isArray(events) || !events.length || events.length > 12) throw fail(400, 'Send 1 to 12 Counter-Strike events');
+      const gameId = auth.kind === 'server' ? auth.server.game_id : auth.session.game_id;
+      const allowed = auth.kind === 'server'
+        ? (await store.optedPlayers(auth.server.id, gameId)).filter(activeMemoryRow)
+        : [auth.session];
+      const counts = { accepted: 0, ignored: 0, duplicates: 0 };
+      for (const raw of events) {
+        const type = String(raw?.type || '');
+        const eventId = String(raw?.eventId || '');
+        const steamId = toSteamId64(raw?.steamId);
+        if (!EVENT_TYPES.has(type) || !EVENT_ID_RE.test(eventId) || !steamId) {
+          counts.ignored += 1;
+          continue;
+        }
+        const session = allowed.find(row => String(row.steam_id || '') === steamId);
+        if (!session) {
+          counts.ignored += 1;
+          continue;
+        }
+        const rules = await rulesFor(session.account_id, gameId);
+        const scored = scoreClassicEvent(type, raw.payload, rules);
+        const auto = rules.autoPenalties === true && autoPenaltiesEnabled() === true;
+        const verified = auth.verified === true;
+        let disposition = 'recorded';
+        if (scored.seconds > 0) disposition = auto ? 'pending_apply' : 'pending_approval';
+        if (scored.seconds < 0) disposition = verified ? 'pending_apply' : 'pending_approval';
+        const judgement = {
+          id: randomId(),
+          session_id: session.id,
+          event_key: eventId,
+          game_id: gameId,
+          steam_id: steamId,
+          kind: scored.kind,
+          seconds: scored.seconds,
+          disposition,
+          server_id: auth.kind === 'server' ? auth.server.id : null,
+          server_verified: verified,
+          label: scored.label,
+          detail: { type, payload: scored.payload }
+        };
+        const inserted = await store.insertJudgement(judgement);
+        if (!inserted) {
+          counts.duplicates += 1;
+          continue;
+        }
+        if (disposition === 'pending_apply') {
+          judgement.id = inserted;
+          await applyJudgement(judgement, session);
+        }
+        await recordEvent(session.id, `classic.${type}`, {
+          gameId,
+          steamId,
+          label: scored.label,
+          seconds: scored.seconds,
+          verified
+        }).catch(() => {});
+        counts.accepted += 1;
+      }
+      return counts;
+    },
+    async decide(accountId, judgementId, decision) {
+      if (!UUID_RE.test(String(judgementId || ''))) throw fail(400, 'Unknown Counter-Strike judgement');
+      if (!['approve', 'reject'].includes(decision)) throw fail(400, 'Choose approve or reject');
+      const row = await store.judgementForAccount(judgementId, accountId);
+      if (!row) throw fail(404, 'Counter-Strike judgement not found');
+      if (decision === 'reject') {
+        if (row.disposition !== 'pending_approval') throw fail(409, 'This judgement can no longer be rejected');
+        await store.markJudgement(row.id, 'rejected', null);
+        return { id: row.id, disposition: 'rejected' };
+      }
+      if (!['pending_approval', 'apply_failed'].includes(row.disposition)) throw fail(409, 'This judgement can no longer be approved');
+      const session = { account_id: row.account_id, chaster_lock_id: row.chaster_lock_id };
+      const disposition = await applyJudgement(row, session);
+      return { id: row.id, disposition };
+    }
+  };
+}
+
+module.exports = {
+  GAMES,
+  EVENT_TYPES,
+  createPgStore,
+  createMemoryStore,
+  createClassicService,
+  hashToken
+};

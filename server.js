@@ -3387,6 +3387,8 @@ const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
   tf2: { id: 'tf2', name: 'Team Fortress 2', steamAppId: '440', source: 'peen_fortress', supportsHud: true },
   cs2: { id: 'cs2', name: 'Counter-Strike 2', steamAppId: '730', source: 'steam_demo_share_code', supportsDemoShareCode: true, supportsPishockZeus: true },
+  css: { id: 'css', name: 'Counter-Strike: Source', steamAppId: '240', source: 'css_sourcemod', supportsAddon: true, classicBridge: true },
+  cs16: { id: 'cs16', name: 'Counter-Strike 1.6', steamAppId: '10', source: 'cs16_amxx', supportsAddon: true, classicBridge: true },
   webfishing_lure: { id: 'webfishing_lure', name: 'WEBFISHING', steamAppId: '3146520', source: 'resupplylocker_webfishing', usesAccountBridge: true }
 };
 const publicCache = new Map();
@@ -15421,7 +15423,7 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
         chasterLock?.status || null,
         chasterLock ? 'synced' : 'local',
         bridgeTokenHash,
-        JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: false })
+        JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: game.classicBridge === true })
       ]
     );
     if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId, row.chaster_lock_id || null);
@@ -15447,7 +15449,9 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
       chasterLock,
       bridgeToken: game.supportsAddon ? bridgeToken : null,
       bridgeStatusUrl: game.supportsAddon ? `${API_ORIGIN}/api/locked-launch/bridge/${sessionId}` : null,
-      notes: 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
+      notes: game.classicBridge
+        ? 'Opt in with a participating server id. Penalties from server events may change the linked Chaster lock. Time removal waits for approval unless staff marked that server verified. The session bridge token reports only this account. Community servers use a separate server token.'
+        : 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
     });
   } catch (err) {
     try { if (client) await client.query('ROLLBACK'); } catch {}
@@ -15687,6 +15691,18 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
     logEndpointError(req, err, 'Locked Launch bridge event failed');
     res.status(500).json({ error: 'Could not record Locked Launch event' });
   }
+});
+
+require('./support/css/routes').registerClassicCounterStrike(app, {
+  pool,
+  requireUser,
+  requireAdultAccess,
+  requireStaffOperator,
+  rateLimit,
+  setNoStore,
+  getRequestAuthToken,
+  recordEvent: recordLockedLaunchEvent,
+  applyLockTime: (accountId, lockId, action) => applyChasterStrikeAction(accountId, lockId, action)
 });
 
 app.post('/api/logout', async (req, res) => {
