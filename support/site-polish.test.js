@@ -308,14 +308,23 @@ test('interface language selection supports regional defaults and safe fallbacks
   assert.equal(window.OmertaI18n.getLocale(), 'ko');
   assert.equal(window.OmertaI18n.t('Donations'), '후원');
 });
-test('donations list only recorded paid costs and offer seven display currencies', () => {
-  const donations = html.slice(html.indexOf('<div id="donationsView"'), html.indexOf('Crypto ball unlocks'));
-  for (const removed of ['Recorded in USD', 'Recorded in CAD', 'Converted totals are a viewing aid', 'Supabase Free + GitHub Free', 'illicit.page</code>', 'ChatGPT / Codex', 'Future API Costs &amp; Upgrade Watchlist']) {
-    assert.doesNotMatch(donations, new RegExp(removed));
-  }
-  for (const currency of ['CAD', 'USD', 'EUR', 'GBP', 'UAH', 'RUB', 'KRW']) assert.match(donations, new RegExp(`<option value="${currency}">`));
-  assert.match(html, /api\.frankfurter\.dev\/v2\/rates/);
-  assert.match(html, /if \(tabName === 'donations'\) \{\s*initializeDonationCosts\(\);/);
+test('donations are corporate-only; legacy routes redirect without an Omerta tab or quote flow', () => {
+  assert.doesNotMatch(html, /id="(?:tabDonations|donationsView|cryptoDonate|cryptoDonationClaimPanel)"/);
+  assert.doesNotMatch(html, /function (?:initializeDonationCosts|loadCryptoDonationConfig|createCryptoDonationQuote|claimCryptoDonation)/);
+  assert.doesNotMatch(html, /fetch\([^\n]+crypto-donations/);
+  assert.match(html, /if \(tabName === 'donations'\) \{ window\.location\.assign\('https:\/\/illicit\.page\/#donate'\); return false; \}/);
+  assert.match(html, /cryptoDonationOnly: true/);
+});
+test('legacy donation navigation redirects before account or DOM requirements', () => {
+  const start = html.indexOf('    function switchTab(');
+  const end = html.indexOf('      window.communityQol?.beforeNavigate', start);
+  const redirects = [];
+  const switchTab = vm.runInNewContext(html.slice(start, end) + '\n}; switchTab', {
+    blockArcadeNavigation: () => false,
+    window: { location: { assign: url => redirects.push(url) } }
+  });
+  assert.equal(switchTab('donations'), false);
+  assert.deepEqual(redirects, ['https://illicit.page/#donate']);
 });
 function helper(name, context = {}) {
   const start = Math.max(html.indexOf('    function ' + name + '('), html.indexOf('    async function ' + name + '('));

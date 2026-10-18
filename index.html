@@ -20470,7 +20470,6 @@
       <button type="button" class="tab" id="tabAuction" role="tab" aria-label="Market" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🏷️</button>
       <button type="button" class="tab" id="tabFurry" role="tab" aria-label="Art" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">🦊</button>
       <button type="button" class="tab" id="tabDownloads" role="tab" aria-label="Integration Downloads" aria-controls="dynamicContent" aria-selected="false" tabindex="-1"><span class="download-tab-icon" aria-hidden="true">⇩</span></button>
-      <button type="button" class="tab" id="tabDonations" role="tab" aria-label="Donations" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">$</button>
       <button type="button" class="tab" id="tabInfo" role="tab" aria-label="Legal" aria-controls="dynamicContent" aria-selected="false" tabindex="-1">📋</button>
       </div>
       <div class="hud-controls" role="group" aria-label="Widget controls">
@@ -22912,133 +22911,6 @@
           </div>
         </div>
 
-        <div id="donationsView" style="display: none;">
-          <h1 class="sr-only">Donations</h1>
-          <div class="section">
-            <div class="donation-grid donation-options-grid">
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://ko-fi.com/favicon.ico" alt="">Ko-fi</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://ko-fi.com/mobs2r" target="_blank" rel="noopener">Open Ko-fi</a>
-              </div>
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://www.patreon.com/favicon.ico" alt="">Patreon</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://www.patreon.com/mobs2r" target="_blank" rel="noopener">Open Patreon</a>
-              </div>
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://static.twitchcdn.net/assets/favicon-32-e29e246c157142c94346.png" alt="">Twitch Subscription</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://www.twitch.tv/subs/mobs2r" target="_blank" rel="noopener">Open Twitch</a>
-              </div>
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://www.paypalobjects.com/webstatic/icon/favicon.ico" alt="">PayPal</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://www.paypal.me/mobs2r" target="_blank" rel="noopener">Open PayPal</a>
-              </div>
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://streamlabs.com/favicon.ico" alt="">Streamlabs</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://streamlabs.com/mobs2r/tip" target="_blank" rel="noopener">Open Tip Page</a>
-              </div>
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://www.buymeacoffee.com/favicon.ico" alt="">Buy Me a Coffee</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://www.buymeacoffee.com/mobs2r" target="_blank" rel="noopener">Open BMC</a>
-              </div>
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://github.com/favicon.ico" alt="">GitHub Sponsors</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://github.com/sponsors/mobs2r" target="_blank" rel="noopener">Open Sponsors</a>
-              </div>
-              <div class="donation-card">
-                <div class="donation-title donation-brand"><img src="https://throne.com/favicon.ico" alt="">Throne</div>
-                <div class="item-meta">mobs2r</div>
-                <a class="donation-link" href="https://throne.com/mobs2r" target="_blank" rel="noopener">Open Throne</a>
-              </div>
-            </div>
-            <div class="settings-section-title donation-cost-title" style="padding:10px 10px 0;">Project costs</div>
-            <div class="domain-cost-panel donation-cost-panel" aria-label="Monthly and annual project cost breakdown">
-              <div class="project-cost-summary project-cost-dashboard">
-                <div class="project-cost-toolbar"><span data-i18n>Where support goes</span><label for="projectCostCurrency"><span data-i18n>Details in</span> <select id="projectCostCurrency" aria-label="Display project costs in currency" disabled><option value="CAD">CAD</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="UAH">UAH</option><option value="RUB">RUB</option><option value="KRW">KRW</option></select></label></div>
-                <div class="project-cost-visual">
-                  <div id="projectCostPie" class="project-cost-pie" role="img" aria-label="Cost breakdown loads when exchange rates are available"><div class="project-cost-pie-hole"><strong id="projectCostTotal">Live rates</strong><span data-i18n>per year</span></div></div>
-                  <div class="project-cost-detail"><span id="projectCostMonthly">Loading current conversions…</span><div id="projectCostLegend" class="project-cost-legend" aria-label="Cost categories"></div><small id="projectCostRate">Loading exchange rates…</small></div>
-                  <div id="projectCostConversions" class="project-cost-conversions" aria-label="Annual cost in multiple currencies"></div>
-                </div>
-              </div>
-              <div class="domain-cost-group"><strong>Domains</strong><span data-cost-group="domains">$137.95 USD / year</span></div>
-              <div class="domain-cost-row"><code>resupply.locker</code><span data-cost-usd="49.99" data-cost-period="year">$49.99 / year</span></div>
-              <div class="domain-cost-row"><code>vandambash.com</code><span data-cost-usd="18.99" data-cost-period="year">$18.99 / year</span></div>
-              <div class="domain-cost-row"><code>vandamebash.com</code><span data-cost-usd="18.99" data-cost-period="year">$18.99 / year</span></div>
-              <div class="domain-cost-row"><code>faked.cc</code><span data-cost-usd="29.99" data-cost-period="year">$29.99 / year</span></div>
-              <div class="domain-cost-row"><code>crab.quest</code><span data-cost-usd="19.99" data-cost-period="year">$19.99 / year</span></div>
-              <div class="domain-cost-group"><strong>Services</strong><span data-cost-group="services">$403.08 USD / year</span></div>
-              <div class="domain-cost-row"><a href="https://mmm.page/pricing" target="_blank" rel="noopener">Mmm Pro</a><span data-cost-usd="300.00" data-cost-period="monthly">$25.00 / month · $300.00 / year</span></div>
-              <div class="domain-cost-row"><a href="https://docs.railway.com/pricing/plans" target="_blank" rel="noopener">Railway Hobby</a><span data-cost-usd="60.00" data-cost-period="monthly">$5.00 / month · $60.00 / year</span></div>
-              <div class="domain-cost-row"><a href="https://www.kinguin.net/kings-pass" target="_blank" rel="noopener">Kinguin Pass</a><span data-cost-usd="43.08" data-cost-period="monthly">$3.59 / month · $43.08 / year</span></div>
-              <div class="domain-cost-group"><strong>Music</strong><span data-cost-group="music">$125.00 CAD / year</span></div>
-              <div class="domain-cost-row"><a href="https://developers.soundcloud.com/docs/api/guide" target="_blank" rel="noopener">SoundCloud Artist Pro</a><span data-cost-cad="125.00" data-cost-period="year">$125.00 CAD / year · paid for one year</span></div>
-              <div class="domain-cost-row domain-cost-total"><strong data-i18n>Annual total</strong><span id="projectCostRowTotal">$541.03 USD + $125.00 CAD / year</span></div>
-              <p class="item-meta" data-i18n>Owner-reported costs, not vendor quotes. Currency conversions are estimates; taxes and usage charges are not included.</p>
-            </div>
-            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto ball unlocks</div>
-            <section class="crypto-donate" id="cryptoDonate" aria-labelledby="cryptoDonateTitle">
-              <div class="crypto-donate-intro">
-                <h2 id="cryptoDonateTitle">Donate crypto, mint a ball</h2>
-                <p>Crypto balls are never sold in the shop. Pick a coin, slide to the amount you want to give and send it from your wallet. The ball lands in your inventory once the network confirms, and every separate donation mints another tradable ball.</p>
-              </div>
-              <div class="crypto-coin-picker" id="cryptoCoinPicker" role="radiogroup" aria-label="Coin to donate"></div>
-              <div class="crypto-amount">
-                <div class="crypto-amount-head"><label for="cryptoDonationSlider">Donation amount</label><output id="cryptoDonationUsdLabel" for="cryptoDonationSlider">$5.00</output></div>
-                <input id="cryptoDonationSlider" class="crypto-amount-slider" type="range" min="0" max="1000" step="1" value="259" aria-describedby="cryptoDonationEstimate">
-                <div class="crypto-amount-presets" role="group" aria-label="Quick amounts">
-                  <button type="button" data-crypto-usd="2">$2</button><button type="button" data-crypto-usd="5">$5</button><button type="button" data-crypto-usd="10">$10</button><button type="button" data-crypto-usd="25">$25</button><button type="button" data-crypto-usd="50">$50</button><button type="button" data-crypto-usd="100">$100</button>
-                </div>
-                <div class="crypto-amount-row">
-                  <label class="crypto-donation-amount" for="cryptoDonationUsdAmount"><span>Exact USD</span><input id="cryptoDonationUsdAmount" class="setting-input" type="number" min="2" max="1000" step="0.01" value="5.00" inputmode="decimal"></label>
-                  <span class="crypto-amount-estimate" id="cryptoDonationEstimate" aria-live="polite">Loading prices…</span>
-                </div>
-              </div>
-              <button type="button" class="crypto-donate-cta" id="cryptoDonateBtn">Donate</button>
-              <div class="item-meta crypto-donate-note" id="cryptoDonateNote">Sign in first. Each quote is an exact amount reserved for your account for 30 minutes and includes a small price-movement buffer, so send exactly what it shows.</div>
-            </section>
-            <div class="donation-card crypto-quote" id="cryptoDonationClaimPanel" hidden>
-              <div class="crypto-quote-head"><div class="donation-title" id="cryptoDonationQuoteTitle">Donation quote</div><span class="crypto-quote-timer" id="cryptoDonationCountdown"></span></div>
-              <ol class="crypto-steps" id="cryptoDonationSteps" aria-label="Donation progress">
-                <li data-step="quote">Quote</li><li data-step="sent">Sent</li><li data-step="confirm">Confirming</li><li data-step="minted">Minted</li>
-              </ol>
-              <div class="crypto-quote-body">
-                <a class="crypto-quote-qr" id="cryptoDonationQr" aria-label="Payment QR code: scan with a wallet app"></a>
-                <div class="crypto-quote-fields">
-                  <span class="crypto-field-label">Send exactly</span>
-                  <div class="crypto-copy-row"><code class="crypto-wallet-value" id="cryptoDonationExactAmount"></code><button type="button" class="copy-wallet-btn" data-crypto-copy-field="amount">Copy</button></div>
-                  <span class="crypto-field-label" id="cryptoDonationNetwork">To</span>
-                  <div class="crypto-copy-row"><code class="crypto-wallet-value" id="cryptoDonationAddress"></code><button type="button" class="copy-wallet-btn" data-crypto-copy-field="address">Copy</button></div>
-                  <div class="item-meta" id="cryptoDonationQuoteDetails"></div>
-                  <div class="crypto-quote-actions">
-                    <button type="button" class="donation-link" id="cryptoDonationWalletBtn" hidden>Send with browser wallet</button>
-                    <a class="donation-link" id="cryptoDonationOpenWallet" href="#" rel="noopener">Open in wallet app</a>
-                    <button type="button" class="donation-link crypto-quote-cancel" id="cryptoDonationCancelBtn">Cancel</button>
-                  </div>
-                </div>
-              </div>
-              <div class="crypto-status" id="cryptoDonationStatus" role="status" aria-live="polite"></div>
-              <details class="crypto-manual" id="cryptoDonationManual">
-                <summary>Already sent it? Paste the transaction ID</summary>
-                <div class="crypto-manual-row">
-                  <input class="setting-input" id="cryptoDonationTxId" placeholder="Transaction ID / hash" autocomplete="off" spellcheck="false">
-                  <button type="button" class="donation-link" id="cryptoDonationClaimBtn">Verify transaction &amp; mint ball</button>
-                </div>
-              </details>
-            </div>
-            <div class="settings-section-title" style="padding:10px 10px 0;">Tip leaderboard</div>
-            <div class="tip-leaderboard-note">Verified tips recorded by the app contribute to the public ranking. Hide yours at any time in Settings.</div>
-            <div class="tip-leaderboard" id="tipLeaderboard"><div class="item-meta">Loading tips...</div></div>
-            <div class="settings-section-title" style="padding:10px 10px 0;">Crypto wallets</div>
-            <div id="cryptoWalletRows" class="crypto-wallet-rows"><div class="item-meta" style="padding:0 10px;">Loading wallets…</div></div>
-          </div>
-        </div>
 
         <div id="billingView" style="display: none;">
           <div class="billing-shell">
@@ -23549,7 +23421,7 @@
 
               <article class="legal-topic" data-legal-panel="credits">
                 <h2>Credits, Thanks, &amp; Licenses</h2>
-                <p>Thanks to the players, testers, artists, modders, partners, open-source maintainers, platform communities, and server operators who make this project possible. illicit.page is the primary Omerta Chat front-end for Arcade games, profiles, inventory, market, shop, wiki, donations, legal notices, and community chat. crab.quest is reserved for CrabCoin and Arcade ecosystem use. resupply.locker is used for Resupply Locker integration identity and third-party game server examples. vandambash.com and vandamebash.com are active linked project domains in the Illicit navigation network.</p>
+                <p>Thanks to the players, testers, artists, modders, partners, open-source maintainers, platform communities, and server operators who make this project possible. omerta.chat is the Omerta Chat front-end for Arcade games, profiles, inventory, market, shop, wiki, legal notices, and community chat. Donations live exclusively on illicit.page, the Illicit Corporation website. crab.quest is reserved for CrabCoin and Arcade ecosystem use. resupply.locker is used for Resupply Locker integration identity and third-party game server examples. vandambash.com and vandamebash.com are active linked project domains in the Illicit navigation network.</p>
                 <p>Klaus Veen's Treason is represented through treason.eu as an active game and partner reference. snksrv.com is an active partner and server-community reference. rampagecoffee.com is an active partner and referral destination. edan.gg is retained as a former partner and referral destination. xplay.gg, overwolf.com, excorp.gg, cs.money, and scope.gg are former partner or resource references kept for historical navigation context.</p>
                 <p>Kinguin is credited as a game-server host provider for Resupply Locker. Hover, GitHub, MMM.page, Railway, and Supabase help the project stay online and continue development.</p>
                 <p>Steam is used for OpenID login, profile data, inventory/backpack checks, emote ownership, and game/store references. wiki.gg is used as a WEBFISHING reference source for item names, icons, and wiki attribution while the Resupply Locker WEBFISHING bridge is developed. guns.lol is used as an optional public profile target and as the hosted source for the B1 icon asset shown in profile/navigation UI. Gravatar can be used as an optional avatar source when users choose that option. Imgur can be used for external media references. Discord, Google, Reddit, Xbox, Epic Games, PlayStation, Roblox, GOG, X, Facebook, Twitch, and Kick may appear as optional or planned account/profile link targets where the current build supports or displays them. Cloudflare and CDNJS are used for favicon display and hosted script loading where configured.</p>
@@ -29089,538 +28961,6 @@
       return `<img class="ball-preview ${wear >= 1 ? 'is-broken-preview' : ''}" style="${filter}" alt="${escapeHtml(item.name)}" src="data:image/svg+xml,${encoded}">`;
     }
 
-    function renderDonationPreviews() {
-      document.querySelectorAll('[data-donation-ball]').forEach(target => {
-        const item = getCatalogItem(target.getAttribute('data-donation-ball'));
-        if (!item) return;
-        target.innerHTML = renderBallPreview(item);
-      });
-    }
-
-    let cryptoDonationConfig = null;
-    let cryptoDonationPrices = {};
-    const CRYPTO_DONATION_STORE = 'omertaCryptoDonation';
-    const CRYPTO_DONATION_POLL_MS = 15000;
-    const CRYPTO_EXPLORERS = { btc: 'https://mempool.space/tx/', eth: 'https://etherscan.io/tx/', usdc: 'https://etherscan.io/tx/', ape: 'https://etherscan.io/tx/', sol: 'https://solscan.io/tx/', avax: 'https://snowtrace.io/tx/', pol: 'https://polygonscan.com/tx/' };
-    const CRYPTO_EVM_NETWORKS = {
-      avalanche: { chainId: '0xa86a', chainName: 'Avalanche C-Chain', nativeCurrency: { name: 'Avalanche', symbol: 'AVAX', decimals: 18 }, rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'], blockExplorerUrls: ['https://snowtrace.io'] },
-      polygon: { chainId: '0x89', chainName: 'Polygon PoS', nativeCurrency: { name: 'POL', symbol: 'POL', decimals: 18 }, rpcUrls: ['https://polygon-rpc.com'], blockExplorerUrls: ['https://polygonscan.com'] }
-    };
-    const cryptoDonation = { coin: 'eth', usd: 5, quote: null, txId: '', step: '', pollTimer: 0, clockTimer: 0, busy: false };
-
-    function cryptoDonationRead() {
-      try { return JSON.parse(localStorage.getItem(CRYPTO_DONATION_STORE) || '{}') || {}; } catch { return {}; }
-    }
-
-    function cryptoDonationSave() {
-      try {
-        localStorage.setItem(CRYPTO_DONATION_STORE, JSON.stringify({
-          coin: cryptoDonation.coin, usd: cryptoDonation.usd,
-          quote: cryptoDonation.quote, txId: cryptoDonation.txId || ''
-        }));
-      } catch {}
-    }
-
-    function cryptoDonationLimits() {
-      return { min: Number(cryptoDonationConfig?.minimumUsd) || 2, max: Number(cryptoDonationConfig?.maximumUsd) || 1000 };
-    }
-
-    // The slider is logarithmic so small gifts get as much travel as big ones.
-    function cryptoSliderToUsd(value) {
-      const { min, max } = cryptoDonationLimits();
-      const raw = min * Math.pow(max / min, Math.max(0, Math.min(1000, Number(value) || 0)) / 1000);
-      const step = raw < 10 ? 0.5 : raw < 100 ? 1 : 5;
-      return Math.max(min, Math.min(max, Math.round(raw / step) * step));
-    }
-
-    function cryptoUsdToSlider(usd) {
-      const { min, max } = cryptoDonationLimits();
-      return Math.round(1000 * Math.log(Math.max(min, Math.min(max, usd)) / min) / Math.log(max / min));
-    }
-
-    function formatCryptoAmount(value) {
-      if (!Number.isFinite(value) || value <= 0) return '';
-      if (value >= 100) return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
-      return Number(value.toPrecision(5)).toLocaleString('en-US', { maximumFractionDigits: 10 });
-    }
-
-    function cryptoChain(id) {
-      return cryptoDonationConfig?.chains?.[id] || null;
-    }
-
-    function setCryptoDonationUsd(usd, { fromSlider = false } = {}) {
-      const { min, max } = cryptoDonationLimits();
-      const value = Math.max(min, Math.min(max, Math.round((Number(usd) || min) * 100) / 100));
-      cryptoDonation.usd = value;
-      const slider = document.getElementById('cryptoDonationSlider');
-      const input = document.getElementById('cryptoDonationUsdAmount');
-      if (slider && !fromSlider) slider.value = String(cryptoUsdToSlider(value));
-      if (input && document.activeElement !== input) input.value = value.toFixed(2);
-      if (slider) slider.style.setProperty('--fill', `${Number(slider.value) / 10}%`);
-      const label = document.getElementById('cryptoDonationUsdLabel');
-      if (label) label.textContent = `$${value.toFixed(2)}`;
-      document.querySelectorAll('[data-crypto-usd]').forEach(button => {
-        button.classList.toggle('active', Number(button.dataset.cryptoUsd) === value);
-      });
-      renderCryptoDonationSummary();
-      cryptoDonationSave();
-    }
-
-    function renderCryptoDonationSummary() {
-      const chain = cryptoChain(cryptoDonation.coin);
-      const estimate = document.getElementById('cryptoDonationEstimate');
-      const button = document.getElementById('cryptoDonateBtn');
-      if (!chain) return;
-      const ball = getCatalogItem(chain.rewardItemId)?.name || 'Crypto Ball';
-      const price = Number(cryptoDonationPrices[chain.id]);
-      if (estimate) {
-        estimate.textContent = price > 0
-          ? `≈ ${formatCryptoAmount(cryptoDonation.usd / price)} ${chain.symbol} · mints a ${ball}`
-          : `Paid in ${chain.symbol} · mints a ${ball}`;
-      }
-      if (button) {
-        button.textContent = `Donate $${cryptoDonation.usd.toFixed(2)} in ${chain.symbol}`;
-        button.disabled = cryptoDonation.busy;
-      }
-    }
-
-    function selectCryptoDonationCoin(id, { focus = false } = {}) {
-      if (!cryptoChain(id)) return;
-      cryptoDonation.coin = id;
-      document.querySelectorAll('#cryptoCoinPicker [data-crypto-coin]').forEach(button => {
-        const on = button.dataset.cryptoCoin === id;
-        button.setAttribute('aria-checked', on ? 'true' : 'false');
-        button.tabIndex = on ? 0 : -1;
-        if (on && focus) button.focus();
-      });
-      renderCryptoDonationSummary();
-      cryptoDonationSave();
-    }
-
-    function renderCryptoCoinPicker() {
-      const root = document.getElementById('cryptoCoinPicker');
-      if (!root || !cryptoDonationConfig) return;
-      root.innerHTML = Object.values(cryptoDonationConfig.chains || {}).map(chain => {
-        const item = getCatalogItem(chain.rewardItemId);
-        return `<button type="button" class="crypto-coin" role="radio" aria-checked="false" tabindex="-1" data-crypto-coin="${escapeHtml(chain.id)}">
-          <span class="crypto-coin-ball">${item ? renderBallPreview(item) : ''}</span>
-          <strong>${escapeHtml(chain.symbol)}</strong>
-          <span class="crypto-coin-network">${escapeHtml(chain.name || chain.symbol)}</span>
-        </button>`;
-      }).join('');
-      root.onclick = event => {
-        const button = event.target.closest('[data-crypto-coin]');
-        if (button) selectCryptoDonationCoin(button.dataset.cryptoCoin);
-      };
-      root.onkeydown = event => {
-        const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-        if (!keys[event.key]) return;
-        event.preventDefault();
-        const ids = Object.keys(cryptoDonationConfig.chains || {});
-        const next = ids[(ids.indexOf(cryptoDonation.coin) + keys[event.key] + ids.length) % ids.length];
-        selectCryptoDonationCoin(next, { focus: true });
-      };
-      selectCryptoDonationCoin(cryptoChain(cryptoDonation.coin) ? cryptoDonation.coin : Object.keys(cryptoDonationConfig.chains || {})[0]);
-    }
-
-    function renderCryptoWalletRows() {
-      const root = document.getElementById('cryptoWalletRows');
-      if (!root || !cryptoDonationConfig) return;
-      const groups = new Map();
-      Object.values(cryptoDonationConfig.chains || {}).forEach(chain => {
-        if (!chain.address) return;
-        if (!groups.has(chain.address)) groups.set(chain.address, []);
-        groups.get(chain.address).push(chain);
-      });
-      root.innerHTML = [...groups.entries()].map(([address, chains]) => `<div class="crypto-wallet-row">
-          <div class="crypto-wallet-label" title="${escapeHtml(chains.map(chain => chain.name).join(', '))}">${escapeHtml(chains.map(chain => chain.symbol).join(' · '))}</div>
-          <code class="crypto-wallet-value">${escapeHtml(address)}</code>
-          <button type="button" class="copy-wallet-btn" data-copy-wallet="${escapeHtml(address)}">Copy</button>
-        </div>`).join('') || '<div class="item-meta" style="padding:0 10px;">Wallets are not configured.</div>';
-      root.onclick = event => {
-        const button = event.target.closest('[data-copy-wallet]');
-        if (button) copyCryptoDonationText(button.dataset.copyWallet, 'Wallet copied.');
-      };
-    }
-
-    async function copyCryptoDonationText(text, message) {
-      if (!text) return;
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast(message, 'success');
-      } catch {
-        showToast('Could not copy. Select the text and copy it instead.', 'warning');
-      }
-    }
-
-    async function loadCryptoDonationPrices() {
-      try {
-        const response = await fetch(`${API_BASE}/api/public/crypto-donations/prices`);
-        const data = await response.json().catch(() => ({}));
-        if (response.ok && data.prices) cryptoDonationPrices = data.prices;
-      } catch {}
-      renderCryptoDonationSummary();
-    }
-
-    async function loadCryptoDonationConfig() {
-      try {
-        const response = await fetch(`${API_BASE}/api/public/crypto-donations/config`);
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Could not load crypto wallets.');
-        cryptoDonationConfig = data;
-        const saved = cryptoDonationRead();
-        if (saved.coin) cryptoDonation.coin = saved.coin;
-        const { min, max } = cryptoDonationLimits();
-        const slider = document.getElementById('cryptoDonationSlider');
-        const input = document.getElementById('cryptoDonationUsdAmount');
-        if (input) { input.min = String(min); input.max = String(max); }
-        renderCryptoCoinPicker();
-        renderCryptoWalletRows();
-        setCryptoDonationUsd(Number(saved.usd) || cryptoDonation.usd);
-        if (slider) slider.oninput = () => setCryptoDonationUsd(cryptoSliderToUsd(slider.value), { fromSlider: true });
-        if (input) {
-          input.oninput = () => { if (Number(input.value) >= min) setCryptoDonationUsd(Number(input.value)); };
-          input.onchange = () => setCryptoDonationUsd(Number(input.value));
-        }
-        document.querySelectorAll('[data-crypto-usd]').forEach(button => {
-          button.onclick = () => setCryptoDonationUsd(Number(button.dataset.cryptoUsd));
-        });
-        document.getElementById('cryptoDonateBtn').onclick = () => createCryptoDonationQuote(cryptoDonation.coin);
-        if (!cryptoDonation.quote && saved.quote?.intentId && cryptoChain(saved.quote.chain)) {
-          const deadline = new Date(saved.quote.expiresAt).getTime() + (saved.txId ? 7 * 86400000 : 12 * 60000);
-          if (deadline > Date.now()) showCryptoDonationQuote(saved.quote, saved.txId || '');
-        }
-        loadCryptoDonationPrices();
-      } catch (err) {
-        showToast(err.message || 'Could not load crypto wallets.', 'warning');
-      }
-    }
-
-    function cryptoPaymentUri(quote) {
-      const label = encodeURIComponent('Omerta Chat');
-      if (quote.kind === 'btc') return `bitcoin:${quote.address}?amount=${quote.exactAmount}&label=${label}`;
-      if (quote.kind === 'sol') return `solana:${quote.address}?amount=${quote.exactAmount}&label=${label}&message=${encodeURIComponent(getCatalogItem(quote.rewardItemId)?.name || 'Crypto Ball')}`;
-      if (quote.kind === 'erc20') return `ethereum:${quote.token}@${quote.chainId}/transfer?address=${quote.address}&uint256=${quote.expectedAtomic}`;
-      return `ethereum:${quote.address}@${quote.chainId}?value=${quote.expectedAtomic}`;
-    }
-
-    let qrLibraryPromise = null;
-    function loadQrLibrary() {
-      if (window.qrcode) return Promise.resolve(window.qrcode);
-      qrLibraryPromise = qrLibraryPromise || new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = `${API_BASE}/qrcode.js`;
-        script.onload = () => window.qrcode ? resolve(window.qrcode) : reject(new Error('QR codes are unavailable.'));
-        script.onerror = () => { qrLibraryPromise = null; reject(new Error('QR codes are unavailable.')); };
-        document.head.appendChild(script);
-      });
-      return qrLibraryPromise;
-    }
-
-    async function renderCryptoDonationQr(uri) {
-      const target = document.getElementById('cryptoDonationQr');
-      if (!target) return;
-      target.href = uri;
-      target.innerHTML = '<span class="item-meta">Loading QR…</span>';
-      try {
-        const qrcode = await loadQrLibrary();
-        const code = qrcode(0, 'M');
-        code.addData(uri);
-        code.make();
-        target.innerHTML = code.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: 'Payment QR code' });
-      } catch {
-        target.innerHTML = '<span class="item-meta">Copy the amount and address instead.</span>';
-      }
-    }
-
-    function setCryptoDonationStep(step, message = '', tone = '') {
-      cryptoDonation.step = step;
-      const order = ['quote', 'sent', 'confirm', 'minted'];
-      const index = order.indexOf(step);
-      document.querySelectorAll('#cryptoDonationSteps [data-step]').forEach(node => {
-        const at = order.indexOf(node.dataset.step);
-        node.classList.toggle('done', at < index || step === 'minted');
-        node.classList.toggle('current', at === index && step !== 'minted');
-      });
-      const status = document.getElementById('cryptoDonationStatus');
-      if (status) {
-        status.innerHTML = message;
-        status.dataset.tone = tone;
-      }
-      document.getElementById('cryptoDonationClaimPanel')?.classList.toggle('is-minted', step === 'minted');
-    }
-
-    function cryptoTxLink(chain, txId) {
-      const base = CRYPTO_EXPLORERS[chain];
-      return base ? ` <a href="${base}${encodeURIComponent(txId)}" target="_blank" rel="noopener">View transaction</a>` : '';
-    }
-
-    function showCryptoDonationQuote(quote, txId = '') {
-      stopCryptoDonationWatch();
-      cryptoDonation.quote = quote;
-      cryptoDonation.txId = txId;
-      cryptoDonationSave();
-      const panel = document.getElementById('cryptoDonationClaimPanel');
-      const ball = getCatalogItem(quote.rewardItemId)?.name || 'Crypto Ball';
-      panel.hidden = false;
-      document.getElementById('cryptoDonationQuoteTitle').textContent = `$${quote.amountUsd || ''} in ${quote.symbol} → ${ball}`;
-      document.getElementById('cryptoDonationExactAmount').textContent = `${quote.exactAmount} ${quote.symbol}`;
-      document.getElementById('cryptoDonationAddress').textContent = quote.address;
-      document.getElementById('cryptoDonationNetwork').textContent = `To this address on ${quote.kind === 'erc20' ? 'Ethereum' : quote.name || quote.symbol}`;
-      const token = quote.kind === 'erc20' ? ` Send the ${quote.symbol} token on Ethereum mainnet, not ETH or another network.` : '';
-      const network = quote.kind === 'evm' && quote.chainId !== 1 ? ` Use the ${quote.name} network, not Ethereum mainnet.` : '';
-      document.getElementById('cryptoDonationQuoteDetails').textContent = `Send exactly this amount in one transaction; the last digits identify your donation.${token}${network} ${quote.autoDetect ? 'This page watches for it and mints the ball by itself.' : 'Send it with the browser wallet button so the page can follow it, or paste the transaction ID below.'}`;
-      const uri = cryptoPaymentUri(quote);
-      document.getElementById('cryptoDonationOpenWallet').href = uri;
-      renderCryptoDonationQr(uri);
-      const walletButton = document.getElementById('cryptoDonationWalletBtn');
-      walletButton.hidden = !(window.ethereum && quote.chainId);
-      document.getElementById('cryptoDonationTxId').value = txId;
-      document.getElementById('cryptoDonationManual').open = !quote.autoDetect && !window.ethereum;
-      if (txId) setCryptoDonationStep('sent', `Transaction sent.${cryptoTxLink(quote.chain, txId)}`);
-      else setCryptoDonationStep('quote', quote.autoDetect ? 'Waiting for your payment…' : 'Waiting for you to send the payment.');
-      startCryptoDonationWatch();
-      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    function clearCryptoDonationQuote() {
-      stopCryptoDonationWatch();
-      cryptoDonation.quote = null;
-      cryptoDonation.txId = '';
-      cryptoDonationSave();
-      document.getElementById('cryptoDonationClaimPanel').hidden = true;
-    }
-
-    function updateCryptoDonationClock() {
-      const quote = cryptoDonation.quote;
-      const node = document.getElementById('cryptoDonationCountdown');
-      if (!quote || !node) return;
-      if (cryptoDonation.step === 'minted') { node.textContent = ''; return; }
-      const left = new Date(quote.expiresAt).getTime() - Date.now();
-      if (left > 0) {
-        const minutes = Math.floor(left / 60000);
-        const seconds = Math.floor(left / 1000) % 60;
-        node.textContent = `Expires in ${minutes}:${String(seconds).padStart(2, '0')}`;
-        node.classList.toggle('urgent', left < 5 * 60000);
-      } else {
-        node.textContent = cryptoDonation.txId ? 'Confirming' : 'Quote expired';
-        node.classList.add('urgent');
-      }
-    }
-
-    function startCryptoDonationWatch() {
-      stopCryptoDonationWatch();
-      updateCryptoDonationClock();
-      cryptoDonation.clockTimer = setInterval(updateCryptoDonationClock, 1000);
-      const tick = async () => {
-        await pollCryptoDonation();
-        if (cryptoDonation.quote && cryptoDonation.step !== 'minted') cryptoDonation.pollTimer = setTimeout(tick, CRYPTO_DONATION_POLL_MS);
-      };
-      cryptoDonation.pollTimer = setTimeout(tick, cryptoDonation.txId ? 1000 : CRYPTO_DONATION_POLL_MS);
-    }
-
-    function stopCryptoDonationWatch() {
-      clearTimeout(cryptoDonation.pollTimer);
-      clearInterval(cryptoDonation.clockTimer);
-      cryptoDonation.pollTimer = 0;
-      cryptoDonation.clockTimer = 0;
-    }
-
-    async function pollCryptoDonation() {
-      const quote = cryptoDonation.quote;
-      if (!quote || !getSessionToken() || document.hidden) return;
-      if (cryptoDonation.txId) return claimCryptoDonation({ silent: true });
-      const graceOver = new Date(quote.expiresAt).getTime() + 12 * 60000 < Date.now();
-      if (graceOver) {
-        stopCryptoDonationWatch();
-        setCryptoDonationStep('quote', 'This quote expired without a payment. Create a new one, or paste a transaction ID if you already sent it.', 'warn');
-        document.getElementById('cryptoDonationManual').open = true;
-        return;
-      }
-      if (!quote.autoDetect) return;
-      try {
-        const response = await fetch(`${API_BASE}/api/me/crypto-donations/detect`, {
-          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ intentId: quote.intentId })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (data.claimed) return claimCryptoDonation({ silent: true });
-        if (data.found && data.transactionId && cryptoDonation.quote === quote) {
-          cryptoDonation.txId = data.transactionId;
-          cryptoDonationSave();
-          document.getElementById('cryptoDonationTxId').value = data.transactionId;
-          setCryptoDonationStep('sent', `Payment found.${cryptoTxLink(quote.chain, data.transactionId)}`);
-          await claimCryptoDonation({ silent: true });
-        }
-      } catch {}
-    }
-
-    async function createCryptoDonationQuote(chain) {
-      if (!currentUser || !getSessionToken()) return showToast('Sign in before creating a donation quote.', 'warning');
-      const { min } = cryptoDonationLimits();
-      const amountUsd = cryptoDonation.usd;
-      if (!Number.isFinite(amountUsd) || amountUsd < min) return showToast(`Donation quotes start at $${min} USD.`, 'warning');
-      if (cryptoDonation.txId && cryptoDonation.step !== 'minted' && !confirm('Your last donation is still confirming. Start a new one anyway? The page will stop following the last one.')) return;
-      cryptoDonation.busy = true;
-      renderCryptoDonationSummary();
-      try {
-        const response = await fetch(`${API_BASE}/api/me/crypto-donations/intents`, {
-          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ chain, amountUsd })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Could not create a donation quote.');
-        showCryptoDonationQuote(data);
-      } catch (err) {
-        showToast(err.message || 'Could not create a donation quote.', 'warning');
-      } finally {
-        cryptoDonation.busy = false;
-        renderCryptoDonationSummary();
-      }
-    }
-
-    async function sendCryptoDonationWithWallet() {
-      const quote = cryptoDonation.quote;
-      const provider = window.ethereum;
-      if (!quote || !provider || !quote.chainId) return;
-      const button = document.getElementById('cryptoDonationWalletBtn');
-      button.disabled = true;
-      try {
-        const [from] = await provider.request({ method: 'eth_requestAccounts' });
-        const chainHex = `0x${Number(quote.chainId).toString(16)}`;
-        const current = await provider.request({ method: 'eth_chainId' }).catch(() => '');
-        if (String(current).toLowerCase() !== chainHex) {
-          try {
-            await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: chainHex }] });
-          } catch (err) {
-            const network = CRYPTO_EVM_NETWORKS[quote.network];
-            if (err?.code !== 4902 || !network) throw err;
-            await provider.request({ method: 'wallet_addEthereumChain', params: [network] });
-          }
-        }
-        const amountHex = BigInt(quote.expectedAtomic).toString(16);
-        const transaction = quote.kind === 'erc20'
-          ? { from, to: quote.token, value: '0x0', data: `0xa9059cbb${quote.address.slice(2).toLowerCase().padStart(64, '0')}${amountHex.padStart(64, '0')}` }
-          : { from, to: quote.address, value: `0x${amountHex}` };
-        const hash = await provider.request({ method: 'eth_sendTransaction', params: [transaction] });
-        if (cryptoDonation.quote !== quote) return;
-        cryptoDonation.txId = String(hash || '');
-        cryptoDonationSave();
-        document.getElementById('cryptoDonationTxId').value = cryptoDonation.txId;
-        setCryptoDonationStep('sent', `Transaction sent. Waiting for the network…${cryptoTxLink(quote.chain, cryptoDonation.txId)}`);
-        startCryptoDonationWatch();
-      } catch (err) {
-        const message = err?.code === 4001 ? 'Wallet request cancelled.' : (err?.message || 'The wallet could not send this donation.');
-        showToast(message, 'warning');
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    async function claimCryptoDonation({ silent = false } = {}) {
-      const quote = cryptoDonation.quote;
-      const input = document.getElementById('cryptoDonationTxId');
-      const transactionId = (silent ? cryptoDonation.txId : input?.value.trim()) || cryptoDonation.txId;
-      if (!quote || !transactionId) return silent ? undefined : showToast('Create a quote and paste its transaction ID.', 'warning');
-      const button = document.getElementById('cryptoDonationClaimBtn');
-      if (!silent) button.disabled = true;
-      try {
-        const response = await fetch(`${API_BASE}/api/me/crypto-donations/claim`, {
-          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
-          body: JSON.stringify({ intentId: quote.intentId, transactionId })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (cryptoDonation.quote !== quote) return;
-        if (response.status === 202) {
-          if (cryptoDonation.txId !== transactionId) {
-            cryptoDonation.txId = transactionId;
-            cryptoDonationSave();
-            startCryptoDonationWatch();
-          }
-          const required = Number(data.requiredConfirmations) || 1;
-          setCryptoDonationStep('confirm', `Confirming on chain: ${Math.min(required, Number(data.confirmations) || 0)} of ${required}. You can leave this page; it picks up where it left off.${cryptoTxLink(quote.chain, transactionId)}`);
-          return;
-        }
-        if (response.status === 404 && silent) {
-          setCryptoDonationStep('sent', `Waiting for the network to pick up the transaction…${cryptoTxLink(quote.chain, transactionId)}`);
-          return;
-        }
-        if (!response.ok) throw new Error(data.error || 'Could not verify this donation.');
-        const item = getCatalogItem(data.rewardItemId);
-        stopCryptoDonationWatch();
-        setCryptoDonationStep('minted', `${item ? `<span class="crypto-minted-ball">${renderBallPreview(item)}</span>` : ''}<strong>${escapeHtml(item?.name || 'Crypto Ball')} minted to your inventory.</strong> Thank you for supporting the project!`, 'good');
-        document.getElementById('cryptoDonationCountdown').textContent = '';
-        showToast(`${item?.name || 'Crypto Ball'} minted to your inventory.`, 'success');
-        cryptoDonation.quote = null;
-        cryptoDonation.txId = '';
-        cryptoDonationSave();
-        await refreshServerInventory({ force: true });
-      } catch (err) {
-        if (silent) {
-          stopCryptoDonationWatch();
-          setCryptoDonationStep(cryptoDonation.step || 'sent', escapeHtml(err.message || 'Could not verify this donation.'), 'warn');
-          document.getElementById('cryptoDonationManual').open = true;
-        } else {
-          showToast(err.message || 'Could not verify this donation.', 'warning');
-        }
-      } finally {
-        if (!silent) button.disabled = false;
-      }
-    }
-
-    document.getElementById('cryptoDonationClaimBtn')?.addEventListener('click', () => {
-      const value = document.getElementById('cryptoDonationTxId')?.value.trim();
-      if (value && cryptoDonation.quote) {
-        cryptoDonation.txId = value;
-        cryptoDonationSave();
-        startCryptoDonationWatch();
-      }
-      claimCryptoDonation();
-    });
-    document.getElementById('cryptoDonationWalletBtn')?.addEventListener('click', sendCryptoDonationWithWallet);
-    document.getElementById('cryptoDonationCancelBtn')?.addEventListener('click', () => {
-      if (cryptoDonation.txId && !confirm('Stop following this donation? If you already sent it, paste the transaction ID later to mint the ball.')) return;
-      clearCryptoDonationQuote();
-    });
-    document.querySelectorAll('[data-crypto-copy-field]').forEach(button => {
-      button.addEventListener('click', () => {
-        const quote = cryptoDonation.quote;
-        if (!quote) return;
-        if (button.dataset.cryptoCopyField === 'amount') copyCryptoDonationText(quote.exactAmount, 'Exact amount copied.');
-        else copyCryptoDonationText(quote.address, 'Address copied.');
-      });
-    });
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && cryptoDonation.quote && cryptoDonation.step !== 'minted' && cryptoDonation.pollTimer) {
-        clearTimeout(cryptoDonation.pollTimer);
-        cryptoDonation.pollTimer = setTimeout(() => startCryptoDonationWatch(), 500);
-      }
-    });
-
-    async function renderTipLeaderboard() {
-      const root = document.getElementById('tipLeaderboard');
-      if (!root) return;
-      root.innerHTML = '<div class="item-meta">Loading tips...</div>';
-      try {
-        const response = await fetch(`${API_BASE}/api/public/tip-leaderboard?limit=10`, { cache: 'no-store' });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Tip leaderboard unavailable');
-        const tips = Array.isArray(data.tips) ? data.tips : [];
-        root.innerHTML = tips.length ? tips.map((tip, index) => `
-          <button type="button" class="tip-leaderboard-row" data-tip-profile="${escapeHtml(tip.uid || '')}" ${tip.uid ? '' : 'disabled'}>
-            <span class="tip-rank">${index + 1}</span>
-            <span class="tip-avatar">${tip.avatar ? `<img src="${escapeHtml(tip.avatar)}" alt="" loading="lazy">` : '&#9829;'}</span>
-            <span class="tip-name">${escapeHtml(tip.username || 'Anonymous')}<small>${formatProfileCoins(tip.count)} verified tip${Number(tip.count) === 1 ? '' : 's'}</small></span>
-            <strong>${formatProfileCoins(tip.total)}</strong>
-          </button>`).join('') : '<div class="tip-leaderboard-empty">No public verified tips yet.</div>';
-        root.querySelectorAll('[data-tip-profile]:not([disabled])').forEach(button => button.addEventListener('click', () => {
-          switchTab('profiles', { updateRoute: false });
-          openPublicProfile({ uid: Number(button.dataset.tipProfile) || null });
-        }));
-      } catch (err) {
-        root.innerHTML = `<div class="tip-leaderboard-empty">${escapeHtml(err.message || 'Tip leaderboard unavailable.')}</div>`;
-      }
-    }
 
     function rarityBadge(item) {
       if (!item || item.rarity === 'Null') return '';
@@ -38298,16 +37638,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       beginAuthProvider('google');
     }
 
-    async function copyDonationWallet(button) {
-      const wallet = button?.getAttribute('data-wallet') || '';
-      if (!wallet) return showToast('Wallet not configured yet.', 'warning');
-      try {
-        await navigator.clipboard.writeText(wallet);
-        showToast('Wallet copied.', 'success');
-      } catch (err) {
-        showToast('Could not copy wallet.', 'warning');
-      }
-    }
 
     // Send Coins Modal
     const sendModal = document.getElementById('sendModal');
@@ -39330,104 +38660,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       }
     }
 
-    async function initializeDonationCosts() {
-      const selector = document.getElementById('projectCostCurrency');
-      const pie = document.getElementById('projectCostPie');
-      const legend = document.getElementById('projectCostLegend');
-      const conversions = document.getElementById('projectCostConversions');
-      if (!selector || !pie || !legend || !conversions || selector.dataset.initialized) return;
-      selector.dataset.initialized = 'true';
-      const source = 'https://api.frankfurter.dev/v2/rates?base=USD&quotes=CAD,EUR,GBP,UAH,RUB,KRW';
-      const annual = { domains: { amount: 137.95, currency: 'USD' }, services: { amount: 403.08, currency: 'USD' }, music: { amount: 125, currency: 'CAD' } };
-      const labels = { domains: 'Domains', services: 'Services', music: 'Music' };
-      const colors = { domains: '#E65C3A', services: '#F2C94C', music: '#77B9D2' };
-      const currencies = ['CAD', 'USD', 'EUR', 'GBP', 'UAH', 'RUB', 'KRW'];
-      const translate = value => window.OmertaI18n?.t(value) || value;
-      const format = (value, currency) => `${new Intl.NumberFormat(window.OmertaI18n?.getLocale() || 'en-CA', { style: 'currency', currency }).format(value)} ${currency}`;
-      const rateNote = document.getElementById('projectCostRate');
-      const render = rates => {
-        const currency = selector.value;
-        const convert = (amount, from, to) => amount / rates[from] * rates[to];
-        const values = Object.fromEntries(Object.entries(annual).map(([key, entry]) => [key, convert(entry.amount, entry.currency, currency)]));
-        const total = Object.values(values).reduce((sum, value) => sum + value, 0);
-        const domainEnd = values.domains / total * 100;
-        const serviceEnd = (values.domains + values.services) / total * 100;
-        pie.style.background = `conic-gradient(${colors.domains} 0 ${domainEnd}%, ${colors.services} ${domainEnd}% ${serviceEnd}%, ${colors.music} ${serviceEnd}% 100%)`;
-        pie.setAttribute('aria-label', `${translate('Annual costs')}: ${translate(labels.domains)} ${domainEnd.toFixed(1)}%, ${translate(labels.services)} ${(serviceEnd - domainEnd).toFixed(1)}%, ${translate(labels.music)} ${(100 - serviceEnd).toFixed(1)}%`);
-        document.getElementById('projectCostTotal').textContent = format(total, currency);
-        document.getElementById('projectCostMonthly').textContent = `${format(total / 12, currency)} ${translate('per month')}`;
-        document.getElementById('projectCostRowTotal').textContent = `${format(total, currency)} / ${translate('year')}`;
-        legend.replaceChildren();
-        Object.entries(values).forEach(([key, amount]) => {
-          const row = document.createElement('div');
-          row.className = `project-cost-key ${key}`;
-          const title = document.createElement('span');
-          title.textContent = `${translate(labels[key])} · ${(amount / total * 100).toFixed(1)}%`;
-          const price = document.createElement('span');
-          price.textContent = format(amount, currency);
-          row.append(title, price);
-          legend.append(row);
-          document.querySelector(`[data-cost-group="${key}"]`).textContent = `${format(amount, currency)} / ${translate('year')}`;
-        });
-        document.querySelectorAll('#donationsView [data-cost-usd], #donationsView [data-cost-cad]').forEach(item => {
-          const usd = item.dataset.costUsd;
-          const native = Number(usd ?? item.dataset.costCad);
-          const converted = convert(native, usd ? 'USD' : 'CAD', currency);
-          const yearly = `${format(converted, currency)} / ${translate('year')}`;
-          item.textContent = item.dataset.costPeriod === 'monthly'
-            ? `${format(converted / 12, currency)} / ${translate('month')} · ${yearly}`
-            : yearly;
-        });
-        conversions.replaceChildren();
-        for (const quote of currencies) {
-          const card = document.createElement('div');
-          card.className = 'project-cost-conversion';
-          card.dataset.selected = String(quote === currency);
-          const label = document.createElement('span');
-          label.textContent = quote;
-          const yearly = document.createElement('strong');
-          const quotedTotal = convert(total, currency, quote);
-          yearly.textContent = format(quotedTotal, quote);
-          const monthly = document.createElement('small');
-          monthly.textContent = `${format(quotedTotal / 12, quote)} ${translate('per month')}`;
-          card.append(label, yearly, monthly);
-          conversions.append(card);
-        }
-      };
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 7000);
-        let response;
-        try { response = await fetch(source, { signal: controller.signal, cache: 'no-store' }); }
-        finally { clearTimeout(timer); }
-        if (!response.ok) throw new Error('Rate unavailable');
-        const data = await response.json();
-        const rates = { USD: 1 };
-        if (!Array.isArray(data)) throw new Error('Rate unavailable');
-        for (const entry of data) {
-          if (currencies.includes(entry.quote) && entry.base === 'USD' && Number.isFinite(Number(entry.rate)) && Number(entry.rate) > 0) rates[entry.quote] = Number(entry.rate);
-        }
-        if (currencies.some(currency => !rates[currency])) throw new Error('Incomplete exchange rates');
-        selector.disabled = false;
-        selector.addEventListener('change', () => render(rates));
-        window.addEventListener('omerta-language-change', () => render(rates));
-        render(rates);
-        rateNote.replaceChildren(document.createTextNode(`${translate('Indicative rates')} · ${data[0]?.date || 'latest'} · `));
-        const link = document.createElement('a');
-        link.href = 'https://frankfurter.dev/';
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = 'Frankfurter';
-        rateNote.append(link);
-      } catch {
-        document.getElementById('projectCostTotal').textContent = '$541.03 USD + $125.00 CAD';
-        document.getElementById('projectCostMonthly').textContent = '$45.09 USD + $10.42 CAD / month';
-        document.getElementById('projectCostRowTotal').textContent = '$541.03 USD + $125.00 CAD / year';
-        rateNote.textContent = translate('Conversions unavailable. Original-currency costs remain visible.');
-        conversions.textContent = translate('Multiple-currency estimates will appear when rates return.');
-        legend.textContent = `${translate('Domains')} $137.95 USD · ${translate('Services')} $403.08 USD · ${translate('Music')} $125.00 CAD`;
-      }
-    }
 
     function initializeMusicPlayer() {
       document.getElementById('musicLoadBtn')?.addEventListener('click', loadMusicUrl);
@@ -39552,7 +38784,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       tabAuction: 'Player market',
       tabFurry: 'Art gallery',
       tabDownloads: 'Integration downloads',
-      tabDonations: 'Donations',
       tabInfo: 'Legal and information'
     };
     Object.entries(primaryTabLabels).forEach(([id, label]) => {
@@ -47632,6 +46863,9 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
 
     function switchTab(tabName, options = {}) {
       if (tabName !== 'games' && blockArcadeNavigation()) return false;
+      // Compatibility for old /donate, ?donate and saved-tab links only.
+      // Donations have no Omerta view, account requirement or minting UI.
+      if (tabName === 'donations') { window.location.assign('https://illicit.page/#donate'); return false; }
       window.communityQol?.beforeNavigate(tabName);
       const fullChatView = document.getElementById('chatView');
       if (fullChatView) fullChatView.style.display = 'none';
@@ -47671,7 +46905,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       document.getElementById('inventoryView').style.display = 'none';
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
-      document.getElementById('donationsView').style.display = 'none';
       document.getElementById('billingView').style.display = 'none';
       document.getElementById('downloadsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
@@ -47703,7 +46936,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         inventory: '📦',
         wiki: '📚',
         auction: '🏷️',
-        donations: '$',
         billing: '⚡',
         downloads: '⇩',
         info: '📋',
@@ -47720,7 +46952,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         inventory: 'Inventory',
         wiki: 'Item Wiki',
         auction: 'Market',
-        donations: 'Donations',
         billing: 'Operator Billing',
         downloads: 'Integration Downloads',
         info: 'Legal',
@@ -47762,12 +46993,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       }
       if (tabName === 'wiki') renderItemWiki();
       if (tabName === 'auction') renderAuction();
-      if (tabName === 'donations') {
-        initializeDonationCosts();
-        renderDonationPreviews();
-        renderTipLeaderboard();
-        loadCryptoDonationConfig();
-      }
       if (tabName === 'billing') window.OmertaBilling?.open({ token: getSessionToken(), apiBase: API_BASE });
       if (tabName === 'downloads') loadIntegrationDownloads();
       if (options.updateRoute !== false) updateCleanRouteForTab(tabName);
@@ -47786,7 +47011,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     safeOn('tabWiki', 'click', () => switchTab('wiki'));
     safeOn('tabAuction', 'click', () => switchTab('auction'));
     safeOn('tabDownloads', 'click', () => switchTab('downloads'));
-    safeOn('tabDonations', 'click', () => switchTab('donations'));
     safeOn('billingSignInBtn', 'click', openAccountSettings);
     safeOn('openBillingFromAbout', 'click', event => { event.preventDefault(); switchTab('billing'); });
     safeOn('billingAboutBtn', 'click', () => { switchTab('info'); document.querySelector('[data-legal-topic="resupply"]')?.click(); });
@@ -47822,7 +47046,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const entries = [
         ['tabNavigation', 'navigation'], ['tabGames', 'games'], ['tabMusic', 'music'], ['tabProfiles', 'profiles'],
         ['tabMarket', 'market'], ['tabInventory', 'inventory'], ['tabWiki', 'wiki'],
-        ['tabAuction', 'auction'], ['tabFurry', 'furry'], ['tabDownloads', 'downloads'], ['tabDonations', 'donations'],
+        ['tabAuction', 'auction'], ['tabFurry', 'furry'], ['tabDownloads', 'downloads'],
         ['tabInfo', 'info']
       ].map(([id, tabName]) => ({ button: document.getElementById(id), tabName })).filter(entry => entry.button);
       entries.forEach(entry => {
@@ -50039,7 +49263,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       document.getElementById('inventoryView').style.display = 'none';
       document.getElementById('wikiView').style.display = 'none';
       document.getElementById('auctionView').style.display = 'none';
-      document.getElementById('donationsView').style.display = 'none';
       document.getElementById('billingView').style.display = 'none';
       document.getElementById('downloadsView').style.display = 'none';
       document.getElementById('infoView').style.display = 'none';
@@ -50441,7 +49664,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     window.logoutUser = logoutUser;
     window.loadAllPlayers = loadAllPlayers;
     window.switchOmertaTab = switchTab;
-    window.copyDonationWallet = copyDonationWallet;
     // These are referenced by inline onclick="..." attributes in markup
     // built inside this closure; without exporting them here, clicking any
     // of these buttons threw "X is not defined" and did nothing.
@@ -51450,7 +50672,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       { id: 'inventory', label: 'Inventory', icon: '📦', description: 'Manage, sort, and inspect your collection', keywords: 'inventory backpack collection items favorites compact' },
       { id: 'wiki', label: 'Item Wiki', icon: '📚', description: 'Research items, rarity, and market context', keywords: 'wiki catalog knowledge items rarity prices' },
       { id: 'auction', label: 'Player Market', icon: '🏷', description: 'Auctions, listings, and buy orders', keywords: 'market auction listings trading buy orders' },
-      { id: 'donations', label: 'Donations', icon: '$', description: 'Support the service and view supporters', keywords: 'donate tips support leaderboard' },
       { id: 'billing', label: 'Operator Billing', icon: '⚡', description: 'Resupply Locker servers, access, and orders', keywords: 'faked cc resupply operator billing server payments' },
       { id: 'downloads', label: 'Integration Downloads', icon: '⇩', description: 'Download companion integrations', keywords: 'downloads integrations tools desktop' },
       { id: 'info', label: 'Legal + Info', icon: '📋', description: 'About, integrations, and policies', keywords: 'legal privacy terms information policies services dependencies directory' }
@@ -51910,7 +51131,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       safeStartupStep('audio init', initAudio);
       safeStartupStep('mobile experience', setupMobileExperience);
       safeStartupStep('music init', initializeMusicPlayer);
-      safeStartupStep('donation costs init', initializeDonationCosts);
       setTimeout(() => {
         loadOwnMusicPresence();
         refreshSpotifyPresence({ quiet: true });
