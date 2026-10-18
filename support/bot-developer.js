@@ -129,6 +129,16 @@ function createBotDeveloper(deps) {
     await pool.query(`INSERT INTO chat_bot_audit (bot_id, actor_account_id, action, channel, detail)
       VALUES ($1, $2, $3, $4, $5::jsonb)`, [botId || null, actorId || null, action, channel || null, JSON.stringify(safe)]).catch(() => {});
   }
+  // players.is_admin today. Swap this body for core.has_role(accountId, 'owner' | 'admin') when that lands.
+  async function canAdminBots(accountId) {
+    if (!accountId) return false;
+    const row = (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [accountId])).rows[0];
+    return row?.is_admin === true;
+  }
+  function stamp(access, detail = {}) {
+    if (!access?.adminOverride) return detail;
+    return { ...detail, override: true, reason: access.overrideReason };
+  }
   function publicBot(row, extra = {}) {
     return {
       id: row.id,
@@ -154,15 +164,21 @@ function createBotDeveloper(deps) {
       systemPrompt: row.ai_system_prompt || ''
     };
   }
-  async function owned(actorId, botId) {
+  async function owned(actorId, botId, options = {}) {
     assertLive();
     if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
     const row = (await pool.query(`SELECT id, account_id, slug, display_name, description, avatar_glyph, avatar_url,
         visibility, enabled, owner_account_id, template_key, template_config, ai_provider, ai_base_url, ai_model,
         ai_system_prompt, ai_temperature, ai_max_tokens, ai_daily_messages, ai_daily_spend_cents, allow_platform_keys
       FROM chat_bots WHERE id = $1`, [botId])).rows[0];
-    if (!row || row.owner_account_id !== actorId) throw fail(404, 'Unknown bot.');
-    return row;
+    if (!row) throw fail(404, 'Unknown bot.');
+    if (row.owner_account_id === actorId) return row;
+    if (await canAdminBots(actorId)) {
+      const reason = clean(options.reason, 200);
+      if (!reason) throw fail(400, 'Say why this override is needed.');
+      return Object.assign(row, { adminOverride: true, overrideReason: reason });
+    }
+    throw fail(404, 'Unknown bot.');
   }
   async function secretRow(botId, provider) {
     return (await pool.query(`SELECT provider, key_id, iv, tag, ciphertext, last4
@@ -265,8 +281,8 @@ function createBotDeveloper(deps) {
       FROM chat_bots b WHERE b.owner_account_id = $1 ORDER BY b.created_at ASC`, [actorId]);
     return result.rows.map(row => publicBot(row, { tokenPrefix: row.token_prefix, keyLast4: row.key_last4 }));
   }
-  async function updateApplication({ actorId, botId, patch }) {
-    const row = await owned(actorId, botId);
+  async function updateApplication({ actorId, botId, patch, reason }) {
+    const row = await owned(actorId, botId, { reason });
     const description = patch.description === undefined ? row.description : clean(patch.description, 400);
     const glyph = patch.avatarGlyph === undefined ? row.avatar_glyph : (GLYPHS.has(patch.avatarGlyph) ? patch.avatarGlyph : '');
     const visibility = patch.visibility === undefined ? row.visibility : (patch.visibility === 'public' ? 'public' : 'private');
@@ -285,34 +301,36 @@ function createBotDeveloper(deps) {
       RETURNING id, account_id, slug, display_name, description, avatar_glyph, avatar_url, visibility, enabled,
         template_key, ai_provider, ai_base_url, ai_model, ai_system_prompt, ai_temperature, ai_max_tokens, ai_daily_messages, ai_daily_spend_cents, allow_platform_keys`,
     [botId, description || '', glyph || '', avatarUrl, visibility])).rows[0];
+    if (row.adminOverride) await audit(botId, actorId, 'bot_update', null, stamp(row, { visibility }));
     return { bot: publicBot(updated) };
   }
-  async function issueToken({ actorId, botId }) {
-    const row = await owned(actorId, botId);
+  async function issueToken({ actorId, botId, reason }) {
+    const row = await owned(actorId, botId, { reason });
     const issued = await transaction(async db => {
       await db.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
       const next = newToken();
       await db.query(`INSERT INTO chat_bot_tokens (bot_id, token_hash, token_prefix, scopes, created_by)
         VALUES ($1, $2, $3, $4::text[], $5)`, [botId, next.tokenHash, next.tokenPrefix, ISSUED_SCOPES, actorId]);
-      await audit(botId, actorId, 'token_rotate', null, { prefix: next.tokenPrefix });
+      await audit(botId, actorId, 'token_rotate', null, stamp(row, { prefix: next.tokenPrefix }));
       return next;
     });
     cutOff(botId, { silence: false });
     return { bot: publicBot(row, { tokenPrefix: issued.tokenPrefix }), token: issued.token, tokenPrefix: issued.tokenPrefix };
   }
-  async function revokeToken({ actorId, botId }) {
-    await owned(actorId, botId);
+  async function revokeToken({ actorId, botId, reason }) {
+    const row = await owned(actorId, botId, { reason });
     await pool.query('UPDATE chat_bot_tokens SET revoked_at = NOW() WHERE bot_id = $1 AND revoked_at IS NULL', [botId]);
     cutOff(botId, { silence: true });
-    await audit(botId, actorId, 'token_revoke', null, {});
+    await audit(botId, actorId, 'token_revoke', null, stamp(row));
     return { revoked: true };
   }
-  async function createInvite({ actorId, botId, permissions }) {
-    await owned(actorId, botId);
+  async function createInvite({ actorId, botId, permissions, reason }) {
+    const row = await owned(actorId, botId, { reason });
     const grants = permissionsOf(permissions);
     const code = newInviteCode();
     await pool.query(`INSERT INTO chat_bot_invites (bot_id, code, permissions, created_by, expires_at)
       VALUES ($1, $2, $3::text[], $4, NOW() + INTERVAL '7 days')`, [botId, code, grants, actorId]);
+    if (row.adminOverride) await audit(botId, actorId, 'invite', null, stamp(row, { permissions: grants }));
     return { code, url: `/developers/invite/${code}`, permissions: grants, expiresInDays: 7 };
   }
   async function readInvite(code) {
@@ -366,7 +384,7 @@ function createBotDeveloper(deps) {
     await audit(invite.bot_id, actorId, 'install', channel, { permissions: grants });
     return { channel, permissions: grants, botId: invite.bot_id };
   }
-  async function kick({ actorId, channel, botId }) {
+  async function kick({ actorId, channel, botId, reason }) {
     assertLive();
     if (!CHANNEL.test(String(channel || '')) || !UUID.test(String(botId || ''))) throw fail(400, 'Unknown install.');
     const install = (await pool.query(`SELECT i.id, i.bot_id, b.owner_account_id
@@ -374,16 +392,22 @@ function createBotDeveloper(deps) {
       WHERE i.bot_id = $1 AND i.channel = $2 AND i.status = 'active'`, [botId, channel])).rows[0];
     if (!install) throw fail(404, 'That bot is not in this room.');
     let allowed = install.owner_account_id === actorId;
+    let overrideReason = '';
     if (!allowed) {
       try { await canApprove(actorId, channel); allowed = true; } catch { allowed = false; }
     }
+    if (!allowed && await canAdminBots(actorId)) {
+      overrideReason = clean(reason, 200);
+      if (!overrideReason) throw fail(400, 'Say why this override is needed.');
+      allowed = true;
+    }
     if (!allowed) throw fail(403, 'The room owner can kick this bot.');
     await pool.query(`UPDATE chat_bot_installs SET status = 'kicked', kicked_at = NOW(), kicked_by = $2 WHERE id = $1`, [install.id, actorId]);
-    await audit(botId, actorId, 'kick', channel, {});
+    await audit(botId, actorId, 'kick', channel, overrideReason ? { override: true, reason: overrideReason } : {});
     return { kicked: true };
   }
-  async function setTemplate({ actorId, botId, template, config }) {
-    await owned(actorId, botId);
+  async function setTemplate({ actorId, botId, template, config, reason }) {
+    const row = await owned(actorId, botId, { reason });
     const key = template ? String(template) : null;
     if (key && !TEMPLATE_SET.has(key)) throw fail(400, 'Unknown template.');
     const stored = config && typeof config === 'object' ? config : {};
@@ -392,11 +416,11 @@ function createBotDeveloper(deps) {
     if (key === 'welcome') safe.text = clean(stored.text || stored.message, 300);
     if (key === 'assistant') safe.note = clean(stored.note, 200);
     await pool.query('UPDATE chat_bots SET template_key = $2, template_config = $3::jsonb WHERE id = $1', [botId, key, JSON.stringify(safe)]);
-    await audit(botId, actorId, 'template', null, { template: key });
+    await audit(botId, actorId, 'template', null, stamp(row, { template: key }));
     return { template: key, config: safe };
   }
-  async function saveKey({ actorId, botId, provider, apiKey, baseUrl, model, systemPrompt, temperature, maxTokens, dailyMessages, dailySpendCents }) {
-    const row = await owned(actorId, botId);
+  async function saveKey({ actorId, botId, provider, apiKey, baseUrl, model, systemPrompt, temperature, maxTokens, dailyMessages, dailySpendCents, reason }) {
+    const row = await owned(actorId, botId, { reason });
     if (!PROVIDERS[provider]) throw fail(400, 'Choose a model provider.');
     let storedBase = null;
     if (provider === 'compatible') {
@@ -431,15 +455,25 @@ function createBotDeveloper(deps) {
     await pool.query(`UPDATE chat_bots SET ai_provider = $2, ai_base_url = $3, ai_model = $4, ai_system_prompt = $5,
       ai_temperature = $6, ai_max_tokens = $7, ai_daily_messages = $8, ai_daily_spend_cents = $9 WHERE id = $1`,
     [botId, provider, storedBase, chosenModel, prompt, heat, tokens, messages, spend]);
-    await audit(botId, actorId, 'ai_save', null, { provider, last4: tail });
+    await audit(botId, actorId, 'ai_save', null, stamp(row, { provider, last4: tail }));
     return { provider, last4: tail, model: chosenModel, baseUrl: storedBase, temperature: heat, maxTokens: tokens, dailyMessages: messages, dailySpendCents: spend };
   }
-  async function deleteKey({ actorId, botId }) {
-    const row = await owned(actorId, botId);
+  async function deleteKey({ actorId, botId, reason }) {
+    const row = await owned(actorId, botId, { reason });
     if (row.ai_provider) await pool.query('DELETE FROM chat_bot_secrets WHERE bot_id = $1 AND provider = $2', [botId, row.ai_provider]);
     await pool.query('UPDATE chat_bots SET ai_provider = NULL, ai_base_url = NULL WHERE id = $1', [botId]);
-    await audit(botId, actorId, 'ai_delete', null, {});
+    await audit(botId, actorId, 'ai_delete', null, stamp(row));
     return { removed: true };
+  }
+  async function deleteApplication({ actorId, botId, reason }) {
+    const row = await owned(actorId, botId, { reason });
+    cutOff(botId, { silence: true });
+    await audit(botId, actorId, 'bot_delete', null, stamp(row, { botId: row.id, slug: row.slug, accountId: row.account_id }));
+    await pool.query('DELETE FROM chat_bots WHERE id = $1', [botId]);
+    await pool.query('DELETE FROM players WHERE steam_id = $1 AND is_bot = true', [row.account_id]).catch(error => {
+      if (error.code !== '23503') throw error;
+    });
+    return { deleted: true, slug: row.slug };
   }
   async function resolveKey(row) {
     const provider = row.ai_provider;
@@ -491,15 +525,16 @@ function createBotDeveloper(deps) {
     await pool.query('INSERT INTO chat_bot_ai_usage (bot_id, cents) VALUES ($1, $2)', [row.id, estimateCents(row.ai_max_tokens)]);
     return { reply, last4: secret.last4, provider: row.ai_provider, model: result.model };
   }
-  async function testModel({ actorId, botId, prompt }) {
-    const row = await owned(actorId, botId);
+  async function testModel({ actorId, botId, prompt, reason }) {
+    const row = await owned(actorId, botId, { reason });
+    if (row.adminOverride) throw fail(403, 'Stored model keys are write-only.');
     const result = await runModel(row, clean(prompt, 500) || 'Say ready in one line.');
     await audit(botId, actorId, 'ai_test', null, { provider: result.provider, last4: result.last4 });
     return { reply: result.reply, last4: result.last4, provider: result.provider, model: result.model };
   }
   async function setPlatformKeys({ actorId, botId, enabled }) {
     assertLive();
-    if (await deps.isAdmin?.(actorId) !== true) throw fail(403, 'Administrator permission required.');
+    if (await canAdminBots(actorId) !== true) throw fail(403, 'Administrator permission required.');
     if (!UUID.test(String(botId || ''))) throw fail(400, 'Unknown bot.');
     const updated = (await pool.query('UPDATE chat_bots SET allow_platform_keys = $2 WHERE id = $1 RETURNING id', [botId, enabled === true])).rows[0];
     if (!updated) throw fail(404, 'Unknown bot.');
@@ -917,19 +952,23 @@ function createBotDeveloper(deps) {
     });
     app.patch('/api/developers/bots/:id', requireUser, async (req, res) => {
       try {
-        sendJson(res, 200, await updateApplication({ actorId: req.steamId, botId: req.params.id, patch: req.body || {} }));
+        sendJson(res, 200, await updateApplication({ actorId: req.steamId, botId: req.params.id, patch: req.body || {}, reason: req.body?.reason }));
       } catch (error) { failJson(res, error); }
     });
+    app.delete('/api/developers/bots/:id', requireUser, async (req, res) => {
+      try { sendJson(res, 200, await deleteApplication({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
+      catch (error) { failJson(res, error); }
+    });
     app.post('/api/developers/bots/:id/token', requireUser, async (req, res) => {
-      try { sendJson(res, 200, await issueToken({ actorId: req.steamId, botId: req.params.id })); }
+      try { sendJson(res, 200, await issueToken({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
     });
     app.post('/api/developers/bots/:id/revoke', requireUser, async (req, res) => {
-      try { sendJson(res, 200, await revokeToken({ actorId: req.steamId, botId: req.params.id })); }
+      try { sendJson(res, 200, await revokeToken({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
     });
     app.post('/api/developers/bots/:id/invites', requireUser, async (req, res) => {
-      try { sendJson(res, 201, await createInvite({ actorId: req.steamId, botId: req.params.id, permissions: req.body?.permissions })); }
+      try { sendJson(res, 201, await createInvite({ actorId: req.steamId, botId: req.params.id, permissions: req.body?.permissions, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
     });
     app.get('/api/developers/invites/:code', requireUser, async (req, res) => {
@@ -947,11 +986,11 @@ function createBotDeveloper(deps) {
       } catch (error) { failJson(res, error); }
     });
     app.post('/api/developers/rooms/:channel/bots/:botId/kick', requireUser, async (req, res) => {
-      try { sendJson(res, 200, await kick({ actorId: req.steamId, channel: req.params.channel, botId: req.params.botId })); }
+      try { sendJson(res, 200, await kick({ actorId: req.steamId, channel: req.params.channel, botId: req.params.botId, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
     });
     app.put('/api/developers/bots/:id/template', requireUser, async (req, res) => {
-      try { sendJson(res, 200, await setTemplate({ actorId: req.steamId, botId: req.params.id, template: req.body?.template, config: req.body?.config })); }
+      try { sendJson(res, 200, await setTemplate({ actorId: req.steamId, botId: req.params.id, template: req.body?.template, config: req.body?.config, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
     });
     app.put('/api/developers/bots/:id/ai', requireUser, async (req, res) => {
@@ -967,16 +1006,17 @@ function createBotDeveloper(deps) {
           temperature: req.body?.temperature,
           maxTokens: req.body?.maxTokens || req.body?.max_tokens,
           dailyMessages: req.body?.dailyMessages || req.body?.daily_messages,
-          dailySpendCents: req.body?.dailySpendCents || req.body?.daily_spend_cents
+          dailySpendCents: req.body?.dailySpendCents || req.body?.daily_spend_cents,
+          reason: req.body?.reason
         }));
       } catch (error) { failJson(res, error); }
     });
     app.delete('/api/developers/bots/:id/ai', requireUser, async (req, res) => {
-      try { sendJson(res, 200, await deleteKey({ actorId: req.steamId, botId: req.params.id })); }
+      try { sendJson(res, 200, await deleteKey({ actorId: req.steamId, botId: req.params.id, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
     });
     app.post('/api/developers/bots/:id/ai/test', requireUser, async (req, res) => {
-      try { sendJson(res, 200, await testModel({ actorId: req.steamId, botId: req.params.id, prompt: req.body?.prompt })); }
+      try { sendJson(res, 200, await testModel({ actorId: req.steamId, botId: req.params.id, prompt: req.body?.prompt, reason: req.body?.reason })); }
       catch (error) { failJson(res, error); }
     });
     app.post('/api/admin/chat/bots/:id/platform-keys', requireUser, async (req, res) => {
@@ -1042,9 +1082,9 @@ function createBotDeveloper(deps) {
   }
 
   return {
-    register, createApplication, listApplications, issueToken, revokeToken, approveInvite, kick,
-    saveKey, deleteKey, testModel, postChannel, history, setWebhook, onChatMessage, onMember, onReaction,
-    handleGateway, dmAllowed, allowDm, sweepReminders, setPlatformKeys, publicBot, cutOff
+    register, createApplication, listApplications, updateApplication, issueToken, revokeToken, approveInvite, kick,
+    saveKey, deleteKey, deleteApplication, testModel, postChannel, history, setWebhook, onChatMessage, onMember, onReaction,
+    handleGateway, dmAllowed, allowDm, sweepReminders, setPlatformKeys, publicBot, cutOff, canAdminBots
   };
 }
 

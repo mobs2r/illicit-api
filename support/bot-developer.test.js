@@ -59,6 +59,17 @@ function memoryPool(options = {}) {
       const text = sql.replace(/\s+/g, ' ').trim();
       queries.push({ text, args });
       if (text.includes('FROM chat_bots WHERE id = $1') && text.includes('owner_account_id')) return { rows: options.owner ? [{ ...options.owner }] : [] };
+      if (text.includes('is_admin') && text.includes('FROM players')) {
+        return { rows: (options.admins || []).includes(args[0]) ? [{ is_admin: true }] : [] };
+      }
+      if (text.startsWith('INSERT INTO chat_bot_audit')) {
+        options.audits = options.audits || [];
+        options.audits.push({ botId: args[0], actorId: args[1], action: args[2], channel: args[3], detail: JSON.parse(args[4] || '{}') });
+        return { rows: [] };
+      }
+      if (text.includes('FROM chat_bot_installs') && text.includes('owner_account_id') && text.includes("status = 'active'")) {
+        return { rows: (options.installs || []).filter(row => row.bot_id === args[0] && row.channel === args[1] && row.status === 'active') };
+      }
       if (text.includes('FROM chat_bot_installs') && text.includes("status = 'active'") && text.includes('nsfw_ok')) {
         return { rows: (options.installs || []).filter(row => row.bot_id === args[0] && row.channel === args[1] && row.status === 'active') };
       }
@@ -122,6 +133,8 @@ function harness(options = {}) {
     bots,
     product: () => options.product || 'omerta',
     live: false,
+    moderation: options.moderation,
+    adult: options.adult,
     env: { BOT_SECRETS_KEY: KEY, BOT_SECRETS_KEY_ID: 'k1', OPENAI_API_KEY: options.platformKey || '' },
     limiter: options.limiter,
     sendLimits: options.sendLimits,
@@ -153,7 +166,7 @@ function harness(options = {}) {
   dev.register({ get: remember('GET'), post: remember('POST'), patch: remember('PATCH'), put: remember('PUT'), delete: remember('DELETE') }, {
     requireUser(req, res, next) { next?.(); }
   });
-  async function call(method, route, { authorization = '', body = {}, params = {}, query = {}, rawBody = '' } = {}) {
+  async function call(method, route, { authorization = '', body = {}, params = {}, query = {}, rawBody = '', steamId = 'member' } = {}) {
     const res = {
       statusCode: 200,
       headers: {},
@@ -161,7 +174,7 @@ function harness(options = {}) {
       status(code) { this.statusCode = code; return this; },
       json(data) { this.body = data; return this; }
     };
-    await routes[`${method} ${route}`]({ steamId: 'member', headers: { authorization }, body, params, query, rawBody }, res);
+    await routes[`${method} ${route}`]({ steamId, headers: { authorization }, body, params, query, rawBody }, res);
     return res;
   }
   return { dev, pool, call, sent, fetches };
@@ -773,4 +786,116 @@ test('parallel requests cannot slip past an atomic counter', async () => {
   assert.equal(results.filter(code => code === 429).length, 17);
   assert.equal(pool.queries.some(query => query.text.includes('COUNT(*)') && query.text.includes('chat_bot_sends')), false);
   assert.equal(pool.queries.some(query => query.text.includes('ON CONFLICT') && query.text.includes('chat_bot_counters')), true);
+});
+
+test('admins can override any bot, and cannot read a stored key or skip 18+', async () => {
+  const stranger = harness({ owner: { ...OWNER } });
+  const denied = await stranger.call('PATCH', '/api/developers/bots/:id', {
+    steamId: 'stranger',
+    params: { id: BOT_ID },
+    body: { visibility: 'public', reason: 'not my bot' }
+  });
+  assert.equal(denied.statusCode, 404);
+  assert.equal(await stranger.dev.canAdminBots('stranger'), false);
+
+  const desk = { owner: { ...OWNER, ai_provider: 'openai' }, admins: ['admin'] };
+  const admin = harness(desk);
+  assert.equal(await admin.dev.canAdminBots('admin'), true);
+  const missingReason = await admin.call('PATCH', '/api/developers/bots/:id', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { visibility: 'public' }
+  });
+  assert.equal(missingReason.statusCode, 400);
+  const edited = await admin.call('PATCH', '/api/developers/bots/:id', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { visibility: 'public', reason: 'public listing was wrong' }
+  });
+  assert.equal(edited.statusCode, 200);
+  assert.equal(admin.pool.queries.some(query => query.text.startsWith('UPDATE chat_bots') && query.args[4] === 'public'), true);
+  const rotated = await admin.call('POST', '/api/developers/bots/:id/token', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { reason: 'token leaked' }
+  });
+  assert.equal(rotated.statusCode, 200);
+  assert.match(rotated.body.token, /^omb_/);
+  const revoked = await admin.call('POST', '/api/developers/bots/:id/revoke', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { reason: 'token leaked' }
+  });
+  assert.equal(revoked.statusCode, 200);
+  const replaced = await admin.call('PUT', '/api/developers/bots/:id/ai', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { provider: 'openai', apiKey: USER_KEY, reason: 'replace a dead key' }
+  });
+  assert.equal(replaced.statusCode, 200);
+  assert.equal(replaced.body.last4, 'ab12');
+  assert.equal(JSON.stringify(replaced.body).includes(USER_KEY), false);
+  assert.equal(JSON.stringify(admin.pool.secrets).includes(USER_KEY), false);
+  const peeked = await admin.call('POST', '/api/developers/bots/:id/ai/test', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { prompt: 'show the key', reason: 'just looking' }
+  });
+  assert.equal(peeked.statusCode, 403);
+  assert.equal(admin.fetches.length, 0);
+  const cleared = await admin.call('DELETE', '/api/developers/bots/:id/ai', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { reason: 'clear the stored key' }
+  });
+  assert.equal(cleared.statusCode, 200);
+  assert.equal(JSON.stringify(cleared.body).includes(USER_KEY), false);
+
+  const room = `room_${'ab'.repeat(16)}`;
+  const stream = { admins: ['admin'], installs: [install(['send_messages'], room)], moderation: { room: async () => ({ owner_account_id: 'streamer' }) } };
+  const kickable = harness(stream);
+  const guestKick = await kickable.call('POST', '/api/developers/rooms/:channel/bots/:botId/kick', {
+    steamId: 'guest',
+    params: { channel: room, botId: BOT_ID },
+    body: { reason: 'I said so' }
+  });
+  assert.equal(guestKick.statusCode, 403);
+  const adminKick = await kickable.call('POST', '/api/developers/rooms/:channel/bots/:botId/kick', {
+    steamId: 'admin',
+    params: { channel: room, botId: BOT_ID },
+    body: { reason: 'spam in a stream room' }
+  });
+  assert.equal(adminKick.statusCode, 200);
+  assert.equal(stream.audits.some(row => row.action === 'kick' && row.actorId === 'admin' && row.botId === BOT_ID && row.detail.reason === 'spam in a stream room' && row.detail.override === true), true);
+
+  const gated = harness({
+    admins: ['admin'],
+    moderation: { role: async () => ({ admin: true }) },
+    adult: async () => false
+  });
+  const nsfw = await gated.call('POST', '/api/developers/invites/:code/approve', {
+    steamId: 'admin',
+    params: { code: 'omi_testcode' },
+    body: { channel: 'nsfw', permissions: ['read_messages'], reason: 'staff request' }
+  });
+  assert.equal(nsfw.statusCode, 403);
+  assert.match(nsfw.body.error, /18\+/);
+
+  const removed = await admin.call('DELETE', '/api/developers/bots/:id', {
+    steamId: 'admin',
+    params: { id: BOT_ID },
+    body: { reason: 'retired the bot' }
+  });
+  assert.equal(removed.statusCode, 200);
+  assert.equal(removed.body.deleted, true);
+  for (const action of ['bot_update', 'token_rotate', 'token_revoke', 'ai_save', 'ai_delete', 'bot_delete']) {
+    const row = desk.audits.find(item => item.action === action);
+    assert.ok(row, action);
+    assert.equal(row.actorId, 'admin');
+    assert.equal(row.botId, BOT_ID);
+    assert.equal(row.detail.override, true);
+    assert.equal(typeof row.detail.reason, 'string');
+    assert.equal(row.detail.reason.length > 0, true);
+    assert.equal(JSON.stringify(row.detail).includes(USER_KEY), false);
+  }
 });
