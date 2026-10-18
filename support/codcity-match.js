@@ -552,34 +552,49 @@ function accessDecision(role) {
   return { allowed: true, role };
 }
 
-// Owner or admin on core.account_roles, product NULL or cod.city, reached
-// through the Omerta product mapping. Owner wins when both rows exist.
-// has_role and accessRole are not used: both treat is_staff as admin, and
-// has_role('cod.city', steamId) misses an account that is only mapped as
-// omerta. Any failure denies access.
-async function accessForLink(db, linkId) {
-  let id;
+// omerta_app cannot read core.account_roles (RLS denies every row and the
+// grants are revoked). Owner comes only from core.has_role('omerta', steam id,
+// 'owner'), which follows the Omerta product mapping. Admin is players.is_admin
+// on a live row. has_role(..., 'admin') is not used, because that counts
+// core.accounts.is_staff. A thrown lookup denies access and does not fall
+// through to is_admin.
+async function codcityStaff(db, linkId) {
+  const denied = { accountId: null, role: null };
+  const id = linkOrThrow(linkId);
   try {
-    id = linkOrThrow(linkId);
-  } catch {
-    return accessDecision(null);
+    const link = await db.query(
+      `SELECT l.account_id,
+              (p.is_admin IS TRUE AND p.deleted_at IS NULL) AS local_admin
+       FROM codcity_links l
+       JOIN players p ON p.steam_id = l.account_id
+       WHERE l.link_id = $1`,
+      [id]
+    );
+    const row = link.rows[0];
+    if (!row?.account_id) return denied;
+    let owner = false;
+    try {
+      const core = await withSavepoint(db, 'codcity_access_owner', () => db.query(
+        `SELECT core.has_role('omerta', $1::text, 'owner') AS owner`,
+        [row.account_id]
+      ));
+      owner = core.rows[0]?.owner === true;
+    } catch (err) {
+      console.warn(`Cod.City access role lookup failed closed: ${err.message}`);
+      return denied;
+    }
+    if (owner) return { accountId: row.account_id, role: 'owner' };
+    if (row.local_admin === true) return { accountId: row.account_id, role: 'admin' };
+    return { accountId: row.account_id, role: null };
+  } catch (err) {
+    console.warn(`Cod.City access role lookup failed closed: ${err.message}`);
+    return denied;
   }
+}
+
+async function accessForLink(db, linkId) {
   try {
-    const link = await loadLink(db, id);
-    if (!link?.account_id || link.deleted === true) return accessDecision(null);
-    const result = await withSavepoint(db, 'codcity_access_role', () => db.query(
-      `SELECT ar.role
-       FROM core.product_accounts pa
-       JOIN core.account_roles ar ON ar.illicit_id = pa.illicit_id
-       WHERE pa.product = 'omerta'
-         AND pa.product_account_id = $1
-         AND ar.role IN ('owner', 'admin')
-         AND (ar.product IS NULL OR ar.product = 'cod.city')
-       ORDER BY CASE ar.role WHEN 'owner' THEN 0 ELSE 1 END
-       LIMIT 1`,
-      [link.account_id]
-    ));
-    return accessDecision(result.rows[0]?.role);
+    return accessDecision((await codcityStaff(db, linkId)).role);
   } catch (err) {
     console.warn(`Cod.City access role lookup failed closed: ${err.message}`);
     return accessDecision(null);
@@ -649,6 +664,7 @@ module.exports = {
   resolveLink,
   eligibility,
   progress,
+  codcityStaff,
   accessForLink,
   recordAudit
 };

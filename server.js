@@ -29953,10 +29953,9 @@ app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) 
   }
   const client = await pool.connect();
   try {
-    const actor = await codcityMatch.resolveLink(client, req.body?.link_id);
-    if (!actor?.account_id) return res.status(409).json({ error: 'This Cod.City link is no longer active' });
-    const role = await accessRole(actor.account_id, client);
-    if (role !== 'owner' && role !== 'admin' && role !== 'moderator') {
+    const actor = await codcityMatch.codcityStaff(client, req.body?.link_id);
+    if (!actor.accountId) return res.status(409).json({ error: 'This Cod.City link is no longer active' });
+    if (actor.role !== 'owner' && actor.role !== 'admin') {
       return res.status(403).json({ error: 'Cod.City admin access is required' });
     }
     let targetAccountId = null;
@@ -29970,7 +29969,7 @@ app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) 
     }
     await client.query('BEGIN');
     await codcityMatch.recordAudit(client, {
-      actorAccountId: actor.account_id,
+      actorAccountId: actor.accountId,
       action,
       targetAccountId,
       detail: req.body?.detail || {}

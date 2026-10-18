@@ -197,6 +197,7 @@ function scriptedDb(steps) {
       const step = steps.shift();
       if (!step) throw new Error(`unexpected query: ${sql}`);
       if (step.match && !step.match.test(sql)) throw new Error(`expected ${step.match} in ${sql}`);
+      if (step.error) throw step.error;
       return step.result || { rows: [] };
     }
   };
@@ -302,42 +303,39 @@ test('eligibility covers a global ban and a persisted Cod.City ban', async () =>
   assert.deepEqual(await codcityMatch.eligibility(missing, LINK_A), { linked: false, banned: false, account_id: null });
 });
 
-test('access role reads core.account_roles and fails closed', async () => {
+test('access role uses has_role owner or players.is_admin and fails closed', async () => {
   const access = scriptedDb([
-    { match: /FROM codcity_links/, result: { rows: [{ account_id: '76561199041513241', linked: true, deleted: false }] } },
-    { match: /core\.account_roles/, result: { rows: [{ role: 'owner' }] } }
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '76561199041513241', local_admin: false }] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: true }] } }
   ]);
   assert.deepEqual(await codcityMatch.accessForLink(access, LINK_A), { allowed: true, role: 'owner' });
-  const roleSql = access.queries.find(query => query.sql.includes('core.account_roles')).sql;
-  assert.match(roleSql, /pa\.product = 'omerta'/);
-  assert.match(roleSql, /ar\.role IN \('owner', 'admin'\)/);
-  assert.match(roleSql, /ar\.product IS NULL OR ar\.product = 'cod\.city'/);
-  assert.match(roleSql, /WHEN 'owner' THEN 0/);
-  assert.equal(access.queries.find(query => query.sql.includes('core.account_roles')).params[0], '76561199041513241');
-  assert.doesNotMatch(roleSql, /has_role|is_staff|is_admin/);
+  const roleSql = access.queries.map(query => query.sql).join('\n');
+  assert.match(roleSql, /core\.has_role\('omerta', \$1::text, 'owner'\)/);
+  assert.match(roleSql, /p\.is_admin IS TRUE AND p\.deleted_at IS NULL/);
+  assert.equal(access.queries.find(query => query.sql.includes('core.has_role')).params[0], '76561199041513241');
+  assert.doesNotMatch(roleSql, /has_role\([\s\S]*'admin'|account_roles|is_staff|accessRole/);
 
   const admin = scriptedDb([
-    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, deleted: false }] } },
-    { match: /core\.account_roles/, result: { rows: [{ role: 'admin' }] } }
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', local_admin: true }] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: false }] } }
   ]);
   assert.deepEqual(await codcityMatch.accessForLink(admin, LINK_B), { allowed: true, role: 'admin' });
 
-  const deleted = scriptedDb([
-    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: false, deleted: true }] } }
+  const deletedAdmin = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', local_admin: false }] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: false }] } }
   ]);
-  assert.deepEqual(await codcityMatch.accessForLink(deleted, LINK_A), { allowed: false, role: null });
-  assert.equal(deleted.queries.some(query => query.sql.includes('core.account_roles')), false);
+  assert.deepEqual(await codcityMatch.accessForLink(deletedAdmin, LINK_A), { allowed: false, role: null });
 
   const denied = scriptedDb([
-    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, deleted: false }] } },
-    { match: /core\.account_roles/, result: { rows: [] } }
+    { match: /FROM codcity_links/, result: { rows: [] } }
   ]);
   assert.deepEqual(await codcityMatch.accessForLink(denied, LINK_B), { allowed: false, role: null });
 
   const broken = scriptedDb([
-    { match: /FROM codcity_links/, result: { rows: [] } }
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', local_admin: true }] } },
+    { match: /core\.has_role/, error: new Error('permission denied for function has_role') }
   ]);
-  broken.query = async () => { throw new Error('core.account_roles is unavailable'); };
   assert.deepEqual(await codcityMatch.accessForLink(broken, LINK_A), { allowed: false, role: null });
   assert.deepEqual(await codcityMatch.accessForLink(scriptedDb([]), 'not-a-link'), { allowed: false, role: null });
 
@@ -400,7 +398,13 @@ test('match reports are signed, the shared key cannot award, and the read routes
   );
   assert.match(accessRoute, /accessForLink\(pool, req\.params\.link\)/);
   assert.match(accessRoute, /res\.json\(\{ allowed: false, role: null \}\)/);
-  assert.doesNotMatch(accessRoute, /accessRole|has_role/);
+  assert.doesNotMatch(accessRoute, /accessRole/);
+  const auditRoute = server.slice(
+    server.indexOf("app.post('/api/integrations/codcity/audit'"),
+    server.indexOf("app.post('/api/integrations/codcity/status'")
+  );
+  assert.match(auditRoute, /codcityStaff/);
+  assert.doesNotMatch(auditRoute, /accessRole|has_role\([\s\S]*'admin'/);
   assert.match(server, /codcity_purge_match_report_nonces/);
   assert.doesNotMatch(server, /DELETE FROM codcity_match_awards/);
 });
