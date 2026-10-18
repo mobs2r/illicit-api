@@ -23927,6 +23927,98 @@ app.post('/api/settings', requireUser, async (req, res) => {
   }
 });
 
+// Signed-in players can opt out of Mushrum Cloud and file a trust appeal even
+// when an Omerta account ban has made other writes read-only.
+async function requireSignedIn(req, res, next) {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: 'No token' });
+  try {
+    const steamId = await getUserFromToken(token, req);
+    if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+    req.token = token;
+    req.steamId = steamId;
+    return next();
+  } catch (err) {
+    logEndpointError(req, err, 'Mushrum sign-in lookup failed');
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+}
+
+const MUSHRUM_BASE_URL = String(process.env.MUSHRUM_BASE_URL || '').replace(/\/$/, '');
+const MUSHRUM_CONSENT_SECRET = String(process.env.MUSHRUM_CONSENT_SECRET || '');
+
+async function mushrumConsent(method, path, body) {
+  if (!MUSHRUM_BASE_URL || !MUSHRUM_CONSENT_SECRET) {
+    const error = new Error('Mushrum Cloud is not configured');
+    error.statusCode = 503;
+    throw error;
+  }
+  const response = await fetch(`${MUSHRUM_BASE_URL}${path}`, {
+    method,
+    headers: {
+      authorization: `Bearer cs_omerta.${MUSHRUM_CONSENT_SECRET}`,
+      'content-type': 'application/json'
+    },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const payload = await response.json().catch(() => ({}));
+  return { status: response.status, payload };
+}
+
+function sendMushrumResult(res, result) {
+  res.status(result.status).json(result.payload);
+}
+
+app.get('/api/mushrum/sharing', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('GET', `/v1/sharing?productAccountId=${encodeURIComponent(req.steamId)}`);
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.put('/api/mushrum/sharing', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  if (typeof req.body?.mushrumCloud !== 'boolean') return res.status(400).json({ error: 'mushrumCloud must be true or false' });
+  try {
+    const result = await mushrumConsent('PUT', '/v1/sharing', {
+      productAccountId: req.steamId,
+      mushrumCloud: req.body.mushrumCloud
+    });
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.get('/api/mushrum/operator-view', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('GET', `/v1/sharing/operator-view?productAccountId=${encodeURIComponent(req.steamId)}`);
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.post('/api/mushrum/appeal', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  const note = String(req.body?.note || '').trim();
+  if (!note || note.length > 2000) return res.status(400).json({ error: 'Write a correction note up to 2000 characters' });
+  try {
+    const result = await mushrumConsent('POST', '/v1/sharing/appeal', {
+      productAccountId: req.steamId,
+      note
+    });
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
 app.get('/api/friends', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
