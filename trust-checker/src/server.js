@@ -347,6 +347,18 @@ function listen(server, port) {
   });
 }
 
+async function requireDeskReviewer(db, reviewerId) {
+  let allowed = false;
+  try {
+    allowed = await db.reviewerIsAdmin(reviewerId);
+  } catch (error) {
+    const failure = new Error("could not verify TRUST_DESK_ADMIN_ID");
+    failure.cause = error;
+    throw failure;
+  }
+  if (!allowed) throw new Error("TRUST_DESK_ADMIN_ID is not an omerta admin");
+}
+
 async function main() {
   const config = loadConfig();
   if (!hashKind(config.adminHash)) {
@@ -379,6 +391,13 @@ async function main() {
   }
   const pool = createPool(config.deskDatabaseUrl, config.dbCaCert, "trust_desk");
   const db = createAdapter(pool);
+  try {
+    await requireDeskReviewer(db, config.deskAdminId);
+  } catch (error) {
+    log("error", { msg: error.message });
+    await pool.end();
+    process.exit(1);
+  }
   const store = createDbStore(db);
   const server = createServer({ config, store, db, sessions: db.sessions });
   const privateServer = config.privatePort
@@ -414,4 +433,5 @@ module.exports = {
   loginBackoffMs,
   privateHost,
   noteFailure,
+  requireDeskReviewer,
 };

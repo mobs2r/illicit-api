@@ -10,8 +10,9 @@ const { scrub } = require("../src/log");
 const { connectionConfig } = require("../src/db/pool");
 const { sessionHash, readSession } = require("../src/auth");
 const { createAdapter } = require("../src/db/adapter");
+const { DESK_OWNER_ID, loadConfig } = require("../src/config");
 const { createMemoryStore, accountFromCases } = require("../src/cases/store");
-const { createServer, createPrivateServer, clientIp, noteFailure, loginBackoffMs } = require("../src/server");
+const { createServer, createPrivateServer, clientIp, noteFailure, loginBackoffMs, requireDeskReviewer } = require("../src/server");
 const { createHttp, MAX_BODY_BYTES } = require("../src/http/client");
 const { createMemoryCache, createMemoryCursor } = require("../src/http/cache");
 const { collectSourcebans } = require("../src/sources/sourcebans");
@@ -368,6 +369,48 @@ test("shipped sql checks ban source kinds and grants the desk review", () => {
   const workflow = fs.readFileSync(path.join(__dirname, "..", "..", ".github", "workflows", "trust-checker.yml"), "utf8");
   assert.match(workflow, /cd trust-checker && npm test/);
   assert.match(workflow, /permissions:\s*contents:\s*read/);
+  assert.equal(cases.match(/create or replace function core\.review_trust/g).length, 1);
+  assert.equal(cases.match(/create or replace function core\.trust_reviewer_is_admin/g).length, 1);
+  assert.match(cases, /to_regprocedure\('core\.has_role\(text,uuid,text\)'\)/);
+  assert.match(cases, /core\.has_role\('omerta', p_reviewer, 'admin'\)/);
+  assert.match(cases, /select is_staff into allowed/);
+  const gate = cases.indexOf("if not core.trust_reviewer_is_admin(p_reviewer)");
+  const status = cases.indexOf("bad review status");
+  assert.ok(gate > 0 && gate < status);
+  assert.match(cases, /raise exception 'reviewer is not staff'/);
+  assert.match(cases, /'review_trust', 'appeal_trust', 'trust_reviewer_is_admin'/);
+  const example = fs.readFileSync(path.join(__dirname, "..", ".env.example"), "utf8");
+  assert.match(example, new RegExp(`TRUST_DESK_ADMIN_ID=${DESK_OWNER_ID}`));
+  const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
+  assert.match(readme, new RegExp(DESK_OWNER_ID));
+  assert.match(readme, /Omerta session/);
+});
+
+test("the desk defaults to the owner and refuses a reviewer who is not admin", async () => {
+  assert.equal(loadConfig({}).deskAdminId, DESK_OWNER_ID);
+  assert.equal(loadConfig({ TRUST_DESK_ADMIN_ID: ILLICIT }).deskAdminId, ILLICIT);
+
+  const calls = [];
+  const db = {
+    async reviewerIsAdmin(id) {
+      calls.push(id);
+      return id === DESK_OWNER_ID;
+    },
+  };
+  await requireDeskReviewer(db, DESK_OWNER_ID);
+  assert.deepEqual(calls, [DESK_OWNER_ID]);
+  await assert.rejects(
+    () => requireDeskReviewer(db, ILLICIT),
+    /TRUST_DESK_ADMIN_ID is not an omerta admin/,
+  );
+  await assert.rejects(
+    () => requireDeskReviewer({
+      async reviewerIsAdmin() {
+        throw new Error("function core.trust_reviewer_is_admin does not exist");
+      },
+    }, DESK_OWNER_ID),
+    /could not verify TRUST_DESK_ADMIN_ID/,
+  );
 });
 
 test("an expired address lock starts over and sessions are stored as hashes", async () => {
