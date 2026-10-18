@@ -115,13 +115,32 @@ CREATE TABLE IF NOT EXISTS mushrum.operator_keys (
 CREATE INDEX IF NOT EXISTS operator_keys_operator_idx
   ON mushrum.operator_keys (operator_id);
 
+CREATE UNIQUE INDEX IF NOT EXISTS operator_keys_public_key_key
+  ON mushrum.operator_keys (public_key);
+
 CREATE TABLE IF NOT EXISTS mushrum.operator_nonces (
+  nonce text PRIMARY KEY,
   key_id text NOT NULL,
-  nonce text NOT NULL,
   seen_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (key_id, nonce),
   CONSTRAINT operator_nonces_nonce_check CHECK (char_length(nonce) BETWEEN 8 AND 128)
 );
+
+-- A draft of this file keyed nonces by (key_id, nonce). Replay is global.
+DO $$
+BEGIN
+  IF to_regclass('mushrum.operator_nonces') IS NOT NULL
+     AND EXISTS (
+       SELECT 1
+       FROM pg_index i
+       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+       WHERE i.indrelid = 'mushrum.operator_nonces'::regclass
+         AND i.indisprimary
+         AND a.attname = 'key_id'
+     ) THEN
+    ALTER TABLE mushrum.operator_nonces DROP CONSTRAINT operator_nonces_pkey;
+    ALTER TABLE mushrum.operator_nonces ADD PRIMARY KEY (nonce);
+  END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS operator_nonces_seen_idx
   ON mushrum.operator_nonces (seen_at);
@@ -524,7 +543,7 @@ AS $$
 $$;
 
 -- Records a nonce after the service has verified the signature. A second use
--- of the same nonce for the same key returns false. Rows older than 120
+-- of the same nonce returns false for every key. Rows older than 120
 -- seconds are deleted first so the unique key works on every replica.
 CREATE OR REPLACE FUNCTION mushrum.consume_operator_nonce(p_key_id text, p_nonce text)
 RETURNS boolean
@@ -819,6 +838,13 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM mushrum.operators WHERE operator_id = p_operator_id) THEN
     RAISE EXCEPTION 'not_found';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM mushrum.operator_keys k
+    WHERE k.public_key = p_public_key
+      AND k.key_id <> p_key_id
+  ) THEN
+    RAISE EXCEPTION 'conflict';
+  END IF;
   BEGIN
     INSERT INTO mushrum.operator_keys (
       key_id, operator_id, public_key, scopes, status, rate_limit_per_min, quota_limit, quota_period
@@ -887,6 +913,13 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM mushrum.operator_keys k
+    WHERE k.public_key = p_new_public_key
+      AND k.key_id <> p_new_key_id
+  ) THEN
+    RAISE EXCEPTION 'conflict';
   END IF;
   UPDATE mushrum.operator_keys SET status = 'revoked' WHERE key_id = p_key_id;
   BEGIN

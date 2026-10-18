@@ -110,16 +110,21 @@ export function buildApp({ config, db, now = () => Date.now(), log = false, onAd
       throw httpError('unauthorized', 401);
     }
     const key = await db.operatorKey(keyId);
-    const url = new URL(request.url, 'http://mushrum.local');
+    const rawUrl = String(request.url || '');
+    const splitAt = rawUrl.indexOf('?');
+    const path = splitAt === -1 ? rawUrl : rawUrl.slice(0, splitAt);
+    const query = splitAt === -1 ? '' : rawUrl.slice(splitAt + 1);
     const message = operatorSigningString({
       method: request.method,
-      path: url.pathname,
-      query: url.search,
+      path,
+      query,
       ts,
       nonce,
       body: request.rawBody ?? ''
     });
-    const matched = verifyEd25519(key?.public_key || DUMMY_PUBLIC_KEY, message, signature);
+    const publicKey = key?.public_key || DUMMY_PUBLIC_KEY;
+    const matched = verifyEd25519(publicKey, message, signature)
+      || verifyEd25519(publicKey, `${message}\n${keyId}`, signature);
     if (!key || !matched || key.status !== 'active' || key.operator_status !== 'active') {
       throw httpError('unauthorized', 401);
     }

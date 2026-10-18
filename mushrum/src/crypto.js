@@ -106,10 +106,19 @@ export function canonicalQuery(search) {
   return pairs.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
 }
 
-export function operatorSigningString({ method, path, query, ts, nonce, body }) {
+export function operatorSigningString({ method, path, query, ts, nonce, body, keyId } = {}) {
   const bytes = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''));
   const digest = crypto.createHash('sha256').update(bytes).digest('hex');
-  return [String(method || '').toUpperCase(), String(path || ''), canonicalQuery(query), String(ts), String(nonce), digest].join('\n');
+  const lines = [
+    String(method || '').toUpperCase(),
+    String(path ?? ''),
+    canonicalQuery(query),
+    String(ts),
+    String(nonce),
+    digest
+  ];
+  if (keyId !== undefined && keyId !== null && String(keyId) !== '') lines.push(String(keyId));
+  return lines.join('\n');
 }
 
 function ed25519PublicKey(raw) {

@@ -15,7 +15,7 @@ The default is opt-in. `MUSHRUM_CLOUD_DEFAULT_SHARE` is the only switch. Leave i
 | `x-mushrum-nonce` | 8 to 128 chars, `[A-Za-z0-9_-]` |
 | `x-mushrum-signature` | base64url Ed25519 signature |
 
-The signed string is `METHOD\npath\ncanonical-query\nts\nnonce\nhex(sha256(raw body))`. Method is uppercase. The path has no query. The query is decoded, sorted by key then value, and re-encoded. An empty body hashes as empty. The timestamp must be within 60 seconds. A nonce can be used once per key; the database keeps it for 120 seconds, including across replicas. A bad signature or a reused nonce is `401`. A key without both `id:read` and `trust:read` is `403` `{"error":"missing_scope"}`. `coins:read` is not a Mushrum scope and cannot be registered.
+The signed string is `METHOD\npath\ncanonical-query\nts\nnonce\nhex(sha256(raw body))`, optionally followed by `\nkey_id`. Method is uppercase. The path is the raw percent-encoded path with no query and no decoding. The query is decoded, sorted by key then value, and re-encoded. An empty body hashes as empty. A signature without the key id still verifies. When the seventh line is present it must be the `x-mushrum-key-id` header. The timestamp must be within 60 seconds. A nonce can be used once across every key; the database keeps it for 120 seconds, including across replicas. A bad signature or a reused nonce is `401`. A key without both `id:read` and `trust:read` is `403` `{"error":"missing_scope"}`. `coins:read` is not a Mushrum scope and cannot be registered. Registering a public key that is already stored under another key id is rejected.
 
 Shared, active player:
 
