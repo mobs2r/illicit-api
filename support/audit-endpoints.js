@@ -132,7 +132,8 @@ for (const [key, routeLines] of routeKeys) {
   if (routeLines.length > 1) fail(`Duplicate route ${key} at lines ${routeLines.join(', ')}`);
 }
 
-const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey|CodcityKey|CodcityMatchReport|ChasterExtension(?:MainSession|Configuration))\b/;
+// requireSignedIn is the Mushrum Cloud session check. Banned accounts still use it so they can opt out.
+const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey|CodcityKey|CodcityMatchReport|ChasterExtension(?:MainSession|Configuration)|SignedIn)\b/;
 const intentionallyPublicMutations = new Set([
   'POST /api/auth/register',
   'POST /api/auth/local',
