@@ -43,8 +43,8 @@ test('a flagged login resolves the core account and links the provider', async (
   assert.equal(result.accountId, '11111111-1111-1111-1111-111111111111');
   assert.match(db.calls[0].sql, /core\.resolve_account/);
   assert.deepEqual(db.calls[0].params, ['omerta', 'account-1']);
-  assert.match(db.calls[1].sql, /core\.link_external_id/);
-  assert.deepEqual(db.calls[1].params, ['11111111-1111-1111-1111-111111111111', 'local', 'account-1']);
+  assert.match(db.calls[1].sql, /core\.link_external_id\(\$1::uuid, \$2::text, \$3::text, \$4::text\)/);
+  assert.deepEqual(db.calls[1].params, ['11111111-1111-1111-1111-111111111111', 'local', 'account-1', 'omerta']);
 });
 
 test('a missing provider subject skips the link and a database error never throws', async () => {

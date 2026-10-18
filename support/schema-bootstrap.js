@@ -29,13 +29,25 @@ function loadAccountIdColumns() {
   return vm.runInNewContext(`${snippet}\nACCOUNT_ID_COLUMNS`);
 }
 
+const STARTUP_LOCK_TIMEOUT = '5s';
+const STARTUP_STATEMENT_TIMEOUT = '60s';
+
+// start-up.sql opens its own transactions (BEGIN; ... COMMIT;). SET LOCAL has
+// to follow each BEGIN or it does not apply to the deletes, updates, and
+// DROP TABLE IF EXISTS in that block.
+function startupSqlWithTimeouts(sql) {
+  const settings = `SET LOCAL lock_timeout = '${STARTUP_LOCK_TIMEOUT}';\nSET LOCAL statement_timeout = '${STARTUP_STATEMENT_TIMEOUT}';`;
+  if (!/^BEGIN;/m.test(sql)) return `BEGIN;\n${settings}\n${sql}\nCOMMIT;\n`;
+  return sql.replace(/^BEGIN;/gm, `BEGIN;\n${settings}`);
+}
+
 async function applyBootDdl(target, options = {}) {
   pool = target;
   SESSION_TTL_DAYS = options.sessionTtlDays ?? SESSION_TTL_DAYS;
   WEBFISHING_TOKEN_TTL_DAYS_VALUE = options.webfishingTokenTtlDays ?? WEBFISHING_TOKEN_TTL_DAYS_VALUE;
   ACCOUNT_ID_COLUMNS = loadAccountIdColumns();
   const startupSql = fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8');
-  await pool.query(startupSql);
+  await pool.query(startupSqlWithTimeouts(startupSql));
   await ensureSessionTable();
   await prepareAuthSchema();
   await applyArcadeEconomySchema();
@@ -2367,4 +2379,9 @@ async function applyArcadeEconomySchema() {
     `);
 }
 
-module.exports = { applyBootDdl };
+module.exports = {
+  STARTUP_LOCK_TIMEOUT,
+  STARTUP_STATEMENT_TIMEOUT,
+  applyBootDdl,
+  startupSqlWithTimeouts
+};

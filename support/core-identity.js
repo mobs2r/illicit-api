@@ -7,11 +7,12 @@
 // belongs here and nowhere else.
 //
 //   core.resolve_account(product text, product_account_id text) RETURNS uuid
-//   core.link_external_id(account_id uuid, provider text, external_id text) RETURNS void
+//   core.link_external_id(account_id uuid, provider text, external_id text, product text) RETURNS void
 //
 // resolve_account returns the shared core account for this product's account id,
 // creating one when needed. link_external_id records a provider subject on that
-// core account. Both calls are best-effort: failures are logged and never thrown.
+// core account. The live function takes four arguments; the fourth is the
+// product, 'omerta'. Both calls are best-effort: failures are logged and never thrown.
 
 const PRODUCT = 'omerta';
 
@@ -29,8 +30,8 @@ async function syncCoreIdentity(db, { productAccountId, provider, externalId } =
     const accountId = resolved.rows[0]?.account_id || null;
     if (accountId && provider && externalId) {
       await db.query(
-        'SELECT core.link_external_id($1::uuid, $2::text, $3::text)',
-        [accountId, String(provider), String(externalId)]
+        'SELECT core.link_external_id($1::uuid, $2::text, $3::text, $4::text)',
+        [accountId, String(provider), String(externalId), PRODUCT]
       );
     }
     return { skipped: false, accountId };

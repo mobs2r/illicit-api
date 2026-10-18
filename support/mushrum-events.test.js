@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createMushrumEvents, endpoint } = require('./mushrum-events');
+const { MUSHRUM_FETCH_TIMEOUT_MS, createMushrumEvents, endpoint } = require('./mushrum-events');
 
 function tick() {
   return new Promise((resolve) => setImmediate(resolve));
@@ -54,6 +54,8 @@ test('events batch into one bearer POST and drop private fields', async () => {
   assert.equal(calls[0].url, endpoint('https://mushrum.example/'));
   assert.match(calls[0].url, /\/v1\/events$/);
   assert.equal(calls[0].init.headers.authorization, 'Bearer secret-key');
+  assert.ok(calls[0].init.signal instanceof AbortSignal);
+  assert.equal(MUSHRUM_FETCH_TIMEOUT_MS, 10000);
   const payload = JSON.parse(calls[0].init.body);
   assert.equal(payload.events.length, 2);
   assert.deepEqual(payload.events[0].properties, { channel: 'room' });

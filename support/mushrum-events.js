@@ -5,6 +5,7 @@
 // forwards chat bodies, emails, IP addresses, or names.
 
 const SAFE_KEYS = new Set(['provider', 'route', 'method', 'channel', 'path', 'kind']);
+const MUSHRUM_FETCH_TIMEOUT_MS = 10000;
 
 function endpoint(base) {
   return `${String(base || '').replace(/\/+$/, '')}/v1/events`;
@@ -53,7 +54,8 @@ function createMushrumEvents(env = process.env, fetchImpl = global.fetch) {
         'content-type': 'application/json',
         authorization: `Bearer ${apiKey}`
       },
-      body: JSON.stringify({ events })
+      body: JSON.stringify({ events }),
+      signal: AbortSignal.timeout(MUSHRUM_FETCH_TIMEOUT_MS)
     })).catch(() => {});
     if (queue.length) schedule();
   }
@@ -83,4 +85,4 @@ function createMushrumEvents(env = process.env, fetchImpl = global.fetch) {
   return { track, flush, enabled, sanitize };
 }
 
-module.exports = { SAFE_KEYS, createMushrumEvents, endpoint };
+module.exports = { MUSHRUM_FETCH_TIMEOUT_MS, SAFE_KEYS, createMushrumEvents, endpoint };

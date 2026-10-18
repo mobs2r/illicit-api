@@ -12,6 +12,8 @@ const PLAYER_SCHEMA_PROBE = `
 `;
 
 function migrationUrl(env = process.env) {
+  // Railway runs `npm start` only. The pre-deploy command is `npm run migrate`,
+  // and that command needs this owner URL. DATABASE_URL stays the app role.
   return env.MIGRATION_DATABASE_URL || env.DATABASE_URL || env.SUPABASE_DB_URL || env.POSTGRES_URL || '';
 }
 

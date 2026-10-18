@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { migrationUrl, searchPathFor, PLAYER_SCHEMA_PROBE } = require('./migrate');
+const { startupSqlWithTimeouts, STARTUP_LOCK_TIMEOUT, STARTUP_STATEMENT_TIMEOUT } = require('./schema-bootstrap');
 
 const root = path.join(__dirname, '..');
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
@@ -71,4 +72,29 @@ test('migrate ledger names every migration on disk and the PR 180 bot migrations
   assert.match(bootstrap, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
   assert.doesNotMatch(server, /20261018140000_bot_developer\.sql/);
   assert.doesNotMatch(server, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
+  const applyStart = bootstrap.indexOf('async function applyMigrationFiles(');
+  const applyEnd = bootstrap.indexOf('async function runOptionalAuthSchemaQuery(', applyStart);
+  const applyBody = bootstrap.slice(applyStart, applyEnd);
+  assert.match(applyBody, /BEGIN/);
+  assert.match(applyBody, /COMMIT/);
+  const callStart = bootstrap.indexOf('await applyMigrationFiles([');
+  const callEnd = bootstrap.indexOf(']);', callStart);
+  const call = bootstrap.slice(callStart, callEnd);
+  assert.match(call, /20261018140000_bot_developer\.sql/);
+  assert.match(call, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
+});
+
+test('start-up.sql transactions get lock and statement timeouts', () => {
+  const startup = fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8');
+  assert.match(startup, /DELETE FROM/);
+  assert.match(startup, /DROP TABLE IF EXISTS/);
+  assert.match(startup, /\bUPDATE\b/);
+  const begins = startup.match(/^BEGIN;/gm);
+  assert.ok(begins && begins.length >= 1);
+  const wrapped = startupSqlWithTimeouts(startup);
+  assert.equal(wrapped.match(new RegExp(`SET LOCAL lock_timeout = '${STARTUP_LOCK_TIMEOUT}';`, 'g')).length, begins.length);
+  assert.equal(wrapped.match(new RegExp(`SET LOCAL statement_timeout = '${STARTUP_STATEMENT_TIMEOUT}';`, 'g')).length, begins.length);
+  assert.equal(STARTUP_LOCK_TIMEOUT, '5s');
+  assert.equal(STARTUP_STATEMENT_TIMEOUT, '60s');
+  assert.match(fs.readFileSync(path.join(__dirname, 'migrate.js'), 'utf8'), /MIGRATION_DATABASE_URL/);
 });
