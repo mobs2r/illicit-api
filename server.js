@@ -65,6 +65,7 @@ const { DEFAULT_NETWORKS: NFT_NETWORKS, NETWORK_LABELS: NFT_NETWORK_LABELS } = r
 const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
+const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -1050,7 +1051,7 @@ const pool = new Pool({
   max: 10
 });
 
-const chatModeration = createChatModeration(pool);
+const chatModeration = createChatModeration(pool, { accessRole });
 const chatSafety = createChatSafety(pool);
 let dbReconnectAttempts = 0;
 let dbReconnectTimer = null;
@@ -7520,11 +7521,14 @@ async function requireUser(req, res, next) {
 async function requireStaffOperator(req, res, next) {
   if (!req.steamId) return res.status(401).json({ error: 'Sign in as an authorized staff operator' });
   try {
-    const result = await pool.query(
-      'SELECT username, is_admin FROM players WHERE steam_id = $1 LIMIT 1',
-      [req.steamId]
-    );
-    const isAdmin = result.rows[0]?.is_admin === true;
+    const [role, result] = await Promise.all([
+      accessRole(req.steamId, pool),
+      pool.query(
+        'SELECT username, is_admin FROM players WHERE steam_id = $1 LIMIT 1',
+        [req.steamId]
+      )
+    ]);
+    const isAdmin = role === 'owner' || role === 'admin' || result.rows[0]?.is_admin === true;
     const isTrustedPartner = MANUAL_ADULT_VERIFICATION_PARTNER_ACCOUNTS.has(String(req.steamId));
     if (!isAdmin && !isTrustedPartner) {
       return res.status(403).json({ error: 'Staff authorization is required for manual age assurance' });
@@ -15879,7 +15883,7 @@ const omertaChatBotsActive = process.env.PRODUCT_PROFILE !== 'atlantis';
 const chatBots = omertaChatBotsActive ? require('./support/chat-bots').createChatBots({
   pool,
   product: () => 'omerta',
-  isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
+  isAdmin: async steamId => accessRoleIsAdmin(await accessRole(steamId, pool)),
   isValidPlayerId,
   insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
   broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
@@ -17170,6 +17174,13 @@ app.delete('/api/me/account', requireUser, async (req, res) => {
     if (account.rows[0]?.deleted_at) {
       await client.query('ROLLBACK');
       return res.status(410).json({ error: 'Account is already deleted' });
+    }
+    try {
+      if (await accessRole(accountId, client) === 'owner') {
+        console.warn(`Account deletion for ${accountId} leaves the core owner role in place.`);
+      }
+    } catch (roleErr) {
+      console.warn(`Could not confirm owner role before deleting ${accountId}: ${roleErr.message}`);
     }
     const inventoryCount = await client.query(
       `SELECT COALESCE(SUM(quantity), 0)::int AS count
@@ -24157,7 +24168,7 @@ rhythm.registerRhythmRoutes(app, {
     afterReward: steamId => { invalidatePublicEconomyCache(); clearPublicProfileCache(steamId); }
   }),
   requireUser, rateLimit, setNoStore,
-  isAdmin: async steamId => (await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [steamId])).rows[0]?.is_admin === true,
+  isAdmin: async steamId => accessRoleIsAdmin(await accessRole(steamId, pool)),
   log: err => console.error('Riff Rush request failed:', err.message)
 });
 function placeWorldCanvas(req,res,next){
@@ -28258,6 +28269,23 @@ app.post('/api/private/refresh-emotes', requireApiKey, async (req, res) => {
   }
 });
 
+// Resolves core.has_role with product 'omerta' and this SteamID64. mobs2r is
+// mapped only as omerta/76561199041513241, so has_role('codcity', steamId) is false.
+app.get('/api/private/access-role/:steamid64', requireApiKey, async (req, res) => {
+  const keyId = crypto.createHash('sha256').update(String(req.headers['x-api-key'] || '')).digest('hex').slice(0, 16);
+  if (!rateLimit(`private-access-role:${keyId}`, 60 * 1000, 60)) {
+    return res.status(429).json({ error: 'Too many access-role lookups' });
+  }
+  const steamId = String(req.params.steamid64 || '').trim();
+  if (!/^\d{17}$/.test(steamId)) return res.status(400).json({ error: 'Invalid SteamID64' });
+  try {
+    res.json({ role: await accessRole(steamId, pool) });
+  } catch (err) {
+    logEndpointError(req, err, 'Access role lookup failed');
+    res.status(503).json({ error: 'Access role is temporarily unavailable' });
+  }
+});
+
 app.get('/api/private/balance/:steamId', requireApiKey, async (req, res) => {
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
   const steamId = String(req.params.steamId || '').trim();
@@ -29029,9 +29057,10 @@ async function codcityInstancesEquipped(db, steamId, instanceIds) {
 }
 
 async function codcityDeveloperEnabled(accountId, db = pool) {
-  if (!codcityDeveloper.developerAccount(accountId)) return false;
   const result = await db.query('SELECT 1 FROM players WHERE steam_id = $1 AND deleted_at IS NULL AND banned_at IS NULL', [accountId]);
-  return result.rows.length > 0;
+  if (!result.rows.length) return false;
+  if (codcityDeveloper.developerAccount(accountId)) return true;
+  return await accessRole(accountId, db) === 'owner';
 }
 
 async function codcityItemRowsQuery(db, accountId) {
