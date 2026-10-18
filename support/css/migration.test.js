@@ -9,6 +9,7 @@ const migration = fs.readFileSync(path.join(root, 'supabase/migrations/202610180
 const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
 const service = fs.readFileSync(path.join(__dirname, 'service.js'), 'utf8');
 const routes = fs.readFileSync(path.join(__dirname, 'routes.js'), 'utf8');
+const keyholder = fs.readFileSync(path.join(root, 'support/chasterstrike/keyholder.js'), 'utf8');
 
 test('classic CS tables live in the chasterstrike schema and are not created at boot', () => {
   assert.match(migration, /CREATE SCHEMA IF NOT EXISTS chasterstrike/);
@@ -60,4 +61,12 @@ test('classic CS tables live in the chasterstrike schema and are not created at 
   assert.doesNotMatch(routes, /req\.ip/);
   assert.doesNotMatch(routes, /token\.slice\(0,\s*12\)/);
   assert.doesNotMatch(service, /classifyFetchedLock|keyholderAccountId/);
+  assert.match(service, /s\.chaster_lock_id = \$2/);
+  assert.match(service, /disposition = 'apply_unknown', action_error = 'apply_timeout'/);
+  assert.match(service, /INTERVAL '5 minutes'/);
+  assert.doesNotMatch(service, /staffApplyLockTime/);
+  assert.match(routes, /req\.staffOperator\?\.isAdmin === true \|\| accessRoleIsAdmin\(await accessRole\(req\.steamId, pool\)\)/);
+  assert.match(keyholder, /isAdmin/);
+  assert.match(keyholder, /deleted_at IS NULL/);
+  assert.match(keyholder, /approverAccountId === wearerAccountId/);
 });

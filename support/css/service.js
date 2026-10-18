@@ -305,16 +305,17 @@ function createPgStore(pool) {
       );
       return result.rows[0] || null;
     },
-    async claimRelief(id) {
+    async claimRelief(id, lockId) {
       const result = await pool.query(
         `UPDATE chasterstrike.locked_launch_judgements j
          SET disposition = 'applying', decided_at = NOW()
          FROM public.locked_launch_sessions s
          WHERE j.id = $1 AND j.session_id = s.id
+           AND s.chaster_lock_id = $2
            AND j.seconds < 0
            AND j.disposition = 'pending_approval'
          RETURNING j.id, j.seconds, j.label, s.account_id, s.chaster_lock_id`,
-        [id]
+        [id, lockId]
       );
       return result.rows[0] || null;
     },
@@ -337,6 +338,14 @@ function createPgStore(pool) {
         [id]
       );
       return result.rows[0] || null;
+    },
+    async sweepStaleApplying() {
+      await pool.query(
+        `UPDATE chasterstrike.locked_launch_judgements
+         SET disposition = 'apply_unknown', action_error = 'apply_timeout'
+         WHERE disposition = 'applying'
+           AND decided_at < NOW() - INTERVAL '5 minutes'`
+      );
     },
     async pendingForAccount(accountId, gameId, keyholderChasterId) {
       const result = await pool.query(
@@ -415,6 +424,7 @@ function createMemoryStore() {
       const row = judgements.find(item => item.id === id && item.disposition === 'pending_apply');
       if (!row) return null;
       row.disposition = 'applying';
+      row.decided_at = new Date().toISOString();
       return { id: row.id };
     },
     async claimJudgement(id, accountId) {
@@ -422,6 +432,7 @@ function createMemoryStore() {
       const session = sessions.find(item => item.id === row?.session_id && item.account_id === accountId);
       if (!row || !session || Number(row.seconds) <= 0 || row.disposition !== 'pending_approval') return null;
       row.disposition = 'applying';
+      row.decided_at = new Date().toISOString();
       return { ...row, account_id: session.account_id, chaster_lock_id: session.chaster_lock_id };
     },
     async rejectJudgement(id, accountId) {
@@ -446,11 +457,12 @@ function createMemoryStore() {
       if (!session) return null;
       return { ...row, account_id: session.account_id, chaster_lock_id: session.chaster_lock_id };
     },
-    async claimRelief(id) {
+    async claimRelief(id, lockId) {
       const row = judgements.find(item => item.id === id);
       const session = sessions.find(item => item.id === row?.session_id);
-      if (!row || !session || Number(row.seconds) >= 0 || row.disposition !== 'pending_approval') return null;
+      if (!row || !session || session.chaster_lock_id !== lockId || Number(row.seconds) >= 0 || row.disposition !== 'pending_approval') return null;
       row.disposition = 'applying';
+      row.decided_at = new Date().toISOString();
       return { ...row, account_id: session.account_id, chaster_lock_id: session.chaster_lock_id };
     },
     async rejectRelief(id) {
@@ -466,6 +478,16 @@ function createMemoryStore() {
       row.disposition = 'recorded';
       row.action_error = 'keyholder_unverified';
       return { id: row.id };
+    },
+    async sweepStaleApplying(cutoffMs) {
+      for (const row of judgements) {
+        if (row.disposition !== 'applying') continue;
+        const decided = Date.parse(row.decided_at || '');
+        if (Number.isFinite(decided) && decided < cutoffMs) {
+          row.disposition = 'apply_unknown';
+          row.action_error = 'apply_timeout';
+        }
+      }
     },
     async pendingForAccount(accountId, gameId, keyholderChasterId) {
       return judgements.filter(row => {
@@ -488,19 +510,46 @@ function createClassicService(options) {
   const recordEvent = options.recordEvent || (async () => {});
   const resolveReliefAuthority = options.resolveReliefAuthority || (async () => ({ ok: false, reason: 'lock_unverified' }));
   const linkedChasterId = options.linkedChasterId || (async () => null);
-  const staffApplyLockTime = options.staffApplyLockTime || null;
+  const isAdmin = options.isAdmin || (async () => false);
+  const lockCache = new Map();
 
   async function reliefAuthority(session, approverAccountId) {
     if (!session?.chaster_lock_id) return { ok: false, reason: 'lock_unverified' };
+    const cacheKey = `${session.account_id}\0${session.chaster_lock_id}\0${approverAccountId || ''}`;
+    const clock = now();
+    const hit = lockCache.get(cacheKey);
+    if (hit && clock - hit.at < 30000) return hit.value;
+    let value;
     try {
-      return await resolveReliefAuthority({
+      value = await resolveReliefAuthority({
         wearerAccountId: session.account_id,
         approverAccountId: approverAccountId || null,
         lockId: session.chaster_lock_id
       });
     } catch {
-      return { ok: false, reason: 'lock_unverified' };
+      value = { ok: false, reason: 'lock_unverified' };
     }
+    if (value?.reason !== 'lock_fetch_failed') {
+      if (lockCache.size >= 500) lockCache.clear();
+      lockCache.set(cacheKey, { at: clock, value });
+    }
+    return value;
+  }
+
+  async function sweepStaleApplying() {
+    if (typeof store.sweepStaleApplying === 'function') await store.sweepStaleApplying(now() - 5 * 60 * 1000);
+  }
+
+  async function reliefActorAllowed(existing, accountId) {
+    if (existing.account_id === accountId) return true;
+    try {
+      const linked = await linkedChasterId(accountId);
+      if (linked && existing.keyholder_chaster_id && linked === existing.keyholder_chaster_id) return true;
+    } catch {}
+    try {
+      if (await isAdmin(accountId) === true) return true;
+    } catch {}
+    return false;
   }
 
   function activeMemoryRow(row) {
@@ -538,12 +587,7 @@ function createClassicService(options) {
       reason: judgement.label
     };
     try {
-      try {
-        await applyLockTime(session.token_account_id || session.account_id, session.chaster_lock_id, action);
-      } catch (error) {
-        if (!(session.staff && session.staffPath && staffApplyLockTime && chasterTokenUnavailable(error))) throw error;
-        await staffApplyLockTime(session.chaster_lock_id, action);
-      }
+      await applyLockTime(session.token_account_id || session.account_id, session.chaster_lock_id, action);
       const marked = await store.markJudgement(judgement.id, 'applied', null);
       return marked ? 'applied' : 'apply_unknown';
     } catch (error) {
@@ -601,6 +645,7 @@ function createClassicService(options) {
     },
     async status(accountId, gameId) {
       if (!GAMES.has(gameId)) throw fail(400, 'Unsupported Counter-Strike game');
+      await sweepStaleApplying();
       const holderId = await linkedChasterId(accountId).catch(() => null);
       const [rules, servers, pending] = await Promise.all([
         rulesFor(accountId, gameId),
@@ -644,6 +689,7 @@ function createClassicService(options) {
       return { gameId: auth.server.game_id, verified: auth.verified, ids: ids.slice(0, 128) };
     },
     async ingest(token, body) {
+      await sweepStaleApplying();
       const auth = await authenticate(token);
       if (!auth) throw fail(401, 'Invalid Locked Launch bridge token');
       const events = body?.events;
@@ -677,13 +723,12 @@ function createClassicService(options) {
         let keyholderChasterId = null;
         if (scored.seconds > 0) disposition = auto ? 'pending_apply' : 'pending_approval';
         if (scored.seconds < 0) {
-          if (verified) disposition = 'pending_apply';
-          else {
-            const authority = await reliefAuthority(session, null);
-            if (authority?.ok === true) {
-              disposition = 'pending_approval';
-              keyholderChasterId = authority.selfLock ? null : authority.keyholderId || null;
-            }
+          const authority = await reliefAuthority(session, null);
+          if (authority?.ok === true && authority.selfLock === true && verified) {
+            disposition = 'pending_apply';
+          } else if (authority?.ok === true) {
+            disposition = 'pending_approval';
+            keyholderChasterId = authority.selfLock ? null : authority.keyholderId || null;
           }
         }
         const judgement = {
@@ -723,6 +768,7 @@ function createClassicService(options) {
       return counts;
     },
     async decide(accountId, judgementId, decision) {
+      await sweepStaleApplying();
       if (!UUID_RE.test(String(judgementId || ''))) throw fail(400, 'Unknown Counter-Strike judgement');
       if (!['approve', 'reject'].includes(decision)) throw fail(400, 'Choose approve or reject');
       const existing = await store.judgementById(judgementId);
@@ -758,8 +804,12 @@ function createClassicService(options) {
         });
         return { id: claimed.id, disposition };
       }
+      if (!(await reliefActorAllowed(existing, accountId))) throw fail(404, 'Counter-Strike judgement not found');
       const authority = await reliefAuthority(existing, accountId);
       if (!authority?.ok) {
+        if (authority?.reason === 'lock_fetch_failed') {
+          throw fail(503, 'Chaster could not be reached, so this time removal is still waiting');
+        }
         const recorded = await store.recordUnverifiedRelief(judgementId);
         if (!recorded) throw fail(409, 'This judgement can no longer be approved');
         throw fail(409, 'Keyholder identity could not be verified, so this time removal was not applied');
@@ -770,12 +820,7 @@ function createClassicService(options) {
       }
       const staff = authority.approverRole === 'staff';
       const tokenAccountId = authority.tokenAccountId;
-      if (staff && !tokenAccountId && !(authority.staffPath && staffApplyLockTime)) {
-        const recorded = await store.recordUnverifiedRelief(judgementId);
-        if (!recorded) throw fail(409, 'This judgement can no longer be approved');
-        throw fail(409, 'This time removal was recorded because neither the wearer token nor a staff path could apply it');
-      }
-      const claimed = await store.claimRelief(judgementId);
+      const claimed = await store.claimRelief(judgementId, existing.chaster_lock_id);
       if (!claimed) throw fail(409, 'This judgement can no longer be approved');
       const disposition = await applyJudgement(claimed, {
         account_id: claimed.account_id,

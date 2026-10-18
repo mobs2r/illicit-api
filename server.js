@@ -15712,8 +15712,16 @@ require('./support/css/routes').registerClassicCounterStrike(app, {
   requestClientIp,
   recordEvent: recordLockedLaunchEvent,
   applyLockTime: (accountId, lockId, action) => applyChasterStrikeAction(accountId, lockId, action),
-  resolveReliefAuthority: args => resolveReliefAuthority({ db: pool, chasterClient: classicChasterClient, ...args }),
-  linkedChasterId: accountId => linkedChasterId(pool, accountId)
+  resolveReliefAuthority: args => resolveReliefAuthority({
+    db: pool,
+    chasterClient: classicChasterClient,
+    ...args,
+    isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool))
+  }),
+  linkedChasterId: accountId => linkedChasterId(pool, accountId),
+  isAdmin: async accountId => accessRoleIsAdmin(await accessRole(accountId, pool)),
+  accessRole,
+  accessRoleIsAdmin
 });
 
 app.post('/api/logout', async (req, res) => {

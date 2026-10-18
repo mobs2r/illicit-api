@@ -11,6 +11,7 @@ function bridgeToken(req, getRequestAuthToken) {
 }
 
 function registerClassicCounterStrike(app, deps) {
+  const { accessRole, accessRoleIsAdmin, pool } = deps;
   const service = createClassicService({
     store: createPgStore(deps.pool),
     applyLockTime: deps.applyLockTime,
@@ -18,7 +19,7 @@ function registerClassicCounterStrike(app, deps) {
     autoPenaltiesEnabled: () => require('./rules').classicAutoPenaltiesEnabled(),
     resolveReliefAuthority: deps.resolveReliefAuthority,
     linkedChasterId: deps.linkedChasterId,
-    staffApplyLockTime: deps.staffApplyLockTime
+    isAdmin: deps.isAdmin
   });
   const done = (req, res, work) => {
     deps.setNoStore(res);
@@ -46,7 +47,22 @@ function registerClassicCounterStrike(app, deps) {
     done(req, res, () => service.registerServer(req.steamId, req.body || {}));
   });
   app.post('/api/locked-launch/classic/servers/:id/verify', deps.requireUser, deps.requireAdultAccess, deps.requireStaffOperator, (req, res) => {
-    done(req, res, () => service.verifyServer(req.params.id, req.body?.verified === true, req.staffOperator?.accountId || req.steamId));
+    done(req, res, async () => {
+      let admin = false;
+      try {
+        admin = req.staffOperator?.isAdmin === true || accessRoleIsAdmin(await accessRole(req.steamId, pool));
+      } catch {
+        const error = new Error('Classic Counter-Strike bridge unavailable');
+        error.statusCode = 503;
+        throw error;
+      }
+      if (admin !== true) {
+        const error = new Error('Only an admin can verify a Counter-Strike server');
+        error.statusCode = 403;
+        throw error;
+      }
+      return service.verifyServer(req.params.id, req.body?.verified === true, req.staffOperator?.accountId || req.steamId);
+    });
   });
   app.put('/api/locked-launch/classic/rules', deps.requireUser, deps.requireAdultAccess, (req, res) => {
     if (!limit(req, res, `classic-cs-rules:${req.steamId}`, 60 * 1000, 20)) return;
