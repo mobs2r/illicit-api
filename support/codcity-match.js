@@ -24,7 +24,11 @@ const ROUND_XP = 100;
 const WIN_BONUS = 500;
 const LOSS_BONUS = 100;
 const FAST_MODES = new Set(['tdm', 'ffa']);
-const RESULTS = new Set(['win', 'loss', 'draw', 'abandoned']);
+const RESULTS = new Set(['win', 'loss', 'draw', 'abandoned', 'completed']);
+// docs/ban-reasons.md is not readable from this repo, so reason ids stay on the fallback pattern.
+const REASON_ID = /^[a-z_]{1,40}$/;
+const ACTION_ID = /^[a-z][a-z0-9_]{0,63}$/;
+const RESULT_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const SERVER_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const KEY_ID = /^[a-z][a-z0-9-]{0,31}:[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
 const NONCE_ID = /^[A-Za-z0-9_-]{22,43}$/;
@@ -353,10 +357,15 @@ async function globallyBanned(db, accountId) {
   return result.rows[0]?.banned === true;
 }
 
-async function codcityBanned(db, accountId) {
+async function codcityBanned(db, accountId, server = null) {
   const result = await db.query(
-    `SELECT 1 FROM codcity_bans WHERE account_id = $1 AND lifted_at IS NULL LIMIT 1`,
-    [accountId]
+    `SELECT 1
+     FROM codcity_bans
+     WHERE target_account_id = $1
+       AND (expires_at IS NULL OR expires_at > now())
+       AND (scope = 'all' OR ($2::text IS NOT NULL AND scope = 'server' AND server = $2))
+     LIMIT 1`,
+    [accountId, server]
   );
   return result.rows.length > 0;
 }
@@ -469,7 +478,7 @@ async function recordMatchReport(db, { keyId, nonce, signedAt, report, grantLeve
     let banned = link.player_banned === true;
     if (!banned) {
       try {
-        banned = await codcityBanned(db, link.account_id) || await globallyBanned(db, link.account_id);
+        banned = await codcityBanned(db, link.account_id, report.server) || await globallyBanned(db, link.account_id);
       } catch (err) {
         throw unavailable(`Cod.City ban check failed: ${err.message}`);
       }
@@ -522,13 +531,30 @@ async function resolveLink(db, linkId) {
   return { account_id: link.account_id, linked: link.linked === true };
 }
 
-async function eligibility(db, linkId) {
+function namedServer(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (Array.isArray(value)) {
+    const err = new Error('Invalid server');
+    err.statusCode = 400;
+    throw err;
+  }
+  const server = String(value).trim();
+  if (!SERVER_ID.test(server)) {
+    const err = new Error('Invalid server');
+    err.statusCode = 400;
+    throw err;
+  }
+  return server;
+}
+
+async function eligibility(db, linkId, options = {}) {
   const id = linkOrThrow(linkId);
+  const server = namedServer(options.server);
   const link = await loadLink(db, id);
   if (!link?.account_id || link.deleted === true) return { linked: false, banned: false, account_id: null };
   let banned = link.player_banned === true;
   try {
-    if (!banned) banned = await codcityBanned(db, link.account_id);
+    if (!banned) banned = await codcityBanned(db, link.account_id, server);
     if (!banned) banned = await globallyBanned(db, link.account_id);
   } catch (err) {
     throw unavailable(`Cod.City ban check failed: ${err.message}`);
@@ -613,32 +639,123 @@ async function illicitId(db, accountId) {
   return result.rows[0]?.illicit_id || null;
 }
 
-async function recordAudit(db, { actorAccountId, action, targetAccountId, detail }) {
-  const actor = await illicitId(db, actorAccountId);
-  if (!actor) {
-    const err = new Error('This account has no Illicit ID');
-    err.statusCode = 409;
-    throw err;
+function httpError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+function eventId(value) {
+  const id = String(value || '').trim().toLowerCase();
+  if (!LINK_ID.test(id)) throw httpError(400, 'Invalid event_id');
+  return id;
+}
+
+function optionalLink(value, name) {
+  if (value === null || value === undefined || value === '') return null;
+  const id = String(value).trim().toLowerCase();
+  if (!LINK_ID.test(id)) throw httpError(400, `Invalid ${name}`);
+  return id;
+}
+
+function requireObject(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw httpError(400, 'Invalid JSON body');
+}
+
+async function linkedAccount(db, linkId) {
+  const link = await resolveLink(db, linkId);
+  if (!link?.account_id) throw httpError(409, 'This Cod.City link is no longer active');
+  return link.account_id;
+}
+
+async function recordBan(db, body) {
+  requireObject(body);
+  const id = eventId(body.event_id);
+  const seen = await db.query('SELECT 1 FROM codcity_bans WHERE event_id = $1', [id]);
+  if (seen.rows.length) return { ok: true, duplicate: true };
+  const actorLink = optionalLink(body.actor_link_id, 'actor_link_id');
+  const targetLink = optionalLink(body.target_link_id, 'target_link_id');
+  if (!targetLink) throw httpError(400, 'Invalid target_link_id');
+  const server = namedServer(body.server);
+  if (!server) throw httpError(400, 'Invalid server');
+  if (body.scope !== 'server' && body.scope !== 'all') throw httpError(400, 'Invalid ban scope');
+  if (typeof body.reason_id !== 'string' || !REASON_ID.test(body.reason_id)) throw httpError(400, 'Invalid reason_id');
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (!reason || reason.length > 160) throw httpError(400, 'Invalid ban reason');
+  let duration = null;
+  if (body.duration_seconds !== null) {
+    duration = integer(body.duration_seconds, 315360000);
+    if (!duration) throw httpError(400, 'Invalid ban duration');
   }
-  const target = targetAccountId ? await illicitId(db, targetAccountId) : null;
-  if (action === 'ban') {
-    await db.query(
-      `INSERT INTO codcity_bans (account_id, banned_by, reason, banned_at, lifted_at)
-       VALUES ($1, $2, $3, now(), NULL)
-       ON CONFLICT (account_id) DO UPDATE
-       SET banned_at = now(), banned_by = EXCLUDED.banned_by, reason = EXCLUDED.reason, lifted_at = NULL`,
-      [targetAccountId, actorAccountId, String(detail?.reason || '').slice(0, 200)]
-    );
-  } else if (action === 'unban') {
-    await db.query(
-      `UPDATE codcity_bans SET lifted_at = now() WHERE account_id = $1 AND lifted_at IS NULL`,
-      [targetAccountId]
-    );
-  }
+  const actorAccountId = actorLink ? await linkedAccount(db, actorLink) : null;
+  const targetAccountId = await linkedAccount(db, targetLink);
+  const actorIllicit = actorAccountId ? await illicitId(db, actorAccountId) : null;
+  const targetIllicit = await illicitId(db, targetAccountId);
+  const inserted = await db.query(
+    `INSERT INTO codcity_bans (
+       event_id, actor_account_id, target_account_id, server, scope,
+       reason_id, reason, duration_seconds, created_at, expires_at
+     ) VALUES (
+       $1, $2, $3, $4, $5, $6, $7, $8, now(),
+       CASE WHEN $8::integer IS NULL THEN NULL ELSE now() + make_interval(secs => $8::integer) END
+     )
+     ON CONFLICT (event_id) DO NOTHING
+     RETURNING event_id`,
+    [id, actorAccountId, targetAccountId, server, body.scope, body.reason_id, reason, duration]
+  );
+  if (!inserted.rows.length) return { ok: true, duplicate: true };
+  await db.query(
+    `SELECT core.audit('codcity', $1::uuid, 'ban', $2::uuid, $3::jsonb)`,
+    [actorIllicit, targetIllicit, JSON.stringify({
+      event_id: id,
+      server,
+      scope: body.scope,
+      reason_id: body.reason_id,
+      reason,
+      duration_seconds: duration
+    })]
+  );
+  return { ok: true, duplicate: false };
+}
+
+async function recordAuditEvent(db, body) {
+  requireObject(body);
+  const id = eventId(body.event_id);
+  const seen = await db.query('SELECT 1 FROM codcity_audit_events WHERE event_id = $1', [id]);
+  if (seen.rows.length) return { ok: true, duplicate: true };
+  const actorLink = optionalLink(body.actor_link_id, 'actor_link_id');
+  const targetLink = optionalLink(body.target_link_id, 'target_link_id');
+  const action = typeof body.action === 'string' ? body.action.trim() : '';
+  const targetName = typeof body.target === 'string' ? body.target.trim() : '';
+  const result = typeof body.result === 'string' ? body.result.trim() : '';
+  if (!ACTION_ID.test(action)) throw httpError(400, 'Invalid audit action');
+  if (!targetName || targetName.length > 80) throw httpError(400, 'Invalid audit target');
+  const server = namedServer(body.server);
+  if (!server) throw httpError(400, 'Invalid server');
+  if (!RESULT_ID.test(result)) throw httpError(400, 'Invalid audit result');
+  const actorAccountId = actorLink ? await linkedAccount(db, actorLink) : null;
+  const targetAccountId = targetLink ? await linkedAccount(db, targetLink) : null;
+  const actorIllicit = actorAccountId ? await illicitId(db, actorAccountId) : null;
+  const targetIllicit = targetAccountId ? await illicitId(db, targetAccountId) : null;
+  const inserted = await db.query(
+    `INSERT INTO codcity_audit_events (
+       event_id, actor_account_id, target_account_id, action, target, server, result, created_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+     ON CONFLICT (event_id) DO NOTHING
+     RETURNING event_id`,
+    [id, actorAccountId, targetAccountId, action, targetName, server, result]
+  );
+  if (!inserted.rows.length) return { ok: true, duplicate: true };
   await db.query(
     `SELECT core.audit('codcity', $1::uuid, $2, $3::uuid, $4::jsonb)`,
-    [actor, action, target, JSON.stringify(detail || {})]
+    [actorIllicit, action, targetIllicit, JSON.stringify({
+      event_id: id,
+      target: targetName,
+      server,
+      result
+    })]
   );
+  return { ok: true, duplicate: false };
 }
 
 module.exports = {
@@ -666,5 +783,6 @@ module.exports = {
   progress,
   codcityStaff,
   accessForLink,
-  recordAudit
+  recordBan,
+  recordAuditEvent
 };

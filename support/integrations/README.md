@@ -65,10 +65,11 @@ with its own `x-codcity-key: $CODCITY_API_SECRET` header, never `API_SECRET`:
 - `PUT /api/integrations/codcity/profile` with `{ "link_id", "stats": {}, "achievements": [] }` (each field optional; new achievements notify the player). Cosmetics are not synced: they are omerta inventory items
 - `POST /api/integrations/codcity/matches` returns 410. It does not award XP
 - `POST /api/integrations/codcity/match-reports` is the only match XP path. The body is at most 64 KiB and is signed with Ed25519 (`CODCITY_MATCH_SIGNING_KEYS`, at most two key ids per server). Headers are `X-Codcity-Key-Id` (`<server>:<kid>`), `X-Codcity-Timestamp`, `X-Codcity-Nonce`, and `X-Codcity-Signature`. The signed lines are `codcity-match-report-v1`, `POST`, `/api/integrations/codcity/match-reports`, the timestamp, the nonce, the key id, and the lowercase hex SHA-256 of the raw body. Omerta computes XP. A repeated account and match returns `duplicate: true` and 0 XP. Training, bot-filled, and ineligible reports return 422 and award nothing
-- `GET /api/integrations/codcity/eligibility/:link` returns `{ "linked", "banned", "account_id" }`. `banned` covers `players.banned_at`, `core.global_bans`, and a `codcity_bans` row
+- `GET /api/integrations/codcity/eligibility/:link` returns `{ "linked", "banned", "account_id" }`. `banned` is true for `players.banned_at`, an active `core.global_bans` row, or an active `codcity_bans` row with `scope` `all`. Optional `?server=` also counts an active `scope` `server` ban for that server
 - `GET /api/integrations/codcity/progress/:link` returns `{ "progress": { "level", "xp", "prestige", "matches", "kills", ... } }`
 - `GET /api/integrations/codcity/access-role/:link` returns `{ "allowed", "role" }`. `role` is `owner` when `core.has_role('omerta', steam id, 'owner')` is true, otherwise `admin` when `players.is_admin` is true and `deleted_at` is null, otherwise null. `allowed` is true when `role` is not null. The app role cannot read `core.account_roles`. `has_role(..., 'admin')` is not used, because that treats `core.accounts.is_staff` as admin. A lookup error returns `{ "allowed": false, "role": null }`.
-- `POST /api/integrations/codcity/audit` with `{ "link_id", "action", "target_link_id", "detail" }` records `core.audit('codcity', actor illicit id, ...)`. `ban` and `unban` also persist `codcity_bans`
+- `POST /api/integrations/codcity/bans` with `{ "event_id", "actor_link_id", "target_link_id", "server", "scope", "reason_id", "reason", "duration_seconds" }` inserts `codcity_bans` and calls `core.audit('codcity', ...)`. `actor_link_id` may be null. `duration_seconds` null is permanent. A repeated `event_id` returns `{ "ok": true, "duplicate": true }`
+- `POST /api/integrations/codcity/audit` with `{ "event_id", "actor_link_id", "target_link_id", "action", "target", "server", "result" }` resolves link ids to illicit ids and calls `core.audit('codcity', actor illicit id or null, ...)`. `actor_link_id` may be null. Any client time is ignored; the row uses `now()`. A repeated `event_id` returns `{ "ok": true, "duplicate": true }`
 - `POST /api/integrations/codcity/status` with `{ "state": "online|degraded|maintenance|offline", "players_online", "message" }` about once a minute; the hub shows "No signal" after three silent minutes
 
 `link_id` is an opaque per-link id. The eligibility route is the one that
@@ -111,7 +112,8 @@ salvage and trade up (only with other Cod.City items) like any other item.
   stock finish if the loaded disc names them differently.
 - **Levels** come from Omerta's match formula: 50 XP per kill in `tdm` and
   `ffa`, 10 otherwise, plus 10 per headshot, 100 per completed round, 500 for
-  a win and 100 for a loss. A match pays at most `min(2500, 8 * duration_seconds)`
+  a win and 100 for a loss. A `completed` result (zombies, co-op, or no winner)
+  takes no win/loss bonus. A match pays at most `min(2500, 8 * duration_seconds)`
   and at most three levels. The UTC day pays at most 50,000 XP. Rank stops at
   40. Each level costs 250 XP more than the last, starting at 1,000 and
   stopping at 5,000.

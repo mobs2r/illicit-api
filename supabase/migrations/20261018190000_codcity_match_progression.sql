@@ -38,25 +38,56 @@ CREATE TABLE IF NOT EXISTS public.codcity_match_report_nonces (
 CREATE INDEX IF NOT EXISTS codcity_match_report_nonces_expires
   ON public.codcity_match_report_nonces (expires_at);
 
--- A Cod.City ban that is not an Omerta players.banned_at or core.global_bans row.
+-- Zombies, co-op, and no-winner matches report result 'completed'.
+ALTER TABLE public.codcity_matches DROP CONSTRAINT IF EXISTS codcity_matches_result_check;
+ALTER TABLE public.codcity_matches
+  ADD CONSTRAINT codcity_matches_result_check
+  CHECK (result IN ('win', 'loss', 'draw', 'abandoned', 'completed'));
+
+-- One row per ban event. A null duration is permanent. Idempotent on event_id.
 CREATE TABLE IF NOT EXISTS public.codcity_bans (
-  account_id text PRIMARY KEY REFERENCES public.players(steam_id) ON DELETE CASCADE,
-  banned_at timestamptz NOT NULL DEFAULT now(),
-  banned_by text,
-  reason text NOT NULL DEFAULT '',
-  lifted_at timestamptz
+  event_id uuid PRIMARY KEY,
+  actor_account_id text REFERENCES public.players(steam_id) ON DELETE SET NULL,
+  target_account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  server text NOT NULL,
+  scope text NOT NULL CHECK (scope IN ('server', 'all')),
+  reason_id text NOT NULL CHECK (reason_id ~ '^[a-z_]{1,40}$'),
+  reason text NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 160),
+  duration_seconds integer CHECK (duration_seconds IS NULL OR duration_seconds > 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS codcity_bans_target_active
+  ON public.codcity_bans (target_account_id, scope, server, expires_at);
+
+-- Idempotency for POST /audit. core.audit_log has no event_id key.
+-- Account ids are not foreign keys so a deleted account does not erase the event.
+CREATE TABLE IF NOT EXISTS public.codcity_audit_events (
+  event_id uuid PRIMARY KEY,
+  actor_account_id text,
+  target_account_id text,
+  action text NOT NULL,
+  target text NOT NULL,
+  server text NOT NULL,
+  result text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 ALTER TABLE public.codcity_match_report_nonces OWNER TO postgres;
 ALTER TABLE public.codcity_bans OWNER TO postgres;
+ALTER TABLE public.codcity_audit_events OWNER TO postgres;
 
 ALTER TABLE public.codcity_match_report_nonces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.codcity_match_report_nonces FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.codcity_bans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.codcity_bans FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.codcity_audit_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.codcity_audit_events FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.codcity_match_report_nonces FROM PUBLIC;
 REVOKE ALL ON TABLE public.codcity_bans FROM PUBLIC;
+REVOKE ALL ON TABLE public.codcity_audit_events FROM PUBLIC;
 
 DO $$
 BEGIN
@@ -80,8 +111,16 @@ CREATE POLICY codcity_bans_app ON public.codcity_bans
   USING (true)
   WITH CHECK (true);
 
+DROP POLICY IF EXISTS codcity_audit_events_app ON public.codcity_audit_events;
+CREATE POLICY codcity_audit_events_app ON public.codcity_audit_events
+  FOR ALL
+  TO omerta_app
+  USING (true)
+  WITH CHECK (true);
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.codcity_match_report_nonces TO omerta_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.codcity_bans TO omerta_app;
+GRANT SELECT, INSERT, DELETE ON TABLE public.codcity_bans TO omerta_app;
+GRANT SELECT, INSERT ON TABLE public.codcity_audit_events TO omerta_app;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.codcity_match_awards TO omerta_app;
 
 CREATE OR REPLACE FUNCTION public.codcity_purge_match_report_nonces()
@@ -113,6 +152,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = target) THEN
       EXECUTE format('REVOKE ALL ON TABLE public.codcity_match_report_nonces FROM %I', target);
       EXECUTE format('REVOKE ALL ON TABLE public.codcity_bans FROM %I', target);
+      EXECUTE format('REVOKE ALL ON TABLE public.codcity_audit_events FROM %I', target);
       EXECUTE format('REVOKE ALL ON FUNCTION public.codcity_purge_match_report_nonces() FROM %I', target);
     END IF;
   END LOOP;

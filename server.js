@@ -1380,7 +1380,7 @@ const ACCOUNT_ID_COLUMNS = [
   ['codcity_pill_rolls', 'account_id'],
   ['codcity_pill_offers', 'account_id'],
   ['codcity_match_awards', 'account_id'],
-  ['codcity_bans', 'account_id'],
+  ['codcity_bans', 'target_account_id'],
   ['rhythm_charts', 'owner_id'],
   ['rhythm_scores', 'steam_id']
 ];
@@ -29918,7 +29918,7 @@ app.post('/api/integrations/codcity/match-reports', requireCodcityMatchReport, a
 
 app.get('/api/integrations/codcity/eligibility/:link', requireCodcityKey, async (req, res) => {
   try {
-    res.json(await codcityMatch.eligibility(pool, req.params.link));
+    res.json(await codcityMatch.eligibility(pool, req.params.link, { server: req.query.server }));
   } catch (err) {
     const status = Number(err.statusCode) || 500;
     if (status >= 500) logEndpointError(req, err, 'Cod.City eligibility lookup failed');
@@ -29945,37 +29945,30 @@ app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async 
   }
 });
 
-app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) => {
-  const action = String(req.body?.action || '').trim();
-  if (!/^[a-z][a-z0-9_]{0,39}$/.test(action)) return res.status(400).json({ error: 'Invalid audit action' });
-  if (req.body?.detail !== undefined && (req.body.detail === null || typeof req.body.detail !== 'object' || Array.isArray(req.body.detail))) {
-    return res.status(400).json({ error: 'Invalid audit detail' });
-  }
+app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) => {
   const client = await pool.connect();
   try {
-    const actor = await codcityMatch.codcityStaff(client, req.body?.link_id);
-    if (!actor.accountId) return res.status(409).json({ error: 'This Cod.City link is no longer active' });
-    if (actor.role !== 'owner' && actor.role !== 'admin') {
-      return res.status(403).json({ error: 'Cod.City admin access is required' });
-    }
-    let targetAccountId = null;
-    if (req.body?.target_link_id) {
-      const target = await codcityMatch.resolveLink(client, req.body.target_link_id);
-      if (!target?.account_id) return res.status(409).json({ error: 'This Cod.City link is no longer active' });
-      targetAccountId = target.account_id;
-    }
-    if ((action === 'ban' || action === 'unban') && !targetAccountId) {
-      return res.status(400).json({ error: 'A target link is required' });
-    }
     await client.query('BEGIN');
-    await codcityMatch.recordAudit(client, {
-      actorAccountId: actor.accountId,
-      action,
-      targetAccountId,
-      detail: req.body?.detail || {}
-    });
+    const result = await codcityMatch.recordBan(client, req.body);
     await client.query('COMMIT');
-    res.json({ ok: true });
+    res.json(result);
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    const status = Number(err.statusCode) || 500;
+    if (status >= 500) logEndpointError(req, err, 'Cod.City ban failed');
+    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City ban' : err.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/integrations/codcity/audit', requireCodcityKey, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await codcityMatch.recordAuditEvent(client, req.body);
+    await client.query('COMMIT');
+    res.json(result);
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     const status = Number(err.statusCode) || 500;
