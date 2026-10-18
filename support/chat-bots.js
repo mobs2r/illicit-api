@@ -27,7 +27,7 @@ function cleanName(value) {
 }
 function bearer(req) {
   const header = String(req?.headers?.authorization || req?.headers?.Authorization || '');
-  const match = /^Bearer\s+(omb_[A-Za-z0-9_-]{43})$/.exec(header);
+  const match = /^(?:Bearer|Bot)\s+(omb_[A-Za-z0-9_-]{43})$/i.exec(header.trim());
   return match && TOKEN.test(match[1]) ? match[1] : '';
 }
 function hashToken(token) {
@@ -158,6 +158,12 @@ function createChatBots(deps) {
     const row = (await pool.query('SELECT 1 FROM chat_bot_prompts WHERE bot_account_id = $1 AND user_account_id = $2', [botAccountId, userAccountId])).rows[0];
     return Boolean(row);
   }
+  async function mayMessage(botAccountId, userAccountId) {
+    if (await prompted(botAccountId, userAccountId)) return true;
+    if (typeof deps.dmAllowed !== 'function') return false;
+    try { return await deps.dmAllowed(botAccountId, userAccountId) === true; }
+    catch { return false; }
+  }
   async function enabledBots() {
     const result = await pool.query(`SELECT id, account_id, slug, display_name FROM chat_bots WHERE enabled = true`);
     return result.rows;
@@ -200,7 +206,7 @@ function createChatBots(deps) {
     await assertRate(bot.id);
     let posted;
     if (!channel || channel === 'dm') {
-      if (!(await prompted(bot.accountId, recipient))) throw fail(403, 'This person has not messaged the bot.');
+      if (!(await mayMessage(bot.accountId, recipient))) throw fail(403, 'This person has not messaged the bot.');
       posted = await deps.insertMessage(bot.accountId, text, { recipientSteamId: recipient, botPost: true, messageKind: 'message' });
     } else {
       const anchorId = Number(mentionMessageId);

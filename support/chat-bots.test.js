@@ -216,6 +216,9 @@ test('public callers cannot create a bot and a bearer token can send only after 
   assert.equal(sent.statusCode, 201);
   const inbox = await call('GET', '/api/chat/bots/inbox', { authorization: `Bearer ${created.body.token}` });
   assert.equal(inbox.body.events.length, 1);
+  const botScheme = await call('GET', '/api/chat/bots/inbox', { authorization: `Bot ${created.body.token}` });
+  assert.equal(botScheme.statusCode, 200);
+  assert.equal(botScheme.body.events.length, 1);
 });
 
 test('Atlantis cannot create, observe, address, or register bots', async () => {

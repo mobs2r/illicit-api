@@ -1,0 +1,115 @@
+'use strict';
+
+const { assertPublicHttpsResolved } = require('./bot-ssrf');
+const { redact } = require('./bot-crypto');
+
+const PROVIDERS = {
+  openai: { style: 'openai', url: 'https://api.openai.com/v1/chat/completions', env: ['OPENAI_API_KEY'], model: 'gpt-4o-mini' },
+  anthropic: { style: 'anthropic', url: 'https://api.anthropic.com/v1/messages', env: ['ANTHROPIC_API_KEY'], model: 'claude-3-5-haiku-latest' },
+  xai: { style: 'openai', url: 'https://api.x.ai/v1/chat/completions', env: ['XAI_API_KEY', 'GROK_API_KEY'], model: 'grok-2-latest' },
+  deepseek: { style: 'openai', url: 'https://api.deepseek.com/chat/completions', env: ['DEEPSEEK_API_KEY'], model: 'deepseek-chat' },
+  gemini: { style: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent', env: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'], model: 'gemini-2.0-flash' },
+  openrouter: { style: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', env: ['OPENROUTER_API_KEY'], model: 'openrouter/auto' },
+  compatible: { style: 'openai', url: '', env: [], model: 'gpt-4o-mini' }
+};
+
+function fail(status, message) {
+  return Object.assign(new Error(message), { statusCode: status });
+}
+
+function clamp(value, fallback, min, max) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, number));
+}
+
+function platformKey(provider, env = process.env) {
+  const names = PROVIDERS[provider]?.env || [];
+  for (const name of names) {
+    const value = String(env[name] || '').trim();
+    if (value) return value;
+  }
+  return '';
+}
+
+async function endpointFor(provider, model, baseUrl, lookup) {
+  const spec = PROVIDERS[provider];
+  if (!spec) throw fail(400, 'Choose a model provider.');
+  if (provider === 'compatible') {
+    const url = await assertPublicHttpsResolved(baseUrl, lookup);
+    const path = url.pathname.endsWith('/chat/completions') ? url.pathname : `${url.pathname.replace(/\/$/, '')}/v1/chat/completions`;
+    url.pathname = path;
+    url.search = '';
+    url.hash = '';
+    return { style: 'openai', url: url.toString() };
+  }
+  if (spec.style === 'gemini') {
+    const url = spec.url.replace('{model}', encodeURIComponent(model || spec.model));
+    await assertPublicHttpsResolved(url, lookup);
+    return { style: 'gemini', url };
+  }
+  await assertPublicHttpsResolved(spec.url, lookup);
+  return { style: spec.style, url: spec.url };
+}
+
+function textFrom(style, payload) {
+  if (style === 'anthropic') {
+    const blocks = Array.isArray(payload?.content) ? payload.content : [];
+    return blocks.map(block => block?.text || '').join('').trim();
+  }
+  if (style === 'gemini') {
+    const parts = payload?.candidates?.[0]?.content?.parts || [];
+    return parts.map(part => part?.text || '').join('').trim();
+  }
+  return String(payload?.choices?.[0]?.message?.content || '').trim();
+}
+
+async function completeModel({ provider, model, baseUrl, apiKey, system, prompt, temperature, maxTokens, fetchImpl = globalThis.fetch, lookup, signal }) {
+  if (!apiKey) throw fail(400, 'Attach your own model key.');
+  const spec = PROVIDERS[provider];
+  if (!spec) throw fail(400, 'Choose a model provider.');
+  const chosenModel = String(model || spec.model).slice(0, 80);
+  const heat = clamp(temperature, 0.7, 0, 2);
+  const tokens = Math.round(clamp(maxTokens, 300, 1, 1000));
+  const target = await endpointFor(provider, chosenModel, baseUrl, lookup);
+  const headers = { 'content-type': 'application/json', accept: 'application/json' };
+  let body;
+  if (target.style === 'anthropic') {
+    headers['x-api-key'] = apiKey;
+    headers['anthropic-version'] = '2023-06-01';
+    body = { model: chosenModel, max_tokens: tokens, temperature: heat, system: String(system || '').slice(0, 2000), messages: [{ role: 'user', content: String(prompt || '').slice(0, 2000) }] };
+  } else if (target.style === 'gemini') {
+    headers['x-goog-api-key'] = apiKey;
+    body = {
+      systemInstruction: { parts: [{ text: String(system || '').slice(0, 2000) }] },
+      contents: [{ role: 'user', parts: [{ text: String(prompt || '').slice(0, 2000) }] }],
+      generationConfig: { temperature: heat, maxOutputTokens: tokens }
+    };
+  } else {
+    headers.authorization = `Bearer ${apiKey}`;
+    body = {
+      model: chosenModel,
+      temperature: heat,
+      max_tokens: tokens,
+      messages: [
+        { role: 'system', content: String(system || '').slice(0, 2000) },
+        { role: 'user', content: String(prompt || '').slice(0, 2000) }
+      ]
+    };
+  }
+  let response;
+  try {
+    response = await fetchImpl(target.url, { method: 'POST', headers, body: JSON.stringify(body), redirect: 'manual', signal });
+  } catch {
+    throw fail(502, 'The model could not be reached.');
+  }
+  if (response.status >= 300 && response.status < 400) throw fail(502, 'The model refused a redirect.');
+  let payload = {};
+  try { payload = await response.json(); } catch { payload = {}; }
+  if (!response.ok) throw fail(502, 'The model refused the call.');
+  const reply = redact(textFrom(target.style, payload), apiKey).slice(0, 2000);
+  if (!reply) throw fail(502, 'The model returned an empty reply.');
+  return { reply, model: chosenModel };
+}
+
+module.exports = { PROVIDERS, platformKey, completeModel, textFrom };
