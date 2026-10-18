@@ -58,7 +58,7 @@ const SQL = {
                 AND created_at > NOW() - INTERVAL '1 hour'`,
   hourSum: `SELECT COALESCE(SUM(minutes), 0)::int AS minutes FROM chasterstrike.garrys_lock_consequences
             WHERE session_id = $1 AND action = $2
-              AND status IN ('applied', 'processing')
+              AND status IN ('applied', 'processing', 'pending_approval')
               AND created_at > NOW() - INTERVAL '1 hour'`,
   insertConsequence: `INSERT INTO chasterstrike.garrys_lock_consequences
                        (session_id, event_id, rule_id, action, minutes, seconds, status, reason, steam_id, updated_at)
@@ -66,7 +66,8 @@ const SQL = {
                      RETURNING id, status`,
   finishConsequence: `UPDATE chasterstrike.garrys_lock_consequences
                       SET status = $2, reason = $3, updated_at = NOW()
-                      WHERE id = $1`,
+                      WHERE id = $1 AND status = 'processing'
+                      RETURNING id`,
   upsertRules: `INSERT INTO chasterstrike.garrys_lock_rules (session_id, rules, updated_at)
                 VALUES ($1, $2::jsonb, NOW())
                 ON CONFLICT (session_id) DO UPDATE SET rules = EXCLUDED.rules, updated_at = NOW()`,
@@ -84,12 +85,15 @@ const SQL = {
                      LIMIT 40`,
   loadConsequence: 'SELECT * FROM chasterstrike.garrys_lock_consequences WHERE id = $1 AND session_id = $2',
   claim: `UPDATE chasterstrike.garrys_lock_consequences
-          SET status = 'processing', decided_by = $3, decided_at = NOW(), updated_at = NOW()
-          WHERE id = $1 AND session_id = $2 AND status = 'pending_approval'
+          SET status = 'processing',
+              decided_by = COALESCE($3, decided_by),
+              decided_at = CASE WHEN $3 IS NULL THEN decided_at ELSE NOW() END,
+              updated_at = NOW()
+          WHERE id = $1 AND session_id = $2 AND status IN ('pending_approval')
           RETURNING *`,
   reject: `UPDATE chasterstrike.garrys_lock_consequences
            SET status = 'rejected', decided_by = $3, decided_at = NOW(), updated_at = NOW(), reason = 'rejected by keyholder'
-           WHERE id = $1 AND session_id = $2 AND status = 'pending_approval'
+           WHERE id = $1 AND session_id = $2 AND status IN ('pending_approval')
            RETURNING id, status`,
   verifyServer: `INSERT INTO chasterstrike.garrys_lock_servers (server_key, verified, verified_by, verified_at, last_seen)
                  VALUES ($1, $2, $3, CASE WHEN $2 THEN NOW() ELSE NULL END, NOW())
@@ -255,7 +259,8 @@ function createGarrysLockService(deps) {
       const decision = blocked
         ? { status: 'skipped', reason: blocked }
         : decideStatus(rule, context.verified);
-      const status = decision.status === 'apply' ? 'processing' : decision.status;
+      const awaitingClaim = decision.status === 'apply';
+      const status = awaitingClaim ? 'pending_approval' : decision.status;
       const row = await client.query(SQL.insertConsequence, [
         session.id,
         inserted.rows[0].id,
@@ -269,17 +274,23 @@ function createGarrysLockService(deps) {
       ]);
       const item = publicConsequence(row.rows[0], rule, event.name);
       consequences.push(item);
-      if (status === 'processing') pendingApply.push({ session, item, actorAccountId: null });
+      if (awaitingClaim) pendingApply.push({ session, item, actorAccountId: null });
     }
     return { id: event.id, disposition: 'recorded', consequences };
   }
 
   async function runApply(job) {
     const { session, item, actorAccountId } = job;
+    const claimed = await deps.pool.query(SQL.claim, [item.id, session.id, actorAccountId || null]);
+    const row = claimed.rows[0];
+    if (!row) return false;
+    item.action = row.action;
+    item.minutes = Number(row.minutes) || 0;
+    item.status = 'processing';
     if (!session.chaster_lock_id) {
       await deps.pool.query(SQL.finishConsequence, [item.id, 'failed', 'no chaster lock']).catch(() => {});
       item.status = 'failed';
-      return;
+      return true;
     }
     try {
       const extension = typeof deps.findExtensionSession === 'function'
@@ -292,13 +303,14 @@ function createGarrysLockService(deps) {
         { name: item.action, seconds: item.minutes * 60 },
         extension?.session_id || null
       );
-      await deps.pool.query(SQL.finishConsequence, [item.id, 'applied', item.action === 'remove_time' ? 'verified server' : 'penalty']);
-      item.status = 'applied';
+      const finished = await deps.pool.query(SQL.finishConsequence, [item.id, 'applied', item.action === 'remove_time' ? 'verified server' : 'penalty']);
+      item.status = finished.rows[0] ? 'applied' : 'failed';
     } catch (err) {
       const reason = String(err?.message || 'Chaster did not confirm').slice(0, 180);
       await deps.pool.query(SQL.finishConsequence, [item.id, 'failed', reason]).catch(() => {});
       item.status = 'failed';
     }
+    return true;
   }
 
   async function ingest(session, body, meta = {}) {
@@ -517,17 +529,6 @@ function createGarrysLockService(deps) {
     }
   }
 
-  async function applyClaimed(session, row, actorAccountId) {
-    const item = {
-      id: row.id,
-      action: row.action,
-      minutes: Number(row.minutes) || 0,
-      status: 'processing'
-    };
-    await runApply({ session, item, actorAccountId });
-    return item;
-  }
-
   async function httpApprove(req, res) {
     begin(res);
     try {
@@ -538,10 +539,13 @@ function createGarrysLockService(deps) {
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');
       await deps.pool.query(SQL.expire);
-      const claimed = await deps.pool.query(SQL.claim, [id, session.id, req.steamId]);
-      if (!claimed.rows[0]) throw httpError(409, 'That consequence is no longer waiting for approval');
-      const item = await applyClaimed(session, claimed.rows[0], req.steamId);
-      res.json({ success: item.status === 'applied', consequence: item });
+      const item = { id, action: '', minutes: 0, status: 'pending_approval' };
+      const claimed = await runApply({ session, item, actorAccountId: req.steamId });
+      if (!claimed) throw httpError(409, 'That consequence is no longer waiting for approval');
+      res.json({
+        success: item.status === 'applied',
+        consequence: { id: item.id, action: item.action, minutes: item.minutes, status: item.status }
+      });
     } catch (err) {
       sendError(res, err, "Could not apply that consequence");
     }

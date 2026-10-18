@@ -134,7 +134,7 @@ function harness() {
     if (text.startsWith('SELECT COALESCE(SUM(minutes)')) {
       const cutoff = Date.now() - 60 * 60 * 1000;
       const minutes = state.consequences.filter(row => row.session_id === params[0] && row.action === params[1]
-        && ['applied', 'processing'].includes(row.status)
+        && ['applied', 'processing', 'pending_approval'].includes(row.status)
         && row.created_at.getTime() > cutoff)
         .reduce((sum, row) => sum + row.minutes, 0);
       return { rows: [{ minutes }] };
@@ -174,13 +174,12 @@ function harness() {
       return { rows: [{ ...row }] };
     }
     if (text.startsWith('UPDATE chasterstrike.garrys_lock_consequences')) {
-      const row = state.consequences.find(item => item.id === params[0]);
-      if (row) {
-        row.status = params[1];
-        row.reason = params[2];
-        row.updated_at = new Date();
-      }
-      return { rows: [] };
+      const row = state.consequences.find(item => item.id === params[0] && item.status === 'processing');
+      if (!row) return { rows: [] };
+      row.status = params[1];
+      row.reason = params[2];
+      row.updated_at = new Date();
+      return { rows: [{ id: row.id }] };
     }
     if (text.startsWith('SELECT c.id, c.action')) {
       return {
@@ -423,6 +422,29 @@ test('bridge summaries omit conditions and status can see an opted-in player', a
   assert.equal(await service.statusForSteam('76561198000000009'), null);
 });
 
+test('approving the same consequence twice applies it once', async () => {
+  const { state, service } = harness();
+  state.rules.set('session-1', [{
+    id: 'relief', event: 'round.ended', action: 'remove_time', minutes: 2,
+    cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
+  }]);
+  const pending = await service.ingest(session(), { events: [{ id: 'round-0009', event: 'round.ended' }] }, {});
+  const consequenceId = pending.body.results[0].consequences[0].id;
+  assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
+  const first = res();
+  await service.httpApprove({ steamId: holder, params: { id: 'session-1', consequenceId } }, first);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.consequence.status, 'applied');
+  const second = res();
+  await service.httpApprove({ steamId: holder, params: { id: 'session-1', consequenceId } }, second);
+  assert.equal(second.statusCode, 409);
+  assert.equal(state.applied.length, 1);
+  const rejected = res();
+  await service.httpReject({ steamId: holder, params: { id: 'session-1', consequenceId } }, rejected);
+  assert.equal(rejected.statusCode, 409);
+  assert.equal(state.consequences[0].status, 'applied');
+});
+
 test('processing rows older than ten minutes are failed and not sent to Chaster again', async () => {
   const { state, service } = harness();
   state.consequences.push({
@@ -440,4 +462,12 @@ test('processing rows older than ten minutes are failed and not sent to Chaster 
   assert.equal(state.consequences[0].status, 'failed');
   assert.match(state.consequences[0].reason, /timed out before Chaster confirmed/);
   assert.equal(state.applied.length, 0);
+  const again = res();
+  await service.httpApprove({
+    steamId: holder,
+    params: { id: 'session-1', consequenceId: '00000000-0000-4000-8000-000000000077' }
+  }, again);
+  assert.equal(again.statusCode, 409);
+  assert.equal(state.applied.length, 0);
+  assert.equal(state.consequences[0].status, 'failed');
 });

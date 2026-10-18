@@ -4,9 +4,13 @@
 -- omerta_app has no BYPASSRLS. Policies below are created only when that role exists.
 -- If the role is created after this migration, run this file again: every statement is idempotent.
 -- Do not FORCE row level security. The current database owner must keep bypassing RLS until the role switch.
+-- Supabase runs this file inside a transaction, which is what SET LOCAL applies to.
+
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE SCHEMA IF NOT EXISTS chasterstrike;
-REVOKE ALL ON SCHEMA chasterstrike FROM PUBLIC;
+REVOKE ALL ON SCHEMA chasterstrike FROM PUBLIC, anon, authenticated;
 
 CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_participants (
   session_id text NOT NULL,
@@ -28,8 +32,8 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_events (
   client_event_id text NOT NULL CHECK (client_event_id ~ '^[A-Za-z0-9_-]{8,80}$'),
   event_name text NOT NULL CHECK (char_length(event_name) BETWEEN 1 AND 60),
   steam_id text CHECK (steam_id IS NULL OR steam_id ~ '^7656119[0-9]{10}$'),
-  gamemode text NOT NULL DEFAULT '',
-  variant text NOT NULL DEFAULT '',
+  gamemode text NOT NULL DEFAULT '' CHECK (char_length(gamemode) <= 32),
+  variant text NOT NULL DEFAULT '' CHECK (char_length(variant) <= 32),
   payload jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (session_id, client_event_id)
@@ -44,9 +48,9 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_consequences (
   minutes integer NOT NULL CHECK (minutes > 0 AND minutes <= 1440),
   seconds integer NOT NULL CHECK (seconds > 0 AND seconds <= 86400),
   status text NOT NULL CHECK (status IN ('pending_approval', 'processing', 'applied', 'failed', 'skipped', 'rejected')),
-  reason text,
+  reason text CHECK (reason IS NULL OR char_length(reason) <= 180),
   steam_id text CHECK (steam_id IS NULL OR steam_id ~ '^7656119[0-9]{10}$'),
-  decided_by text,
+  decided_by text CHECK (decided_by IS NULL OR char_length(decided_by) <= 80),
   decided_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -56,18 +60,33 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_consequences (
 CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_servers (
   server_key text PRIMARY KEY CHECK (server_key ~ '^[A-Za-z0-9_-]{8,64}$'),
   verified boolean NOT NULL DEFAULT false,
-  hostname text,
+  hostname text CHECK (hostname IS NULL OR char_length(hostname) <= 80),
   last_seen timestamptz,
-  verified_by text,
+  verified_by text CHECK (verified_by IS NULL OR char_length(verified_by) <= 80),
   verified_at timestamptz
 );
 
+-- Leading session_id columns (primary keys and these indexes) cover the session foreign keys.
+-- rule_id and event_id are not leading columns, so cascade and rule lookups need their own indexes.
 CREATE INDEX IF NOT EXISTS garrys_lock_events_session
   ON chasterstrike.garrys_lock_events (session_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS garrys_lock_consequences_session_recent
   ON chasterstrike.garrys_lock_consequences (session_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS garrys_lock_consequences_rule_id
+  ON chasterstrike.garrys_lock_consequences (rule_id);
+CREATE INDEX IF NOT EXISTS garrys_lock_consequences_event_id
+  ON chasterstrike.garrys_lock_consequences (event_id);
 CREATE INDEX IF NOT EXISTS garrys_lock_consequences_rule_recent
   ON chasterstrike.garrys_lock_consequences (session_id, rule_id, created_at DESC);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'garrys_lock_consequences_event_fk') THEN
+    ALTER TABLE chasterstrike.garrys_lock_consequences
+      ADD CONSTRAINT garrys_lock_consequences_event_fk
+      FOREIGN KEY (event_id) REFERENCES chasterstrike.garrys_lock_events(id) ON DELETE CASCADE;
+  END IF;
+END $$;
 
 -- Public locked-launch sessions may be absent when Supabase applies this file.
 DO $$
@@ -134,6 +153,7 @@ END $$;
 -- Grants and policies are skipped when omerta_app does not exist yet.
 -- The table owner still bypasses row level security until that role is in use.
 -- Re-run this migration after creating omerta_app so the policies land.
+-- DROP POLICY IF EXISTS makes a second apply replace the policy instead of failing.
 DO $$
 DECLARE
   table_name text;
@@ -158,14 +178,10 @@ BEGIN
     'garrys_lock_servers'
   ]
   LOOP
-    IF NOT EXISTS (
-      SELECT 1 FROM pg_policies
-      WHERE schemaname = 'chasterstrike' AND tablename = table_name AND policyname = 'omerta_app_all'
-    ) THEN
-      EXECUTE format(
-        'CREATE POLICY omerta_app_all ON chasterstrike.%I FOR ALL TO omerta_app USING (true) WITH CHECK (true)',
-        table_name
-      );
-    END IF;
+    EXECUTE format('DROP POLICY IF EXISTS omerta_app_all ON chasterstrike.%I', table_name);
+    EXECUTE format(
+      'CREATE POLICY omerta_app_all ON chasterstrike.%I FOR ALL TO omerta_app USING (true) WITH CHECK (true)',
+      table_name
+    );
   END LOOP;
 END $$;

@@ -84,13 +84,13 @@ Rules are a JSON array, at most 40. The panel also accepts one rule per line: `e
 
 Events are posted in batches with a client id. The server stores that id in `chasterstrike.garrys_lock_events` and will not apply the same id twice. Transport failures retry. `409` means the session is inactive and the addon clears its queue.
 
-Penalties use the same Chaster path as Chaster-Strike: the active extension session when one exists, otherwise the session owner's OAuth `update-time` call. A keyholder approval uses the extension session when present, and otherwise the approving account's Chaster token. A call that times out is marked `failed` and is not retried. Rows left in `processing` for more than 10 minutes are marked failed and are not sent again.
+Penalties use the same Chaster path as Chaster-Strike: the active extension session when one exists, otherwise the session owner's OAuth `update-time` call. A keyholder approval uses the extension session when present, and otherwise the approving account's Chaster token. Chaster is called only after a conditional update claims the row from `pending_approval` to `processing`. A second approve, a retry, or a row that is already applied, rejected, or failed gets 409 and is not sent. A call that times out is marked `failed` and is not retried. Rows left in `processing` for more than 10 minutes are marked failed and are not sent again.
 
 The public `locked_launch_events` table still receives a best-effort audit row. If that insert starts failing under row level security, the rules write still commits.
 
 ## Database
 
-Apply `supabase/migrations/20261018040000_garrys_lock_rules.sql` with Supabase. The API does not run it at boot and it is not copied into `support/start-up.sql`.
+Apply `supabase/migrations/20261018052000_garrys_lock_rules.sql` with Supabase. The API does not run it at boot and it is not copied into `support/start-up.sql`.
 
 Tables are in the `chasterstrike` schema: `garrys_lock_participants`, `garrys_lock_rules`, `garrys_lock_events`, `garrys_lock_consequences`, and `garrys_lock_servers`. Row level security is enabled. Policies for `omerta_app` are created only when that role already exists, because `CREATE ROLE` cannot run inside a Supabase migration transaction. If the role is added later, run the policy block at the bottom of the migration again. Do not force row level security; the current database owner must keep bypassing it until the app role switch.
 
