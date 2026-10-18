@@ -285,8 +285,8 @@ test("the schema accepts built-in ids idempotently", () => {
   const sql = fs.readFileSync(path.join(__dirname, "start-up.sql"), "utf8");
   const check = "CHECK (chart_id = 'demo' OR chart_id ~ '^bi-[a-z0-9-]{3,40}$' OR chart_id ~ '^[a-f0-9]{16}$')";
   assert.ok(sql.includes(`chart_id text NOT NULL CONSTRAINT rhythm_scores_chart_id_check ${check}`), "fresh installs");
-  assert.ok(sql.includes("ALTER TABLE public.rhythm_scores DROP CONSTRAINT IF EXISTS rhythm_scores_chart_id_check;"), "existing installs");
-  assert.ok(sql.includes(`ALTER TABLE public.rhythm_scores ADD CONSTRAINT rhythm_scores_chart_id_check\n  ${check};`));
+  assert.ok(sql.includes("ALTER TABLE rhythm_scores DROP CONSTRAINT IF EXISTS rhythm_scores_chart_id_check;"), "existing installs");
+  assert.ok(sql.includes(`ALTER TABLE rhythm_scores ADD CONSTRAINT rhythm_scores_chart_id_check\n  ${check};`));
   const pattern = /^bi-[a-z0-9-]{3,40}$/;
   for (const id of ids) assert.match(id, pattern);
 });

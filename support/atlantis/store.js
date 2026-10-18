@@ -6,7 +6,9 @@ class Store {
   async ready() {
     const result = await this.pool.query("SELECT product FROM atlantis_installation WHERE singleton = true");
     if (result.rows[0]?.product !== 'atlantis') throw new Error('Atlantis database identity check failed');
-    const forbidden = await this.pool.query("SELECT to_regclass('public.players') AS legacy");
+    // Qualified on purpose: Atlantis must notice Omerta whether its tables still
+    // live in public or have moved to the omerta schema. search_path cannot see both.
+    const forbidden = await this.pool.query("SELECT COALESCE(to_regclass('omerta.players'), to_regclass('public.players')) AS legacy");
     if (forbidden.rows[0]?.legacy) throw new Error('Atlantis cannot run against the Omerta database');
     await this.pool.query('SELECT slot FROM atlantis_equipment LIMIT 0');
   }

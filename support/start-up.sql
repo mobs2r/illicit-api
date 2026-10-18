@@ -58,11 +58,11 @@ ALTER TABLE transactions
 CREATE OR REPLACE FUNCTION capture_transaction_receipt_balance()
 RETURNS trigger
 LANGUAGE plpgsql
-SET search_path = public
+SET search_path = omerta, public
 AS $$
 BEGIN
   IF NEW.balance_after IS NULL THEN
-    NEW.balance_after := (SELECT balance FROM public.players WHERE steam_id = NEW.steam_id);
+    NEW.balance_after := (SELECT balance FROM players WHERE steam_id = NEW.steam_id);
   END IF;
   RETURN NEW;
 END;
@@ -233,13 +233,13 @@ CREATE TABLE IF NOT EXISTS age_verifications (
 CREATE INDEX IF NOT EXISTS age_verifications_account_status_idx
   ON age_verifications (account_id, status, expires_at DESC);
 -- Age assurance is backend-only; browser Data API roles receive no access.
-ALTER TABLE public.age_verifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE age_verifications ENABLE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-    EXECUTE 'REVOKE ALL ON TABLE public.age_verifications FROM anon';
+    EXECUTE 'REVOKE ALL ON TABLE age_verifications FROM anon';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
-    EXECUTE 'REVOKE ALL ON TABLE public.age_verifications FROM authenticated';
+    EXECUTE 'REVOKE ALL ON TABLE age_verifications FROM authenticated';
   END IF;
 END $$;
 
@@ -980,7 +980,7 @@ BEGIN
   SELECT pg_get_expr(conbin, conrelid)
     INTO existing_check
     FROM pg_constraint
-    WHERE conrelid = 'public.auth_identities'::regclass
+    WHERE conrelid = 'auth_identities'::regclass
       AND conname = 'auth_identities_provider_check'
       AND contype = 'c';
 
@@ -992,9 +992,9 @@ BEGIN
     ) INTO accepts_twitch;
 
     IF accepts_twitch IS DISTINCT FROM true THEN
-      ALTER TABLE public.auth_identities DROP CONSTRAINT auth_identities_provider_check;
+      ALTER TABLE auth_identities DROP CONSTRAINT auth_identities_provider_check;
       EXECUTE format(
-        'ALTER TABLE public.auth_identities ADD CONSTRAINT auth_identities_provider_check CHECK ((%s) OR provider = %L)',
+        'ALTER TABLE auth_identities ADD CONSTRAINT auth_identities_provider_check CHECK ((%s) OR provider = %L)',
         existing_check, 'twitch'
       );
     END IF;
@@ -1010,13 +1010,13 @@ DECLARE
 BEGIN
   SELECT pg_get_expr(conbin, conrelid) INTO existing_check
   FROM pg_constraint
-  WHERE conrelid = 'public.auth_identities'::regclass
+  WHERE conrelid = 'auth_identities'::regclass
     AND conname = 'auth_identities_provider_check' AND contype = 'c';
   IF existing_check IS NOT NULL THEN
     EXECUTE format('SELECT (%s) FROM (VALUES (%L::text)) AS candidate(provider)', existing_check, 'x') INTO accepts_x;
     IF accepts_x IS DISTINCT FROM true THEN
-      ALTER TABLE public.auth_identities DROP CONSTRAINT auth_identities_provider_check;
-      EXECUTE format('ALTER TABLE public.auth_identities ADD CONSTRAINT auth_identities_provider_check CHECK ((%s) OR provider = %L)', existing_check, 'x');
+      ALTER TABLE auth_identities DROP CONSTRAINT auth_identities_provider_check;
+      EXECUTE format('ALTER TABLE auth_identities ADD CONSTRAINT auth_identities_provider_check CHECK ((%s) OR provider = %L)', existing_check, 'x');
     END IF;
   END IF;
 END
@@ -2177,7 +2177,12 @@ CREATE TABLE IF NOT EXISTS pachinko_daily_activity (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Correct untouched copies minted by the former randomized-wear vendor flow.
+-- One-time correction for untouched copies from the randomized-wear vendor
+-- flow that this statement was written to retire (c028cb5, 2026-06-19).
+-- fdad8ab (2026-08-23 12:49:42-06) made the shop mint random wear again
+-- (Math.round(Math.random() * 3500) / 10000, acquisition_float = wear_float).
+-- The cutoff is that commit. Rows acquired later keep their roll. Re-running
+-- migrate must not zero them. Rows with no acquired_at are from before that mint.
 UPDATE user_inventory
 SET wear_float = 0,
     acquisition_float = 0,
@@ -2186,7 +2191,8 @@ WHERE source IN ('arcade_shop', 'shop_purchase')
   AND item_quality = 'standard'
   AND wear_class = 'wear'
   AND repair_count = 0
-  AND wear_float = acquisition_float;
+  AND wear_float = acquisition_float
+  AND (acquired_at IS NULL OR acquired_at < TIMESTAMPTZ '2026-08-23 12:49:42-06');
 
 DO $$
 DECLARE target record;
@@ -2198,7 +2204,7 @@ BEGIN
     ('lottery_draws','jackpot')
   ) AS columns_to_convert(table_name, column_name)
   LOOP
-    IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public' AND c.table_name = target.table_name AND c.column_name = target.column_name) THEN
+    IF EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = current_schema() AND c.table_name = target.table_name AND c.column_name = target.column_name) THEN
       EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE numeric(20,3) USING round(%I::numeric, 3)', target.table_name, target.column_name, target.column_name);
     END IF;
   END LOOP;
@@ -2216,7 +2222,7 @@ BEGIN
            format('%I.%I(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)) AS signature
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'public'
+    WHERE n.nspname = current_schema()
       AND p.proname IN ('set_updated_at', 'rls_auto_enable')
       AND p.prokind = 'f'
   LOOP
@@ -2254,29 +2260,29 @@ CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations
   ON chasterstrike_demo_logs(account_id, relief_reserved_at) WHERE relief_reserved_at IS NOT NULL;
 
 -- Art rewards: curator-verified stable OAuth identity, one payout per artwork.
-CREATE TABLE IF NOT EXISTS public.art_artist_bindings (
+CREATE TABLE IF NOT EXISTS art_artist_bindings (
   artist text PRIMARY KEY,
   provider text NOT NULL,
   provider_user_id text NOT NULL,
   verified_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(provider, provider_user_id)
 );
-CREATE TABLE IF NOT EXISTS public.art_contribution_rewards (
+CREATE TABLE IF NOT EXISTS art_contribution_rewards (
   artwork_id text PRIMARY KEY,
-  artist text NOT NULL REFERENCES public.art_artist_bindings(artist),
+  artist text NOT NULL REFERENCES art_artist_bindings(artist),
   account_id text NOT NULL,
   amount numeric(20,3) NOT NULL CHECK (amount = 50000),
   awarded_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.art_artist_bindings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.art_contribution_rewards ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.art_artist_bindings, public.art_contribution_rewards FROM anon, authenticated;
-CREATE INDEX IF NOT EXISTS idx_art_rewards_account ON public.art_contribution_rewards(account_id);
-CREATE INDEX IF NOT EXISTS idx_auction_price_history ON public.auction_listings(item_id, sold_at) WHERE status = 'sold';
-CREATE INDEX IF NOT EXISTS idx_buy_order_price_history ON public.buy_orders(item_id, filled_at) WHERE status = 'filled';
+ALTER TABLE art_artist_bindings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE art_contribution_rewards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON art_artist_bindings, art_contribution_rewards FROM anon, authenticated;
+CREATE INDEX IF NOT EXISTS idx_art_rewards_account ON art_contribution_rewards(account_id);
+CREATE INDEX IF NOT EXISTS idx_auction_price_history ON auction_listings(item_id, sold_at) WHERE status = 'sold';
+CREATE INDEX IF NOT EXISTS idx_buy_order_price_history ON buy_orders(item_id, filled_at) WHERE status = 'filled';
 
 -- Omerta only. Subscription evidence never comes from an authenticated browser.
-CREATE TABLE IF NOT EXISTS public.kick_emote_entitlements (
+CREATE TABLE IF NOT EXISTS kick_emote_entitlements (
   provider text NOT NULL DEFAULT 'kick' CHECK (provider = 'kick'),
   provider_user_id text NOT NULL,
   channel_slug text NOT NULL CHECK (channel_slug ~ '^[a-z0-9_-]{1,25}$'),
@@ -2286,16 +2292,16 @@ CREATE TABLE IF NOT EXISTS public.kick_emote_entitlements (
   source text NOT NULL CHECK (source IN ('chat.message.sent', 'channel.subscription.new', 'channel.subscription.renewal', 'channel.subscription.gifts')),
   tenure_months integer CHECK (tenure_months BETWEEN 0 AND 1200),
   PRIMARY KEY (provider_user_id, channel_slug),
-  FOREIGN KEY (provider, provider_user_id) REFERENCES public.auth_identities(provider, provider_user_id) ON DELETE CASCADE
+  FOREIGN KEY (provider, provider_user_id) REFERENCES auth_identities(provider, provider_user_id) ON DELETE CASCADE
 );
-ALTER TABLE public.kick_emote_entitlements ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.kick_emote_entitlements FROM PUBLIC, anon, authenticated;
+ALTER TABLE kick_emote_entitlements ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON kick_emote_entitlements FROM PUBLIC, anon, authenticated;
 -- The existing server uses its private Postgres connection, never browser Supabase access.
-COMMENT ON TABLE public.kick_emote_entitlements IS 'Server-verified Kick subscriptions for linked Omerta identities; chat badge observations expire after 15 minutes.';
+COMMENT ON TABLE kick_emote_entitlements IS 'Server-verified Kick subscriptions for linked Omerta identities; chat badge observations expire after 15 minutes.';
 
-CREATE TABLE IF NOT EXISTS public.account_recovery_emails (
+CREATE TABLE IF NOT EXISTS account_recovery_emails (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   email text NOT NULL,
   email_normalized text NOT NULL,
   verified_at timestamptz,
@@ -2306,28 +2312,28 @@ CREATE TABLE IF NOT EXISTS public.account_recovery_emails (
   UNIQUE (account_id, email_normalized)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_recovery_emails_verified
-  ON public.account_recovery_emails(email_normalized) WHERE verified_at IS NOT NULL;
-ALTER TABLE public.account_recovery_emails ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.account_recovery_emails FROM anon, authenticated;
+  ON account_recovery_emails(email_normalized) WHERE verified_at IS NOT NULL;
+ALTER TABLE account_recovery_emails ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON account_recovery_emails FROM anon, authenticated;
 
 -- Private, short-lived provider proofs for Cod.City's on-domain ID setup.
-CREATE TABLE IF NOT EXISTS public.codcity_identity_intents (
+CREATE TABLE IF NOT EXISTS codcity_identity_intents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   claim_hash text UNIQUE,
   session_hash text UNIQUE,
   client_state_hash text NOT NULL,
   identity_cipher text,
-  account_id text REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  account_id text REFERENCES players(steam_id) ON DELETE CASCADE,
   password_verified_at timestamptz,
   attempts integer NOT NULL DEFAULT 0,
   expires_at timestamptz NOT NULL,
   used_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS idx_codcity_identity_intents_expiry ON public.codcity_identity_intents(expires_at);
-CREATE INDEX IF NOT EXISTS idx_codcity_identity_intents_account ON public.codcity_identity_intents(account_id);
-ALTER TABLE public.codcity_identity_intents ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.codcity_identity_intents FROM anon, authenticated;
+CREATE INDEX IF NOT EXISTS idx_codcity_identity_intents_expiry ON codcity_identity_intents(expires_at);
+CREATE INDEX IF NOT EXISTS idx_codcity_identity_intents_account ON codcity_identity_intents(account_id);
+ALTER TABLE codcity_identity_intents ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON codcity_identity_intents FROM anon, authenticated;
 
 COMMIT;
 
@@ -2335,12 +2341,12 @@ COMMIT;
 -- and developer credentials are never persisted; webhook request IDs provide
 -- idempotency without retaining full Chaster event payloads.
 BEGIN;
-CREATE TABLE IF NOT EXISTS public.chasterstrike_extension_sessions (
+CREATE TABLE IF NOT EXISTS chasterstrike_extension_sessions (
   session_id text PRIMARY KEY,
   extension_slug text NOT NULL,
   lock_id text,
   chaster_user_id text,
-  account_id text REFERENCES public.players(steam_id) ON DELETE SET NULL,
+  account_id text REFERENCES players(steam_id) ON DELETE SET NULL,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'deleted')),
   config jsonb NOT NULL DEFAULT '{}'::jsonb,
   data jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -2350,12 +2356,12 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_extension_sessions (
   deleted_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS idx_chasterstrike_extension_sessions_lock
-  ON public.chasterstrike_extension_sessions(lock_id, updated_at DESC)
+  ON chasterstrike_extension_sessions(lock_id, updated_at DESC)
   WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_chasterstrike_extension_sessions_user
-  ON public.chasterstrike_extension_sessions(chaster_user_id, updated_at DESC)
+  ON chasterstrike_extension_sessions(chaster_user_id, updated_at DESC)
   WHERE deleted_at IS NULL;
-CREATE TABLE IF NOT EXISTS public.chasterstrike_extension_webhook_events (
+CREATE TABLE IF NOT EXISTS chasterstrike_extension_webhook_events (
   request_id text PRIMARY KEY,
   event_type text NOT NULL,
   session_id text NOT NULL,
@@ -2363,19 +2369,19 @@ CREATE TABLE IF NOT EXISTS public.chasterstrike_extension_webhook_events (
   received_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_chasterstrike_extension_webhook_received
-  ON public.chasterstrike_extension_webhook_events(received_at DESC);
-ALTER TABLE public.chasterstrike_extension_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.chasterstrike_extension_webhook_events ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.chasterstrike_extension_sessions, public.chasterstrike_extension_webhook_events FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.chasterstrike_extension_sessions, public.chasterstrike_extension_webhook_events TO service_role;
+  ON chasterstrike_extension_webhook_events(received_at DESC);
+ALTER TABLE chasterstrike_extension_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike_extension_webhook_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON chasterstrike_extension_sessions, chasterstrike_extension_webhook_events FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON chasterstrike_extension_sessions, chasterstrike_extension_webhook_events TO service_role;
 COMMIT;
 
 -- Server-only, replay-safe Crypto Ball donation receipts. Browser roles have
 -- no policies or grants; the API verifies the public-chain transaction first.
 BEGIN;
-CREATE TABLE IF NOT EXISTS public.crypto_donation_intents (
+CREATE TABLE IF NOT EXISTS crypto_donation_intents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   chain text NOT NULL CHECK (chain IN ('btc', 'eth', 'sol')),
   recipient_address text NOT NULL,
   intended_usd numeric(20,2) NOT NULL CHECK (intended_usd >= 2),
@@ -2386,12 +2392,12 @@ CREATE TABLE IF NOT EXISTS public.crypto_donation_intents (
   expires_at timestamptz NOT NULL,
   consumed_at timestamptz
 );
-CREATE INDEX IF NOT EXISTS crypto_donation_intents_account_created_idx ON public.crypto_donation_intents (account_id, created_at DESC);
-CREATE UNIQUE INDEX IF NOT EXISTS crypto_donation_intents_active_amount_idx ON public.crypto_donation_intents (chain, expected_atomic) WHERE status = 'pending';
-CREATE TABLE IF NOT EXISTS public.crypto_donations (
+CREATE INDEX IF NOT EXISTS crypto_donation_intents_account_created_idx ON crypto_donation_intents (account_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS crypto_donation_intents_active_amount_idx ON crypto_donation_intents (chain, expected_atomic) WHERE status = 'pending';
+CREATE TABLE IF NOT EXISTS crypto_donations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  intent_id uuid NOT NULL UNIQUE REFERENCES public.crypto_donation_intents(id) ON DELETE RESTRICT,
-  account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE RESTRICT,
+  intent_id uuid NOT NULL UNIQUE REFERENCES crypto_donation_intents(id) ON DELETE RESTRICT,
+  account_id text NOT NULL REFERENCES players(steam_id) ON DELETE RESTRICT,
   chain text NOT NULL CHECK (chain IN ('btc', 'eth', 'sol')),
   transaction_id text NOT NULL,
   recipient_address text NOT NULL,
@@ -2406,11 +2412,11 @@ CREATE TABLE IF NOT EXISTS public.crypto_donations (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (chain, transaction_id)
 );
-CREATE INDEX IF NOT EXISTS crypto_donations_account_verified_idx ON public.crypto_donations (account_id, verified_at DESC);
-ALTER TABLE public.crypto_donation_intents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.crypto_donations ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.crypto_donation_intents, public.crypto_donations FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.crypto_donation_intents, public.crypto_donations TO service_role;
+CREATE INDEX IF NOT EXISTS crypto_donations_account_verified_idx ON crypto_donations (account_id, verified_at DESC);
+ALTER TABLE crypto_donation_intents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE crypto_donations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON crypto_donation_intents, crypto_donations FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON crypto_donation_intents, crypto_donations TO service_role;
 
 -- Cod.City hub: account links made through omerta.chat launch tickets, the
 -- stats/cosmetics/achievements Cod.City syncs back, match history, and a small
@@ -2541,9 +2547,9 @@ ALTER TABLE codcity_loadout ENABLE ROW LEVEL SECURITY;
 
 -- Riff Rush: community beat maps and ranked runs. Audio never reaches the
 -- server; charts reference the player's own file by SHA-256.
-CREATE TABLE IF NOT EXISTS public.rhythm_charts (
+CREATE TABLE IF NOT EXISTS rhythm_charts (
   id text PRIMARY KEY CHECK (id ~ '^[a-f0-9]{16}$'),
-  owner_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  owner_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 80),
   artist text NOT NULL CHECK (char_length(artist) BETWEEN 1 AND 80),
   charter text NOT NULL DEFAULT '' CHECK (char_length(charter) <= 40),
@@ -2559,13 +2565,13 @@ CREATE TABLE IF NOT EXISTS public.rhythm_charts (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS rhythm_charts_public_idx ON public.rhythm_charts (plays DESC, updated_at DESC) WHERE published AND NOT hidden;
-CREATE INDEX IF NOT EXISTS rhythm_charts_owner_idx ON public.rhythm_charts (owner_id, updated_at DESC);
-CREATE TABLE IF NOT EXISTS public.rhythm_scores (
+CREATE INDEX IF NOT EXISTS rhythm_charts_public_idx ON rhythm_charts (plays DESC, updated_at DESC) WHERE published AND NOT hidden;
+CREATE INDEX IF NOT EXISTS rhythm_charts_owner_idx ON rhythm_charts (owner_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS rhythm_scores (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   run_id uuid NOT NULL UNIQUE,
   chart_id text NOT NULL CONSTRAINT rhythm_scores_chart_id_check CHECK (chart_id = 'demo' OR chart_id ~ '^bi-[a-z0-9-]{3,40}$' OR chart_id ~ '^[a-f0-9]{16}$'),
-  steam_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
+  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
   difficulty text NOT NULL CHECK (difficulty IN ('expert', 'hard', 'medium', 'easy')),
   score integer NOT NULL CHECK (score >= 0),
   accuracy numeric(5,4) NOT NULL CHECK (accuracy BETWEEN 0 AND 1),
@@ -2581,15 +2587,15 @@ CREATE TABLE IF NOT EXISTS public.rhythm_scores (
 );
 -- Built-in songs (bi-*) rank too. The inline CHECK above was auto-named
 -- rhythm_scores_chart_id_check on older installs, so replace it by that name.
-ALTER TABLE public.rhythm_scores DROP CONSTRAINT IF EXISTS rhythm_scores_chart_id_check;
-ALTER TABLE public.rhythm_scores ADD CONSTRAINT rhythm_scores_chart_id_check
+ALTER TABLE rhythm_scores DROP CONSTRAINT IF EXISTS rhythm_scores_chart_id_check;
+ALTER TABLE rhythm_scores ADD CONSTRAINT rhythm_scores_chart_id_check
   CHECK (chart_id = 'demo' OR chart_id ~ '^bi-[a-z0-9-]{3,40}$' OR chart_id ~ '^[a-f0-9]{16}$');
-CREATE INDEX IF NOT EXISTS rhythm_scores_board_idx ON public.rhythm_scores (chart_id, difficulty, score DESC);
-CREATE INDEX IF NOT EXISTS rhythm_scores_player_day_idx ON public.rhythm_scores (steam_id, created_at DESC);
-ALTER TABLE public.rhythm_charts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.rhythm_scores ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS rhythm_scores_board_idx ON rhythm_scores (chart_id, difficulty, score DESC);
+CREATE INDEX IF NOT EXISTS rhythm_scores_player_day_idx ON rhythm_scores (steam_id, created_at DESC);
+ALTER TABLE rhythm_charts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rhythm_scores ENABLE ROW LEVEL SECURITY;
 -- The server owns account authorization; direct Data API access is denied.
-REVOKE ALL ON public.rhythm_charts, public.rhythm_scores FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON rhythm_charts, rhythm_scores FROM PUBLIC, anon, authenticated;
 
 -- Cod.City match awards: one row per match that has paid out XP and drops.
 -- Match history is trimmed to the newest 200 per player, so the history table

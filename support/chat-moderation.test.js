@@ -328,12 +328,16 @@ test('configured Atlantis staff are preserved without granting admin or Omerta p
 
 test('new room data and legacy role/ban authority are private to the server with constrained room keys and audit actions',()=>{
  for(const table of ['chat_stream_rooms','chat_room_bans','chat_moderation_audit','chat_moderators','chat_bans']){
-  assert.match(schema,new RegExp(`ALTER TABLE public\\.${table} ENABLE ROW LEVEL SECURITY`));
-  assert.match(schema,new RegExp(`REVOKE ALL ON[^;]*public\\.${table}[^;]*FROM PUBLIC, anon, authenticated`));
+  assert.match(schema,new RegExp(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`));
+  assert.match(schema,new RegExp(`REVOKE ALL ON[^;]*${table}[^;]*FROM PUBLIC, anon, authenticated`));
  }
  assert.match(schema,/PRIMARY KEY \(account_id, channel\)/);assert.match(schema,/UNIQUE \(provider, provider_user_id\)/);
  assert.match(schema,/action IN \('hide', 'restore', 'ban', 'timeout', 'unban'\)/);assert.doesNotMatch(schema,/SECURITY DEFINER|CREATE POLICY/i);
- assert.match(source,/readFileSync\(path\.join\(__dirname, 'support\/chat-moderation-schema\.sql'\)/);
+ const bootstrap=fs.readFileSync(path.join(__dirname,'schema-bootstrap.js'),'utf8');
+ const { DIRECT_SQL_FILES } = require('./schema-bootstrap');
+ assert.ok(DIRECT_SQL_FILES.includes('support/chat-moderation-schema.sql'));
+ assert.match(bootstrap,/for \(const file of DIRECT_SQL_FILES\)/);
+ assert.match(bootstrap,/readFileSync\(path\.join\(root, file\), 'utf8'\)/);
 });
 
 test('a missing core.has_role does not abort the moderation role query',async()=>{

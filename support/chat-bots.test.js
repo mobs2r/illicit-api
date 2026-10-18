@@ -293,8 +293,9 @@ test('the migration locks bot tables and the chat UI flags bot accounts', () => 
   assert.match(sql, /token_hash/);
   assert.doesNotMatch(sql, /token text/);
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  const bootstrap = fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8');
   assert.match(server, /chatbot\|/);
-  assert.match(server, /is_bot boolean NOT NULL DEFAULT false/);
+  assert.match(bootstrap, /is_bot boolean NOT NULL DEFAULT false/);
   const page = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert.match(page, /chat-bot-badge/);
   assert.match(page, /user\.isBot === true/);

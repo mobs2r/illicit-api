@@ -177,14 +177,15 @@ test('extension account mapping requires exact wearer and lock evidence and fail
 });
 
 test('startup provisions backend-only contracts and relief accounting before serving sessions', () => {
-  const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
-  const prepare = server.slice(server.indexOf('async function prepareAuthSchema('), server.indexOf('async function ensureAuthSchemaReady('));
-  assert.ok(prepare.includes("await pool.query(fs.readFileSync(path.join(__dirname, 'support/chasterstrike/schema.sql'), 'utf8'))"));
+  const bootstrap = fs.readFileSync(path.join(__dirname, '../schema-bootstrap.js'), 'utf8');
+  const { DIRECT_SQL_FILES } = require('../schema-bootstrap');
+  assert.ok(DIRECT_SQL_FILES.includes('support/chasterstrike/schema.sql'));
+  assert.match(bootstrap, /for \(const file of DIRECT_SQL_FILES\) \{\n    await pool\.query\(fs\.readFileSync\(path\.join\(root, file\), 'utf8'\)\)/);
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-  assert.match(schema, /CREATE TABLE IF NOT EXISTS public\.chasterstrike_contracts/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS chasterstrike_contracts/);
   assert.match(schema, /account_id text PRIMARY KEY/);
-  assert.match(schema, /ALTER TABLE public\.chasterstrike_contracts ENABLE ROW LEVEL SECURITY/);
-  assert.match(schema, /REVOKE ALL ON public\.chasterstrike_contracts FROM PUBLIC, anon, authenticated/);
+  assert.match(schema, /ALTER TABLE chasterstrike_contracts ENABLE ROW LEVEL SECURITY/);
+  assert.match(schema, /REVOKE ALL ON chasterstrike_contracts FROM PUBLIC, anon, authenticated/);
   assert.match(schema, /ADD COLUMN IF NOT EXISTS relief_reserved_at timestamptz/);
   assert.match(schema, /CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations/);
 });

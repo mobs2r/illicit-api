@@ -78,7 +78,8 @@ test('failed Pachinko settlement never broadcasts phantom winnings', async () =>
   assert.equal(sent[0].type, 'pachinko_error');
 });
 test('Pachinko fractional score conversion and optional-wear savepoint remain installed', () => {
-  assert.ok(source.includes("('pachinko_scores','score')"));
+  const bootstrap = fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8');
+  assert.ok(bootstrap.includes("('pachinko_scores','score')"));
   assert.ok(source.includes("ROLLBACK TO SAVEPOINT pachinko_cosmetics"));
   assert.ok(source.includes("WHERE id::text = ANY($1::text[])"));
 });

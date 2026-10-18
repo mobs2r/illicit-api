@@ -53,8 +53,11 @@ test('Omerta proxies consent to Mushrum without creating an Illicit ID', () => {
 });
 
 test('Omerta boot does not execute the Mushrum Cloud migration', () => {
-  const boot = server.slice(server.indexOf('async function prepareAuthSchema'), server.indexOf('async function ensureAuthSchemaReady'));
-  assert.notEqual(boot.indexOf('readFileSync'), -1);
-  assert.doesNotMatch(boot, /20261018160000_mushrum_cloud|mushrum-cloud\.sql|mushrum_cloud/);
+  const ready = server.slice(server.indexOf('async function ensureAuthSchemaReady'), server.indexOf('async function verifyAccountIdColumnTypes'));
+  assert.doesNotMatch(server, /async function prepareAuthSchema/);
+  assert.doesNotMatch(ready, /readFileSync|applySqlFile|CREATE TABLE/);
   assert.doesNotMatch(server, /20261018160000_mushrum_cloud|mushrum-cloud\.sql/);
+  const { HELD_MIGRATIONS, migrationFilesToRun } = require('./schema-bootstrap');
+  assert.equal(migrationFilesToRun().includes('20261018160000_mushrum_cloud.sql'), false);
+  assert.ok(HELD_MIGRATIONS.includes('20261018160000_mushrum_cloud.sql'));
 });

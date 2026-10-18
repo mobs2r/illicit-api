@@ -22,6 +22,11 @@ const integrationDownloads = fs.readFileSync(path.join(root, 'support', 'integra
 const phpEntrypoint = fs.readFileSync(path.join(root, 'index.php'), 'utf8');
 const gitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
 const startupSql = fs.readFileSync(path.join(root, 'support', 'start-up.sql'), 'utf8');
+const schemaBootstrap = fs.readFileSync(path.join(root, 'support', 'schema-bootstrap.js'), 'utf8');
+
+function bootSchemaHas(marker) {
+  return schemaBootstrap.includes(marker) || server.includes(marker);
+}
 const continuedDevPath = path.join(root, 'support', 'continued-dev.sql');
 const continuedDevSql = fs.existsSync(continuedDevPath) ? fs.readFileSync(continuedDevPath, 'utf8') : '';
 const postgresParameterCheck = fs.readFileSync(path.join(root, 'support', 'check-postgres-parameter-reuse.js'), 'utf8');
@@ -407,7 +412,7 @@ for (const marker of ['verifyDiditWebhookSignature', 'refreshDiditAgeDecision', 
   if (!server.includes(marker)) fail(`Certified age-verification helper is missing: ${marker}`);
 }
 for (const marker of ['CREATE TABLE IF NOT EXISTS age_verifications', 'provider_session_hash text NOT NULL']) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Age-verification schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -419,7 +424,7 @@ for (const marker of [
   'game_auth_code_cipher text NOT NULL',
   'share_code_cipher text NOT NULL'
 ]) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Chaster-Strike schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -487,7 +492,7 @@ for (const marker of [
   'CREATE TABLE IF NOT EXISTS account_recovery_challenges',
   'idx_players_phone_verified_unique'
 ]) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Account recovery schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -497,7 +502,7 @@ for (const marker of [
   'CREATE TABLE IF NOT EXISTS auth_two_factor_challenges',
   'auth_two_factor_challenges_account_idx'
 ]) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Two-factor schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -630,7 +635,7 @@ for (const marker of [
   'sar_level_sync_status text',
   'sar_level_source text'
 ]) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Super Animal Royale cache schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -640,7 +645,7 @@ for (const marker of [
   'challenge_id uuid NOT NULL UNIQUE',
   'idx_arcade_typing_ranked_wpm'
 ]) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Typing arcade schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -1035,7 +1040,7 @@ for (const marker of ['inventory_materials', 'inventory_workshop_progress', 'pg_
   if (!workshopRoute.includes(marker)) fail(`Workshop crafting is missing transactional control: ${marker}`);
 }
 for (const marker of ['favorite boolean', 'protected boolean', 'mastery_xp bigint', 'provenance jsonb', 'CREATE TABLE IF NOT EXISTS inventory_materials', 'CREATE TABLE IF NOT EXISTS inventory_discoveries', 'CREATE TABLE IF NOT EXISTS inventory_events']) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Inventory schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -1122,7 +1127,8 @@ for (const marker of [
   "profile_mode: 'cloud'",
   'native_save_slots_preserved: 4'
 ]) {
-  if (!server.includes(marker)) fail(`WEBFISHING authoritative release runtime is missing: ${marker}`);
+  const present = marker.startsWith('CREATE TABLE') ? bootSchemaHas(marker) : server.includes(marker);
+  if (!present) fail(`WEBFISHING authoritative release runtime is missing: ${marker}`);
 }
 for (const marker of [
   'CREATE TABLE IF NOT EXISTS webfishing_game_sessions',
@@ -1181,7 +1187,7 @@ for (const forbidden of [
   'webfishing_catalog_withdrawal_refund',
   'DELETE FROM webfishing_item_definitions'
 ]) {
-  if (startupSql.includes(forbidden)) fail(`Destructive WEBFISHING withdrawal remains in bootstrap SQL: ${forbidden}`);
+  if (startupSql.includes(forbidden) || schemaBootstrap.includes(forbidden)) fail(`Destructive WEBFISHING withdrawal remains in bootstrap SQL: ${forbidden}`);
   if (server.includes(forbidden)) fail(`Destructive WEBFISHING withdrawal remains in runtime code: ${forbidden}`);
 }
 const prizeBlock = sourceBlock('function choosePrize', 'async function ensurePlayer');
@@ -1220,7 +1226,7 @@ for (const marker of ['item.storeHidden === true', 'item.spinnerOnly === true', 
 for (const marker of ['data-buy-quantity=', 'shop-quantity-input', 'buyShopCardItem(btn)', 'buyMarketItem(button.dataset.buyItem, quantity)']) {
   if (!index.includes(marker)) fail(`Shop bulk-buy UI is missing: ${marker}`);
 }
-for (const [source, label] of [[server, 'runtime schema'], [startupSql, 'startup SQL']]) {
+for (const [source, label] of [[schemaBootstrap, 'schema bootstrap'], [startupSql, 'startup SQL']]) {
   for (const marker of [
     'ADD COLUMN IF NOT EXISTS stackable boolean',
     "lower(item_id) LIKE '%scratcher'",
@@ -1260,7 +1266,7 @@ for (const marker of [
   'CREATE TABLE IF NOT EXISTS commodity_orders',
   'capture_transaction_receipt_balance'
 ]) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) fail(`Economy schema parity is missing: ${marker}`);
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) fail(`Economy schema parity is missing: ${marker}`);
 }
 for (const marker of [
   "app.get('/api/economy/account'",
@@ -1510,13 +1516,14 @@ for (const marker of [
   "app.put('/api/game/presence'",
   'CREATE TABLE IF NOT EXISTS user_presence'
 ]) {
-  if (!server.includes(marker)) fail(`Presence integration is missing: ${marker}`);
+  const present = marker.startsWith('CREATE TABLE') ? bootSchemaHas(marker) : server.includes(marker);
+  if (!present) fail(`Presence integration is missing: ${marker}`);
 }
 if (!startupSql.includes('CREATE TABLE IF NOT EXISTS user_presence')) {
   fail('Bootstrap SQL is missing user_presence');
 }
 for (const marker of ['game_icon_url', 'game_started_at', 'game_earnings_enabled']) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`Game presence schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -1661,7 +1668,7 @@ for (const marker of [
   'credential_cipher text',
   'external_api_connections_provider_idx'
 ]) {
-  if (!server.includes(marker) || !startupSql.includes(marker)) {
+  if (!bootSchemaHas(marker) || !startupSql.includes(marker)) {
     fail(`External API connection schema is not mirrored in bootstrap SQL: ${marker}`);
   }
 }
@@ -1743,7 +1750,8 @@ for (const marker of [
   "app.post('/api/chat/dm-threads', requireUser",
   'CREATE TABLE IF NOT EXISTS chat_dm_threads'
 ]) {
-  if (!server.includes(marker)) fail(`Persistent DM contact support is missing: ${marker}`);
+  const present = marker.startsWith('CREATE TABLE') ? bootSchemaHas(marker) : server.includes(marker);
+  if (!present) fail(`Persistent DM contact support is missing: ${marker}`);
 }
 if (!startupSql.includes('CREATE TABLE IF NOT EXISTS chat_dm_threads')) {
   fail('Persistent DM contact schema is not mirrored in bootstrap SQL');

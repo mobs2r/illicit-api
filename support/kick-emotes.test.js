@@ -96,7 +96,7 @@ test('unsigned webhook never queries the database; valid proof is identity-bound
   assert.equal(calls.length, 0);
   assert.equal(await service.receive(headers, raw, client), 204);
   assert.equal(calls.length, 1);
-  assert.match(calls[0][0], /FROM public.auth_identities ai WHERE ai.provider = 'kick' AND ai.provider_user_id = \$1/);
+  assert.match(calls[0][0], /FROM auth_identities ai WHERE ai.provider = 'kick' AND ai.provider_user_id = \$1/);
   assert.match(calls[0][0], /observed_at < EXCLUDED.observed_at/);
   assert.equal(calls[0][1][0], '555');
   const ignored = delivery({ ...chat(), sender: { user_id: 123 } });

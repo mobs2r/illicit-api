@@ -139,7 +139,7 @@ test('a match pays XP and drops at most once, even after history is trimmed', ()
   const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261009070000_codcity_match_awards.sql'), 'utf8');
   assert.match(migration, /PRIMARY KEY \(account_id, match_id\)/);
   assert.match(migration, /INSERT INTO codcity_match_awards[\s\S]*FROM codcity_matches/);
-  assert.match(server, /20261009070000_codcity_match_awards\.sql/);
+  assert.match(fs.readFileSync(path.join(root, 'support/schema-bootstrap.js'), 'utf8'), /20261009070000_codcity_match_awards\.sql/);
   assert.match(fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8'), /CREATE TABLE IF NOT EXISTS codcity_match_awards/);
 });
 

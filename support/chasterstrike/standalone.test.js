@@ -69,7 +69,7 @@ test('server Steam validation does not accept an error response merely containin
 test('standalone storage has no public grants and never creates an Omerta player', () => {
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
   assert.match(schema, /chasterstrike_principals ENABLE ROW LEVEL SECURITY/);
-  assert.match(schema, /REVOKE ALL ON public.chasterstrike_principals FROM PUBLIC, anon, authenticated/);
+  assert.match(schema, /REVOKE ALL ON chasterstrike_principals FROM PUBLIC, anon, authenticated/);
   assert.match(schema, /SECURITY INVOKER SET search_path = ''/);
   assert.doesNotMatch(schema, /INSERT INTO (public\.)?players/i);
 });

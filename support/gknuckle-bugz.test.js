@@ -56,7 +56,7 @@ test('gKnuckle wishes debit COiNS once per request and refund only pending wishe
   assert.ok(cancel.indexOf("status !== 'pending'") < cancel.indexOf('balance = balance + $2'), 'only pending wishes are refunded');
   assert.match(migration, /request_id text NOT NULL UNIQUE/);
   assert.match(migration, /status IN \('pending', 'redeemed', 'cancelled'\)/);
-  assert.match(server, /20261010170000_gknuckle_wishes\.sql/);
+  assert.match(fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8'), /20261010170000_gknuckle_wishes\.sql/);
 });
 
 test('the MiLL shows the bank as the fewest roaches and pays their value once', () => {

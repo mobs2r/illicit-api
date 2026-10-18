@@ -129,7 +129,7 @@ function createKickEmotes({ fetchImpl = fetch, publicKey = PUBLIC_KEY, now = Dat
     catch (_) { errors.push('Kick’s emote catalog is temporarily unavailable.'); }
     let channels = [];
     try {
-      const result = await client.query(`SELECT channel_slug, broadcaster_user_id, expires_at FROM public.kick_emote_entitlements
+      const result = await client.query(`SELECT channel_slug, broadcaster_user_id, expires_at FROM kick_emote_entitlements
         WHERE provider_user_id = $1 AND expires_at > now() ORDER BY observed_at DESC LIMIT 50`, [identity.providerUserId]);
       channels = result.rows;
     } catch (_) { errors.push('Kick subscription verification is not available yet. Global emotes are still usable.'); }
@@ -164,10 +164,10 @@ function createKickEmotes({ fetchImpl = fetch, publicKey = PUBLIC_KEY, now = Dat
     for (const item of evidence) {
       // Only keep proof for an already linked identity; no chat bodies or unrelated viewers.
       // Strict event ordering makes duplicate delivery a no-op, including across instances.
-      await client.query(`INSERT INTO public.kick_emote_entitlements
+      await client.query(`INSERT INTO kick_emote_entitlements
         (provider, provider_user_id, channel_slug, broadcaster_user_id, observed_at, expires_at, source, tenure_months)
         SELECT 'kick', ai.provider_user_id, $2, $3, $4, $5, $6, $7
-        FROM public.auth_identities ai WHERE ai.provider = 'kick' AND ai.provider_user_id = $1
+        FROM auth_identities ai WHERE ai.provider = 'kick' AND ai.provider_user_id = $1
         ON CONFLICT (provider_user_id, channel_slug) DO UPDATE SET
           broadcaster_user_id = EXCLUDED.broadcaster_user_id,
           observed_at = EXCLUDED.observed_at,

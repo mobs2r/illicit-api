@@ -192,5 +192,5 @@ test('crypto balls are donation-only on the server and in the browser catalog', 
   }
   assert.match(server, /const CRYPTO_DONATION_ITEM_IDS = new Set\(Object\.values\(CRYPTO_CHAINS\)/);
   assert.match(server, /COMMERCE_CHAIN_IDS\.has\(requestedChain\)/);
-  assert.match(server, /20261009120000_crypto_donation_chains\.sql/);
+  assert.match(fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8'), /20261009120000_crypto_donation_chains\.sql/);
 });

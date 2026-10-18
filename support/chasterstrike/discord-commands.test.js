@@ -234,7 +234,8 @@ test('the flag, schema, and status card stay off the token and beside the other 
   assert.equal((sql.match(/REVOKE ALL/g) || []).length, 4);
   assert.match(sql, /chasterstrike_discord_links/);
   const server = fs.readFileSync(path.join(__dirname, '../../server.js'), 'utf8');
-  assert.match(server, /support\/chasterstrike\/discord-schema\.sql/);
+  const bootstrap = fs.readFileSync(path.join(__dirname, '../schema-bootstrap.js'), 'utf8');
+  assert.match(bootstrap, /support\/chasterstrike\/discord-schema\.sql/);
   assert.match(server, /CHASTERSTRIKE_DISCORD/);
   assert.match(server, /accountHasAdultAccess/);
   const main = fs.readFileSync(path.join(__dirname, 'extension-main.js'), 'utf8');
