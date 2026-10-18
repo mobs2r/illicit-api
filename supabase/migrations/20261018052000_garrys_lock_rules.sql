@@ -114,6 +114,12 @@ BEGIN
       ADD CONSTRAINT garrys_lock_consequences_session_fk
       FOREIGN KEY (session_id) REFERENCES public.locked_launch_sessions(id) ON DELETE CASCADE;
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'locked_launch_sessions' AND column_name = 'bridge_token_hash'
+  ) THEN
+    EXECUTE 'CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_bridge_token ON public.locked_launch_sessions(bridge_token_hash) WHERE bridge_token_hash IS NOT NULL';
+  END IF;
 END $$;
 
 ALTER TABLE chasterstrike.garrys_lock_participants ENABLE ROW LEVEL SECURITY;

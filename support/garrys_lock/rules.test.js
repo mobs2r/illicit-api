@@ -35,6 +35,8 @@ test('penalties apply on their own and time removal waits unless the server is v
   assert.equal(rules.decideStatus(relief, false).status, 'pending_approval');
   assert.equal(rules.decideStatus(relief, true).status, 'apply');
   assert.equal(rules.decideStatus(held, true).status, 'pending_approval');
+  assert.equal(rules.decideStatus(relief, false, { keyholderVerified: false }).status, 'skipped');
+  assert.equal(rules.decideStatus(relief, true, { keyholderVerified: false }).status, 'apply');
 });
 
 test('conditions and gamemode filters match the event the server will store', () => {

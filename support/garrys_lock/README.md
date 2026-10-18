@@ -72,11 +72,11 @@ Rules are a JSON array, at most 40. The panel also accepts one rule per line: `e
 ```
 
 - `add_time` applies immediately unless `requires_approval` is true.
-- `remove_time` stays `pending_approval` unless the server key is admin-verified and the rule does not require approval.
+- `remove_time` stays `pending_approval` unless the server key is admin-verified and the rule does not require approval. If the lock has a Chaster keyholder and no Omerta account is linked to that keyholder's Chaster id, relief from an unverified server is stored as `skipped` and is never sent to Chaster.
 - Omitted `cap_per_hour` means 30. An explicit `0` is unlimited. The cap counts the rule across the whole session for the rolling hour.
 - `cooldown_s` is per rule and per player (session-level events share one cooldown).
 - Conditions compare payload fields. The game server receives rule summaries only: event, action, and minutes. It does not receive conditions.
-- A wearer who cannot remove time cannot approve their own removal. The session owner can approve when the saved lock role is `keyholder` or `canRemoveTime` is true. A linked Chaster identity that matches `keyholderProfile.id` can also approve. Admins verify servers; they do not approve time changes.
+- On a keyholder-held lock, the wearer cannot approve time removal or edit rules, even when `canRemoveTime` is true. Approval and rule edits require an Omerta account whose linked Chaster identity (`auth_identities.provider = 'chaster'` and `provider_user_id` equal to `keyholderProfile.id`) is that keyholder, or a staff admin (`players.is_admin`). A self-lock has no separate keyholder id (or the keyholder id is the wearer id); the session owner may approve and edit rules. Admins also verify servers.
 
 `!status` in the shared Chaster-Strike command core says `Garry's Lock: active session, N rules.` It does not include minutes or links. Private mode says `Garry's Lock: active session.`
 

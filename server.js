@@ -15729,9 +15729,18 @@ const garrysLock = require('./support/garrys_lock/service').createGarrysLockServ
   recordAudit: recordLockedLaunchEvent
 });
 
+function garrysLockBridgeIpAllowed(req, res) {
+  const ip = requestClientIp(req) || req.ip || 'unknown';
+  if (rateLimit(`garrys-lock-bridge:${ip}`, 60 * 1000, 120)) return true;
+  setNoStore(res);
+  res.status(429).json({ error: 'Too many bridge requests' });
+  return false;
+}
+
 app.get('/api/locked-launch/bridge/:id', async (req, res) => {
   setNoStore(res);
   try {
+    if (!garrysLockBridgeIpAllowed(req, res)) return;
     const row = await authenticateLockedLaunchBridge(req);
     if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
     const refreshed = await refreshLockedLaunchSession(row);
@@ -15755,6 +15764,7 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
 app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   setNoStore(res);
   try {
+    if (!garrysLockBridgeIpAllowed(req, res)) return;
     const row = await authenticateLockedLaunchBridge(req);
     if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
     if (!rateLimit(`locked-launch:${row.id}`, 1000, 20)) return res.status(429).json({ error: 'Too many bridge events' });

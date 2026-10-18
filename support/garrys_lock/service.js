@@ -106,6 +106,9 @@ const SQL = {
   keyholderIdentity: `SELECT 1 FROM auth_identities
                       WHERE account_id = $1 AND provider = 'chaster' AND provider_user_id = $2
                       LIMIT 1`,
+  keyholderLinked: `SELECT 1 FROM auth_identities
+                    WHERE provider = 'chaster' AND provider_user_id = $1
+                    LIMIT 1`,
   statusSession: `SELECT s.id
                   FROM locked_launch_sessions s
                   WHERE s.game_id = 'gmod' AND s.status IN ('created', 'active')
@@ -144,6 +147,17 @@ function metadataObject(session) {
 
 function lockSnapshot(session) {
   return metadataObject(session).chaster || {};
+}
+
+function profileId(profile) {
+  return String(profile?.id || '').trim();
+}
+
+function lockParties(lock) {
+  const keyholderId = profileId(lock.keyholderProfile);
+  const wearerId = profileId(lock.wearerProfile);
+  const selfLock = !keyholderId || (Boolean(wearerId) && keyholderId === wearerId);
+  return { keyholderId, wearerId, selfLock, keyholderHeld: !selfLock };
 }
 
 function storedRules(value) {
@@ -258,7 +272,7 @@ function createGarrysLockService(deps) {
       const blocked = await limitReason(client, session.id, rule, storedSteam || '');
       const decision = blocked
         ? { status: 'skipped', reason: blocked }
-        : decideStatus(rule, context.verified);
+        : decideStatus(rule, context.verified, { keyholderVerified: context.keyholderVerified });
       const awaitingClaim = decision.status === 'apply';
       const status = awaitingClaim ? 'pending_approval' : decision.status;
       const row = await client.query(SQL.insertConsequence, [
@@ -330,6 +344,7 @@ function createGarrysLockService(deps) {
         opted: new Set(optedRows.rows.map(row => row.steam_id)),
         rules: storedRules(rulesRow.rows[0]?.rules),
         verified,
+        keyholderVerified: await keyholderCanBeVerified(client, session),
         gamemode: prepared.gamemode,
         variant: prepared.variant
       };
@@ -395,13 +410,32 @@ function createGarrysLockService(deps) {
     }
   }
 
-  async function canApprove(session, accountId) {
-    const lock = lockSnapshot(session);
-    if (session.account_id === accountId && (lock.role === 'keyholder' || lock.canRemoveTime === true)) return true;
-    const keyholderId = lock.keyholderProfile?.id;
+  async function isStaff(accountId) {
+    return typeof deps.isAdmin === 'function' && await deps.isAdmin(accountId);
+  }
+
+  async function keyholderCanBeVerified(db, session) {
+    const parties = lockParties(lockSnapshot(session));
+    if (!parties.keyholderHeld) return true;
+    try {
+      const linked = await db.query(SQL.keyholderLinked, [parties.keyholderId]);
+      return linked.rows.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async function isVerifiedKeyholder(accountId, keyholderId) {
     if (!keyholderId) return false;
     const identity = await deps.pool.query(SQL.keyholderIdentity, [accountId, keyholderId]);
     return identity.rows.length > 0;
+  }
+
+  async function canApprove(session, accountId) {
+    if (await isStaff(accountId)) return true;
+    const parties = lockParties(lockSnapshot(session));
+    if (!parties.keyholderHeld) return session.account_id === accountId;
+    return isVerifiedKeyholder(accountId, parties.keyholderId);
   }
 
   async function requireOwnerSession(req) {
@@ -439,10 +473,24 @@ function createGarrysLockService(deps) {
     res.setHeader('Cache-Control', 'no-store');
   }
 
+  async function requireRulesAccess(req, write) {
+    const id = cleanSessionId(req.params?.id);
+    if (!id) throw httpError(404, 'Locked Launch session not found');
+    const result = await deps.pool.query(SQL.anySession, [id]);
+    const session = result.rows[0];
+    if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
+    if (!write && session.account_id === req.steamId) return session;
+    if (await canApprove(session, req.steamId)) return session;
+    if (session.account_id === req.steamId) {
+      throw httpError(403, 'Only the Chaster keyholder or a staff admin can edit these rules');
+    }
+    throw httpError(404, 'Locked Launch session not found');
+  }
+
   async function httpGetRules(req, res) {
     begin(res);
     try {
-      const session = await requireOwnerSession(req);
+      const session = await requireRulesAccess(req, false);
       const rules = await deps.pool.query(SQL.rules, [session.id]);
       res.json({ rules: storedRules(rules.rows[0]?.rules) });
     } catch (err) {
@@ -453,7 +501,7 @@ function createGarrysLockService(deps) {
   async function httpPutRules(req, res) {
     begin(res);
     try {
-      const session = await requireOwnerSession(req);
+      const session = await requireRulesAccess(req, true);
       const rules = normalizeRules(req.body?.rules);
       await deps.pool.query(SQL.upsertRules, [session.id, JSON.stringify(rules)]);
       res.json({ success: true, rules });
@@ -534,7 +582,7 @@ function createGarrysLockService(deps) {
     try {
       const session = await requireVisibleSession(req);
       if (!await canApprove(session, req.steamId)) {
-        throw httpError(403, 'Time changes need a keyholder who can remove time');
+        throw httpError(403, 'Only the Chaster keyholder or a staff admin can approve time removal');
       }
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');
@@ -556,7 +604,7 @@ function createGarrysLockService(deps) {
     try {
       const session = await requireVisibleSession(req);
       if (!await canApprove(session, req.steamId)) {
-        throw httpError(403, 'Time changes need a keyholder who can remove time');
+        throw httpError(403, 'Only the Chaster keyholder or a staff admin can approve time removal');
       }
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');

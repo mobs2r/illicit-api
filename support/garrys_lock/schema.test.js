@@ -24,8 +24,10 @@ test('Garry\'s Lock SQL stays in the chasterstrike schema and out of API boot', 
   assert.match(migration, /garrys_lock_consequences_rule_id/);
   assert.match(migration, /garrys_lock_consequences_event_id/);
   assert.match(migration, /garrys_lock_consequences_event_fk/);
+  assert.match(migration, /CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_bridge_token ON public\.locked_launch_sessions\(bridge_token_hash\) WHERE bridge_token_hash IS NOT NULL/);
   assert.match(migration, /minutes > 0 AND minutes <= 1440/);
   const statements = migration.replace(/--[^\n]*/g, '');
+  assert.doesNotMatch(statements, /SECURITY DEFINER/i);
   assert.doesNotMatch(statements, /GRANT\s+BYPASSRLS/i);
   assert.doesNotMatch(statements, /FORCE ROW LEVEL SECURITY/i);
   assert.doesNotMatch(statements, /CREATE\s+ROLE/i);

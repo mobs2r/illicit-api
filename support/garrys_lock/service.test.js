@@ -198,8 +198,12 @@ function harness() {
     if (text.startsWith('SELECT * FROM chasterstrike.garrys_lock_consequences')) {
       return { rows: state.consequences.filter(row => row.id === params[0] && row.session_id === params[1]) };
     }
-    if (text.includes('FROM auth_identities')) {
+    if (text.includes('FROM auth_identities') && text.includes('account_id = $1')) {
       return { rows: state.identities.has(`${params[0]}|${params[1]}`) ? [{ '?column?': 1 }] : [] };
+    }
+    if (text.includes('FROM auth_identities')) {
+      const linked = [...state.identities].some(entry => entry.endsWith(`|${params[0]}`));
+      return { rows: linked ? [{ '?column?': 1 }] : [] };
     }
     if (text.includes('OR EXISTS')) {
       const rows = [...state.sessions.values()].filter(row => row.game_id === 'gmod' && ['created', 'active'].includes(row.status)
@@ -443,6 +447,109 @@ test('approving the same consequence twice applies it once', async () => {
   await service.httpReject({ steamId: holder, params: { id: 'session-1', consequenceId } }, rejected);
   assert.equal(rejected.statusCode, 409);
   assert.equal(state.consequences[0].status, 'applied');
+});
+
+function reliefRule() {
+  return {
+    id: 'relief', event: 'round.ended', action: 'remove_time', minutes: 2,
+    cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
+  };
+}
+
+test('a wearer cannot self-approve a keyholder lock, staff can, and a self-lock wearer can', async () => {
+  const { state, service } = harness();
+  state.sessions.set('session-1', session({
+    metadata: {
+      chaster: {
+        role: 'wearer',
+        canRemoveTime: true,
+        wearerProfile: { id: 'wearer-1' },
+        keyholderProfile: { id: 'kh-1' }
+      }
+    }
+  }));
+  state.rules.set('session-1', [reliefRule()]);
+  const pending = await service.ingest(session(state.sessions.get('session-1')), { events: [{ id: 'round-0011', event: 'round.ended' }] }, {});
+  const consequenceId = pending.body.results[0].consequences[0].id;
+  assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
+  const wearer = res();
+  await service.httpApprove({ steamId: owner, params: { id: 'session-1', consequenceId } }, wearer);
+  assert.equal(wearer.statusCode, 403);
+  assert.equal(state.applied.length, 0);
+  const wearerRules = res();
+  await service.httpPutRules({
+    steamId: owner,
+    params: { id: 'session-1' },
+    body: { rules: [{ event: 'player.died', action: 'remove_time', minutes: 5 }] }
+  }, wearerRules);
+  assert.equal(wearerRules.statusCode, 403);
+  assert.equal(state.rules.get('session-1')[0].id, 'relief');
+  state.admins.add(other);
+  const staffRules = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: 'session-1' },
+    body: { rules: [reliefRule()] }
+  }, staffRules);
+  assert.equal(staffRules.statusCode, 200);
+  const staff = res();
+  await service.httpApprove({ steamId: other, params: { id: 'session-1', consequenceId } }, staff);
+  assert.equal(staff.statusCode, 200);
+  assert.equal(staff.body.consequence.status, 'applied');
+  assert.equal(state.applied.length, 1);
+
+  const selfLock = harness();
+  selfLock.state.sessions.set('session-1', session({
+    metadata: { chaster: { role: 'wearer', canRemoveTime: true, wearerProfile: { id: 'wearer-1' } } }
+  }));
+  selfLock.state.identities.clear();
+  selfLock.state.rules.set('session-1', [reliefRule()]);
+  const selfPending = await selfLock.service.ingest(selfLock.state.sessions.get('session-1'), { events: [{ id: 'round-0012', event: 'round.ended' }] }, {});
+  assert.equal(selfPending.body.results[0].consequences[0].status, 'pending_approval');
+  const selfRules = res();
+  await selfLock.service.httpPutRules({
+    steamId: owner,
+    params: { id: 'session-1' },
+    body: { rules: [{ event: 'round.ended', action: 'remove_time', minutes: 1 }] }
+  }, selfRules);
+  assert.equal(selfRules.statusCode, 200);
+  const selfApproved = res();
+  await selfLock.service.httpApprove({
+    steamId: owner,
+    params: { id: 'session-1', consequenceId: selfPending.body.results[0].consequences[0].id }
+  }, selfApproved);
+  assert.equal(selfApproved.statusCode, 200);
+  assert.equal(selfApproved.body.consequence.status, 'applied');
+  assert.equal(selfLock.state.applied.length, 1);
+});
+
+test('relief from an unverified server is not applied when the keyholder is not linked', async () => {
+  const { state, service } = harness();
+  state.sessions.set('session-1', session({
+    metadata: {
+      chaster: {
+        role: 'wearer',
+        canRemoveTime: true,
+        wearerProfile: { id: 'wearer-1' },
+        keyholderProfile: { id: 'kh-unlinked' }
+      }
+    }
+  }));
+  state.identities.clear();
+  state.rules.set('session-1', [reliefRule()]);
+  const recorded = await service.ingest(state.sessions.get('session-1'), { events: [{ id: 'round-0013', event: 'round.ended' }] }, {});
+  assert.equal(recorded.body.results[0].consequences[0].status, 'skipped');
+  assert.equal(state.consequences[0].reason, 'keyholder identity could not be verified');
+  assert.equal(state.applied.length, 0);
+  state.admins.add(other);
+  const staff = res();
+  await service.httpApprove({
+    steamId: other,
+    params: { id: 'session-1', consequenceId: state.consequences[0].id }
+  }, staff);
+  assert.equal(staff.statusCode, 409);
+  assert.equal(state.applied.length, 0);
+  assert.equal(state.consequences[0].status, 'skipped');
 });
 
 test('processing rows older than ten minutes are failed and not sent to Chaster again', async () => {
