@@ -123,7 +123,11 @@ revoke all on table core.trust_cache from trust_desk;
 revoke all on table core.trust_cursors from trust_desk;
 
 grant select, insert, update on core.trust_cases to trust_checker;
-grant select, update on core.trust_cases to trust_desk;
+grant select on core.trust_cases to trust_desk;
+-- A previous apply may have granted UPDATE on every column. Narrow it to the
+-- decision columns the desk writes: status, note, updated_at, audit.
+revoke update on core.trust_cases from trust_desk;
+grant update (status, note, updated_at, audit) on core.trust_cases to trust_desk;
 grant select, insert, delete on core.trust_sessions to trust_desk;
 grant select, insert, update, delete on core.trust_cache to trust_checker;
 grant select, insert, update on core.trust_cursors to trust_checker;
@@ -191,8 +195,11 @@ begin
 end
 $fn$;
 
--- EXECUTE is granted to trust_desk and taken from the public web roles,
--- the scraper, and core_api. The owner keeps its existing privilege.
+-- EXECUTE is granted to trust_desk and taken from the public web roles
+-- and the scraper. The owner keeps its existing privilege.
+-- Omerta (this repo's server) and Mushrum (mushrum.ingest / trust_daily_counts)
+-- do not call core.appeal_trust, so core_api loses EXECUTE on it.
+-- core.review_trust stays trust_desk only.
 do $$
 declare
   fn regprocedure;
@@ -258,6 +265,8 @@ begin
   end if;
 
   drop policy if exists trust_desk_update_cases on core.trust_cases;
+  -- Column privileges, not this policy, block writes to score, signals, and
+  -- the identity columns. The desk grant is UPDATE (status, note, updated_at, audit).
   create policy trust_desk_update_cases
     on core.trust_cases for update to trust_desk
     using (status = 'pending')

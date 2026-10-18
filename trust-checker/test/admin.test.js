@@ -71,7 +71,6 @@ test("login, confirm, and logout invalidate the session", async () => {
       sessionSecret: "s".repeat(32),
       cookieSecure: false,
       deskAdminId: "",
-      ingestToken: "t".repeat(32),
     },
     store,
     db: null,
