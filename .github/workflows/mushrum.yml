@@ -1,0 +1,29 @@
+name: mushrum
+
+on:
+  pull_request:
+    paths:
+      - 'mushrum/**'
+      - 'supabase/migrations/20261018160000_mushrum_cloud.sql'
+      - '.github/workflows/mushrum.yml'
+  push:
+    paths:
+      - 'mushrum/**'
+      - 'supabase/migrations/20261018160000_mushrum_cloud.sql'
+      - '.github/workflows/mushrum.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mushrum/package-lock.json
+      - name: Install PostgreSQL
+        run: sudo apt-get update && sudo apt-get install -y postgresql
+      - name: Apply the migration on a scratch database and run the suite
+        working-directory: mushrum
+        run: npm ci && npm test
