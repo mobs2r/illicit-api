@@ -29988,10 +29988,12 @@ app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) =
     await client.query('COMMIT');
     res.json(result);
   } catch (err) {
+    // 403 refuses an owner target. 503 is a failed target role lookup.
+    // Either throw rolls back, so nothing is stored.
     await client.query('ROLLBACK').catch(() => {});
     const status = Number(err.statusCode) || 500;
     if (status >= 500) logEndpointError(req, err, 'Cod.City ban failed');
-    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City ban' : err.message });
+    res.status(status).json(codcityMatch.banErrorBody(err));
   } finally {
     client.release();
   }
