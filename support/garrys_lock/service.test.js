@@ -188,8 +188,10 @@ function harness() {
       return { rows: [{ id: row.id, status: 'rejected' }] };
     }
     if (text.includes("SET status = 'applying'")) {
+      const live = state.sessions.get(params[1]);
+      const currentLockId = state.liveLockId || live?.chaster_lock_id;
       const row = state.consequences.find(item => item.id === params[0] && item.session_id === params[1] && item.status === 'pending_approval');
-      if (!row) return { rows: [] };
+      if (!row || !live || currentLockId !== params[3]) return { rows: [] };
       row.status = 'applying';
       row.decided_by = params[2];
       row.updated_at = new Date();
@@ -276,6 +278,7 @@ function harness() {
       async getLock(accountId, lockId) {
         state.lockCalls = state.lockCalls || [];
         state.lockCalls.push({ accountId, lockId });
+        if (typeof state.onLock === 'function') state.onLock();
         if (state.lockError) throw new Error(state.lockError);
         return state.lock;
       }
@@ -345,15 +348,22 @@ test('keyholder locks never auto-apply relief and a server secret cannot be inve
   assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
   assert.equal(state.applied.length, 0);
   assert.equal(community.hostname, 'lock-box');
-  state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
-  const applied = await service.ingest(session(), death('death-0002'), authed());
+  const self = harness();
+  const selfServer = [...self.state.servers.values()][0];
+  selfServer.verified = true;
+  self.state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  self.state.rules.set('session-1', [{
+    id: 'relief', event: 'player.died', action: 'remove_time', minutes: 2,
+    cooldown_s: 0, cap_per_hour: 0, requires_approval: false, gamemode: 'darkrp', conditions: {}
+  }]);
+  const applied = await self.service.ingest(session(), death('death-0002'), authed());
   assert.equal(applied.body.results[0].consequences[0].status, 'applied');
-  assert.equal(state.applied[0][0], owner);
-  assert.equal(state.applied[0][2].name, 'remove_time');
-  community.account_id = owner;
-  const ownLock = await service.ingest(session(), death('death-0003'), authed());
+  assert.equal(self.state.applied[0][0], owner);
+  assert.equal(self.state.applied[0][2].name, 'remove_time');
+  selfServer.account_id = owner;
+  const ownLock = await self.service.ingest(session(), death('death-0003'), authed());
   assert.equal(ownLock.body.results[0].consequences[0].status, 'pending_approval');
-  assert.equal(state.applied.length, 1);
+  assert.equal(self.state.applied.length, 1);
 });
 
 test('a wearer cannot approve removal and a linked keyholder can', async () => {
@@ -542,9 +552,11 @@ test('a wearer cannot self-approve a keyholder lock, staff can, and a self-lock 
   const pending = await service.ingest(session(state.sessions.get('session-1')), { events: [{ id: 'round-0011', event: 'round.ended' }] }, authed());
   const consequenceId = pending.body.results[0].consequences[0].id;
   assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
+  state.admins.add(owner);
   const wearer = res();
   await service.httpApprove({ steamId: owner, params: { id: 'session-1', consequenceId } }, wearer);
   assert.equal(wearer.statusCode, 403);
+  state.admins.delete(owner);
   assert.equal(state.applied.length, 0);
   const wearerRules = res();
   await service.httpPutRules({
@@ -647,6 +659,41 @@ test('applying rows older than five minutes become apply_unknown and are not sen
   assert.equal(again.statusCode, 409);
   assert.equal(state.applied.length, 0);
   assert.equal(state.consequences[0].status, 'apply_unknown');
+});
+
+test('a lock fetch failure returns 503 and leaves the relief pending', async () => {
+  const { state, service } = harness();
+  state.rules.set('session-1', [reliefRule()]);
+  const pending = await service.ingest(session(), { events: [
+    { id: 'round-0015', event: 'round.ended' },
+    { id: 'round-0016', event: 'round.ended' }
+  ] }, authed());
+  assert.equal(pending.status, 200);
+  assert.equal(state.lockCalls.length, 1);
+  assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
+  state.lockError = 'Chaster down';
+  const response = res();
+  await service.httpApprove({
+    steamId: holder,
+    params: { id: 'session-1', consequenceId: pending.body.results[0].consequences[0].id }
+  }, response);
+  assert.equal(response.statusCode, 503);
+  assert.match(response.body.error, /still waiting/);
+  assert.equal(state.consequences[0].status, 'pending_approval');
+  assert.equal(state.applied.length, 0);
+});
+
+test('a claim is refused when the session lock changes after it was checked', async () => {
+  const { state, service } = harness();
+  state.rules.set('session-1', [reliefRule()]);
+  const pending = await service.ingest(session(), { events: [{ id: 'round-0017', event: 'round.ended' }] }, authed());
+  const consequenceId = pending.body.results[0].consequences[0].id;
+  state.onLock = () => { state.liveLockId = 'lock-2'; };
+  const response = res();
+  await service.httpApprove({ steamId: holder, params: { id: 'session-1', consequenceId } }, response);
+  assert.equal(response.statusCode, 409);
+  assert.equal(state.consequences[0].status, 'pending_approval');
+  assert.equal(state.applied.length, 0);
 });
 
 test('only the wearer, keyholder, or an admin can act on a consequence', async () => {

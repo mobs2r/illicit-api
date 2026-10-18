@@ -90,13 +90,18 @@ const SQL = {
                      ORDER BY c.created_at DESC
                      LIMIT 40`,
   loadConsequence: 'SELECT * FROM chasterstrike.garrys_lock_consequences WHERE id = $1 AND session_id = $2',
-  claim: `UPDATE chasterstrike.garrys_lock_consequences
+  claim: `UPDATE chasterstrike.garrys_lock_consequences AS c
           SET status = 'applying',
-              decided_by = COALESCE($3, decided_by),
-              decided_at = CASE WHEN $3 IS NULL THEN decided_at ELSE NOW() END,
+              decided_by = COALESCE($3, c.decided_by),
+              decided_at = CASE WHEN $3 IS NULL THEN c.decided_at ELSE NOW() END,
               updated_at = NOW()
-          WHERE id = $1 AND session_id = $2 AND status IN ('pending_approval')
-          RETURNING *`,
+          FROM public.locked_launch_sessions AS s
+          WHERE c.id = $1
+            AND c.session_id = $2
+            AND c.session_id = s.id
+            AND s.chaster_lock_id = $4
+            AND c.status IN ('pending_approval')
+          RETURNING c.*`,
   reject: `UPDATE chasterstrike.garrys_lock_consequences
            SET status = 'rejected', decided_by = $3, decided_at = NOW(), updated_at = NOW(), reason = 'rejected by keyholder'
            WHERE id = $1 AND session_id = $2 AND status IN ('pending_approval')
@@ -163,7 +168,11 @@ function publicConsequence(row, rule, eventName) {
   };
 }
 
+const CHASTER_WAIT = 'Chaster could not be reached, so this time removal is still waiting';
+
 function createGarrysLockService(deps) {
+  const lockCache = new Map();
+
   async function withSavepoint(client, name, fn) {
     if (!/^[a-z_]+$/.test(name)) throw new Error('Invalid savepoint');
     await client.query(`SAVEPOINT ${name}`);
@@ -206,17 +215,28 @@ function createGarrysLockService(deps) {
     if (!session?.chaster_lock_id || !chasterClient || typeof chasterClient.getLock !== 'function') {
       return { ok: false, reason: 'missing_authority_input' };
     }
+    const cacheKey = `${session.account_id}\0${session.chaster_lock_id}\0${approverAccountId || ''}`;
+    const clock = Date.now();
+    const hit = lockCache.get(cacheKey);
+    if (hit && clock - hit.at < 30000) return hit.value;
+    let value;
     try {
-      return await resolveReliefAuthority({
+      value = await resolveReliefAuthority({
         db: deps.pool,
         chasterClient,
         wearerAccountId: session.account_id,
         approverAccountId: approverAccountId || null,
-        lockId: session.chaster_lock_id
+        lockId: session.chaster_lock_id,
+        isAdmin: deps.isAdmin
       });
     } catch {
-      return { ok: false, reason: 'lock_fetch_failed' };
+      value = { ok: false, reason: 'lock_fetch_failed' };
     }
+    if (value?.reason !== 'lock_fetch_failed') {
+      if (lockCache.size >= 500) lockCache.clear();
+      lockCache.set(cacheKey, { at: clock, value });
+    }
+    return value;
   }
 
   async function limitReason(client, sessionId, rule, steamId) {
@@ -276,12 +296,13 @@ function createGarrysLockService(deps) {
     for (const rule of context.rules) {
       if (!ruleMatches(rule, { name: event.name, gamemode: context.gamemode, payload })) continue;
       const blocked = await limitReason(client, session.id, rule, storedSteam || '');
+      const fetchFailed = context.authority?.reason === 'lock_fetch_failed';
       const decision = blocked
         ? { status: 'skipped', reason: blocked }
         : decideStatus(rule, context.serverVerified, {
-          keyholderHeld: context.authority.ok === true && context.authority.selfLock !== true,
-          keyholderVerified: context.authority.ok === true,
-          reason: context.authority.reason
+          keyholderHeld: fetchFailed || (context.authority.ok === true && context.authority.selfLock !== true),
+          keyholderVerified: fetchFailed || context.authority.ok === true,
+          reason: fetchFailed ? undefined : context.authority.reason
         });
       const awaitingClaim = decision.status === 'apply';
       const status = awaitingClaim ? 'pending_approval' : decision.status;
@@ -298,14 +319,20 @@ function createGarrysLockService(deps) {
       ]);
       const item = publicConsequence(row.rows[0], rule, event.name);
       consequences.push(item);
-      if (awaitingClaim) pendingApply.push({ session, item, actorAccountId: null, tokenAccountId: session.account_id });
+      if (awaitingClaim) pendingApply.push({
+        session,
+        item,
+        actorAccountId: null,
+        tokenAccountId: session.account_id,
+        lockId: context.lockId
+      });
     }
     return { id: event.id, disposition: 'recorded', consequences };
   }
 
   async function runApply(job) {
     const { session, item, actorAccountId, tokenAccountId } = job;
-    const claimed = await deps.pool.query(SQL.claim, [item.id, session.id, actorAccountId || null]);
+    const claimed = await deps.pool.query(SQL.claim, [item.id, session.id, actorAccountId || null, job.lockId]);
     const row = claimed.rows[0];
     if (!row) return false;
     item.action = row.action;
@@ -351,6 +378,7 @@ function createGarrysLockService(deps) {
         await client.query('ROLLBACK');
         return { status: 401, body: { error: "Invalid Garry's Lock server secret" } };
       }
+      const lockId = session.chaster_lock_id;
       const authority = await reliefAuthority(session, null);
       const optedRows = await client.query(SQL.opted, [session.id]);
       const rulesRow = await client.query(SQL.rules, [session.id]);
@@ -359,6 +387,7 @@ function createGarrysLockService(deps) {
         rules: storedRules(rulesRow.rows[0]?.rules),
         serverVerified: serverTrustsSession(server, session) && authority.ok === true && authority.selfLock === true,
         authority,
+        lockId,
         gamemode: prepared.gamemode,
         variant: prepared.variant
       };
@@ -432,6 +461,7 @@ function createGarrysLockService(deps) {
     if (session.account_id === accountId) return 'wearer';
     if (typeof deps.isAdmin === 'function' && await deps.isAdmin(accountId) === true) return 'admin';
     const authority = await reliefAuthority(session, accountId);
+    if (authority?.reason === 'lock_fetch_failed') return 'unavailable';
     if (authority?.ok === true && authority.authorized === true && authority.approverRole === 'keyholder') return 'keyholder';
     return '';
   }
@@ -451,18 +481,23 @@ function createGarrysLockService(deps) {
     const result = await deps.pool.query(SQL.anySession, [id]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
-    if (!await judgementActor(session, req.steamId)) throw httpError(404, 'Locked Launch session not found');
+    const lockId = session.chaster_lock_id;
+    const actor = await judgementActor(session, req.steamId);
+    if (actor === 'unavailable') throw httpError(503, CHASTER_WAIT);
+    if (!actor) throw httpError(404, 'Locked Launch session not found');
+    session.checkedLockId = lockId;
     return session;
   }
 
   function sendError(res, err, fallback) {
     const status = Number(err?.statusCode) || 500;
     if (status >= 500) console.error("Garry's Lock request failed:", err?.message || err);
-    const schema = missingSchema(err);
-    res.status(schema ? 503 : status).json({
-      error: schema
-        ? "Garry's Lock rules are not installed yet"
-        : (status >= 500 ? fallback : err.message)
+    if (missingSchema(err)) {
+      res.status(503).json({ error: "Garry's Lock rules are not installed yet" });
+      return;
+    }
+    res.status(status).json({
+      error: status >= 500 && err?.statusCode !== 503 ? fallback : err.message
     });
   }
 
@@ -477,7 +512,9 @@ function createGarrysLockService(deps) {
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
     if (!write && session.account_id === req.steamId) return session;
-    if (mayApprove(await reliefAuthority(session, req.steamId))) return session;
+    const authority = await reliefAuthority(session, req.steamId);
+    if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
+    if (mayApprove(authority)) return session;
     if (session.account_id === req.steamId) {
       throw httpError(403, 'Only the Chaster keyholder or an admin can edit these rules');
     }
@@ -578,7 +615,9 @@ function createGarrysLockService(deps) {
     begin(res);
     try {
       const session = await requireVisibleSession(req);
+      const lockId = session.checkedLockId;
       const authority = await reliefAuthority(session, req.steamId);
+      if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
       if (!mayApprove(authority)) {
         throw httpError(403, 'Only the Chaster keyholder or an admin can approve time removal');
       }
@@ -590,7 +629,8 @@ function createGarrysLockService(deps) {
         session,
         item,
         actorAccountId: req.steamId,
-        tokenAccountId: authority.tokenAccountId
+        tokenAccountId: authority.tokenAccountId,
+        lockId
       });
       if (!claimed) throw httpError(409, 'That consequence is no longer waiting for approval');
       res.json({
@@ -606,7 +646,9 @@ function createGarrysLockService(deps) {
     begin(res);
     try {
       const session = await requireVisibleSession(req);
-      if (!mayApprove(await reliefAuthority(session, req.steamId))) {
+      const authority = await reliefAuthority(session, req.steamId);
+      if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
+      if (!mayApprove(authority)) {
         throw httpError(403, 'Only the Chaster keyholder or an admin can approve time removal');
       }
       const id = String(req.params?.consequenceId || '');
