@@ -74,11 +74,31 @@ function createPgStore(pool) {
       return Number(result.rows[0]?.total) || 0;
     },
     async insertServer(row) {
-      await pool.query(
-        `INSERT INTO chasterstrike.locked_launch_servers (id, account_id, game_id, label, token_hash)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [row.id, row.account_id, row.game_id, row.label, row.token_hash]
-      );
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`classic-cs-servers:${row.account_id}`]);
+        const count = await client.query(
+          'SELECT COUNT(*)::int AS total FROM chasterstrike.locked_launch_servers WHERE account_id = $1',
+          [row.account_id]
+        );
+        if (Number(count.rows[0]?.total) >= 5) throw fail(409, 'This account already has five Counter-Strike servers');
+        await client.query(
+          `INSERT INTO chasterstrike.locked_launch_servers (id, account_id, game_id, label, token_hash)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [row.id, row.account_id, row.game_id, row.label, row.token_hash]
+        );
+        await client.query('COMMIT');
+      } catch (error) {
+        try { await client.query('ROLLBACK'); } catch {}
+        if (error.statusCode) throw error;
+        if (/classic counter-strike server cap/i.test(String(error.message || ''))) {
+          throw fail(409, 'This account already has five Counter-Strike servers');
+        }
+        throw error;
+      } finally {
+        client.release();
+      }
     },
     async serversForAccount(accountId) {
       const result = await pool.query(
@@ -200,6 +220,30 @@ function createPgStore(pool) {
         [id, disposition, actionError || null]
       );
     },
+    async claimJudgement(id, accountId) {
+      const result = await pool.query(
+        `UPDATE chasterstrike.locked_launch_judgements j
+         SET disposition = 'applying', decided_at = NOW()
+         FROM public.locked_launch_sessions s
+         WHERE j.id = $1 AND j.session_id = s.id AND s.account_id = $2
+           AND j.disposition IN ('pending_approval', 'apply_failed')
+         RETURNING j.id, j.seconds, j.label, s.account_id, s.chaster_lock_id`,
+        [id, accountId]
+      );
+      return result.rows[0] || null;
+    },
+    async rejectJudgement(id, accountId) {
+      const result = await pool.query(
+        `UPDATE chasterstrike.locked_launch_judgements j
+         SET disposition = 'rejected', action_error = NULL, decided_at = NOW()
+         FROM public.locked_launch_sessions s
+         WHERE j.id = $1 AND j.session_id = s.id AND s.account_id = $2
+           AND j.disposition = 'pending_approval'
+         RETURNING j.id`,
+        [id, accountId]
+      );
+      return result.rows[0] || null;
+    },
     async judgementForAccount(id, accountId) {
       const result = await pool.query(
         `SELECT j.id, j.session_id, j.game_id, j.kind, j.seconds, j.disposition, j.label, j.created_at,
@@ -235,7 +279,12 @@ function createMemoryStore() {
   return {
     servers, rules, sessions, optins, judgements,
     async countServers(accountId) { return servers.filter(row => row.account_id === accountId).length; },
-    async insertServer(row) { servers.push({ ...row, verified: false, created_at: new Date().toISOString() }); },
+    async insertServer(row) {
+      if (servers.filter(item => item.account_id === row.account_id).length >= 5) {
+        throw fail(409, 'This account already has five Counter-Strike servers');
+      }
+      servers.push({ ...row, verified: false, verified_at: null, created_at: new Date().toISOString() });
+    },
     async serversForAccount(accountId) { return servers.filter(row => row.account_id === accountId); },
     async setVerified(id, verified, by) {
       const row = servers.find(item => item.id === id);
@@ -267,6 +316,21 @@ function createMemoryStore() {
         row.disposition = disposition;
         row.action_error = actionError || null;
       }
+    },
+    async claimJudgement(id, accountId) {
+      const row = judgements.find(item => item.id === id);
+      const session = sessions.find(item => item.id === row?.session_id && item.account_id === accountId);
+      if (!row || !session || !['pending_approval', 'apply_failed'].includes(row.disposition)) return null;
+      row.disposition = 'applying';
+      return { ...row, account_id: session.account_id, chaster_lock_id: session.chaster_lock_id };
+    },
+    async rejectJudgement(id, accountId) {
+      const row = judgements.find(item => item.id === id && item.disposition === 'pending_approval');
+      const session = sessions.find(item => item.id === row?.session_id && item.account_id === accountId);
+      if (!row || !session) return null;
+      row.disposition = 'rejected';
+      row.action_error = null;
+      return { id: row.id };
     },
     async judgementForAccount(id, accountId) {
       const row = judgements.find(item => item.id === id);
@@ -338,7 +402,6 @@ function createClassicService(options) {
     async registerServer(accountId, input) {
       const gameId = String(input.gameId || '');
       if (!GAMES.has(gameId)) throw fail(400, 'Unsupported Counter-Strike game');
-      if (await store.countServers(accountId) >= 5) throw fail(409, 'This account already has five Counter-Strike servers');
       const row = {
         id: randomId(),
         account_id: accountId,
@@ -455,7 +518,7 @@ function createClassicService(options) {
           disposition,
           server_id: auth.kind === 'server' ? auth.server.id : null,
           server_verified: verified,
-          label: scored.label,
+          label: String(scored.label || '').slice(0, 80),
           detail: { type, payload: scored.payload }
         };
         const inserted = await store.insertJudgement(judgement);
@@ -481,17 +544,26 @@ function createClassicService(options) {
     async decide(accountId, judgementId, decision) {
       if (!UUID_RE.test(String(judgementId || ''))) throw fail(400, 'Unknown Counter-Strike judgement');
       if (!['approve', 'reject'].includes(decision)) throw fail(400, 'Choose approve or reject');
-      const row = await store.judgementForAccount(judgementId, accountId);
-      if (!row) throw fail(404, 'Counter-Strike judgement not found');
       if (decision === 'reject') {
-        if (row.disposition !== 'pending_approval') throw fail(409, 'This judgement can no longer be rejected');
-        await store.markJudgement(row.id, 'rejected', null);
-        return { id: row.id, disposition: 'rejected' };
+        const rejected = await store.rejectJudgement(judgementId, accountId);
+        if (!rejected) {
+          const existing = await store.judgementForAccount(judgementId, accountId);
+          if (!existing) throw fail(404, 'Counter-Strike judgement not found');
+          throw fail(409, 'This judgement can no longer be rejected');
+        }
+        return { id: rejected.id, disposition: 'rejected' };
       }
-      if (!['pending_approval', 'apply_failed'].includes(row.disposition)) throw fail(409, 'This judgement can no longer be approved');
-      const session = { account_id: row.account_id, chaster_lock_id: row.chaster_lock_id };
-      const disposition = await applyJudgement(row, session);
-      return { id: row.id, disposition };
+      const claimed = await store.claimJudgement(judgementId, accountId);
+      if (!claimed) {
+        const existing = await store.judgementForAccount(judgementId, accountId);
+        if (!existing) throw fail(404, 'Counter-Strike judgement not found');
+        throw fail(409, 'This judgement can no longer be approved');
+      }
+      const disposition = await applyJudgement(claimed, {
+        account_id: claimed.account_id,
+        chaster_lock_id: claimed.chaster_lock_id
+      });
+      return { id: claimed.id, disposition };
     }
   };
 }

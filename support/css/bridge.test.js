@@ -115,3 +115,46 @@ test('a personal bridge token cannot report another player, and approval uses th
   await assert.rejects(service.decide('someone-else', store.judgements[0].id, 'approve'), /not found/);
   await assert.rejects(service.roster('nope'), /Invalid Locked Launch bridge token/);
 });
+
+test('a second approve cannot apply the same judgement again', async () => {
+  const store = createMemoryStore();
+  const applied = [];
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  let entered;
+  const started = new Promise(resolve => { entered = resolve; });
+  const service = createClassicService({
+    store,
+    now: () => Date.parse('2026-10-18T00:00:00Z'),
+    randomId: () => '00000000-0000-4000-8000-000000000099',
+    autoPenaltiesEnabled: () => false,
+    applyLockTime: async (...args) => {
+      applied.push(args);
+      entered();
+      await hold;
+    }
+  });
+  store.sessions.push(session());
+  await service.ingest('personal-token', { events: [
+    { eventId: 'css-round-loss-3', type: 'round_end', steamId: '76561197960290419', payload: { won: false, winner: 'CT' } }
+  ] });
+  const id = store.judgements[0].id;
+  const first = service.decide(session().account_id, id, 'approve');
+  await started;
+  assert.equal(store.judgements[0].disposition, 'applying');
+  await assert.rejects(service.decide(session().account_id, id, 'approve'), /no longer/);
+  await assert.rejects(service.decide(session().account_id, id, 'reject'), /no longer/);
+  release();
+  assert.equal((await first).disposition, 'applied');
+  assert.equal(applied.length, 1);
+  await assert.rejects(service.decide(session().account_id, id, 'approve'), /no longer/);
+  assert.equal(applied.length, 1);
+});
+
+test('an account cannot register a sixth Counter-Strike server', async () => {
+  const { service } = harness();
+  for (let index = 0; index < 5; index += 1) {
+    await service.registerServer('admin', { gameId: 'css', label: `Server ${index}` });
+  }
+  await assert.rejects(service.registerServer('admin', { gameId: 'cs16', label: 'Sixth' }), /five Counter-Strike servers/);
+});

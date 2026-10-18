@@ -1,4 +1,5 @@
 SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 -- Counter-Strike: Source and Counter-Strike 1.6 Locked Launch.
 -- Applied by Supabase, not by prepareAuthSchema. The API role is omerta_app:
@@ -13,21 +14,23 @@ BEGIN
   END IF;
 END $$;
 
+REVOKE ALL ON SCHEMA chasterstrike FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA chasterstrike TO omerta_app;
 
 CREATE TABLE IF NOT EXISTS chasterstrike.locked_launch_servers (
   id text PRIMARY KEY,
   account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
   game_id text NOT NULL CHECK (game_id IN ('css', 'cs16')),
-  label text NOT NULL DEFAULT '',
+  label text NOT NULL DEFAULT '' CHECK (char_length(label) <= 80),
   token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[a-f0-9]{64}$'),
   verified boolean NOT NULL DEFAULT false,
   verified_by text,
   verified_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((verified = true AND verified_at IS NOT NULL) OR (verified = false AND verified_at IS NULL))
 );
-CREATE INDEX IF NOT EXISTS idx_locked_launch_servers_account
-  ON chasterstrike.locked_launch_servers(account_id);
+CREATE INDEX IF NOT EXISTS idx_ll_servers_account
+  ON chasterstrike.locked_launch_servers(account_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS chasterstrike.locked_launch_rules (
   account_id text NOT NULL REFERENCES public.players(steam_id) ON DELETE CASCADE,
@@ -48,24 +51,31 @@ CREATE INDEX IF NOT EXISTS idx_locked_launch_optins_server
 CREATE TABLE IF NOT EXISTS chasterstrike.locked_launch_judgements (
   id text PRIMARY KEY,
   session_id text NOT NULL REFERENCES public.locked_launch_sessions(id) ON DELETE CASCADE,
-  event_key text NOT NULL,
+  event_key text NOT NULL CHECK (char_length(event_key) <= 128),
   game_id text NOT NULL CHECK (game_id IN ('css', 'cs16')),
   steam_id text NOT NULL CHECK (steam_id ~ '^7656119[0-9]{10}$'),
   kind text NOT NULL CHECK (kind IN ('penalty', 'relief', 'record')),
-  seconds integer NOT NULL,
-  disposition text NOT NULL CHECK (disposition IN ('recorded', 'pending_apply', 'pending_approval', 'applied', 'apply_failed', 'rejected')),
+  seconds integer NOT NULL CHECK (seconds BETWEEN -86400 AND 86400),
+  disposition text NOT NULL CHECK (disposition IN ('recorded', 'pending_apply', 'pending_approval', 'applying', 'applied', 'apply_failed', 'rejected')),
   server_id text REFERENCES chasterstrike.locked_launch_servers(id) ON DELETE SET NULL,
   server_verified boolean NOT NULL DEFAULT false,
-  label text NOT NULL DEFAULT '',
+  label text NOT NULL DEFAULT '' CHECK (char_length(label) <= 80),
   detail jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(detail) = 'object'),
   action_error text,
   created_at timestamptz NOT NULL DEFAULT now(),
   decided_at timestamptz,
-  UNIQUE (session_id, event_key)
+  UNIQUE (session_id, event_key),
+  CHECK (
+    (kind = 'penalty' AND seconds > 0)
+    OR (kind = 'relief' AND seconds < 0)
+    OR (kind = 'record' AND seconds = 0)
+  )
 );
 CREATE INDEX IF NOT EXISTS idx_locked_launch_judgements_pending
   ON chasterstrike.locked_launch_judgements(session_id, created_at DESC)
   WHERE disposition = 'pending_approval';
+CREATE INDEX IF NOT EXISTS idx_ll_judgements_server
+  ON chasterstrike.locked_launch_judgements(server_id);
 
 DO $$
 DECLARE
@@ -83,10 +93,34 @@ BEGIN
     EXECUTE format('REVOKE ALL ON chasterstrike.%I FROM PUBLIC, anon, authenticated', table_name);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON chasterstrike.%I TO omerta_app', table_name);
     EXECUTE format('DROP POLICY IF EXISTS %I ON chasterstrike.%I', table_name || '_app', table_name);
+    EXECUTE format('DROP POLICY IF EXISTS omerta_app_all ON chasterstrike.%I', table_name);
     EXECUTE format(
-      'CREATE POLICY %I ON chasterstrike.%I FOR ALL TO omerta_app USING (true) WITH CHECK (true)',
-      table_name || '_app',
+      'CREATE POLICY omerta_app_all ON chasterstrike.%I FOR ALL TO omerta_app USING (true) WITH CHECK (true)',
       table_name
     );
   END LOOP;
 END $$;
+
+CREATE OR REPLACE FUNCTION chasterstrike.limit_locked_launch_servers()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('classic-cs-servers:' || NEW.account_id, 0));
+  IF (
+    SELECT COUNT(*) FROM chasterstrike.locked_launch_servers WHERE account_id = NEW.account_id
+  ) >= 5 THEN
+    RAISE EXCEPTION 'classic counter-strike server cap' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS locked_launch_servers_cap ON chasterstrike.locked_launch_servers;
+CREATE TRIGGER locked_launch_servers_cap
+  BEFORE INSERT ON chasterstrike.locked_launch_servers
+  FOR EACH ROW
+  EXECUTE FUNCTION chasterstrike.limit_locked_launch_servers();
+
+REVOKE ALL ON FUNCTION chasterstrike.limit_locked_launch_servers() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION chasterstrike.limit_locked_launch_servers() TO omerta_app;
