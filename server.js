@@ -29941,7 +29941,7 @@ app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async 
     res.json(await codcityMatch.accessForLink(pool, req.params.link));
   } catch (err) {
     logEndpointError(req, err, 'Cod.City access role lookup failed');
-    res.json({ allowed: false });
+    res.json({ allowed: false, role: null });
   }
 });
 

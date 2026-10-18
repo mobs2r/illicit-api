@@ -547,36 +547,42 @@ async function progress(db, linkId) {
   return { progress: await progressStats(db, link.account_id) };
 }
 
+function accessDecision(role) {
+  if (role !== 'owner' && role !== 'admin') return { allowed: false, role: null };
+  return { allowed: true, role };
+}
+
 // Owner or admin on core.account_roles, product NULL or cod.city, reached
-// through the Omerta product mapping. has_role and accessRole are not used:
-// both treat is_staff as admin, and has_role('cod.city', steamId) misses an
-// account that is only mapped as omerta. Any failure denies access.
+// through the Omerta product mapping. Owner wins when both rows exist.
+// has_role and accessRole are not used: both treat is_staff as admin, and
+// has_role('cod.city', steamId) misses an account that is only mapped as
+// omerta. Any failure denies access.
 async function accessForLink(db, linkId) {
   let id;
   try {
     id = linkOrThrow(linkId);
   } catch {
-    return { allowed: false };
+    return accessDecision(null);
   }
   try {
     const link = await loadLink(db, id);
-    if (!link?.account_id || link.deleted === true) return { allowed: false };
+    if (!link?.account_id || link.deleted === true) return accessDecision(null);
     const result = await withSavepoint(db, 'codcity_access_role', () => db.query(
-      `SELECT EXISTS (
-         SELECT 1
-         FROM core.product_accounts pa
-         JOIN core.account_roles ar ON ar.illicit_id = pa.illicit_id
-         WHERE pa.product = 'omerta'
-           AND pa.product_account_id = $1
-           AND ar.role IN ('owner', 'admin')
-           AND (ar.product IS NULL OR ar.product = 'cod.city')
-       ) AS allowed`,
+      `SELECT ar.role
+       FROM core.product_accounts pa
+       JOIN core.account_roles ar ON ar.illicit_id = pa.illicit_id
+       WHERE pa.product = 'omerta'
+         AND pa.product_account_id = $1
+         AND ar.role IN ('owner', 'admin')
+         AND (ar.product IS NULL OR ar.product = 'cod.city')
+       ORDER BY CASE ar.role WHEN 'owner' THEN 0 ELSE 1 END
+       LIMIT 1`,
       [link.account_id]
     ));
-    return { allowed: result.rows[0]?.allowed === true };
+    return accessDecision(result.rows[0]?.role);
   } catch (err) {
     console.warn(`Cod.City access role lookup failed closed: ${err.message}`);
-    return { allowed: false };
+    return accessDecision(null);
   }
 }
 
