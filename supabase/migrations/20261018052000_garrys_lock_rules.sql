@@ -1,16 +1,24 @@
 -- Garry's Lock rules, opt-in, and consequences.
 -- Apply this file with Supabase. Do not add it to API boot or support/start-up.sql.
 -- The chasterstrike schema holds Chaster objects that will move to the locklink repo.
--- omerta_app has no BYPASSRLS. Policies below are created only when that role exists.
--- If the role is created after this migration, run this file again: every statement is idempotent.
--- Do not FORCE row level security. The current database owner must keep bypassing RLS until the role switch.
+-- omerta_app is created here when it is missing: NOLOGIN and no BYPASSRLS.
+-- Row level security is forced. Re-running this file replaces the omerta_app policies.
 -- Supabase runs this file inside a transaction, which is what SET LOCAL applies to.
 
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
 CREATE SCHEMA IF NOT EXISTS chasterstrike;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'omerta_app') THEN
+    CREATE ROLE omerta_app NOLOGIN NOBYPASSRLS;
+  END IF;
+END $$;
+
 REVOKE ALL ON SCHEMA chasterstrike FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA chasterstrike TO omerta_app;
 
 CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_participants (
   session_id text NOT NULL,
@@ -59,12 +67,17 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_consequences (
 
 CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_servers (
   server_key text PRIMARY KEY CHECK (server_key ~ '^[A-Za-z0-9_-]{8,64}$'),
+  account_id text NOT NULL,
+  secret_hash text NOT NULL UNIQUE CHECK (secret_hash ~ '^[a-f0-9]{64}$'),
   verified boolean NOT NULL DEFAULT false,
   hostname text CHECK (hostname IS NULL OR char_length(hostname) <= 80),
   last_seen timestamptz,
   verified_by text CHECK (verified_by IS NULL OR char_length(verified_by) <= 80),
-  verified_at timestamptz
+  verified_at timestamptz,
+  CHECK ((verified = true AND verified_at IS NOT NULL) OR (verified = false AND verified_at IS NULL))
 );
+CREATE INDEX IF NOT EXISTS garrys_lock_servers_account
+  ON chasterstrike.garrys_lock_servers (account_id);
 
 -- Leading session_id columns (primary keys and these indexes) cover the session foreign keys.
 -- rule_id and event_id are not leading columns, so cascade and rule lookups need their own indexes.
@@ -81,35 +94,54 @@ CREATE INDEX IF NOT EXISTS garrys_lock_consequences_rule_recent
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'garrys_lock_consequences_event_fk') THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_consequences_event_fk' AND n.nspname = 'chasterstrike'
+  ) THEN
     ALTER TABLE chasterstrike.garrys_lock_consequences
       ADD CONSTRAINT garrys_lock_consequences_event_fk
       FOREIGN KEY (event_id) REFERENCES chasterstrike.garrys_lock_events(id) ON DELETE CASCADE;
   END IF;
 END $$;
 
--- Public locked-launch sessions may be absent when Supabase applies this file.
 DO $$
 BEGIN
   IF to_regclass('public.locked_launch_sessions') IS NULL THEN
-    RETURN;
+    RAISE EXCEPTION 'public.locked_launch_sessions is required before Garry''s Lock foreign keys';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'garrys_lock_participants_session_fk') THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_participants_session_fk' AND n.nspname = 'chasterstrike'
+  ) THEN
     ALTER TABLE chasterstrike.garrys_lock_participants
       ADD CONSTRAINT garrys_lock_participants_session_fk
       FOREIGN KEY (session_id) REFERENCES public.locked_launch_sessions(id) ON DELETE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'garrys_lock_rules_session_fk') THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_rules_session_fk' AND n.nspname = 'chasterstrike'
+  ) THEN
     ALTER TABLE chasterstrike.garrys_lock_rules
       ADD CONSTRAINT garrys_lock_rules_session_fk
       FOREIGN KEY (session_id) REFERENCES public.locked_launch_sessions(id) ON DELETE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'garrys_lock_events_session_fk') THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_events_session_fk' AND n.nspname = 'chasterstrike'
+  ) THEN
     ALTER TABLE chasterstrike.garrys_lock_events
       ADD CONSTRAINT garrys_lock_events_session_fk
       FOREIGN KEY (session_id) REFERENCES public.locked_launch_sessions(id) ON DELETE CASCADE;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'garrys_lock_consequences_session_fk') THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_consequences_session_fk' AND n.nspname = 'chasterstrike'
+  ) THEN
     ALTER TABLE chasterstrike.garrys_lock_consequences
       ADD CONSTRAINT garrys_lock_consequences_session_fk
       FOREIGN KEY (session_id) REFERENCES public.locked_launch_sessions(id) ON DELETE CASCADE;
@@ -127,6 +159,11 @@ ALTER TABLE chasterstrike.garrys_lock_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_consequences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chasterstrike.garrys_lock_servers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.garrys_lock_participants FORCE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.garrys_lock_rules FORCE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.garrys_lock_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.garrys_lock_consequences FORCE ROW LEVEL SECURITY;
+ALTER TABLE chasterstrike.garrys_lock_servers FORCE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE chasterstrike.garrys_lock_participants FROM PUBLIC;
 REVOKE ALL ON TABLE chasterstrike.garrys_lock_rules FROM PUBLIC;
@@ -156,18 +193,12 @@ BEGIN
   END LOOP;
 END $$;
 
--- Grants and policies are skipped when omerta_app does not exist yet.
--- The table owner still bypasses row level security until that role is in use.
--- Re-run this migration after creating omerta_app so the policies land.
 -- DROP POLICY IF EXISTS makes a second apply replace the policy instead of failing.
+-- Only the events id sequence is granted. The other tables use gen_random_uuid().
 DO $$
 DECLARE
   table_name text;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'omerta_app') THEN
-    RETURN;
-  END IF;
-  EXECUTE 'GRANT USAGE ON SCHEMA chasterstrike TO omerta_app';
   EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
     chasterstrike.garrys_lock_participants,
     chasterstrike.garrys_lock_rules,
@@ -175,7 +206,7 @@ BEGIN
     chasterstrike.garrys_lock_consequences,
     chasterstrike.garrys_lock_servers
     TO omerta_app';
-  EXECUTE 'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA chasterstrike TO omerta_app';
+  EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE chasterstrike.garrys_lock_events_id_seq TO omerta_app';
   FOREACH table_name IN ARRAY ARRAY[
     'garrys_lock_participants',
     'garrys_lock_rules',

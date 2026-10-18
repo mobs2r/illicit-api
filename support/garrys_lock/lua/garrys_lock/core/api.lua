@@ -7,7 +7,7 @@ GarrysLock = GarrysLock or {}
 GarrysLock.Api = CreateConVar("garrys_lock_api", "", FCVAR_PROTECTED, "CrabCoin API origin")
 GarrysLock.Session = CreateConVar("garrys_lock_session", "", FCVAR_PROTECTED, "Locked Launch session ID")
 GarrysLock.Token = CreateConVar("garrys_lock_token", "", FCVAR_PROTECTED, "One-session bridge token")
-GarrysLock.ServerId = CreateConVar("garrys_lock_server_id", "", FCVAR_PROTECTED, "Stable server key an admin can mark verified")
+GarrysLock.ServerSecret = CreateConVar("garrys_lock_server_secret", "", FCVAR_PROTECTED, "Per-server secret issued once by Illicit. Stored on the server only as a hash.")
 
 local KNOWN = {
   ["player.joined"] = true,

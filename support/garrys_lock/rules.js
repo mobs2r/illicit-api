@@ -128,13 +128,12 @@ function ruleMatches(rule, event) {
 }
 
 function decideStatus(rule, serverVerified, options = {}) {
-  const keyholderVerified = options.keyholderVerified !== false;
-  if (rule.action === 'remove_time' && !serverVerified && !keyholderVerified) {
+  if (rule.action === 'remove_time' && options.keyholderVerified === false) {
     return { status: 'skipped', reason: 'keyholder identity could not be verified' };
   }
-  if (rule.requires_approval) return { status: 'pending_approval', reason: 'rule requires approval' };
-  if (rule.action === 'remove_time' && !serverVerified) {
-    return { status: 'pending_approval', reason: 'time removal needs keyholder approval' };
+  if (rule.requires_approval || (rule.action === 'remove_time' && (options.keyholderHeld === true || !serverVerified))) {
+    const reason = rule.action === 'remove_time' ? 'time removal needs keyholder approval' : 'rule requires approval';
+    return { status: 'pending_approval', reason };
   }
   return { status: 'apply', reason: rule.action === 'remove_time' ? 'verified server' : 'penalty' };
 }

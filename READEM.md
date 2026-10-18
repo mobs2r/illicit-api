@@ -70,7 +70,7 @@ Connection routes:
 
 ## Locked Launch / Garry's Lock
 
-The files under `support/garrys_lock` connect a Garry's Mod server to a Locked Launch session. The addon receives a per-session bridge token, shows the timer plus active rule summaries, and reports events only for SteamIDs that opted in. Configured rules can add lock time. Removing time stays pending until the lock's Chaster keyholder or a staff admin approves it, unless an admin has marked that game server verified. On a self-lock the wearer may approve. The wearer's Omerta account cannot approve or edit rules while a different Chaster keyholder holds the lock. Ending local tracking does not unlock the Chaster lock. The addon never receives Chaster credentials.
+The files under `support/garrys_lock` connect a Garry's Mod server to a Locked Launch session. The addon receives a per-session bridge token, shows the timer plus active rule summaries, and reports events only for SteamIDs that opted in. Configured rules can add lock time. On a keyholder-held lock, removing time stays pending until that Chaster keyholder or a staff admin approves it, and it does not auto-apply from a verified server. A self-lock is a live lock whose keyholder is null; the wearer may approve, and a verified server owned by someone else may apply relief. Game servers authenticate events with a per-server secret that is shown once and stored only as a hash. The wearer's Omerta account cannot approve or edit rules while a different Chaster keyholder holds the lock. Ending local tracking does not unlock the Chaster lock. The addon never receives Chaster credentials.
 
 New tables live in the Postgres schema `chasterstrike` and are applied from `supabase/migrations/20261018052000_garrys_lock_rules.sql`. The API does not create them at boot. Until that migration is applied, the bridge keeps the timer and reports nobody, and event ingest returns 503. Row level security is enabled. The `omerta_app` policies are created only when that role already exists; re-run the migration's policy block after the role is created. `public.locked_launch_events` remains the older audit log and still depends on the database owner until its own `omerta_app` policies exist.
 
@@ -91,7 +91,8 @@ New tables live in the Postgres schema `chasterstrike` and are applied from `sup
 | GET | `/api/locked-launch/session/:id/consequences` | List recent rule consequences without player identifiers |
 | POST | `/api/locked-launch/session/:id/consequences/:consequenceId/approve` | Keyholder approves a pending time change |
 | POST | `/api/locked-launch/session/:id/consequences/:consequenceId/reject` | Keyholder rejects a pending time change |
-| POST | `/api/locked-launch/servers/:serverKey/verify` | Admin marks a game server verified or unverified |
+| POST | `/api/locked-launch/servers` | Register a game server and show its secret once |
+| POST | `/api/locked-launch/servers/:serverKey/verify` | Admin marks a registered game server verified or unverified |
 
 ## Chaster-Strike
 

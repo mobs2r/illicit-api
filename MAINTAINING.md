@@ -23,7 +23,7 @@ This is the handbook for keeping Illicit API healthy over the long run. Any cont
 - **`index.html`:** the single-file web client. `support/build-frontend.js` runs on `npm start`.
 - **`supabase/migrations/*.sql`:** schema changes. Each file must be idempotent (`create … if not exists`, `do $$ … $$` guards).
   - Supabase applies these files. New Chaster and Locked Launch SQL does not belong in `prepareAuthSchema`, the boot `pool.query(fs.readFileSync(...))` list, or `support/start-up.sql`.
-  - New Chaster objects live in the Postgres schema `chasterstrike`, with row level security enabled and an `omerta_app` policy. That role has no `BYPASSRLS`. Do not force row level security, and do not create roles inside a migration.
+  - New Chaster objects live in the Postgres schema `chasterstrike`. Create `omerta_app` as `NOLOGIN NOBYPASSRLS` when it is missing, enable and force row level security, and add an `omerta_app_all` policy. Grant only the sequences those tables use.
   - Migrations already on the boot list stay there so existing installs keep starting. Do not add new files to that list.
 - **`support/arcade-lab/`:** iframe games (Riff Rush, Place, Feed, Chess, Pachinko …) and the shared FX layer.
 - **`support/*.test.js`:** source-level and HTTP smoke tests. **`support/*-browser-check.cjs`:** slower Playwright checks.

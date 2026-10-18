@@ -15726,6 +15726,12 @@ const garrysLock = require('./support/garrys_lock/service').createGarrysLockServ
     const result = await pool.query('SELECT is_admin FROM players WHERE steam_id = $1', [accountId]);
     return result.rows[0]?.is_admin === true;
   },
+  fetchLock: async (accountId, lockId) => {
+    const cleanLockId = String(lockId || '').trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 160);
+    if (!cleanLockId) return null;
+    const accessToken = await getProviderAccessToken(accountId, 'chaster');
+    return chasterApiJson(accessToken, `/locks/${encodeURIComponent(cleanLockId)}`);
+  },
   recordAudit: recordLockedLaunchEvent
 });
 
@@ -15745,7 +15751,7 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
     if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
     const refreshed = await refreshLockedLaunchSession(row);
     const extras = await garrysLock.bridgeExtras(refreshed.row, {
-      serverKey: req.get('x-garrys-lock-server'),
+      serverSecret: req.get('x-garrys-lock-secret'),
       hostname: req.get('x-garrys-lock-hostname')
     });
     res.json({
@@ -15773,7 +15779,7 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
       return res.status(409).json({ error: 'This Locked Launch session is no longer active' });
     }
     const outcome = await garrysLock.ingest(refreshed.row, req.body || {}, {
-      serverKey: req.get('x-garrys-lock-server'),
+      serverSecret: req.get('x-garrys-lock-secret'),
       hostname: req.get('x-garrys-lock-hostname')
     });
     return res.status(outcome.status).json(outcome.body);
@@ -15792,6 +15798,7 @@ app.delete('/api/locked-launch/session/:id/participants/:steamId', requireUser, 
 app.get('/api/locked-launch/session/:id/consequences', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetConsequences(req, res));
 app.post('/api/locked-launch/session/:id/consequences/:consequenceId/approve', requireUser, requireAdultAccess, (req, res) => garrysLock.httpApprove(req, res));
 app.post('/api/locked-launch/session/:id/consequences/:consequenceId/reject', requireUser, requireAdultAccess, (req, res) => garrysLock.httpReject(req, res));
+app.post('/api/locked-launch/servers', requireUser, requireAdultAccess, (req, res) => garrysLock.httpRegisterServer(req, res));
 app.post('/api/locked-launch/servers/:serverKey/verify', requireUser, requireAdultAccess, (req, res) => garrysLock.httpVerifyServer(req, res));
 
 app.post('/api/logout', async (req, res) => {

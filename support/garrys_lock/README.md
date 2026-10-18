@@ -1,6 +1,6 @@
 # Garry's Lock
 
-18+ server addon. It reports Garry's Mod events for players who opted into a Locked Launch session, and the keyholder's rules can add Chaster lock time from those events. Removing time waits for keyholder approval unless an admin has verified that game server. Ending tracking does not unlock the lock. The addon never receives Chaster credentials.
+18+ server addon. It reports Garry's Mod events for players who opted into a Locked Launch session, and the keyholder's rules can add Chaster lock time from those events. On a keyholder-held lock, removing time always waits for that keyholder or a staff admin. A self-lock can remove time immediately only when the event is signed by a verified server that somebody else owns. Ending tracking does not unlock the lock. The addon never receives Chaster credentials.
 
 ## Install
 
@@ -17,12 +17,12 @@ gmad create -folder garrys_lock -out garrys_lock.gma
 3. Save rules, then launch the server with:
 
 ```text
-+garrys_lock_api "https://your-api.example" +garrys_lock_session "SESSION_ID" +garrys_lock_token "BRIDGE_TOKEN" +garrys_lock_server_id "stable-server-key"
++garrys_lock_api "https://your-api.example" +garrys_lock_session "SESSION_ID" +garrys_lock_token "BRIDGE_TOKEN" +garrys_lock_server_secret "SERVER_SECRET"
 ```
 
-`garrys_lock_server_id` is optional. It must be 8–64 letters, numbers, underscores, or dashes. An admin can mark that key verified. The game server cannot mark itself verified.
+Register the game server with `POST /api/locked-launch/servers`. The response includes `serverId` and `secret` once. Only the SHA-256 hash is stored. Put that secret in `garrys_lock_server_secret`. Event posts without it are rejected. An admin verifies `serverId`; verification does not apply to sessions worn by the account that registered the server. The game server cannot mark itself verified.
 
-The bridge token is shown once. Treat it like a temporary server password.
+The bridge token and the server secret are shown once. Treat both like passwords.
 
 ## Events
 
@@ -72,11 +72,13 @@ Rules are a JSON array, at most 40. The panel also accepts one rule per line: `e
 ```
 
 - `add_time` applies immediately unless `requires_approval` is true.
-- `remove_time` stays `pending_approval` unless the server key is admin-verified and the rule does not require approval. If the lock has a Chaster keyholder and no Omerta account is linked to that keyholder's Chaster id, relief from an unverified server is stored as `skipped` and is never sent to Chaster.
+- On a keyholder-held lock, `remove_time` stays `pending_approval` until the keyholder or a staff admin approves it. It never auto-applies, including when the server is verified.
+- A self-lock is only a live Chaster lock whose `keyholder` field is `null`. The wearer may approve that relief. A verified server owned by a different account may apply it when the rule does not require approval.
+- If a live `GET /locks/:id` with the wearer's token does not show that lock's user id equal to the wearer's single linked Chaster id, relief is stored as `skipped` and is never sent.
 - Omitted `cap_per_hour` means 30. An explicit `0` is unlimited. The cap counts the rule across the whole session for the rolling hour.
 - `cooldown_s` is per rule and per player (session-level events share one cooldown).
 - Conditions compare payload fields. The game server receives rule summaries only: event, action, and minutes. It does not receive conditions.
-- On a keyholder-held lock, the wearer cannot approve time removal or edit rules, even when `canRemoveTime` is true. Approval and rule edits require an Omerta account whose linked Chaster identity (`auth_identities.provider = 'chaster'` and `provider_user_id` equal to `keyholderProfile.id`) is that keyholder, or a staff admin (`players.is_admin`). A self-lock has no separate keyholder id (or the keyholder id is the wearer id); the session owner may approve and edit rules. Admins also verify servers.
+- Approval does not trust the lock snapshot saved at session start. It calls `authorizeRelief` in `support/chasterstrike/keyholder.js`, which loads the live lock with the wearer's Chaster token. The wearer must have exactly one `auth_identities` row with `provider = 'chaster'`, and that `provider_user_id` must equal `lock.user._id`. A keyholder approver must be the only Omerta account linked to `lock.keyholder._id`, or `players.is_admin` must be true. Anything else is refused. The saved `role` and `canRemoveTime` flags are not used.
 
 `!status` in the shared Chaster-Strike command core says `Garry's Lock: active session, N rules.` It does not include minutes or links. Private mode says `Garry's Lock: active session.`
 
@@ -92,7 +94,7 @@ The public `locked_launch_events` table still receives a best-effort audit row. 
 
 Apply `supabase/migrations/20261018052000_garrys_lock_rules.sql` with Supabase. The API does not run it at boot and it is not copied into `support/start-up.sql`.
 
-Tables are in the `chasterstrike` schema: `garrys_lock_participants`, `garrys_lock_rules`, `garrys_lock_events`, `garrys_lock_consequences`, and `garrys_lock_servers`. Row level security is enabled. Policies for `omerta_app` are created only when that role already exists, because `CREATE ROLE` cannot run inside a Supabase migration transaction. If the role is added later, run the policy block at the bottom of the migration again. Do not force row level security; the current database owner must keep bypassing it until the app role switch.
+Tables are in the `chasterstrike` schema: `garrys_lock_participants`, `garrys_lock_rules`, `garrys_lock_events`, `garrys_lock_consequences`, and `garrys_lock_servers`. The migration creates `omerta_app` as `NOLOGIN NOBYPASSRLS` when that role is missing, forces row level security, and grants `omerta_app` the `garrys_lock_events_id_seq` sequence only. Server rows store `account_id` and `secret_hash`, never the secret.
 
 Until the migration is applied, the bridge still returns the timer and an empty opt-in list, so the addon reports nobody. Event ingest returns 503.
 

@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('node:crypto');
+const { authorizeRelief } = require('../chasterstrike/keyholder');
 const {
   STEAM_ID_RE,
   EVENT_RE,
@@ -27,12 +29,16 @@ const SQL = {
   expire: `UPDATE chasterstrike.garrys_lock_consequences
            SET status = 'failed', reason = 'timed out before Chaster confirmed', updated_at = NOW()
            WHERE status = 'processing' AND updated_at < NOW() - INTERVAL '10 minutes'`,
-  touchServer: `INSERT INTO chasterstrike.garrys_lock_servers (server_key, hostname, last_seen)
-                VALUES ($1, NULLIF($2, ''), NOW())
-                ON CONFLICT (server_key) DO UPDATE
-                SET hostname = COALESCE(NULLIF(EXCLUDED.hostname, ''), chasterstrike.garrys_lock_servers.hostname),
-                    last_seen = NOW()`,
-  serverVerified: 'SELECT verified FROM chasterstrike.garrys_lock_servers WHERE server_key = $1',
+  serverByHash: `SELECT server_key, account_id, secret_hash, verified
+                  FROM chasterstrike.garrys_lock_servers
+                  WHERE secret_hash = $1
+                  LIMIT 1`,
+  touchServer: `UPDATE chasterstrike.garrys_lock_servers
+                SET hostname = COALESCE(NULLIF($2, ''), hostname), last_seen = NOW()
+                WHERE server_key = $1`,
+  insertServer: `INSERT INTO chasterstrike.garrys_lock_servers
+                   (server_key, account_id, secret_hash, hostname, last_seen)
+                 VALUES ($1, $2, $3, NULLIF($4, ''), NOW())`,
   opted: 'SELECT steam_id FROM chasterstrike.garrys_lock_participants WHERE session_id = $1 AND opted_in = true',
   rules: 'SELECT rules FROM chasterstrike.garrys_lock_rules WHERE session_id = $1',
   lastConsequence: `SELECT c.action, c.minutes, c.status, e.event_name
@@ -95,20 +101,18 @@ const SQL = {
            SET status = 'rejected', decided_by = $3, decided_at = NOW(), updated_at = NOW(), reason = 'rejected by keyholder'
            WHERE id = $1 AND session_id = $2 AND status IN ('pending_approval')
            RETURNING id, status`,
-  verifyServer: `INSERT INTO chasterstrike.garrys_lock_servers (server_key, verified, verified_by, verified_at, last_seen)
-                 VALUES ($1, $2, $3, CASE WHEN $2 THEN NOW() ELSE NULL END, NOW())
-                 ON CONFLICT (server_key) DO UPDATE
-                 SET verified = EXCLUDED.verified,
-                     verified_by = EXCLUDED.verified_by,
-                     verified_at = EXCLUDED.verified_at`,
+  verifyServer: `UPDATE chasterstrike.garrys_lock_servers
+                 SET verified = $2,
+                     verified_by = $3,
+                     verified_at = CASE WHEN $2 THEN NOW() ELSE NULL END
+                 WHERE server_key = $1
+                 RETURNING server_key, account_id, verified`,
   ownedSession: 'SELECT * FROM locked_launch_sessions WHERE id = $1 AND account_id = $2 LIMIT 1',
   anySession: 'SELECT * FROM locked_launch_sessions WHERE id = $1 LIMIT 1',
-  keyholderIdentity: `SELECT 1 FROM auth_identities
-                      WHERE account_id = $1 AND provider = 'chaster' AND provider_user_id = $2
-                      LIMIT 1`,
-  keyholderLinked: `SELECT 1 FROM auth_identities
-                    WHERE provider = 'chaster' AND provider_user_id = $1
-                    LIMIT 1`,
+  wearerChasterIds: `SELECT provider_user_id FROM auth_identities
+                      WHERE account_id = $1 AND provider = 'chaster'`,
+  keyholderAccounts: `SELECT account_id FROM auth_identities
+                      WHERE provider = 'chaster' AND provider_user_id = $1`,
   statusSession: `SELECT s.id
                   FROM locked_launch_sessions s
                   WHERE s.game_id = 'gmod' AND s.status IN ('created', 'active')
@@ -136,28 +140,14 @@ function cleanSessionId(value) {
   return String(value || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 80);
 }
 
-function metadataObject(session) {
-  const raw = session?.metadata;
-  if (!raw) return {};
-  if (typeof raw === 'string') {
-    try { return JSON.parse(raw) || {}; } catch { return {}; }
-  }
-  return typeof raw === 'object' ? raw : {};
+function hashServerSecret(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
 }
 
-function lockSnapshot(session) {
-  return metadataObject(session).chaster || {};
-}
-
-function profileId(profile) {
-  return String(profile?.id || '').trim();
-}
-
-function lockParties(lock) {
-  const keyholderId = profileId(lock.keyholderProfile);
-  const wearerId = profileId(lock.wearerProfile);
-  const selfLock = !keyholderId || (Boolean(wearerId) && keyholderId === wearerId);
-  return { keyholderId, wearerId, selfLock, keyholderHeld: !selfLock };
+function secretsMatch(suppliedHash, storedHash) {
+  const supplied = Buffer.from(String(suppliedHash || ''));
+  const stored = Buffer.from(String(storedHash || ''));
+  return supplied.length === stored.length && supplied.length > 0 && crypto.timingSafeEqual(supplied, stored);
 }
 
 function storedRules(value) {
@@ -200,17 +190,38 @@ function createGarrysLockService(deps) {
     }
   }
 
-  async function touchServer(db, meta) {
-    const serverKey = cleanServerKey(meta?.serverKey);
-    if (!serverKey) return '';
-    await db.query(SQL.touchServer, [serverKey, cleanHostname(meta?.hostname)]);
-    return serverKey;
+  async function authenticateServer(db, meta) {
+    const secret = String(meta?.serverSecret || '');
+    if (!secret) return null;
+    const hash = hashServerSecret(secret);
+    const found = await db.query(SQL.serverByHash, [hash]);
+    const row = found.rows[0];
+    if (!row || !secretsMatch(hash, row.secret_hash)) return null;
+    await db.query(SQL.touchServer, [row.server_key, cleanHostname(meta?.hostname)]);
+    return row;
   }
 
-  async function serverIsVerified(db, serverKey) {
-    if (!serverKey) return false;
-    const row = await db.query(SQL.serverVerified, [serverKey]);
-    return row.rows[0]?.verified === true;
+  function serverTrustsSession(server, session) {
+    return Boolean(server?.verified === true && server.account_id && server.account_id !== session.account_id);
+  }
+
+  async function reliefAuthority(session, actorAccountId) {
+    return authorizeRelief({
+      fetchLock: (accountId, lockId) => deps.fetchLock(accountId, lockId),
+      chasterIds: async accountId => {
+        const rows = await deps.pool.query(SQL.wearerChasterIds, [accountId]);
+        return rows.rows.map(row => row.provider_user_id);
+      },
+      keyholderAccountIds: async keyholderId => {
+        const rows = await deps.pool.query(SQL.keyholderAccounts, [keyholderId]);
+        return rows.rows.map(row => row.account_id);
+      },
+      isAdmin: accountId => (typeof deps.isAdmin === 'function' ? deps.isAdmin(accountId) : false)
+    }, {
+      wearerAccountId: session.account_id,
+      actorAccountId,
+      lockId: session.chaster_lock_id
+    });
   }
 
   async function limitReason(client, sessionId, rule, steamId) {
@@ -272,7 +283,10 @@ function createGarrysLockService(deps) {
       const blocked = await limitReason(client, session.id, rule, storedSteam || '');
       const decision = blocked
         ? { status: 'skipped', reason: blocked }
-        : decideStatus(rule, context.verified, { keyholderVerified: context.keyholderVerified });
+        : decideStatus(rule, context.serverVerified, {
+          keyholderHeld: context.authority.keyholderHeld === true,
+          keyholderVerified: context.authority.ok === true
+        });
       const awaitingClaim = decision.status === 'apply';
       const status = awaitingClaim ? 'pending_approval' : decision.status;
       const row = await client.query(SQL.insertConsequence, [
@@ -336,15 +350,19 @@ function createGarrysLockService(deps) {
       await client.query('BEGIN');
       await client.query(SQL.lock, [`garrys-lock:${session.id}`]);
       await client.query(SQL.expire);
-      const serverKey = await touchServer(client, meta);
-      const verified = await serverIsVerified(client, serverKey);
+      const server = await authenticateServer(client, meta);
+      if (!server) {
+        await client.query('ROLLBACK');
+        return { status: 401, body: { error: "Invalid Garry's Lock server secret" } };
+      }
+      const authority = await reliefAuthority(session, null);
       const optedRows = await client.query(SQL.opted, [session.id]);
       const rulesRow = await client.query(SQL.rules, [session.id]);
       const context = {
         opted: new Set(optedRows.rows.map(row => row.steam_id)),
         rules: storedRules(rulesRow.rows[0]?.rules),
-        verified,
-        keyholderVerified: await keyholderCanBeVerified(client, session),
+        serverVerified: serverTrustsSession(server, session) && authority.ok === true && authority.selfLock === true,
+        authority,
         gamemode: prepared.gamemode,
         variant: prepared.variant
       };
@@ -367,7 +385,7 @@ function createGarrysLockService(deps) {
   async function bridgeExtras(session, meta = {}) {
     const empty = { optedIn: [], rules: [], lastConsequence: null };
     try {
-      await touchServer(deps.pool, meta);
+      await authenticateServer(deps.pool, meta);
       const [opted, rules, last] = await Promise.all([
         deps.pool.query(SQL.opted, [session.id]),
         deps.pool.query(SQL.rules, [session.id]),
@@ -410,32 +428,9 @@ function createGarrysLockService(deps) {
     }
   }
 
-  async function isStaff(accountId) {
-    return typeof deps.isAdmin === 'function' && await deps.isAdmin(accountId);
-  }
-
-  async function keyholderCanBeVerified(db, session) {
-    const parties = lockParties(lockSnapshot(session));
-    if (!parties.keyholderHeld) return true;
-    try {
-      const linked = await db.query(SQL.keyholderLinked, [parties.keyholderId]);
-      return linked.rows.length > 0;
-    } catch {
-      return false;
-    }
-  }
-
-  async function isVerifiedKeyholder(accountId, keyholderId) {
-    if (!keyholderId) return false;
-    const identity = await deps.pool.query(SQL.keyholderIdentity, [accountId, keyholderId]);
-    return identity.rows.length > 0;
-  }
-
   async function canApprove(session, accountId) {
-    if (await isStaff(accountId)) return true;
-    const parties = lockParties(lockSnapshot(session));
-    if (!parties.keyholderHeld) return session.account_id === accountId;
-    return isVerifiedKeyholder(accountId, parties.keyholderId);
+    const authority = await reliefAuthority(session, accountId);
+    return authority.allowed === true;
   }
 
   async function requireOwnerSession(req) {
@@ -616,16 +611,35 @@ function createGarrysLockService(deps) {
     }
   }
 
+  async function httpRegisterServer(req, res) {
+    begin(res);
+    try {
+      const accountId = String(req.steamId || '');
+      if (!STEAM_ID_RE.test(accountId)) throw httpError(400, 'Sign in with a Steam account before registering a server');
+      const secret = crypto.randomBytes(24).toString('base64url');
+      const serverKey = crypto.randomUUID();
+      await deps.pool.query(SQL.insertServer, [serverKey, accountId, hashServerSecret(secret), cleanHostname(req.body?.hostname)]);
+      res.json({
+        serverId: serverKey,
+        secret,
+        hint: 'Copy this server secret now. It is stored only as a hash and is not shown again.'
+      });
+    } catch (err) {
+      sendError(res, err, "Could not register that game server");
+    }
+  }
+
   async function httpVerifyServer(req, res) {
     begin(res);
     try {
       const admin = typeof deps.isAdmin === 'function' && await deps.isAdmin(req.steamId);
       if (!admin) throw httpError(403, 'Only an admin can verify a game server');
       const serverKey = cleanServerKey(req.params?.serverKey);
-      if (!serverKey) throw httpError(400, 'Server key must be 8 to 64 letters, numbers, underscores, or dashes');
+      if (!serverKey) throw httpError(400, 'Server id must be 8 to 64 letters, numbers, underscores, or dashes');
       const verified = req.body?.verified === true;
-      await deps.pool.query(SQL.verifyServer, [serverKey, verified, req.steamId]);
-      res.json({ success: true, serverKey, verified });
+      const updated = await deps.pool.query(SQL.verifyServer, [serverKey, verified, req.steamId]);
+      if (!updated.rows[0]) throw httpError(404, 'Register the game server before verifying it');
+      res.json({ success: true, serverKey, verified: updated.rows[0].verified === true, accountId: updated.rows[0].account_id });
     } catch (err) {
       sendError(res, err, 'Could not update the game server');
     }
@@ -646,8 +660,9 @@ function createGarrysLockService(deps) {
     httpGetConsequences,
     httpApprove,
     httpReject,
+    httpRegisterServer,
     httpVerifyServer
   };
 }
 
-module.exports = { createGarrysLockService, SQL, missingSchema };
+module.exports = { createGarrysLockService, SQL, missingSchema, hashServerSecret };

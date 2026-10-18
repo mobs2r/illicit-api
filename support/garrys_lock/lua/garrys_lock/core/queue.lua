@@ -117,7 +117,7 @@ function GarrysLock.Flush()
     method = "POST",
     headers = {
       ["X-Garrys-Lock-Token"] = GarrysLock.Token:GetString(),
-      ["X-Garrys-Lock-Server"] = string.sub(GarrysLock.ServerId:GetString(), 1, 64),
+      ["X-Garrys-Lock-Secret"] = string.sub(GarrysLock.ServerSecret:GetString(), 1, 200),
       ["X-Garrys-Lock-Hostname"] = string.sub(GetHostName() or "", 1, 80),
       ["Content-Type"] = "application/json"
     },

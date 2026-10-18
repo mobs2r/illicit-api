@@ -2,11 +2,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createGarrysLockService } = require('./service');
+const { createGarrysLockService, hashServerSecret } = require('./service');
 
 const owner = '76561198000000001';
 const other = '76561198000000002';
 const holder = '76561198000000003';
+const serverOwner = '76561198000000009';
+const serverSecret = 'community-server-secret';
 
 function session(overrides = {}) {
   return {
@@ -35,9 +37,17 @@ function harness() {
     eventNames: new Map(),
     eventSeq: 0,
     consequences: [],
-    servers: new Map(),
+    servers: new Map([[hashServerSecret(serverSecret), {
+      server_key: 'community-server',
+      account_id: serverOwner,
+      secret_hash: hashServerSecret(serverSecret),
+      verified: false,
+      hostname: ''
+    }]]),
     sessions: new Map([['session-1', session()]]),
-    identities: new Set([`${holder}|kh-1`]),
+    identities: new Set([`${owner}|wearer-chaster`, `${holder}|kh-1`]),
+    lock: { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: { _id: 'kh-1' } },
+    lockError: null,
     admins: new Set(),
     extension: null,
     applied: [],
@@ -65,19 +75,31 @@ function harness() {
       }
       return { rows: [] };
     }
-    if (text.startsWith('INSERT INTO chasterstrike.garrys_lock_servers') && text.includes('verified')) {
-      const current = state.servers.get(params[0]) || {};
-      state.servers.set(params[0], { ...current, verified: params[1] === true, verified_by: params[2] });
-      return { rows: [] };
-    }
     if (text.startsWith('INSERT INTO chasterstrike.garrys_lock_servers')) {
-      const current = state.servers.get(params[0]) || { verified: false };
-      state.servers.set(params[0], { ...current, hostname: params[1] || current.hostname || '' });
+      state.servers.set(params[2], {
+        server_key: params[0],
+        account_id: params[1],
+        secret_hash: params[2],
+        verified: false,
+        hostname: params[3] || ''
+      });
       return { rows: [] };
     }
-    if (text.startsWith('SELECT verified FROM')) {
+    if (text.startsWith('UPDATE chasterstrike.garrys_lock_servers') && text.includes('verified = $2')) {
+      const row = [...state.servers.values()].find(item => item.server_key === params[0]);
+      if (!row) return { rows: [] };
+      row.verified = params[1] === true;
+      row.verified_by = params[2];
+      return { rows: [{ server_key: row.server_key, account_id: row.account_id, verified: row.verified }] };
+    }
+    if (text.startsWith('UPDATE chasterstrike.garrys_lock_servers')) {
+      const row = [...state.servers.values()].find(item => item.server_key === params[0]);
+      if (row) row.hostname = params[1] || row.hostname || '';
+      return { rows: [] };
+    }
+    if (text.includes('secret_hash = $1')) {
       const row = state.servers.get(params[0]);
-      return { rows: row ? [{ verified: row.verified }] : [] };
+      return { rows: row ? [{ ...row }] : [] };
     }
     if (text.startsWith('SELECT steam_id FROM chasterstrike.garrys_lock_participants')) {
       return { rows: [...(state.participants.get(params[0]) || [])].map(steam_id => ({ steam_id })) };
@@ -199,11 +221,18 @@ function harness() {
       return { rows: state.consequences.filter(row => row.id === params[0] && row.session_id === params[1]) };
     }
     if (text.includes('FROM auth_identities') && text.includes('account_id = $1')) {
-      return { rows: state.identities.has(`${params[0]}|${params[1]}`) ? [{ '?column?': 1 }] : [] };
+      return {
+        rows: [...state.identities]
+          .filter(entry => entry.startsWith(`${params[0]}|`))
+          .map(entry => ({ provider_user_id: entry.split('|')[1] }))
+      };
     }
     if (text.includes('FROM auth_identities')) {
-      const linked = [...state.identities].some(entry => entry.endsWith(`|${params[0]}`));
-      return { rows: linked ? [{ '?column?': 1 }] : [] };
+      return {
+        rows: [...state.identities]
+          .filter(entry => entry.endsWith(`|${params[0]}`))
+          .map(entry => ({ account_id: entry.split('|')[0] }))
+      };
     }
     if (text.includes('OR EXISTS')) {
       const rows = [...state.sessions.values()].filter(row => row.game_id === 'gmod' && ['created', 'active'].includes(row.status)
@@ -238,6 +267,10 @@ function harness() {
     },
     findExtensionSession: async () => state.extension,
     isAdmin: async steamId => state.admins.has(steamId),
+    fetchLock: async () => {
+      if (state.lockError) throw new Error(state.lockError);
+      return state.lock;
+    },
     recordAudit: async (...args) => { state.audits.push(args); }
   });
   return { state, service, pool };
@@ -249,6 +282,10 @@ function death(id = 'death-0001', steamId = owner) {
     variant: 'starwarsrp',
     events: [{ id, event: 'player.died', steamId, payload: { weapon: 'weapon_crowbar', attacker: other } }]
   };
+}
+
+function authed(extra = {}) {
+  return { serverSecret, ...extra };
 }
 
 function res() {
@@ -267,43 +304,46 @@ test('opted-in penalties apply once and a forged or duplicate event does not', a
     id: 'death', event: 'player.died', action: 'add_time', minutes: 5,
     cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
   }]);
-  const first = await service.ingest(session(), death(), {});
+  const first = await service.ingest(session(), death(), authed());
   assert.equal(first.status, 200);
   assert.equal(first.body.results[0].disposition, 'recorded');
   assert.equal(first.body.results[0].consequences[0].status, 'applied');
   assert.equal(state.applied.length, 1);
   assert.deepEqual(state.applied[0][2], { name: 'add_time', seconds: 300 });
   assert.equal(state.events.get(`session-1|death-0001`).payload.attacker, '');
-  const again = await service.ingest(session(), death(), {});
+  const again = await service.ingest(session(), death(), authed());
   assert.equal(again.body.results[0].disposition, 'duplicate');
   assert.equal(state.applied.length, 1);
-  const forged = await service.ingest(session(), death('death-0002', other), {});
+  const forged = await service.ingest(session(), death('death-0002', other), authed());
   assert.equal(forged.body.results[0].disposition, 'ignored');
   assert.equal(state.events.has('session-1|death-0002'), false);
   assert.equal(state.applied.length, 1);
 });
 
-test('time removal waits for a keyholder unless an admin verified the server', async () => {
+test('keyholder locks never auto-apply relief and a server secret cannot be invented', async () => {
   const { state, service } = harness();
   state.rules.set('session-1', [{
     id: 'relief', event: 'player.died', action: 'remove_time', minutes: 2,
     cooldown_s: 0, cap_per_hour: 0, requires_approval: false, gamemode: 'darkrp', conditions: {}
   }]);
-  const pending = await service.ingest(session(), death(), { serverKey: 'bad' });
+  const forged = await service.ingest(session(), death(), { serverSecret: 'bad' });
+  assert.equal(forged.status, 401);
+  assert.equal(state.applied.length, 0);
+  assert.equal(state.servers.size, 1);
+  const community = [...state.servers.values()][0];
+  community.verified = true;
+  const pending = await service.ingest(session(), death(), authed({ hostname: 'lock-box' }));
   assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
   assert.equal(state.applied.length, 0);
-  assert.equal(state.servers.has('bad'), false);
-  state.servers.set('verified-server', { verified: true });
-  const applied = await service.ingest(session(), death('death-0002'), { serverKey: 'verified-server', hostname: 'lock-box' });
+  assert.equal(community.hostname, 'lock-box');
+  state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  const applied = await service.ingest(session(), death('death-0002'), authed());
   assert.equal(applied.body.results[0].consequences[0].status, 'applied');
   assert.equal(state.applied[0][2].name, 'remove_time');
-  assert.equal(state.servers.get('verified-server').verified, true);
-  state.rules.set('session-1', [{
-    id: 'held', event: 'player.died', action: 'remove_time', minutes: 2,
-    cooldown_s: 0, cap_per_hour: 0, requires_approval: true, gamemode: '', conditions: {}
-  }]);
-  const held = await service.ingest(session(), death('death-0003'), { serverKey: 'verified-server' });
-  assert.equal(held.body.results[0].consequences[0].status, 'pending_approval');
+  community.account_id = owner;
+  const ownLock = await service.ingest(session(), death('death-0003'), authed());
+  assert.equal(ownLock.body.results[0].consequences[0].status, 'pending_approval');
+  assert.equal(state.applied.length, 1);
 });
 
 test('a wearer cannot approve removal and a linked keyholder can', async () => {
@@ -312,7 +352,7 @@ test('a wearer cannot approve removal and a linked keyholder can', async () => {
     id: 'relief', event: 'round.ended', action: 'remove_time', minutes: 2,
     cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
   }]);
-  const pending = await service.ingest(session(), { events: [{ id: 'round-0001', event: 'round.ended' }] }, {});
+  const pending = await service.ingest(session(), { events: [{ id: 'round-0001', event: 'round.ended' }] }, authed());
   const consequenceId = pending.body.results[0].consequences[0].id;
   assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
   const denied = res();
@@ -327,17 +367,36 @@ test('a wearer cannot approve removal and a linked keyholder can', async () => {
   assert.equal(state.applied[0][3], 'ext-1');
 });
 
-test('only an admin can mark a server verified', async () => {
+test('only an admin can mark a registered server verified', async () => {
   const { state, service } = harness();
+  state.admins.add(owner);
+  const missing = res();
+  await service.httpVerifyServer({ steamId: owner, params: { serverKey: 'missing-server-id' }, body: { verified: true } }, missing);
+  assert.equal(missing.statusCode, 404);
+  state.admins.delete(owner);
   const denied = res();
-  await service.httpVerifyServer({ steamId: owner, params: { serverKey: 'server-key' }, body: { verified: true } }, denied);
+  await service.httpVerifyServer({ steamId: owner, params: { serverKey: 'community-server' }, body: { verified: true } }, denied);
   assert.equal(denied.statusCode, 403);
-  assert.equal(state.servers.has('server-key'), false);
+  assert.equal([...state.servers.values()][0].verified, false);
   state.admins.add(owner);
   const allowed = res();
-  await service.httpVerifyServer({ steamId: owner, params: { serverKey: 'server-key' }, body: { verified: true } }, allowed);
+  await service.httpVerifyServer({ steamId: owner, params: { serverKey: 'community-server' }, body: { verified: true } }, allowed);
   assert.equal(allowed.body.verified, true);
-  assert.equal(state.servers.get('server-key').verified, true);
+  assert.equal(allowed.body.accountId, serverOwner);
+  assert.equal([...state.servers.values()][0].verified, true);
+});
+
+test('registration shows the server secret once and stores only its hash', async () => {
+  const { state, service } = harness();
+  const created = res();
+  await service.httpRegisterServer({ steamId: owner, body: { hostname: 'gm_construct' } }, created);
+  assert.equal(created.statusCode, 200);
+  assert.match(created.body.secret, /^[A-Za-z0-9_-]{20,}$/);
+  const row = state.servers.get(hashServerSecret(created.body.secret));
+  assert.equal(row.account_id, owner);
+  assert.equal(row.secret_hash, hashServerSecret(created.body.secret));
+  assert.equal(JSON.stringify(row).includes(created.body.secret), false);
+  assert.equal(row.verified, false);
 });
 
 test('missing rules tables fail closed on the bridge and refuse new events', async () => {
@@ -345,7 +404,7 @@ test('missing rules tables fail closed on the bridge and refuse new events', asy
   state.missing = true;
   const extras = await service.bridgeExtras(session(), { serverKey: 'server-key' });
   assert.deepEqual(extras, { optedIn: [], rules: [], lastConsequence: null });
-  const outcome = await service.ingest(session(), death(), {});
+  const outcome = await service.ingest(session(), death(), authed());
   assert.equal(outcome.status, 503);
   assert.equal(state.applied.length, 0);
   await assert.doesNotReject(() => service.seedParticipant({ query: async sql => {
@@ -360,20 +419,20 @@ test('cooldown, hourly cap, and the server backstop skip without calling Chaster
     id: 'death', event: 'player.died', action: 'add_time', minutes: 5,
     cooldown_s: 60, cap_per_hour: 1, requires_approval: false, gamemode: '', conditions: {}
   }]);
-  const first = await service.ingest(session(), death(), {});
+  const first = await service.ingest(session(), death(), authed());
   assert.equal(first.body.results[0].consequences[0].status, 'applied');
-  const cooled = await service.ingest(session(), death('death-0002'), {});
+  const cooled = await service.ingest(session(), death('death-0002'), authed());
   assert.equal(cooled.body.results[0].consequences[0].status, 'skipped');
   assert.equal(cooled.body.results[0].consequences[0].status === 'skipped' && state.consequences.at(-1).reason, 'cooldown');
   state.consequences[0].created_at = new Date(Date.now() - 120000);
-  const capped = await service.ingest(session(), death('death-0003'), {});
+  const capped = await service.ingest(session(), death('death-0003'), authed());
   assert.equal(state.consequences.at(-1).reason, 'hourly cap');
   state.rules.get('session-1')[0].cap_per_hour = 0;
   state.rules.get('session-1')[0].cooldown_s = 0;
   const previous = process.env.GARRYS_LOCK_HOUR_CAP_MINUTES;
   process.env.GARRYS_LOCK_HOUR_CAP_MINUTES = '6';
   try {
-    const backed = await service.ingest(session(), death('death-0004'), {});
+    const backed = await service.ingest(session(), death('death-0004'), authed());
     assert.equal(backed.body.results[0].consequences[0].status, 'skipped');
     assert.equal(state.consequences.at(-1).reason, 'server hourly backstop');
   } finally {
@@ -390,11 +449,11 @@ test('a Chaster timeout is not retried, and a legacy event still gets its own id
     id: 'death', event: 'player.died', action: 'add_time', minutes: 1,
     cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
   }]);
-  const failed = await service.ingest(session(), { eventType: 'player.died', steamId: owner, payload: { weapon: 'crowbar' } }, {});
+  const failed = await service.ingest(session(), { eventType: 'player.died', steamId: owner, payload: { weapon: 'crowbar' } }, authed());
   assert.equal(failed.body.results[0].disposition, 'recorded');
   assert.equal(failed.body.results[0].consequences[0].status, 'failed');
   assert.match(state.consequences[0].reason, /timed out/);
-  const retry = await service.ingest(session(), { events: [{ id: failed.body.results[0].id, event: 'player.died', steamId: owner }] }, {});
+  const retry = await service.ingest(session(), { events: [{ id: failed.body.results[0].id, event: 'player.died', steamId: owner }] }, authed());
   assert.equal(retry.body.results[0].disposition, 'duplicate');
   assert.equal(state.consequences.filter(row => row.status === 'failed').length, 1);
   assert.equal(state.applied.length, 0);
@@ -432,7 +491,7 @@ test('approving the same consequence twice applies it once', async () => {
     id: 'relief', event: 'round.ended', action: 'remove_time', minutes: 2,
     cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
   }]);
-  const pending = await service.ingest(session(), { events: [{ id: 'round-0009', event: 'round.ended' }] }, {});
+  const pending = await service.ingest(session(), { events: [{ id: 'round-0009', event: 'round.ended' }] }, authed());
   const consequenceId = pending.body.results[0].consequences[0].id;
   assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
   const first = res();
@@ -469,7 +528,7 @@ test('a wearer cannot self-approve a keyholder lock, staff can, and a self-lock 
     }
   }));
   state.rules.set('session-1', [reliefRule()]);
-  const pending = await service.ingest(session(state.sessions.get('session-1')), { events: [{ id: 'round-0011', event: 'round.ended' }] }, {});
+  const pending = await service.ingest(session(state.sessions.get('session-1')), { events: [{ id: 'round-0011', event: 'round.ended' }] }, authed());
   const consequenceId = pending.body.results[0].consequences[0].id;
   assert.equal(pending.body.results[0].consequences[0].status, 'pending_approval');
   const wearer = res();
@@ -499,12 +558,9 @@ test('a wearer cannot self-approve a keyholder lock, staff can, and a self-lock 
   assert.equal(state.applied.length, 1);
 
   const selfLock = harness();
-  selfLock.state.sessions.set('session-1', session({
-    metadata: { chaster: { role: 'wearer', canRemoveTime: true, wearerProfile: { id: 'wearer-1' } } }
-  }));
-  selfLock.state.identities.clear();
+  selfLock.state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
   selfLock.state.rules.set('session-1', [reliefRule()]);
-  const selfPending = await selfLock.service.ingest(selfLock.state.sessions.get('session-1'), { events: [{ id: 'round-0012', event: 'round.ended' }] }, {});
+  const selfPending = await selfLock.service.ingest(selfLock.state.sessions.get('session-1'), { events: [{ id: 'round-0012', event: 'round.ended' }] }, authed());
   assert.equal(selfPending.body.results[0].consequences[0].status, 'pending_approval');
   const selfRules = res();
   await selfLock.service.httpPutRules({
@@ -523,21 +579,11 @@ test('a wearer cannot self-approve a keyholder lock, staff can, and a self-lock 
   assert.equal(selfLock.state.applied.length, 1);
 });
 
-test('relief from an unverified server is not applied when the keyholder is not linked', async () => {
+test('a live lock that does not match the wearer is recorded and never applied', async () => {
   const { state, service } = harness();
-  state.sessions.set('session-1', session({
-    metadata: {
-      chaster: {
-        role: 'wearer',
-        canRemoveTime: true,
-        wearerProfile: { id: 'wearer-1' },
-        keyholderProfile: { id: 'kh-unlinked' }
-      }
-    }
-  }));
-  state.identities.clear();
+  state.lock = { _id: 'lock-1', user: { _id: 'someone-else' }, keyholder: null };
   state.rules.set('session-1', [reliefRule()]);
-  const recorded = await service.ingest(state.sessions.get('session-1'), { events: [{ id: 'round-0013', event: 'round.ended' }] }, {});
+  const recorded = await service.ingest(session(), { events: [{ id: 'round-0013', event: 'round.ended' }] }, authed());
   assert.equal(recorded.body.results[0].consequences[0].status, 'skipped');
   assert.equal(state.consequences[0].reason, 'keyholder identity could not be verified');
   assert.equal(state.applied.length, 0);
@@ -547,7 +593,7 @@ test('relief from an unverified server is not applied when the keyholder is not 
     steamId: other,
     params: { id: 'session-1', consequenceId: state.consequences[0].id }
   }, staff);
-  assert.equal(staff.statusCode, 409);
+  assert.equal(staff.statusCode, 404);
   assert.equal(state.applied.length, 0);
   assert.equal(state.consequences[0].status, 'skipped');
 });
@@ -565,7 +611,7 @@ test('processing rows older than ten minutes are failed and not sent to Chaster 
     created_at: new Date(Date.now() - 11 * 60 * 1000),
     updated_at: new Date(Date.now() - 11 * 60 * 1000)
   });
-  await service.ingest(session(), { events: [] }, {});
+  await service.ingest(session(), { events: [] }, authed());
   assert.equal(state.consequences[0].status, 'failed');
   assert.match(state.consequences[0].reason, /timed out before Chaster confirmed/);
   assert.equal(state.applied.length, 0);
