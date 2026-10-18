@@ -592,6 +592,50 @@ async function eligibility(db, linkId, options = {}) {
   };
 }
 
+function ageAnswer(adult, checkedAt) {
+  return { adult: adult === true, checked_at: checkedAt || null };
+}
+
+// Account age record used by requireAdultAccess (accountHasAdultAccess).
+// The browser adult-session cookie is not available on a server-to-server call.
+async function ageForLink(db, linkId, hasAdultAccess) {
+  const denied = ageAnswer(false, null);
+  let link;
+  try {
+    link = await resolveLink(db, linkId);
+  } catch (err) {
+    return denied;
+  }
+  if (!link?.account_id || link.linked !== true) return denied;
+  let adult = false;
+  try {
+    adult = typeof hasAdultAccess === 'function' && await hasAdultAccess(link.account_id) === true;
+  } catch (err) {
+    return denied;
+  }
+  if (!adult) return denied;
+  try {
+    const checked = await db.query(
+      `SELECT verified_at
+       FROM age_verifications
+       WHERE account_id = $1
+         AND status = 'approved'
+         AND age_threshold >= 18
+         AND verified_at IS NOT NULL
+         AND (expires_at IS NULL OR expires_at > NOW())
+       ORDER BY verified_at DESC
+       LIMIT 1`,
+      [link.account_id]
+    );
+    const raw = checked.rows[0]?.verified_at;
+    const parsed = raw ? new Date(raw) : null;
+    const checkedAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : null;
+    return ageAnswer(true, checkedAt);
+  } catch (err) {
+    return ageAnswer(true, null);
+  }
+}
+
 async function progress(db, linkId) {
   const id = linkOrThrow(linkId);
   const link = await loadLink(db, id);
@@ -825,6 +869,7 @@ module.exports = {
   recordMatchReport,
   resolveLink,
   eligibility,
+  ageForLink,
   progress,
   codcityStaff,
   accessForLink,

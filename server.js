@@ -29949,6 +29949,20 @@ app.get('/api/integrations/codcity/access-role/:link', requireCodcityKey, async 
   }
 });
 
+// Same account check requireAdultAccess uses. No birthdate, account id, or other PII.
+app.get('/api/integrations/codcity/age/:link', requireCodcityKey, async (req, res) => {
+  try {
+    res.status(200).json(await codcityMatch.ageForLink(
+      pool,
+      req.params.link,
+      accountId => accountHasAdultAccess(accountId, pool)
+    ));
+  } catch (err) {
+    logEndpointError(req, err, 'Cod.City age lookup failed');
+    res.status(200).json({ adult: false, checked_at: null });
+  }
+});
+
 app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) => {
   const client = await pool.connect();
   try {

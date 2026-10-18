@@ -407,6 +407,70 @@ test('eligibility covers a global ban and a persisted Cod.City ban', async () =>
   assert.equal(probeDb.queries[0].params[0], probe);
 });
 
+test('age reports only the adult boolean and the verification time', async () => {
+  const checked = new Date('2026-10-01T00:00:00.000Z');
+  const adult = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, deleted: false }] } },
+    { match: /FROM age_verifications/, result: { rows: [{ verified_at: checked }] } }
+  ]);
+  const seen = [];
+  assert.deepEqual(await codcityMatch.ageForLink(adult, LINK_A, async (accountId) => {
+    seen.push(accountId);
+    return true;
+  }), { adult: true, checked_at: '2026-10-01T00:00:00.000Z' });
+  assert.deepEqual(seen, ['765']);
+  const ageSql = adult.queries.map(query => query.sql).join('\n');
+  assert.match(ageSql, /status = 'approved'/);
+  assert.match(ageSql, /age_threshold >= 18/);
+  assert.match(ageSql, /SELECT verified_at/);
+  assert.doesNotMatch(ageSql, /birthdate|username|provider|metadata/);
+
+  const attested = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, deleted: false }] } },
+    { match: /FROM age_verifications/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.ageForLink(attested, LINK_A, async () => true), {
+    adult: true,
+    checked_at: null
+  });
+
+  let asked = false;
+  const unlinked = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: false, deleted: false }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.ageForLink(unlinked, LINK_B, async () => { asked = true; return true; }), {
+    adult: false,
+    checked_at: null
+  });
+  assert.equal(asked, false);
+
+  const missing = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.ageForLink(missing, '00000000-0000-4000-8000-000000000000', async () => true), {
+    adult: false,
+    checked_at: null
+  });
+  assert.deepEqual(await codcityMatch.ageForLink(scriptedDb([]), 'not-a-link', async () => true), {
+    adult: false,
+    checked_at: null
+  });
+  const minor = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, deleted: false }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.ageForLink(minor, LINK_A, async () => false), {
+    adult: false,
+    checked_at: null
+  });
+  assert.equal(minor.queries.some(query => query.sql.includes('age_verifications')), false);
+  assert.deepEqual(await codcityMatch.ageForLink(scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, deleted: false }] } }
+  ]), LINK_A, async () => { throw new Error('age lookup failed'); }), {
+    adult: false,
+    checked_at: null
+  });
+});
+
 test('access role uses has_role owner or players.is_admin and fails closed', async () => {
   const access = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: '76561199041513241', linked: true, local_admin: false }] } },
@@ -777,7 +841,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   );
   assert.match(legacy, /status\(410\)/);
   assert.doesNotMatch(legacy, /awardCodcityMatchProgress|INSERT INTO codcity_match_awards/);
-  for (const path of ['eligibility/:link', 'progress/:link', 'access-role/:link']) {
+  for (const path of ['eligibility/:link', 'progress/:link', 'access-role/:link', 'age/:link']) {
     assert.match(server, new RegExp(`app\\.get\\('/api/integrations/codcity/${path}', requireCodcityKey`));
   }
   assert.match(server, /app\.post\('\/api\/integrations\/codcity\/bans', requireCodcityKey/);
@@ -785,11 +849,27 @@ test('match reports are signed, the shared key cannot award, and the read routes
   assert.match(server, /eligibility\(pool, req\.params\.link, \{ server: req\.query\.server \}\)/);
   const accessRoute = server.slice(
     server.indexOf("app.get('/api/integrations/codcity/access-role/:link'"),
-    server.indexOf("app.post('/api/integrations/codcity/bans'")
+    server.indexOf("app.get('/api/integrations/codcity/age/:link'")
   );
   assert.match(accessRoute, /accessForLink\(pool, req\.params\.link\)/);
   assert.match(accessRoute, /status\(200\)\.json\(\{ allowed: false, role: null \}\)/);
   assert.doesNotMatch(accessRoute, /accessRole|has_role\([\s\S]*'admin'|status\(404\)/);
+  const ageRoute = server.slice(
+    server.indexOf("app.get('/api/integrations/codcity/age/:link'"),
+    server.indexOf("app.post('/api/integrations/codcity/bans'")
+  );
+  assert.match(ageRoute, /accountHasAdultAccess\(accountId, pool\)/);
+  assert.match(ageRoute, /status\(200\)\.json\(\{ adult: false, checked_at: null \}\)/);
+  assert.doesNotMatch(ageRoute, /account_id|birthdate|username|status\(404\)/);
+  const keyGate = server.slice(server.indexOf('function requireCodcityKey'), server.indexOf('function requireCodcityMatchReport'));
+  assert.match(keyGate, /return res\.status\(401\)\.json\(\{ error: 'Invalid Cod\.City key' \}\)/);
+  assert.doesNotMatch(keyGate, /account_id/);
+  assert.ok(keyGate.indexOf('return res.status(401)') < keyGate.indexOf('next()'));
+  for (const path of ['eligibility/:link', 'access-role/:link', 'age/:link']) {
+    const line = server.match(new RegExp(`app\\.get\\('/api/integrations/codcity/${path}'[^\\n]*`));
+    assert.ok(line);
+    assert.match(line[0], /requireCodcityKey/);
+  }
   const eligibilityRoute = server.slice(
     server.indexOf("app.get('/api/integrations/codcity/eligibility/:link'"),
     server.indexOf("app.get('/api/integrations/codcity/progress/:link'")
