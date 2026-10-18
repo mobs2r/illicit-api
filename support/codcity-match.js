@@ -392,6 +392,7 @@ async function globallyBanned(db, accountId) {
 }
 
 async function codcityBanned(db, accountId, server = null, options = {}) {
+  let rows;
   try {
     const result = await db.query(
       `SELECT 1
@@ -402,12 +403,25 @@ async function codcityBanned(db, accountId, server = null, options = {}) {
        LIMIT 1`,
       [accountId, server]
     );
-    return result.rows.length > 0;
+    rows = result.rows;
   } catch (err) {
     // Eligibility stays up before the bans table exists. Awarding XP does not.
     if (err.code === '42P01' && options.missingTable === 'allow') return false;
     throw err;
   }
+  if (!rows.length) return false;
+  // A row may predate this check, or the owner role. The same has_role path as
+  // access-role. A failed lookup must not exempt the account: the row still counts.
+  try {
+    const owner = await withSavepoint(db, 'codcity_ban_owner', () => db.query(
+      `SELECT core.has_role('omerta', $1::text, 'owner') AS owner`,
+      [accountId]
+    ));
+    if (owner.rows[0]?.owner === true) return false;
+  } catch (err) {
+    console.warn(`Cod.City owner ban exemption failed closed: ${err.message}`);
+  }
+  return true;
 }
 
 async function progressStats(db, accountId) {
