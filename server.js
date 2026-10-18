@@ -17590,6 +17590,9 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
   } catch (err) {
     try { if (client) await client.query('ROLLBACK'); } catch {}
     console.error('/api/locked-launch/session failed:', err.message);
+    if (Number(err.statusCode) === 503) {
+      return res.status(503).json({ error: 'Chaster could not be reached, so this session was not started.' });
+    }
     res.status(500).json({ error: 'Failed to start Locked Launch session' });
   } finally {
     client?.release();

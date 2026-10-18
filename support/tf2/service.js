@@ -96,6 +96,14 @@ function createPeenFortress(deps) {
     return result.rows[0] || null;
   }
 
+  function rulesRow(row) {
+    if (!row?.config || typeof row.config !== 'object' || Array.isArray(row.config)) return null;
+    return {
+      config: row.config,
+      keyholder_chaster_id: row.keyholder_chaster_id || null
+    };
+  }
+
   async function priorLockRules(db, accountId, lockId, sessionId) {
     const cleanLock = String(lockId || '').trim();
     if (!accountId || !cleanLock) return null;
@@ -113,9 +121,51 @@ function createPeenFortress(deps) {
        LIMIT 1`,
       [accountId, cleanLock, sessionId || '']
     );
-    const row = result.rows[0];
-    if (!row?.config || typeof row.config !== 'object' || Array.isArray(row.config)) return null;
+    return rulesRow(result.rows[0]);
+  }
+
+  async function newestKeyholderSnapshot(db, accountId, keyholderId, sessionId) {
+    if (!accountId) return null;
+    const result = await db.query(
+      `SELECT r.config, COALESCE(r.keyholder_chaster_id, held.keyholder_chaster_id) AS keyholder_chaster_id
+       FROM public.locked_launch_sessions s
+       JOIN chasterstrike.peen_fortress_session_rules r ON r.session_id = s.id
+       LEFT JOIN LATERAL (
+         SELECT keyholder_chaster_id FROM chasterstrike.peen_fortress_matches
+         WHERE session_id = s.id AND keyholder_chaster_id IS NOT NULL
+         LIMIT 1
+       ) held ON true
+       WHERE s.account_id = $1 AND s.game_id = 'tf2' AND s.id <> $3
+         AND COALESCE(r.keyholder_chaster_id, held.keyholder_chaster_id) IS NOT NULL
+         AND ($2::text IS NULL OR COALESCE(r.keyholder_chaster_id, held.keyholder_chaster_id) = $2)
+       ORDER BY s.started_at DESC NULLS LAST
+       LIMIT 1`,
+      [accountId, keyholderId || null, sessionId || '']
+    );
+    const row = rulesRow(result.rows[0]);
+    if (!row?.keyholder_chaster_id) return null;
     return row;
+  }
+
+  async function accountRulesSource(db, accountId) {
+    const result = await db.query('SELECT config FROM chasterstrike.peen_fortress_rules WHERE account_id = $1', [accountId]);
+    return normalizeRules(result.rows[0]?.config || {});
+  }
+
+  async function liveKeyholder(accountId, lockId) {
+    if (!lockId || !deps.chasterClient || typeof deps.chasterClient.getLock !== 'function') {
+      return { ok: false, skipped: true, keyholderId: null };
+    }
+    try {
+      const classified = await reliefAuthority(accountId, null, lockId);
+      if (classified?.ok === true && classified.selfLock === true) return { ok: true, keyholderId: null };
+      if (classified?.ok === true && classified.selfLock === false && classified.keyholderId) {
+        return { ok: true, keyholderId: classified.keyholderId };
+      }
+      return { ok: false, keyholderId: null, reason: classified?.reason || 'unverified' };
+    } catch (_) {
+      return { ok: false, keyholderId: null, reason: 'lock_fetch_failed' };
+    }
   }
 
   async function snapshotSession(db, sessionId, accountId, lockId) {
@@ -124,20 +174,30 @@ function createPeenFortress(deps) {
     const existing = await readSessionRules(runner, sessionId);
     if (existing?.config) return normalizeRules(existing.config);
     const prior = await priorLockRules(runner, accountId, lockId, sessionId);
+    const live = await liveKeyholder(accountId, lockId);
     let rules;
     let keyholderId = null;
-    if (prior) {
+    const priorHoldsKeyholder = Boolean(prior?.keyholder_chaster_id);
+    if (prior && priorHoldsKeyholder) {
+      rules = normalizeRules(prior.config);
+      keyholderId = live.keyholderId || prior.keyholder_chaster_id;
+    } else if (prior && live.ok && !live.keyholderId) {
+      rules = normalizeRules(prior.config);
+    } else if (live.ok && live.keyholderId) {
+      const shared = await newestKeyholderSnapshot(runner, accountId, live.keyholderId, sessionId);
+      rules = shared ? normalizeRules(shared.config) : await accountRulesSource(runner, accountId);
+      keyholderId = live.keyholderId;
+    } else if (live.ok) {
+      rules = await accountRulesSource(runner, accountId);
+    } else if (!live.skipped && lockId) {
+      const error = new Error('Chaster could not be reached, so this session was not started.');
+      error.statusCode = 503;
+      throw error;
+    } else if (prior) {
       rules = normalizeRules(prior.config);
       keyholderId = prior.keyholder_chaster_id || null;
     } else {
-      const result = await runner.query('SELECT config FROM chasterstrike.peen_fortress_rules WHERE account_id = $1', [accountId]);
-      rules = normalizeRules(result.rows[0]?.config || {});
-      if (lockId && deps.chasterClient && typeof deps.chasterClient.getLock === 'function') {
-        try {
-          const classified = await reliefAuthority(accountId, null, lockId);
-          if (classified?.ok === true && classified.selfLock === false && classified.keyholderId) keyholderId = classified.keyholderId;
-        } catch (_) { keyholderId = null; }
-      }
+      rules = await accountRulesSource(runner, accountId);
     }
     await runner.query(
       `INSERT INTO chasterstrike.peen_fortress_session_rules (session_id, config, keyholder_chaster_id)
@@ -422,12 +482,28 @@ function createPeenFortress(deps) {
         continue;
       }
       const accepted = acceptBridgeEvent({ eventType: row.event_type, payload: row.payload }, row.steam_id);
+      if (!accepted) {
+        await query(
+          'INSERT INTO chasterstrike.peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
+          [row.id, row.session_id, true]
+        );
+        continue;
+      }
+      let rules;
+      try {
+        rules = await rulesForSession({
+          id: row.session_id,
+          account_id: row.account_id,
+          chaster_lock_id: row.chaster_lock_id
+        });
+      } catch (error) {
+        console.warn('TF2 bridge skipped an event:', String(error.message || error).slice(0, 160));
+        continue;
+      }
       await query(
         'INSERT INTO chasterstrike.peen_fortress_bridge_events (source_event_id, session_id, ignored) VALUES ($1, $2, $3) ON CONFLICT (source_event_id) DO NOTHING',
-        [row.id, row.session_id, !accepted]
+        [row.id, row.session_id, false]
       );
-      if (!accepted) continue;
-      const rules = await rulesForSession({ id: row.session_id, account_id: row.account_id });
       const classKey = `${row.account_id}\0${row.chaster_lock_id || ''}`;
       if (!classifiedBySession.has(classKey)) {
         classifiedBySession.set(classKey, await reliefAuthority(row.account_id, null, row.chaster_lock_id));
@@ -617,12 +693,35 @@ function createPeenFortress(deps) {
     return lockId || null;
   }
 
+  async function heldKeyholderSnapshot(accountId) {
+    try {
+      return { row: await newestKeyholderSnapshot(deps.pool, accountId, null, ''), error: false };
+    } catch (_) {
+      return { row: null, error: true };
+    }
+  }
+
   async function accountRulesDecision(accountId, approverAccountId) {
-    const lockId = await configuredLockId(accountId);
-    const prior = lockId ? await priorLockRules(deps.pool, accountId, lockId, '') : null;
-    const floor = prior?.config || null;
+    let lockId = null;
+    try {
+      lockId = await configuredLockId(accountId);
+    } catch (_) {
+      return { allowed: false, mode: null, floor: null, reason: 'lock_fetch_failed' };
+    }
+    const held = await heldKeyholderSnapshot(accountId);
+    if (held.error) return { allowed: false, mode: null, floor: null, reason: 'lock_fetch_failed' };
+    let prior = null;
+    if (lockId) {
+      try {
+        prior = await priorLockRules(deps.pool, accountId, lockId, '');
+      } catch (_) {
+        return { allowed: false, mode: null, floor: null, reason: 'lock_fetch_failed' };
+      }
+    }
+    const floor = prior?.config || held.row?.config || null;
     const storedHolder = prior?.keyholder_chaster_id || null;
     if (!lockId) {
+      if (held.row) return { allowed: false, mode: null, floor: held.row.config, reason: 'wearer' };
       if (accountId === approverAccountId) return { allowed: true, mode: 'any', floor, reason: null };
       try {
         if (await reliefAdmin(approverAccountId) === true) return { allowed: true, mode: 'any', floor, reason: null };
@@ -638,9 +737,12 @@ function createPeenFortress(deps) {
     }
     const keyholderLock = classified.selfLock !== true || Boolean(storedHolder);
     if (!keyholderLock) {
+      if (held.row && accountId === approverAccountId) {
+        return { allowed: true, mode: 'tighten', floor: held.row.config, reason: null };
+      }
       if (accountId === approverAccountId) return { allowed: true, mode: 'any', floor, reason: null };
       try {
-        if (await reliefAdmin(approverAccountId) === true) return { allowed: true, mode: 'any', floor, reason: null };
+        if (await reliefAdmin(approverAccountId) === true) return { allowed: true, mode: held.row ? 'tighten' : 'any', floor: held.row?.config || floor, reason: null };
       } catch (_) {
         return { allowed: false, mode: null, floor, reason: 'unverified' };
       }

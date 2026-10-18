@@ -623,6 +623,232 @@ test('account rules cannot be loosened between sessions on a keyholder lock', as
   assert.equal(selfDb.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), true);
 });
 
+test('a new lock copies the same keyholder snapshot instead of account rules', async () => {
+  let inserted = null;
+  const db = {
+    async query(sql, params) {
+      if (sql.includes('s.chaster_lock_id = $2')) return { rows: [] };
+      if (sql.includes('$2::text IS NULL')) {
+        return { rows: [{ config: { deathSeconds: 200 }, keyholder_chaster_id: 'holder' }] };
+      }
+      if (sql.includes('peen_fortress_session_rules') && sql.includes('SELECT')) return { rows: [] };
+      if (sql.includes('peen_fortress_rules')) return { rows: [{ config: { deathSeconds: 0 } }] };
+      if (sql.includes('public.auth_identities')) return { rows: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] };
+      if (sql.includes('INSERT INTO chasterstrike.peen_fortress_session_rules')) {
+        inserted = { config: JSON.parse(params[1]), keyholder: params[2] };
+        return { rows: [] };
+      }
+      return { rows: [] };
+    }
+  };
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    chasterClient: lockClient({ ...heldLock({ _id: 'holder' }), _id: 'lock-new', id: 'lock-new' })
+  });
+  const opened = await fortress.snapshotSession(db, 'new-lock-session', STEAM, 'lock-new');
+  assert.equal(opened.deathSeconds, 200);
+  assert.equal(inserted.keyholder, 'holder');
+  assert.equal(inserted.config.deathSeconds, 200);
+});
+
+test('a self-lock snapshot is not reused once the live lock has a keyholder', async () => {
+  function openDb(shared) {
+    let inserted = null;
+    const db = {
+      get inserted() { return inserted; },
+      async query(sql, params) {
+        if (sql.includes('s.chaster_lock_id = $2')) return { rows: [{ config: { deathSeconds: 0 }, keyholder_chaster_id: null }] };
+        if (sql.includes('$2::text IS NULL')) return { rows: shared ? [shared] : [] };
+        if (sql.includes('peen_fortress_session_rules') && sql.includes('SELECT')) return { rows: [] };
+        if (sql.includes('peen_fortress_rules')) return { rows: [{ config: { deathSeconds: 90 } }] };
+        if (sql.includes('public.auth_identities')) return { rows: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] };
+        if (sql.includes('INSERT INTO chasterstrike.peen_fortress_session_rules')) {
+          inserted = { config: JSON.parse(params[1]), keyholder: params[2] };
+          return { rows: [] };
+        }
+        return { rows: [] };
+      }
+    };
+    return db;
+  }
+  const sharedDb = openDb({ config: { deathSeconds: 200 }, keyholder_chaster_id: 'holder' });
+  const sharedFortress = createPeenFortress({
+    pool: sharedDb,
+    adult: async () => true,
+    chasterClient: lockClient(heldLock({ _id: 'holder' }))
+  });
+  const shared = await sharedFortress.snapshotSession(sharedDb, 'taken-over', STEAM, 'lock-1');
+  assert.equal(shared.deathSeconds, 200);
+  assert.equal(sharedDb.inserted.keyholder, 'holder');
+
+  const accountDb = openDb(null);
+  const accountFortress = createPeenFortress({
+    pool: accountDb,
+    adult: async () => true,
+    chasterClient: lockClient(heldLock({ _id: 'holder' }))
+  });
+  const seeded = await accountFortress.snapshotSession(accountDb, 'taken-over', STEAM, 'lock-1');
+  assert.equal(seeded.deathSeconds, 90);
+  assert.equal(accountDb.inserted.keyholder, 'holder');
+  assert.notEqual(accountDb.inserted.config.deathSeconds, 0);
+
+  let failedInsert = false;
+  const failed = {
+    async query(sql, params) {
+      if (sql.includes('s.chaster_lock_id = $2')) return { rows: [{ config: { deathSeconds: 0 }, keyholder_chaster_id: null }] };
+      if (sql.includes('public.auth_identities')) return { rows: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] };
+      if (sql.includes('INSERT INTO chasterstrike.peen_fortress_session_rules') || sql.includes('peen_fortress_rules')) failedInsert = true;
+      return { rows: [] };
+    }
+  };
+  const failedFortress = createPeenFortress({
+    pool: failed,
+    adult: async () => true,
+    chasterClient: lockClient(heldLock({ _id: 'holder' }), { failAt: 1 })
+  });
+  await assert.rejects(
+    () => failedFortress.snapshotSession(failed, 'unverified', STEAM, 'lock-1'),
+    error => error.statusCode === 503
+  );
+  assert.equal(failedInsert, false);
+});
+
+test('clearing the configured lock cannot loosen account rules while a keyholder snapshot exists', async () => {
+  function clearedDb({ snapshot = { config: { deathSeconds: 200 }, keyholder_chaster_id: 'holder' }, explode = false } = {}) {
+    const calls = [];
+    return {
+      calls,
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('locked_launch_configs')) return { rows: [{ chaster_lock_id: null }] };
+        if (sql.includes('COALESCE(steam.provider_user_id')) return { rows: [] };
+        if (sql.includes('$2::text IS NULL')) {
+          if (explode) throw new Error('snapshot down');
+          return { rows: snapshot ? [snapshot] : [] };
+        }
+        if (sql.includes('public.auth_identities')) return { rows: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] };
+        return { rows: [] };
+      }
+    };
+  }
+  const client = lockClient(heldLock({ _id: 'holder' }));
+  const db = clearedDb();
+  const fortress = createPeenFortress({
+    pool: db,
+    adult: async () => true,
+    isReliefAdmin: async () => true,
+    chasterClient: client
+  });
+  const loosened = mockRes();
+  await fortress.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 0 } } }, loosened);
+  assert.equal(loosened.statusCode, 403);
+  const tightened = mockRes();
+  await fortress.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 240 } } }, tightened);
+  assert.equal(tightened.statusCode, 403);
+  assert.equal(client.calls, 0);
+  assert.equal(db.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), false);
+
+  const downDb = clearedDb({ explode: true });
+  const down = createPeenFortress({
+    pool: downDb,
+    adult: async () => true,
+    isReliefAdmin: async () => true,
+    chasterClient: lockClient(heldLock({ _id: 'holder' }))
+  });
+  const closed = mockRes();
+  await down.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 0 } } }, closed);
+  assert.equal(closed.statusCode, 503);
+  assert.equal(downDb.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), false);
+});
+
+test('a self-lock config cannot loosen account rules below a keyholder snapshot', async () => {
+  function selfConfigDb() {
+    const calls = [];
+    return {
+      calls,
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('locked_launch_configs')) return { rows: [{ chaster_lock_id: 'lock-1' }] };
+        if (sql.includes('COALESCE(steam.provider_user_id')) return { rows: [] };
+        if (sql.includes('s.chaster_lock_id = $2')) return { rows: [] };
+        if (sql.includes('$2::text IS NULL')) return { rows: [{ config: { deathSeconds: 200 }, keyholder_chaster_id: 'holder' }] };
+        if (sql.includes('public.auth_identities')) return { rows: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] };
+        return { rows: [] };
+      }
+    };
+  }
+  const looseDb = selfConfigDb();
+  const loose = createPeenFortress({
+    pool: looseDb,
+    adult: async () => true,
+    isReliefAdmin: async () => true,
+    chasterClient: lockClient(heldLock(null))
+  });
+  const denied = mockRes();
+  await loose.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 30 } } }, denied);
+  assert.equal(denied.statusCode, 403);
+  assert.equal(looseDb.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), false);
+
+  const tightDb = selfConfigDb();
+  const tight = createPeenFortress({
+    pool: tightDb,
+    adult: async () => true,
+    isReliefAdmin: async () => true,
+    chasterClient: lockClient(heldLock(null))
+  });
+  const saved = mockRes();
+  await tight.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 240 } } }, saved);
+  assert.equal(saved.statusCode, 200);
+  assert.equal(tightDb.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), true);
+});
+
+test('a self-lock session cannot copy looser rules onto the account while a keyholder snapshot exists', async () => {
+  function activeDb() {
+    const calls = [];
+    return {
+      calls,
+      async query(sql, params) {
+        calls.push({ sql, params });
+        if (sql.includes('COALESCE(steam.provider_user_id')) return { rows: [session()] };
+        if (sql.includes('locked_launch_configs')) return { rows: [{ chaster_lock_id: 'lock-1' }] };
+        if (sql.includes('s.chaster_lock_id = $2')) return { rows: [] };
+        if (sql.includes('$2::text IS NULL')) return { rows: [{ config: { deathSeconds: 200 }, keyholder_chaster_id: 'holder' }] };
+        if (sql.includes('keyholder_chaster_id IS NOT NULL')) return { rows: [] };
+        if (sql.includes('SELECT config, keyholder_chaster_id FROM chasterstrike.peen_fortress_session_rules')) {
+          return { rows: [{ config: { deathSeconds: 200 } }] };
+        }
+        if (sql.includes('UPDATE chasterstrike.peen_fortress_session_rules') && sql.includes('config = $3')) {
+          return { rows: [{ session_id: 'sess-1' }] };
+        }
+        if (sql.includes('public.auth_identities')) return { rows: [{ account_id: STEAM, provider_user_id: 'wearer-chaster' }] };
+        return { rows: [] };
+      }
+    };
+  }
+  const looseDb = activeDb();
+  const loose = createPeenFortress({
+    pool: looseDb,
+    adult: async () => true,
+    chasterClient: lockClient(heldLock(null))
+  });
+  const loosened = mockRes();
+  await loose.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 30 } } }, loosened);
+  assert.equal(loosened.statusCode, 200);
+  assert.equal(looseDb.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), false);
+
+  const tightDb = activeDb();
+  const tight = createPeenFortress({
+    pool: tightDb,
+    adult: async () => true,
+    chasterClient: lockClient(heldLock(null))
+  });
+  const tightened = mockRes();
+  await tight.rulesPut({ steamId: STEAM, body: { rules: { deathSeconds: 240 } } }, tightened);
+  assert.equal(tightened.statusCode, 200);
+  assert.equal(tightDb.calls.some(call => call.sql.startsWith('INSERT INTO chasterstrike.peen_fortress_rules')), true);
+});
+
 test('a session rules save returns 409 when the snapshot changed', async () => {
   const db = withIdentities(createDb([
     [/COALESCE\(steam\.provider_user_id/, () => ({ rows: [session()] })],
