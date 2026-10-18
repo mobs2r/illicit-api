@@ -15354,6 +15354,21 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
   const game = gameId ? LOCKED_LAUNCH_GAMES[gameId] : null;
   if (!game) return res.status(400).json({ error: 'Unsupported Locked Launch game' });
   const durationMinutes = Math.max(5, Math.min(1440, Math.floor(Number(req.body.durationMinutes) || 30)));
+  let preparedSeed = null;
+  if (game.id === 'gmod') {
+    try {
+      const preview = await pool.query(
+        `SELECT chaster_lock_id FROM locked_launch_configs
+         WHERE account_id = $1 AND game_id = $2
+         LIMIT 1`,
+        [req.steamId, game.id]
+      );
+      const previewLock = String(preview.rows[0]?.chaster_lock_id || '').trim();
+      if (previewLock) preparedSeed = await garrysLock.prepareSeed(req.steamId, previewLock);
+    } catch {
+      preparedSeed = null;
+    }
+  }
   let client = null;
   try {
     client = await pool.connect();
@@ -15458,7 +15473,7 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
       requestedEndsAt: requestedEndsAt.toISOString(),
       chasterEndsAt: chasterEndsAt?.toISOString() || null
     });
-    if (game.id === 'gmod') await garrysLock.seedParticipant(client, sessionId, req.steamId);
+    if (game.id === 'gmod') await garrysLock.seedParticipant(client, sessionId, req.steamId, preparedSeed);
     await client.query('COMMIT');
     res.json({
       success: true,

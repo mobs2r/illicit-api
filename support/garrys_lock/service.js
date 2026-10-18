@@ -98,7 +98,14 @@ const SQL = {
                  -- garrys-lock-session-lock
                  FROM public.locked_launch_sessions
                  WHERE id = $1`,
-  priorRules: `SELECT earlier.id AS session_id, r.rules, r.snapshot, r.keyholder_chaster_id
+  priorRules: `SELECT earlier.id AS session_id, r.rules, r.snapshot,
+                      COALESCE(r.keyholder_chaster_id, (
+                        SELECT c.keyholder_chaster_id
+                        FROM chasterstrike.garrys_lock_consequences c
+                        WHERE c.session_id = earlier.id AND c.keyholder_chaster_id IS NOT NULL
+                        ORDER BY c.created_at DESC
+                        LIMIT 1
+                      )) AS keyholder_chaster_id
                FROM public.locked_launch_sessions AS current
                JOIN public.locked_launch_sessions AS earlier
                  ON earlier.account_id = current.account_id
@@ -215,12 +222,13 @@ const SQL = {
                        )
                      ORDER BY s.started_at DESC NULLS LAST
                      LIMIT 1`,
-  upsertRules: `UPDATE chasterstrike.garrys_lock_rules
-                -- garrys-lock-cas-rules
-                SET rules = $2::jsonb, snapshot = $2::jsonb, updated_at = NOW()
-                WHERE session_id = $1
-                  AND snapshot IS NOT DISTINCT FROM $3::jsonb
-                RETURNING session_id`,
+  upsertRules: `INSERT INTO chasterstrike.garrys_lock_rules (session_id, rules, snapshot)
+                 -- garrys-lock-cas-rules
+                 VALUES ($1, $2::jsonb, $2::jsonb)
+                 ON CONFLICT (session_id) DO UPDATE
+                 SET rules = EXCLUDED.rules, snapshot = EXCLUDED.snapshot, updated_at = NOW()
+                 WHERE chasterstrike.garrys_lock_rules.snapshot IS NOT DISTINCT FROM $3::jsonb
+                 RETURNING session_id`,
   listParticipants: `SELECT steam_id, opted_in, created_at FROM chasterstrike.garrys_lock_participants
                      WHERE session_id = $1 ORDER BY created_at ASC`,
   addParticipant: `INSERT INTO chasterstrike.garrys_lock_participants (session_id, steam_id, opted_in)
@@ -377,12 +385,6 @@ function createGarrysLockService(deps) {
     }
   }
 
-  function snapshotKeyholder(authority, fallback) {
-    if (authority?.ok === true && authority.selfLock === true) return null;
-    if (authority?.ok === true && authority.keyholderId) return authority.keyholderId;
-    return fallback || null;
-  }
-
   async function copySnapshot(db, sessionId, snapshot, keyholderId) {
     await db.query(SQL.copyPriorSnapshot, [
       sessionId,
@@ -391,19 +393,31 @@ function createGarrysLockService(deps) {
     ]);
   }
 
-  async function carrySnapshot(db, sessionId, accountId) {
+  async function prepareSeed(accountId, lockId) {
+    const id = String(lockId || '').trim();
+    if (!STEAM_ID_RE.test(String(accountId || '')) || !id) return null;
+    const authority = await reliefAuthority({ account_id: accountId, chaster_lock_id: id }, null);
+    return { lockId: id, authority };
+  }
+
+  async function carrySnapshot(db, sessionId, accountId, prepared) {
     const existing = await db.query(SQL.rules, [sessionId]);
     if (existing.rows[0]?.snapshot != null) return;
     const lockRow = await db.query(SQL.sessionLock, [sessionId]);
     const lockId = String(lockRow.rows[0]?.chaster_lock_id || '').trim();
     const prior = await db.query(SQL.priorRules, [sessionId]);
     const priorRow = prior.rows[0] || null;
-    const authority = lockId
-      ? await reliefAuthority({ account_id: accountId, chaster_lock_id: lockId }, null)
+    const preparedLock = String(prepared?.lockId || '');
+    const authority = !lockId
+      ? null
+      : (prepared && preparedLock === lockId && prepared.authority
+        ? prepared.authority
+        : await reliefAuthority({ account_id: accountId, chaster_lock_id: lockId }, null));
+    const liveKeyholder = authority?.ok === true && authority.selfLock !== true
+      ? (authority.keyholderId || null)
       : null;
-    const liveKeyholder = snapshotKeyholder(authority, null);
     if (priorRow) {
-      await copySnapshot(db, sessionId, priorRow.snapshot, snapshotKeyholder(authority, priorRow.keyholder_chaster_id));
+      await copySnapshot(db, sessionId, priorRow.snapshot, liveKeyholder || priorRow.keyholder_chaster_id || null);
       return;
     }
     if (liveKeyholder) {
@@ -429,12 +443,12 @@ function createGarrysLockService(deps) {
     ]);
   }
 
-  async function seedParticipant(client, sessionId, accountId) {
+  async function seedParticipant(client, sessionId, accountId, prepared) {
     if (!STEAM_ID_RE.test(String(accountId || ''))) return;
     try {
       await withSavepoint(client, 'garrys_lock_seed', async () => {
         await client.query(SQL.seed, [sessionId, accountId]);
-        await carrySnapshot(client, sessionId, accountId);
+        await carrySnapshot(client, sessionId, accountId, prepared);
       });
     } catch (err) {
       if (!missingSchema(err)) throw err;
@@ -778,18 +792,12 @@ function createGarrysLockService(deps) {
       const held = await deps.pool.query(SQL.heldKeyholder, [session.id]);
       if (held.rows[0]) throw httpError(403, RULES_WEARER);
     }
-    let actor = await localActor(session, req.steamId);
-    if (!actor && write) {
-      let linked = null;
-      try { linked = await linkedChasterId(deps.pool, req.steamId); } catch { linked = null; }
-      if (linked) actor = 'candidate';
-    }
+    const actor = await localActor(session, req.steamId);
     if (!actor) throw httpError(404, 'Locked Launch session not found');
     if (!write) return session;
     const authority = await reliefAuthority(session, req.steamId);
     if (authority?.reason === 'lock_fetch_failed') throw httpError(503, RULES_WAIT);
     if (authority?.ok !== true) {
-      if (actor === 'candidate') throw httpError(404, 'Locked Launch session not found');
       throw httpError(403, RULES_UNVERIFIED);
     }
     if (session.account_id === req.steamId && authority.selfLock !== true) {
@@ -1059,6 +1067,7 @@ function createGarrysLockService(deps) {
 
   return {
     SQL,
+    prepareSeed,
     seedParticipant,
     ingest,
     bridgeExtras,

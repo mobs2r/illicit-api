@@ -219,25 +219,66 @@ function capPerHour(rule) {
   return Number.isFinite(cap) && cap >= 0 ? cap : 30;
 }
 
-function consequenceValues(rules) {
-  const map = new Map();
-  for (const rule of rules) {
-    const slot = map.get(rule.event) || { penalty: [], relief: [] };
-    if (rule.action === 'add_time') slot.penalty.push(rule.minutes);
-    else slot.relief.push(rule.minutes);
-    map.set(rule.event, slot);
-  }
-  return map;
+function conditionsEqual(left, right) {
+  const source = left && typeof left === 'object' ? left : {};
+  const target = right && typeof right === 'object' ? right : {};
+  const keys = Object.keys(source);
+  if (keys.length !== Object.keys(target).length) return false;
+  return keys.every(key => Object.is(source[key], target[key]));
 }
 
-function valuesCover(nextValues, currentValues, higherIsStricter) {
-  const next = [...nextValues].sort((left, right) => right - left);
-  const current = [...currentValues].sort((left, right) => right - left);
-  const count = Math.max(next.length, current.length);
-  for (let index = 0; index < count; index += 1) {
-    const updated = next[index] || 0;
-    const previous = current[index] || 0;
-    if (higherIsStricter ? updated < previous : updated > previous) return false;
+function penaltyCapOk(nextCap, oldCap) {
+  if (nextCap === 0) return true;
+  if (oldCap === 0) return false;
+  return nextCap >= oldCap;
+}
+
+function penaltyCovers(next, previous) {
+  return next.event === previous.event
+    && next.gamemode === previous.gamemode
+    && conditionsEqual(next.conditions, previous.conditions)
+    && (next.requires_approval === false || next.requires_approval === previous.requires_approval)
+    && next.minutes >= previous.minutes
+    && next.cooldown_s <= previous.cooldown_s
+    && penaltyCapOk(next.cap_per_hour, previous.cap_per_hour);
+}
+
+function reliefFilterNotWider(next, previous) {
+  if (previous.gamemode && next.gamemode !== previous.gamemode) return false;
+  const required = previous.conditions && typeof previous.conditions === 'object' ? previous.conditions : {};
+  return Object.entries(required).every(([key, value]) => Object.is(next.conditions?.[key], value));
+}
+
+function reliefCapLoosened(nextCap, oldCap) {
+  if (nextCap === 0) return oldCap !== 0;
+  if (oldCap === 0) return false;
+  return nextCap > oldCap;
+}
+
+function reliefNotWidened(next, previous) {
+  return next.event === previous.event
+    && next.minutes <= previous.minutes
+    && next.cooldown_s >= previous.cooldown_s
+    && !reliefCapLoosened(next.cap_per_hour, previous.cap_per_hour)
+    && !(previous.requires_approval === true && next.requires_approval === false)
+    && reliefFilterNotWider(next, previous);
+}
+
+function matched(required, available, accepts) {
+  const assigned = new Array(available.length).fill(-1);
+  function visit(index, seen) {
+    for (let slot = 0; slot < available.length; slot += 1) {
+      if (seen[slot] || !accepts(available[slot], required[index])) continue;
+      seen[slot] = true;
+      if (assigned[slot] === -1 || visit(assigned[slot], seen)) {
+        assigned[slot] = index;
+        return true;
+      }
+    }
+    return false;
+  }
+  for (let index = 0; index < required.length; index += 1) {
+    if (!visit(index, new Array(available.length).fill(false))) return false;
   }
   return true;
 }
@@ -251,15 +292,12 @@ function rulesLoosen(next, previous) {
   } catch {
     return true;
   }
-  const nextMap = consequenceValues(candidate);
-  const currentMap = consequenceValues(current);
-  const events = new Set([...nextMap.keys(), ...currentMap.keys()]);
-  for (const event of events) {
-    const updated = nextMap.get(event) || { penalty: [], relief: [] };
-    const existing = currentMap.get(event) || { penalty: [], relief: [] };
-    if (!valuesCover(updated.penalty, existing.penalty, true)) return true;
-    if (!valuesCover(updated.relief, existing.relief, false)) return true;
-  }
+  const nextPenalties = candidate.filter(rule => rule.action === 'add_time');
+  const previousPenalties = current.filter(rule => rule.action === 'add_time');
+  const nextRelief = candidate.filter(rule => rule.action === 'remove_time');
+  const previousRelief = current.filter(rule => rule.action === 'remove_time');
+  if (!matched(previousPenalties, nextPenalties, penaltyCovers)) return true;
+  if (!matched(nextRelief, previousRelief, (previousRule, nextRule) => reliefNotWidened(nextRule, previousRule))) return true;
   return false;
 }
 

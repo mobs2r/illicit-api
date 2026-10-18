@@ -180,11 +180,15 @@ function harness() {
       return { rows: [] };
     }
     if (text.includes('garrys-lock-cas-rules')) {
-      if (state.staleSnapshotWrite) return { rows: [] };
       const next = JSON.parse(params[1]);
+      if (!state.rules.has(params[0]) && !state.snapshots.has(params[0])) {
+        state.rules.set(params[0], next);
+        state.snapshots.set(params[0], JSON.parse(params[1]));
+        return { rows: [{ session_id: params[0] }] };
+      }
+      if (state.staleSnapshotWrite) return { rows: [] };
       const expected = params[2] == null ? null : JSON.parse(params[2]);
       const current = state.snapshots.has(params[0]) ? state.snapshots.get(params[0]) : null;
-      if (!state.rules.has(params[0]) && !state.snapshots.has(params[0])) return { rows: [] };
       if (JSON.stringify(current) !== JSON.stringify(expected)) return { rows: [] };
       state.rules.set(params[0], next);
       state.snapshots.set(params[0], JSON.parse(params[1]));
@@ -216,7 +220,9 @@ function harness() {
           session_id: row.id,
           rules: state.rules.has(row.id) ? state.rules.get(row.id) : null,
           snapshot: state.snapshots.has(row.id) ? state.snapshots.get(row.id) : null,
-          keyholder_chaster_id: state.keyholders.get(row.id) || null
+          keyholder_chaster_id: state.keyholders.get(row.id)
+            || state.consequences.find(item => item.session_id === row.id && item.keyholder_chaster_id)?.keyholder_chaster_id
+            || null
         }]
       };
     }
@@ -1080,6 +1086,16 @@ test('an admin can only tighten a keyholder lock, and loosening needs the keyhol
   }, tightened);
   assert.equal(tightened.statusCode, 200);
   assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+  const filtered = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [{ ...penaltyRule(8), gamemode: 'nonexistent', cooldown_s: 86400, cap_per_hour: 1, requires_approval: true }] }
+  }, filtered);
+  assert.equal(filtered.statusCode, 403);
+  assert.match(filtered.body.error, /stricter/);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 8);
+  assert.equal(state.snapshots.get(sessionId)[0].gamemode || '', '');
   const scored = await service.ingest(session(), death('death-snap-2'), authed());
   assert.equal(scored.body.results[0].consequences[0].minutes, 8);
   const quiet = res();
@@ -1352,6 +1368,96 @@ test('the same keyholder keeps the old snapshot on a new lock, including after a
   await tagged.service.seedParticipant(await tagged.pool.connect(), consequenceLock, owner);
   assert.equal(tagged.state.snapshots.get(consequenceLock)[0].minutes, 8);
   assert.equal(tagged.state.keyholders.get(consequenceLock), 'kh-1');
+});
+
+test('a self-lock reading on the same lock keeps the prior keyholder id', async () => {
+  const priorId = '11111111-1111-4111-8111-111111111111';
+  const nextId = '22222222-2222-4222-8222-222222222222';
+  const againId = '33333333-3333-4333-8333-333333333333';
+  const { state, service, pool } = harness();
+  state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  state.sessions.get(priorId).status = 'completed';
+  state.snapshots.set(priorId, [penaltyRule(5)]);
+  state.rules.set(priorId, [penaltyRule(5)]);
+  state.keyholders.set(priorId, 'kh-1');
+  state.sessions.set(nextId, session({ id: nextId, chaster_lock_id: 'lock-1', started_at: '2026-10-18T01:00:00Z' }));
+  await service.seedParticipant(await pool.connect(), nextId, owner);
+  assert.equal(state.snapshots.get(nextId)[0].minutes, 5);
+  assert.equal(state.keyholders.get(nextId), 'kh-1');
+  const wearer = res();
+  await service.httpPutRules({
+    steamId: owner,
+    params: { id: nextId },
+    body: { rules: [penaltyRule(1)] }
+  }, wearer);
+  assert.equal(wearer.statusCode, 403);
+  assert.equal(state.snapshots.get(nextId)[0].minutes, 5);
+  state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: { _id: 'kh-1' } };
+  state.sessions.get(nextId).status = 'completed';
+  state.sessions.set(againId, session({ id: againId, chaster_lock_id: 'lock-1', started_at: '2026-10-18T02:00:00Z' }));
+  await service.seedParticipant(await pool.connect(), againId, owner);
+  assert.equal(state.snapshots.get(againId)[0].minutes, 5);
+  assert.equal(state.keyholders.get(againId), 'kh-1');
+
+  const fromConsequence = harness();
+  fromConsequence.state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  fromConsequence.state.sessions.get(priorId).status = 'completed';
+  fromConsequence.state.snapshots.set(priorId, [penaltyRule(8)]);
+  fromConsequence.state.rules.set(priorId, [penaltyRule(8)]);
+  fromConsequence.state.consequences.push({ session_id: priorId, keyholder_chaster_id: 'kh-1' });
+  fromConsequence.state.sessions.set(nextId, session({ id: nextId, chaster_lock_id: 'lock-1', started_at: '2026-10-18T03:00:00Z' }));
+  await fromConsequence.service.seedParticipant(await fromConsequence.pool.connect(), nextId, owner);
+  assert.equal(fromConsequence.state.snapshots.get(nextId)[0].minutes, 8);
+  assert.equal(fromConsequence.state.keyholders.get(nextId), 'kh-1');
+});
+
+test('a linked stranger gets 404 before Chaster, and a missing rules row can be inserted', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service } = harness();
+  state.identities.add(`${other}|stranger-chaster`);
+  state.keyholders.set(sessionId, 'kh-1');
+  state.snapshots.set(sessionId, [penaltyRule(5)]);
+  state.rules.set(sessionId, [penaltyRule(5)]);
+  const calls = state.lockCalls?.length || 0;
+  const stranger = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(1)] }
+  }, stranger);
+  assert.equal(stranger.statusCode, 404);
+  assert.equal(state.lockCalls?.length || 0, calls);
+  state.lockError = 'down';
+  const down = res();
+  await service.httpPutRules({
+    steamId: other,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(1)] }
+  }, down);
+  assert.equal(down.statusCode, 404);
+  assert.equal(state.snapshots.get(sessionId)[0].minutes, 5);
+
+  const self = harness();
+  self.state.lock = { _id: 'lock-1', user: { _id: 'wearer-chaster' }, keyholder: null };
+  const created = res();
+  await self.service.httpPutRules({
+    steamId: owner,
+    params: { id: sessionId },
+    body: { rules: [penaltyRule(6)] }
+  }, created);
+  assert.equal(created.statusCode, 200);
+  assert.equal(self.state.snapshots.get(sessionId)[0].minutes, 6);
+
+  const preparedOnly = harness();
+  preparedOnly.state.accountRules = [penaltyRule(5)];
+  preparedOnly.state.lockError = 'down';
+  await preparedOnly.service.seedParticipant(await preparedOnly.pool.connect(), sessionId, owner, {
+    lockId: 'lock-1',
+    authority: { ok: true, selfLock: false, keyholderId: 'kh-1' }
+  });
+  assert.equal(preparedOnly.state.lockCalls, undefined);
+  assert.equal(preparedOnly.state.snapshots.get(sessionId)[0].minutes, 5);
+  assert.equal(preparedOnly.state.keyholders.get(sessionId), 'kh-1');
 });
 
 test('a session rules update is conditional, and the keyholder can see the snapshot', async () => {

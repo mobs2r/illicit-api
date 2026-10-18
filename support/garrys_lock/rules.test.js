@@ -58,17 +58,14 @@ test('conditions and gamemode filters match the event the server will store', ()
 
 test('stricter rules compare penalty and relief minutes per event', () => {
   const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 5, cooldown_s: 10, cap_per_hour: 30 };
-  const relief = { id: 'relief', event: 'round.ended', action: 'remove_time', minutes: 2, cooldown_s: 10, cap_per_hour: 4, requires_approval: true };
+  const relief = { id: 'relief', event: 'round.ended', action: 'remove_time', minutes: 2, cooldown_s: 10, cap_per_hour: 4, requires_approval: true, gamemode: 'ttt', conditions: { headshot: true } };
   assert.equal(rules.rulesLoosen([penalty, relief], [penalty, relief]), false);
   assert.equal(rules.rulesLoosen([{ ...penalty, minutes: 8 }], [penalty]), false);
   assert.equal(rules.rulesLoosen([{ ...penalty, minutes: 4 }], [penalty]), true);
-  assert.equal(rules.rulesLoosen([{ ...penalty, cooldown_s: 11, cap_per_hour: 1, requires_approval: true }], [penalty]), false);
-  assert.equal(rules.rulesLoosen([{ ...penalty, conditions: { headshot: true }, gamemode: 'darkrp' }], [penalty]), false);
   assert.equal(rules.rulesLoosen([penalty], [penalty, relief]), false);
   assert.equal(rules.rulesLoosen([relief], []), true);
   assert.equal(rules.rulesLoosen([], [penalty]), true);
   assert.equal(rules.rulesLoosen([{ ...relief, minutes: 3 }], [relief]), true);
-  assert.equal(rules.rulesLoosen([{ ...relief, minutes: 1, cooldown_s: 0, cap_per_hour: 0, requires_approval: false }], [relief]), false);
   assert.equal(rules.rulesLoosen([
     { ...penalty, id: 'a', minutes: 5 },
     { ...penalty, id: 'b', minutes: 5 }
@@ -82,6 +79,89 @@ test('stricter rules compare penalty and relief minutes per event', () => {
     { id: 'hurt', event: 'player.hurt', action: 'add_time', minutes: 1 }
   ], [penalty]), false);
   assert.equal(rules.rulesLoosen('not-rules', [penalty]), true);
+  assert.equal(rules.rulesLoosen([
+    { id: 'covered-slow', event: 'player.died', action: 'add_time', minutes: 10, cooldown_s: 50 },
+    { id: 'covered-fast', event: 'player.died', action: 'add_time', minutes: 10, cooldown_s: 5 }
+  ], [
+    { id: 'slow', event: 'player.died', action: 'add_time', minutes: 10, cooldown_s: 100 },
+    { id: 'fast', event: 'player.died', action: 'add_time', minutes: 5, cooldown_s: 10 }
+  ]), false);
+});
+
+test('a penalty gamemode that never matches is looser', () => {
+  const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 5 };
+  assert.equal(rules.rulesLoosen([{ ...penalty, gamemode: 'nonexistent' }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, gamemode: 'darkrp' }], [{ ...penalty, gamemode: 'darkrp' }]), false);
+});
+
+test('a penalty condition that never matches is looser', () => {
+  const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 5 };
+  assert.equal(rules.rulesLoosen([{ ...penalty, conditions: { never: 'x' } }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, conditions: { headshot: true } }], [{ ...penalty, conditions: { headshot: true } }]), false);
+});
+
+test('a longer penalty cooldown is looser and a shorter one is not', () => {
+  const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 5, cooldown_s: 10 };
+  assert.equal(rules.rulesLoosen([{ ...penalty, cooldown_s: 86400 }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, cooldown_s: 0 }], [penalty]), false);
+});
+
+test('a smaller penalty cap is looser and an unlimited cap is not', () => {
+  const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 5, cap_per_hour: 30 };
+  assert.equal(rules.rulesLoosen([{ ...penalty, cap_per_hour: 1 }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, cap_per_hour: 0 }], [penalty]), false);
+  assert.equal(rules.rulesLoosen([{ ...penalty, cap_per_hour: 40 }], [penalty]), false);
+  assert.equal(rules.rulesLoosen([{ ...penalty, cap_per_hour: 1 }], [{ ...penalty, cap_per_hour: 0 }]), true);
+});
+
+test('turning penalty approval on is looser and leaving it off is not', () => {
+  const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 5, requires_approval: false };
+  assert.equal(rules.rulesLoosen([{ ...penalty, requires_approval: true }], [penalty]), true);
+  assert.equal(rules.rulesLoosen([penalty], [penalty]), false);
+  assert.equal(rules.rulesLoosen([{ ...penalty, requires_approval: true }], [{ ...penalty, requires_approval: true }]), false);
+  assert.equal(rules.rulesLoosen([penalty], [{ ...penalty, requires_approval: true }]), false);
+});
+
+test('a new relief is looser', () => {
+  const penalty = { id: 'death', event: 'player.died', action: 'add_time', minutes: 30 };
+  const relief = { id: 'r1', event: 'player.killed', action: 'remove_time', minutes: 5 };
+  assert.equal(rules.rulesLoosen([penalty, relief], [penalty]), true);
+  assert.equal(rules.rulesLoosen([{ ...penalty, minutes: 60 }, { ...relief, event: 'player.died' }], [penalty]), true);
+});
+
+test('more relief minutes are looser and fewer are not', () => {
+  const relief = { id: 'r1', event: 'player.killed', action: 'remove_time', minutes: 5, cap_per_hour: 2, cooldown_s: 600 };
+  assert.equal(rules.rulesLoosen([{ ...relief, minutes: 8 }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, minutes: 2 }], [relief]), false);
+});
+
+test('a wider relief filter is looser and a narrower one is not', () => {
+  const relief = { id: 'r1', event: 'player.killed', action: 'remove_time', minutes: 5, gamemode: 'ttt', conditions: { headshot: true } };
+  assert.equal(rules.rulesLoosen([{ ...relief, gamemode: '' }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, gamemode: 'darkrp' }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, conditions: {} }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, gamemode: 'ttt', conditions: { headshot: true, weapon: 'crowbar' } }], [relief]), false);
+  assert.equal(rules.rulesLoosen([{ ...relief, gamemode: 'sandbox' }], [{ ...relief, gamemode: '' }]), false);
+});
+
+test('a higher relief cap or an unlimited relief cap is looser', () => {
+  const relief = { id: 'r1', event: 'player.killed', action: 'remove_time', minutes: 5, cap_per_hour: 2, cooldown_s: 600 };
+  assert.equal(rules.rulesLoosen([{ ...relief, cap_per_hour: 0 }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, cap_per_hour: 4 }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, cap_per_hour: 1 }], [relief]), false);
+  assert.equal(rules.rulesLoosen([{ ...relief, cap_per_hour: 1 }], [{ ...relief, cap_per_hour: 0 }]), false);
+});
+
+test('a shorter relief cooldown is looser and a longer one is not', () => {
+  const relief = { id: 'r1', event: 'player.killed', action: 'remove_time', minutes: 5, cooldown_s: 600, cap_per_hour: 2 };
+  assert.equal(rules.rulesLoosen([{ ...relief, cooldown_s: 0 }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, cooldown_s: 1200 }], [relief]), false);
+});
+
+test('turning relief approval off is looser and turning it on is not', () => {
+  const relief = { id: 'r1', event: 'player.killed', action: 'remove_time', minutes: 5, requires_approval: true };
+  assert.equal(rules.rulesLoosen([{ ...relief, requires_approval: false }], [relief]), true);
+  assert.equal(rules.rulesLoosen([{ ...relief, requires_approval: true }], [{ ...relief, requires_approval: false }]), false);
 });
 
 test('custom events are player-scoped only when they carry a SteamID', () => {
