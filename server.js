@@ -15758,16 +15758,20 @@ function garrysLockBridgeIpAllowed(req, res) {
 app.get('/api/locked-launch/bridge/:id', async (req, res) => {
   setNoStore(res);
   try {
-    if (!garrysLockBridgeIpAllowed(req, res)) return;
     const row = await authenticateLockedLaunchBridge(req);
     if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
     const refreshed = await refreshLockedLaunchSession(row);
+    const session = lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock);
+    if (refreshed.row.game_id !== 'gmod') {
+      return res.json({ session, serverTime: new Date().toISOString() });
+    }
+    if (!garrysLockBridgeIpAllowed(req, res)) return;
     const extras = await garrysLock.bridgeExtras(refreshed.row, {
       serverSecret: req.get('x-garrys-lock-secret'),
       hostname: req.get('x-garrys-lock-hostname')
     });
     res.json({
-      session: lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock),
+      session,
       serverTime: new Date().toISOString(),
       optedIn: extras.optedIn,
       rules: extras.rules,
@@ -15782,7 +15786,6 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
 app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   setNoStore(res);
   try {
-    if (!garrysLockBridgeIpAllowed(req, res)) return;
     const row = await authenticateLockedLaunchBridge(req);
     if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
     if (!rateLimit(`locked-launch:${row.id}`, 1000, 20)) return res.status(429).json({ error: 'Too many bridge events' });
@@ -15790,14 +15793,15 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
     if (!lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock).active) {
       return res.status(409).json({ error: 'This Locked Launch session is no longer active' });
     }
-    const outcome = await garrysLock.ingest(refreshed.row, req.body || {}, {
+    if (refreshed.row.game_id === 'gmod' && !garrysLockBridgeIpAllowed(req, res)) return;
+    const outcome = await garrysLock.dispatchBridgeEvent(refreshed.row, req.body || {}, {
       serverSecret: req.get('x-garrys-lock-secret'),
       hostname: req.get('x-garrys-lock-hostname')
     });
     return res.status(outcome.status).json(outcome.body);
   } catch (err) {
     logEndpointError(req, err, 'Locked Launch bridge event failed');
-    const status = Number(err.statusCode) || 500;
+    const status = Number(err.statusCode) === 400 ? 400 : 500;
     res.status(status).json({ error: status === 400 ? err.message : 'Could not record Locked Launch event' });
   }
 });
@@ -15808,6 +15812,7 @@ app.get('/api/locked-launch/garrys-lock/status', requireUser, requireAdultAccess
 app.put('/api/locked-launch/garrys-lock/rules', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPutAccountRules(req, res));
 app.get('/api/locked-launch/session/:id/participants', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetParticipants(req, res));
 app.post('/api/locked-launch/session/:id/participants', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPostParticipant(req, res));
+app.post('/api/locked-launch/session/:id/participants/confirm', requireUser, requireAdultAccess, (req, res) => garrysLock.httpConfirmParticipant(req, res));
 app.delete('/api/locked-launch/session/:id/participants/:steamId', requireUser, requireAdultAccess, (req, res) => garrysLock.httpDeleteParticipant(req, res));
 app.get('/api/locked-launch/session/:id/consequences', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetConsequences(req, res));
 app.post('/api/locked-launch/session/:id/consequences/:consequenceId/approve', requireUser, requireAdultAccess, (req, res) => garrysLock.httpApprove(req, res));

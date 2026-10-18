@@ -48,6 +48,12 @@ test('Garry\'s Lock SQL stays in the chasterstrike schema and out of API boot', 
   assert.match(wired, /isAdmin: accountId => isReliefAdmin\(accountId, pool\)/);
   assert.doesNotMatch(wired, /accessRoleIsAdmin|requireStaffOperator|trusted_partner|accessRole\(/);
   assert.match(server, /app\.post\('\/api\/locked-launch\/servers\/:serverKey\/verify', requireUser, requireAdultAccess, \(req, res\) => garrysLock\.httpVerifyServer\(req, res\)\)/);
+  assert.match(server, /app\.post\('\/api\/locked-launch\/session\/:id\/participants\/confirm', requireUser, requireAdultAccess, \(req, res\) => garrysLock\.httpConfirmParticipant\(req, res\)\)/);
+  const eventsRoute = server.slice(server.indexOf("app.post('/api/locked-launch/bridge/:id/events'"), server.indexOf("app.get('/api/locked-launch/session/:id/rules'"));
+  assert.match(eventsRoute, /game_id === 'gmod'/);
+  assert.match(eventsRoute, /dispatchBridgeEvent/);
+  assert.doesNotMatch(eventsRoute, /garrysLock\.ingest/);
+  assert.match(server, /recordAudit: recordLockedLaunchEvent/);
   assert.match(migration, /CREATE ROLE omerta_app NOLOGIN NOBYPASSRLS/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
   assert.match(migration, /GRANT USAGE, SELECT ON SEQUENCE chasterstrike\.garrys_lock_events_id_seq TO omerta_app/);

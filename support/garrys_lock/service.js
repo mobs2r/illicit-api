@@ -232,8 +232,26 @@ const SQL = {
   listParticipants: `SELECT steam_id, opted_in, created_at FROM chasterstrike.garrys_lock_participants
                      WHERE session_id = $1 ORDER BY created_at ASC`,
   addParticipant: `INSERT INTO chasterstrike.garrys_lock_participants (session_id, steam_id, opted_in)
-                   VALUES ($1, $2, true)
-                   ON CONFLICT (session_id, steam_id) DO UPDATE SET opted_in = true`,
+                   VALUES ($1, $2, $3)
+                   ON CONFLICT (session_id, steam_id) DO UPDATE
+                   SET opted_in = chasterstrike.garrys_lock_participants.opted_in OR EXCLUDED.opted_in`,
+  confirmParticipant: `UPDATE chasterstrike.garrys_lock_participants
+                       SET opted_in = true
+                       -- garrys-lock-confirm-participant
+                       WHERE session_id = $1 AND steam_id = $2
+                       RETURNING steam_id`,
+  pendingInvites: `SELECT p.session_id
+                   -- garrys-lock-pending-invites
+                   FROM chasterstrike.garrys_lock_participants p
+                   JOIN public.locked_launch_sessions s ON s.id = p.session_id
+                   WHERE p.steam_id = $1 AND p.opted_in = false
+                     AND s.game_id = 'gmod' AND s.status IN ('created', 'active')
+                   ORDER BY p.created_at DESC
+                   LIMIT 5`,
+  countServers: `SELECT COUNT(*)::int AS count
+                 -- garrys-lock-server-count
+                 FROM chasterstrike.garrys_lock_servers
+                 WHERE account_id = $1`,
   removeParticipant: 'DELETE FROM chasterstrike.garrys_lock_participants WHERE session_id = $1 AND steam_id = $2',
   listConsequences: `SELECT c.id, c.action, c.minutes, c.status, c.reason, c.rule_id, c.created_at, e.event_name
                      FROM chasterstrike.garrys_lock_consequences c
@@ -341,6 +359,9 @@ function publicConsequence(row, rule, eventName) {
 }
 
 const CHASTER_WAIT = 'Chaster could not be reached, so this time removal is still waiting';
+const SERVER_CAP = 8;
+const SERVER_CAP_ERROR = "This account already has the maximum number of Garry's Lock servers";
+const SERVER_RATE_ERROR = 'Server registration is cooling down';
 const RULES_WAIT = 'Chaster could not be reached, so these rules were not changed';
 const RULES_UNVERIFIED = 'This lock could not be verified, so its rules were not changed';
 const RULES_WEARER = 'Only the Chaster keyholder or an admin can edit these rules';
@@ -349,7 +370,20 @@ const RULES_CONFLICT = 'These rules changed. Reload them and try again.';
 
 function createGarrysLockService(deps) {
   const lockCache = new Map();
+  const registrationHits = new Map();
   let lastSweepAt = 0;
+
+  function registrationCoolingDown(accountId) {
+    const now = Date.now();
+    const recent = (registrationHits.get(accountId) || []).filter(at => now - at < 60 * 60 * 1000);
+    if (recent.length >= 5) {
+      registrationHits.set(accountId, recent);
+      return true;
+    }
+    recent.push(now);
+    registrationHits.set(accountId, recent);
+    return false;
+  }
 
   async function sweepStaleApplies(db) {
     const now = Date.now();
@@ -677,10 +711,20 @@ function createGarrysLockService(deps) {
     return { status: 200, body: { success: true, results } };
   }
 
+  async function dispatchBridgeEvent(session, body, meta = {}) {
+    if (session?.game_id === 'gmod') return ingest(session, body, meta);
+    const eventType = String(body?.eventType || 'event').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 60) || 'event';
+    const payload = body?.payload && typeof body.payload === 'object' ? body.payload : {};
+    if (typeof deps.recordAudit !== 'function') throw httpError(500, 'Could not record Locked Launch event');
+    await deps.recordAudit(deps.pool, session.id, eventType, payload);
+    return { status: 200, body: { success: true } };
+  }
+
   async function bridgeExtras(session, meta = {}) {
     const empty = { optedIn: [], rules: [], lastConsequence: null };
     try {
-      await authenticateServer(deps.pool, meta);
+      const server = await authenticateServer(deps.pool, meta);
+      if (!server) return empty;
       const [opted, rules, last] = await Promise.all([
         deps.pool.query(SQL.opted, [session.id]),
         deps.pool.query(SQL.rules, [session.id]),
@@ -891,11 +935,19 @@ function createGarrysLockService(deps) {
       const held = linked ? await deps.pool.query(SQL.keyholderSession, [linked]) : { rows: [] };
       const heldId = held.rows[0]?.id || null;
       const heldRules = heldId ? await deps.pool.query(SQL.rules, [heldId]) : { rows: [] };
+      let pendingInvites = [];
+      try {
+        const invited = await deps.pool.query(SQL.pendingInvites, [req.steamId]);
+        pendingInvites = invited.rows.map(row => ({ sessionId: row.session_id }));
+      } catch (err) {
+        if (!missingSchema(err)) throw err;
+      }
       res.json({
         sessionId: ownedId,
         snapshot: effectiveRules(ownedRules.rows[0]),
         keyholderSessionId: heldId,
-        keyholderSnapshot: heldId ? effectiveRules(heldRules.rows[0]) : []
+        keyholderSnapshot: heldId ? effectiveRules(heldRules.rows[0]) : [],
+        pendingInvites
       });
     } catch (err) {
       sendError(res, err, "Could not load Garry's Lock status");
@@ -925,11 +977,31 @@ function createGarrysLockService(deps) {
       const session = await requireOwnerSession(req);
       const steamId = String(req.body?.steamId || '');
       if (!STEAM_ID_RE.test(steamId)) throw httpError(400, 'Enter a SteamID64 beginning with 7656119');
+      const optedIn = steamId === req.steamId;
       await carrySnapshot(deps.pool, session.id, session.account_id);
-      await deps.pool.query(SQL.addParticipant, [session.id, steamId]);
-      res.json({ success: true, steamId });
+      await deps.pool.query(SQL.addParticipant, [session.id, steamId, optedIn]);
+      res.json({ success: true, steamId, optedIn, pending: !optedIn });
     } catch (err) {
       sendError(res, err, "Could not add that player");
+    }
+  }
+
+  async function httpConfirmParticipant(req, res) {
+    begin(res);
+    try {
+      const id = sessionIdOrThrow(req.params?.id);
+      const steamId = String(req.steamId || '');
+      if (!STEAM_ID_RE.test(steamId)) throw httpError(400, 'Sign in with a Steam account before confirming');
+      const result = await deps.pool.query(SQL.anySession, [id]);
+      const session = result.rows[0];
+      if (!session || session.game_id !== 'gmod' || !['created', 'active'].includes(session.status)) {
+        throw httpError(404, 'Locked Launch session not found');
+      }
+      const updated = await deps.pool.query(SQL.confirmParticipant, [session.id, steamId]);
+      if (!updated.rows[0]) throw httpError(404, 'Ask the session owner to add your SteamID before confirming');
+      res.json({ success: true, steamId, optedIn: true });
+    } catch (err) {
+      sendError(res, err, 'Could not confirm that player');
     }
   }
 
@@ -1028,9 +1100,23 @@ function createGarrysLockService(deps) {
     try {
       const accountId = String(req.steamId || '');
       if (!STEAM_ID_RE.test(accountId)) throw httpError(400, 'Sign in with a Steam account before registering a server');
+      if (registrationCoolingDown(accountId)) throw httpError(429, SERVER_RATE_ERROR);
       const secret = crypto.randomBytes(24).toString('base64url');
       const serverKey = crypto.randomUUID();
-      await deps.pool.query(SQL.insertServer, [serverKey, accountId, hashServerSecret(secret), cleanHostname(req.body?.hostname)]);
+      const client = await deps.pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(SQL.lock, [`garrys-lock-servers:${accountId}`]);
+        const existing = await client.query(SQL.countServers, [accountId]);
+        if ((Number(existing.rows[0]?.count) || 0) >= SERVER_CAP) throw httpError(409, SERVER_CAP_ERROR);
+        await client.query(SQL.insertServer, [serverKey, accountId, hashServerSecret(secret), cleanHostname(req.body?.hostname)]);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
       res.json({
         serverId: serverKey,
         secret,
@@ -1069,6 +1155,7 @@ function createGarrysLockService(deps) {
     prepareSeed,
     seedParticipant,
     ingest,
+    dispatchBridgeEvent,
     bridgeExtras,
     statusForSteam,
     httpGetRules,
@@ -1077,6 +1164,7 @@ function createGarrysLockService(deps) {
     httpStatus,
     httpGetParticipants,
     httpPostParticipant,
+    httpConfirmParticipant,
     httpDeleteParticipant,
     httpGetConsequences,
     httpApprove,

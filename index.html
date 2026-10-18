@@ -47928,7 +47928,9 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
             <div class="locked-launch-actions">
               <button type="button" class="omerta-btn" onclick="saveGarrysLockRules()">Save Rules</button>
             </div>
-            <div class="item-name-small">Opted-in SteamIDs</div>
+            <div class="item-name-small">Players</div>
+            <div class="item-meta">Adding a SteamID leaves that player pending until they confirm with their own signed-in account.</div>
+            <div id="garrysLockInvites" class="item-meta"></div>
             <div class="locked-launch-grid">
               <input id="garrysLockSteamId" class="setting-input" placeholder="7656119..." autocomplete="off" data-no-autofill="true">
               <button type="button" class="omerta-btn" onclick="addGarrysLockParticipant()">Add player</button>
@@ -48287,7 +48289,10 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
             ? 'Chaster API linked. Locked Launch stays read-only; Chaster-Strike requires explicit approval for every consequence.'
             : 'Link Chaster to verify a lock and apply approved Chaster-Strike consequences.');
         if (status && (gameId === 'css' || gameId === 'cs16')) status.textContent = 'Penalties from a participating server may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.';
-        if (gameId === 'gmod') loadGarrysLockPanel();
+        if (gameId === 'gmod') {
+          loadGarrysLockInvites();
+          loadGarrysLockPanel();
+        }
         if (data.linked?.chasterToken) loadChasterLocks();
         if (gameId === 'css' || gameId === 'cs16') loadClassicCounterStrike(gameId);
       } catch (err) {
@@ -49158,7 +49163,10 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           bridge.style.display = 'block';
           bridge.textContent = `Locked Launch session ${data.sessionId} · bridge token ${data.bridgeToken}`;
         }
-        if (gameId === 'gmod') loadGarrysLockPanel();
+        if (gameId === 'gmod') {
+          loadGarrysLockInvites();
+          loadGarrysLockPanel();
+        }
         if (data.steamUrl) window.location.href = data.steamUrl;
       } catch (err) {
         if (!restrictedCurrent()) return;
@@ -49258,9 +49266,10 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         }
         const list = document.getElementById('garrysLockParticipants');
         if (list) {
-          list.innerHTML = (players.participants || []).map(player =>
-            `<div>${escapeHtml(player.steamId)} <button type="button" class="omerta-btn" data-garrys-steam="${escapeHtml(player.steamId)}">Remove</button></div>`
-          ).join('') || 'No opted-in players yet. The session owner is added when the session starts.';
+          list.innerHTML = (players.participants || []).map(player => {
+            const label = player.optedIn ? 'opted in' : 'pending confirmation';
+            return `<div>${escapeHtml(player.steamId)} ${escapeHtml(label)} <button type="button" class="omerta-btn" data-garrys-steam="${escapeHtml(player.steamId)}">Remove</button></div>`;
+          }).join('') || 'No players yet. The session owner is added when the session starts.';
           list.querySelectorAll('[data-garrys-steam]').forEach(button => {
             button.onclick = () => removeGarrysLockParticipant(button.getAttribute('data-garrys-steam'));
           });
@@ -49308,6 +49317,51 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         showToast('Garry\'s Lock rules saved.', 'success');
       } catch (err) {
         showToast(err.message || 'Could not save rules.', 'warning');
+      }
+    }
+
+    async function loadGarrysLockInvites() {
+      const box = document.getElementById('garrysLockInvites');
+      if (!box || !canViewAdultContent()) return;
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
+      try {
+        const response = await fetch(`${API_BASE}/api/locked-launch/garrys-lock/status`, {
+          credentials: 'include',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
+        const invites = response.ok ? (data.pendingInvites || []) : [];
+        box.innerHTML = invites.map(invite =>
+          `<div>Garry's Lock invite <button type="button" class="omerta-btn" data-garrys-confirm="${escapeHtml(invite.sessionId)}">Confirm with this account</button></div>`
+        ).join('');
+        box.querySelectorAll('[data-garrys-confirm]').forEach(button => {
+          button.onclick = () => confirmGarrysLockInvite(button.getAttribute('data-garrys-confirm'));
+        });
+      } catch {
+        if (restrictedCurrent()) box.textContent = '';
+      }
+    }
+
+    async function confirmGarrysLockInvite(sessionId) {
+      if (!canViewAdultContent() || !sessionId) return;
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return;
+      try {
+        const response = await fetch(`${API_BASE}/api/locked-launch/session/${encodeURIComponent(sessionId)}/participants/confirm`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!restrictedCurrent()) return;
+        if (!response.ok) throw new Error(data.error || 'Could not confirm that invite');
+        showToast('Garry\'s Lock invite confirmed.', 'success');
+        await loadGarrysLockInvites();
+      } catch (err) {
+        if (!restrictedCurrent()) return;
+        showToast(err.message || 'Could not confirm that invite.', 'warning');
       }
     }
 

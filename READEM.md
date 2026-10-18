@@ -84,11 +84,12 @@ New tables live in the Postgres schema `chasterstrike` and are applied from `sup
 | GET | `/api/locked-launch/session/:id` | Refresh lock state, extensions, and synchronization health |
 | POST | `/api/locked-launch/session/:id/end` | End local tracking without changing the remote lock |
 | GET | `/api/locked-launch/bridge/:id` | Serve the authenticated Garry's Mod timer, opted-in SteamIDs, and rule summaries |
-| POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events and apply matching rules |
+| POST | `/api/locked-launch/bridge/:id/events` | Garry's Mod events use the server secret and rules engine. Every other game keeps the bridge-token audit row |
 | GET / PUT | `/api/locked-launch/session/:id/rules` | Read or replace the session snapshot. A stale snapshot returns 409 |
 | GET | `/api/locked-launch/garrys-lock/status` | Show the wearer's session and, for its keyholder, the session id and snapshot |
 | PUT | `/api/locked-launch/garrys-lock/rules` | Save account rules. The configured lock is checked even between sessions |
-| GET / POST | `/api/locked-launch/session/:id/participants` | List or add opted-in SteamIDs |
+| GET / POST | `/api/locked-launch/session/:id/participants` | List players, or add a SteamID as pending until that account confirms |
+| POST | `/api/locked-launch/session/:id/participants/confirm` | The signed-in Steam account confirms its own pending invite |
 | DELETE | `/api/locked-launch/session/:id/participants/:steamId` | Remove an opted-in SteamID |
 | GET | `/api/locked-launch/session/:id/consequences` | List recent rule consequences without player identifiers |
 | POST | `/api/locked-launch/session/:id/consequences/:consequenceId/approve` | Keyholder approves a pending time change |

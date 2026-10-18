@@ -116,6 +116,31 @@ function harness() {
       const row = [...state.servers.values()].find(item => item.server_key === params[0]);
       return { rows: row ? [{ ...row }] : [] };
     }
+    if (text.includes('garrys-lock-server-count')) {
+      const count = [...state.servers.values()].filter(row => row.account_id === params[0]).length;
+      return { rows: [{ count }] };
+    }
+    if (text.includes('garrys-lock-confirm-participant')) {
+      const pending = state.pending?.get(params[0]);
+      const set = state.participants.get(params[0]) || new Set();
+      if (pending?.has(params[1])) {
+        pending.delete(params[1]);
+        set.add(params[1]);
+        state.participants.set(params[0], set);
+        return { rows: [{ steam_id: params[1] }] };
+      }
+      if (set.has(params[1])) return { rows: [{ steam_id: params[1] }] };
+      return { rows: [] };
+    }
+    if (text.includes('garrys-lock-pending-invites')) {
+      const rows = [];
+      for (const [sessionId, steamIds] of state.pending || []) {
+        const row = state.sessions.get(sessionId);
+        if (!row || row.game_id !== 'gmod' || !['created', 'active'].includes(row.status)) continue;
+        if (steamIds.has(params[0])) rows.push({ session_id: sessionId });
+      }
+      return { rows: rows.slice(0, 5) };
+    }
     if (text.includes('garrys-lock-remember-keyholder')) {
       if (params[1] && !state.keyholders.get(params[0])) state.keyholders.set(params[0], params[1]);
       return { rows: [] };
@@ -247,16 +272,28 @@ function harness() {
       return { rows: [...(state.participants.get(params[0]) || [])].map(steam_id => ({ steam_id })) };
     }
     if (text.startsWith('SELECT steam_id, opted_in')) {
-      return { rows: [...(state.participants.get(params[0]) || [])].map(steam_id => ({ steam_id, opted_in: true, created_at: new Date() })) };
+      const opted = [...(state.participants.get(params[0]) || [])].map(steam_id => ({ steam_id, opted_in: true, created_at: new Date() }));
+      const waiting = [...(state.pending?.get(params[0]) || [])].map(steam_id => ({ steam_id, opted_in: false, created_at: new Date() }));
+      return { rows: [...opted, ...waiting] };
     }
     if (text.startsWith('INSERT INTO chasterstrike.garrys_lock_participants')) {
+      const optedIn = params.length < 3 || params[2] === true;
       const set = state.participants.get(params[0]) || new Set();
-      set.add(params[1]);
-      state.participants.set(params[0], set);
+      const pending = state.pending?.get(params[0]) || new Set();
+      if (optedIn || set.has(params[1])) {
+        set.add(params[1]);
+        pending.delete(params[1]);
+        state.participants.set(params[0], set);
+      } else {
+        pending.add(params[1]);
+      }
+      state.pending = state.pending || new Map();
+      state.pending.set(params[0], pending);
       return { rows: [] };
     }
     if (text.startsWith('DELETE FROM chasterstrike.garrys_lock_participants')) {
       state.participants.get(params[0])?.delete(params[1]);
+      state.pending?.get(params[0])?.delete(params[1]);
       return { rows: [] };
     }
     if (text.startsWith('SELECT rules')) {
@@ -584,6 +621,32 @@ test('only an admin can mark a registered server verified', async () => {
   assert.equal([...state.servers.values()][0].verified_by, other);
 });
 
+test('a non-gmod bridge event keeps the old audit path', async () => {
+  const { state, service } = harness();
+  const sessionId = '22222222-2222-4222-8222-222222222222';
+  for (const gameId of ['tf2', 'css']) {
+    const outcome = await service.dispatchBridgeEvent(
+      session({ id: sessionId, game_id: gameId }),
+      { eventType: 'Round_Win!', payload: { map: 'pl_upward' } },
+      authed()
+    );
+    assert.equal(outcome.status, 200);
+    assert.deepEqual(outcome.body, { success: true });
+  }
+  assert.equal(state.events.size, 0);
+  assert.equal(state.consequences.length, 0);
+  assert.equal(state.lockCalls, undefined);
+  assert.equal(state.audits.length, 2);
+  assert.equal(state.audits[0][1], sessionId);
+  assert.equal(state.audits[0][2], 'round_win');
+  assert.deepEqual(state.audits[0][3], { map: 'pl_upward' });
+  assert.equal(state.audits[1][2], 'round_win');
+  const gmod = await service.dispatchBridgeEvent(session(), { eventType: 'player.died' }, {});
+  assert.equal(gmod.status, 401);
+  assert.equal(state.audits.length, 2);
+  assert.equal(state.events.size, 0);
+});
+
 test('registration shows the server secret once and stores only its hash', async () => {
   const { state, service } = harness();
   const created = res();
@@ -597,10 +660,88 @@ test('registration shows the server secret once and stores only its hash', async
   assert.equal(row.verified, false);
 });
 
+test('server registration is rate limited and capped per account', async () => {
+  const { state, service } = harness();
+  for (let index = 0; index < 5; index += 1) {
+    const created = res();
+    await service.httpRegisterServer({ steamId: owner, body: { hostname: 'gm_construct' } }, created);
+    assert.equal(created.statusCode, 200);
+  }
+  const cooled = res();
+  await service.httpRegisterServer({ steamId: owner, body: { hostname: 'gm_construct' } }, cooled);
+  assert.equal(cooled.statusCode, 429);
+  assert.match(cooled.body.error, /cooling down/);
+  assert.equal([...state.servers.values()].filter(row => row.account_id === owner).length, 5);
+
+  const capped = harness();
+  for (let index = 0; index < 8; index += 1) {
+    capped.state.servers.set(`hash-${index}`, {
+      server_key: `server-${index}-key`,
+      account_id: owner,
+      secret_hash: `hash-${index}`,
+      verified: false
+    });
+  }
+  const full = res();
+  await capped.service.httpRegisterServer({ steamId: owner, body: { hostname: 'gm_construct' } }, full);
+  assert.equal(full.statusCode, 409);
+  assert.match(full.body.error, /maximum/);
+  assert.equal([...capped.state.servers.values()].filter(row => row.account_id === owner).length, 8);
+});
+
+test('an added SteamID stays pending until that account confirms', async () => {
+  const sessionId = '11111111-1111-4111-8111-111111111111';
+  const { state, service } = harness();
+  const penalty = {
+    id: 'death', event: 'player.died', action: 'add_time', minutes: 5,
+    cooldown_s: 0, cap_per_hour: 30, requires_approval: false, gamemode: '', conditions: {}
+  };
+  state.rules.set(sessionId, [penalty]);
+  state.snapshots.set(sessionId, [penalty]);
+  const invited = res();
+  await service.httpPostParticipant({
+    steamId: owner,
+    params: { id: sessionId },
+    body: { steamId: other }
+  }, invited);
+  assert.equal(invited.statusCode, 200);
+  assert.equal(invited.body.optedIn, false);
+  assert.equal(invited.body.pending, true);
+  assert.equal(state.participants.get(sessionId).has(other), false);
+  const waiting = res();
+  await service.httpStatus({ steamId: other }, waiting);
+  assert.deepEqual(waiting.body.pendingInvites, [{ sessionId }]);
+  const ignored = await service.ingest(session(), death('death-invite', other), authed());
+  assert.equal(ignored.body.results[0].disposition, 'ignored');
+  assert.equal(state.consequences.length, 0);
+  const stranger = res();
+  await service.httpConfirmParticipant({ steamId: holder, params: { id: sessionId } }, stranger);
+  assert.equal(stranger.statusCode, 404);
+  assert.equal(state.participants.get(sessionId).has(other), false);
+  const confirmed = res();
+  await service.httpConfirmParticipant({ steamId: other, params: { id: sessionId } }, confirmed);
+  assert.equal(confirmed.statusCode, 200);
+  assert.equal(confirmed.body.optedIn, true);
+  const scored = await service.ingest(session(), death('death-invite-2', other), authed());
+  assert.equal(scored.body.results[0].consequences[0].status, 'applied');
+  const cleared = res();
+  await service.httpStatus({ steamId: other }, cleared);
+  assert.deepEqual(cleared.body.pendingInvites, []);
+  const self = res();
+  await service.httpPostParticipant({
+    steamId: owner,
+    params: { id: sessionId },
+    body: { steamId: owner }
+  }, self);
+  assert.equal(self.statusCode, 200);
+  assert.equal(self.body.optedIn, true);
+  assert.equal(self.body.pending, false);
+});
+
 test('missing rules tables fail closed on the bridge and refuse new events', async () => {
   const { state, service } = harness();
   state.missing = true;
-  const extras = await service.bridgeExtras(session(), { serverKey: 'server-key' });
+  const extras = await service.bridgeExtras(session(), authed());
   assert.deepEqual(extras, { optedIn: [], rules: [], lastConsequence: null });
   const outcome = await service.ingest(session(), death(), authed());
   assert.equal(outcome.status, 503);
@@ -687,7 +828,11 @@ test('bridge summaries omit conditions and status can see an opted-in player', a
     created_at: new Date(),
     updated_at: new Date()
   });
-  const extras = await service.bridgeExtras(session(), {});
+  const hidden = await service.bridgeExtras(session(), {});
+  assert.deepEqual(hidden, { optedIn: [], rules: [], lastConsequence: null });
+  const wrong = await service.bridgeExtras(session(), { serverSecret: 'not-the-server-secret' });
+  assert.deepEqual(wrong, { optedIn: [], rules: [], lastConsequence: null });
+  const extras = await service.bridgeExtras(session(), authed());
   assert.deepEqual(extras.rules, [{ event: 'player.died', action: 'add_time', minutes: 5 }]);
   assert.equal(extras.lastConsequence.steamId, undefined);
   assert.equal(extras.lastConsequence.status, 'applied');
