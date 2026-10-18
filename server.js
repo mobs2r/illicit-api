@@ -23938,6 +23938,9 @@ async function requireSignedIn(req, res, next) {
     if (!steamId) return res.status(401).json({ error: 'Invalid token' });
     req.token = token;
     req.steamId = steamId;
+    if (!rateLimit('mushrum:' + req.steamId, 60000, 20)) {
+      return res.status(429).json({ error: 'Too many requests' });
+    }
     return next();
   } catch (err) {
     logEndpointError(req, err, 'Mushrum sign-in lookup failed');
@@ -23960,7 +23963,8 @@ async function mushrumConsent(method, path, body) {
       authorization: `Bearer cs_omerta.${MUSHRUM_CONSENT_SECRET}`,
       'content-type': 'application/json'
     },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(5000)
   });
   const payload = await response.json().catch(() => ({}));
   return { status: response.status, payload };

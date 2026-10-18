@@ -46,6 +46,8 @@ test('Omerta proxies consent to Mushrum without creating an Illicit ID', () => {
   assert.match(block, /productAccountId/);
   assert.doesNotMatch(block, /resolve_account|core\.accounts/);
   assert.match(block, /mushrumCloud must be true or false/);
+  assert.match(block, /rateLimit\('mushrum:' \+ req\.steamId, 60000, 20\)/);
+  assert.match(block, /AbortSignal\.timeout\(5000\)/);
   const proxy = server.slice(server.indexOf('async function mushrumConsent'), server.indexOf("app.get('/api/friends'"));
   assert.doesNotMatch(proxy, /CREATE TABLE|readFileSync|pool\.query/);
 });
