@@ -855,7 +855,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: null
     }),
-    err => err.statusCode === 403
+    banResponse(403, {
+      error: 'A permanent Cod.City ban requires an owner or admin',
+      code: 'permanent_requires_staff'
+    })
   );
 
   await assert.rejects(
@@ -871,7 +874,7 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: codcityMatch.MAX_BAN_SECONDS + 1
     }),
-    err => err.statusCode === 400
+    err => err.statusCode === 400 && err.code === undefined && !('code' in codcityMatch.banErrorBody(err))
   );
 
   const permanent = scriptedDb([
@@ -913,7 +916,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: 900
     }),
-    err => err.statusCode === 403 && !/409/.test(String(err.statusCode))
+    err => banResponse(403, {
+      error: 'A Cod.City ban for every server requires an owner or admin',
+      code: 'all_scope_requires_staff'
+    })(err) && !/409/.test(String(err.statusCode))
   );
 
   const everyServer = scriptedDb([
@@ -956,7 +962,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: 900
     }),
-    err => err.statusCode === 403
+    banResponse(403, {
+      error: 'Only an owner can ban an owner or admin',
+      code: 'protected_target'
+    })
   );
 
   const ownerBansAdmin = scriptedDb([
@@ -995,7 +1004,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: 900
     }),
-    err => err.statusCode === 422
+    banResponse(422, {
+      error: 'This Cod.City link is no longer active',
+      code: 'stale_target'
+    })
   );
 
   const staleActor = scriptedDb([
@@ -1025,6 +1037,14 @@ function banStored(db) {
   return db.queries.some(query => /INSERT INTO codcity_bans|core\.audit\(/.test(query.sql));
 }
 
+function banResponse(status, body) {
+  return err => {
+    assert.equal(err.statusCode, status);
+    assert.deepEqual(codcityMatch.banErrorBody(err), body);
+    return true;
+  };
+}
+
 test('the Omerta owner cannot be banned and a failed role lookup stores nothing', async () => {
   const ownerTarget = {
     actor_link_id: LINK_A,
@@ -1044,7 +1064,10 @@ test('the Omerta owner cannot be banned and a failed role lookup stores nothing'
     ]);
     await assert.rejects(
       () => codcityMatch.recordBan(db, { ...ownerTarget, event_id: event, scope }),
-      err => err.statusCode === 403 && err.message === 'The Omerta owner cannot be banned'
+      banResponse(403, {
+        error: 'The Omerta owner cannot be banned',
+        code: 'owner_target'
+      })
     );
     assert.equal(banStored(db), false);
     const targetRole = db.queries.filter(query => query.sql.includes('core.has_role')).at(-1);
@@ -1067,7 +1090,10 @@ test('the Omerta owner cannot be banned and a failed role lookup stores nothing'
       actor_link_id: null,
       scope: 'server'
     }),
-    err => err.statusCode === 403 && err.message === 'The Omerta owner cannot be banned'
+    banResponse(403, {
+      error: 'The Omerta owner cannot be banned',
+      code: 'owner_target'
+    })
   );
   assert.equal(banStored(nullActor), false);
 
@@ -1083,7 +1109,10 @@ test('the Omerta owner cannot be banned and a failed role lookup stores nothing'
       actor_link_id: null,
       scope: 'server'
     }),
-    err => err.statusCode === 503
+    banResponse(503, {
+      error: 'Could not record Cod.City ban',
+      code: 'target_lookup_failed'
+    })
   );
   assert.equal(banStored(broken), false);
   await assert.rejects(
@@ -1098,7 +1127,10 @@ test('the Omerta owner cannot be banned and a failed role lookup stores nothing'
       scope: 'all',
       duration_seconds: null
     }),
-    err => err.statusCode === 403 && err.message === 'A permanent Cod.City ban requires an owner or admin'
+    banResponse(403, {
+      error: 'A permanent Cod.City ban requires an owner or admin',
+      code: 'permanent_requires_staff'
+    })
   );
 
   const normal = scriptedDb([
@@ -1130,8 +1162,17 @@ test('the Omerta owner cannot be banned and a failed role lookup stores nothing'
   assert.equal(duplicate.queries.some(query => query.sql.includes('core.has_role')), false);
   assert.equal(banStored(duplicate), false);
 
+  assert.deepEqual(codcityMatch.banErrorBody(Object.assign(new Error('relation missing'), { code: '42P01' })), {
+    error: 'Could not record Cod.City ban'
+  });
+
   const readme = fs.readFileSync(path.join(__dirname, 'integrations/README.md'), 'utf8');
-  assert.match(readme, /refused with 403 and nothing is stored/);
+  assert.match(readme, /"code": "owner_target"/);
+  assert.match(readme, /"code": "protected_target"/);
+  assert.match(readme, /"code": "permanent_requires_staff"/);
+  assert.match(readme, /"code": "all_scope_requires_staff"/);
+  assert.match(readme, /"code": "target_lookup_failed"/);
+  assert.match(readme, /"code": "stale_target"/);
   assert.match(readme, /failed target role lookup is 503/);
 });
 
@@ -1453,6 +1494,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   assert.match(banRoute, /res\.json\(result\)/);
   assert.match(banRoute, /ROLLBACK/);
   assert.match(banRoute, /Number\(err\.statusCode\) \|\| 500/);
+  assert.match(banRoute, /codcityMatch\.banErrorBody\(err\)/);
   assert.ok(banRoute.indexOf('ROLLBACK') < banRoute.indexOf('res.status(status)'));
   assert.doesNotMatch(banRoute, /codcityStaff|accessRole|global_bans|status\(404\)/);
   const auditRoute = server.slice(
@@ -1464,7 +1506,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   assert.match(auditRoute, /rateLimit\(`codcity-audit:\$\{auditBucket\}`, 60 \* 1000, 60\)/);
   assert.ok(auditRoute.indexOf('codcity-audit:credential') < auditRoute.indexOf('codcity-audit:${auditBucket}'));
   assert.ok(auditRoute.indexOf('rateLimit(') < auditRoute.indexOf('pool.connect()'));
-  assert.doesNotMatch(auditRoute, /codcityStaff|accessRole|recordAudit\(/);
+  assert.doesNotMatch(auditRoute, /codcityStaff|accessRole|recordAudit\(|banErrorBody/);
   const reportMiddleware = server.slice(
     server.indexOf('function requireCodcityMatchReport'),
     server.indexOf('async function loadCodcityLink')

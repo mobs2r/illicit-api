@@ -738,10 +738,22 @@ async function illicitId(db, accountId) {
   return result.rows[0]?.illicit_id || null;
 }
 
-function httpError(statusCode, message) {
+function httpError(statusCode, message, code) {
   const err = new Error(message);
   err.statusCode = statusCode;
+  // Optional machine code for the Cod.City ban route. Other callers omit it,
+  // and their routes still return { error } only.
+  if (code) err.code = code;
   return err;
+}
+
+// Ban responses keep the existing error text. A code is added only for the
+// stable lowercase codes set below. Postgres err.code values stay off the body.
+function banErrorBody(err) {
+  const status = Number(err?.statusCode) || 500;
+  const body = { error: status >= 500 ? 'Could not record Cod.City ban' : err.message };
+  if (typeof err?.code === 'string' && /^[a-z][a-z0-9_]*$/.test(err.code)) body.code = err.code;
+  return body;
 }
 
 function eventId(value) {
@@ -835,10 +847,10 @@ async function recordBan(db, body) {
   // lookupStaff throws on a database error. A missing link is a null actor, never 409.
   const actor = actorLink ? await lookupStaff(db, actorLink) : { accountId: null, role: null };
   if (duration === null && !isCodcityStaff(actor.role)) {
-    throw httpError(403, 'A permanent Cod.City ban requires an owner or admin');
+    throw httpError(403, 'A permanent Cod.City ban requires an owner or admin', 'permanent_requires_staff');
   }
   if (body.scope === 'all' && !isCodcityStaff(actor.role)) {
-    throw httpError(403, 'A Cod.City ban for every server requires an owner or admin');
+    throw httpError(403, 'A Cod.City ban for every server requires an owner or admin', 'all_scope_requires_staff');
   }
   let target;
   try {
@@ -847,16 +859,16 @@ async function recordBan(db, body) {
     // Same has_role('omerta', account, 'owner') lookup as access-role. A failed
     // lookup must not fall open into a stored ban.
     console.warn(`Cod.City ban target role lookup failed closed: ${err.message}`);
-    throw httpError(503, 'Could not verify the Cod.City ban target');
+    throw httpError(503, 'Could not verify the Cod.City ban target', 'target_lookup_failed');
   }
-  if (!target.accountId) throw httpError(422, 'This Cod.City link is no longer active');
+  if (!target.accountId) throw httpError(422, 'This Cod.City link is no longer active', 'stale_target');
   // The Illicit owner cannot be banned from Cod.City, even by an owner actor,
   // and for both server and all scopes. A null actor still hits this check.
   if (target.role === 'owner') {
-    throw httpError(403, 'The Omerta owner cannot be banned');
+    throw httpError(403, 'The Omerta owner cannot be banned', 'owner_target');
   }
   if (isCodcityStaff(target.role) && actor.role !== 'owner') {
-    throw httpError(403, 'Only an owner can ban an owner or admin');
+    throw httpError(403, 'Only an owner can ban an owner or admin', 'protected_target');
   }
   const actorAccountId = actor.accountId;
   const targetAccountId = target.accountId;
@@ -957,5 +969,6 @@ module.exports = {
   codcityStaff,
   accessForLink,
   recordBan,
-  recordAuditEvent
+  recordAuditEvent,
+  banErrorBody
 };
