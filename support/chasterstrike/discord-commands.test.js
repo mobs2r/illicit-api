@@ -219,7 +219,10 @@ test('slash commands cover the shared grammar and registration stays inside Disc
     [{ name: 'settings', options: [{ type: 1, name: 'show' }] }, 'settings'],
     [{ name: 'settings', options: [{ type: 1, name: 'private', options: [{ name: 'value', value: 'on' }] }] }, 'private on'],
     [{ name: 'mode', options: [{ name: 'name', value: 'premier' }, { name: 'value', value: 'off' }] }, 'mode premier off'],
-    [{ name: 'task', options: [{ name: 'kind', value: 'win' }, { name: 'target', value: 3 }] }, 'task win:3']
+    [{ name: 'task', options: [{ name: 'kind', value: 'win' }, { name: 'target', value: 3 }] }, 'task win:3'],
+    [{ name: 'tf2' }, 'tf2'],
+    [{ name: 'tf2', options: [{ name: 'view', value: 'stats' }] }, 'tf2 stats'],
+    [{ name: 'tf2', options: [{ name: 'view', value: 'last' }] }, 'tf2 last']
   ];
   for (const [command, expected] of samples) assert.equal(parseBotCommand(slashToText(command)).command, expected);
   assert.equal(slashToText({ name: 'last', options: [{ name: 'pet', value: 'bad name' }] }), null);

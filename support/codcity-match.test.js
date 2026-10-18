@@ -438,7 +438,8 @@ test('a dedicated match report may omit score and rounds and send team as 0 or 1
 test('eligibility covers a global ban and a persisted Cod.City ban', async () => {
   const linked = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, player_banned: false, deleted: false }] } },
-    { match: /FROM codcity_bans/, result: { rows: [{}] } }
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: false }] } }
   ]);
   const codcityBan = await codcityMatch.eligibility(linked, LINK_A);
   assert.deepEqual(codcityBan, { linked: true, banned: true, account_id: '765' });
@@ -448,7 +449,8 @@ test('eligibility covers a global ban and a persisted Cod.City ban', async () =>
 
   const serverBan = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, player_banned: false, deleted: false }] } },
-    { match: /FROM codcity_bans/, result: { rows: [{}] } }
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: false }] } }
   ]);
   assert.equal((await codcityMatch.eligibility(serverBan, LINK_A, { server: 'alpha' })).banned, true);
   assert.equal(serverBan.queries.find(query => query.sql.includes('FROM codcity_bans')).params[1], 'alpha');
@@ -498,6 +500,133 @@ test('eligibility covers a global ban and a persisted Cod.City ban', async () =>
   });
   assert.equal(typeof probeResult.banned, 'boolean');
   assert.equal(probeDb.queries[0].params[0], probe);
+});
+
+test('a stored Cod.City ban does not block the Omerta owner, and a role error does not exempt', async () => {
+  const ownerSteam = '76561198000000000';
+  function ownerRole(sql) {
+    assert.match(sql, /core\.has_role\('omerta', \$1::text, 'owner'\)/);
+    assert.doesNotMatch(sql, /'admin'/);
+  }
+
+  const ownerEligible = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: ownerSteam, linked: true, player_banned: false, deleted: false }] } },
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: true }] } },
+    { match: /core\.global_bans/, result: { rows: [{ banned: false }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.eligibility(ownerEligible, LINK_A), {
+    linked: true,
+    banned: false,
+    account_id: ownerSteam
+  });
+  const ownerRoleQuery = ownerEligible.queries.find(query => query.sql.includes('core.has_role'));
+  ownerRole(ownerRoleQuery.sql);
+  assert.equal(ownerRoleQuery.params[0], ownerSteam);
+  assert.equal(ownerEligible.queries.some(query => query.sql.includes('core.global_bans')), true);
+
+  const normalEligible = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', linked: true, player_banned: false, deleted: false }] } },
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: false }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.eligibility(normalEligible, LINK_B), {
+    linked: true,
+    banned: true,
+    account_id: '766'
+  });
+  assert.equal(normalEligible.queries.some(query => query.sql.includes('core.global_bans')), false);
+
+  const brokenEligible = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: ownerSteam, linked: true, player_banned: false, deleted: false }] } },
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, error: new Error('permission denied for function has_role') }
+  ]);
+  assert.deepEqual(await codcityMatch.eligibility(brokenEligible, LINK_A), {
+    linked: true,
+    banned: true,
+    account_id: ownerSteam
+  });
+  assert.equal(brokenEligible.queries.some(query => query.sql.includes('core.global_bans')), false);
+
+  const report = () => ({
+    ...reportBody(),
+    match_id: 'owner-ban',
+    players: reportBody().players
+  });
+  const awarded = (db) => db.queries.some(query => query.sql.includes('INSERT INTO codcity_match_awards'));
+
+  const ownerXp = scriptedDb([
+    { match: /INSERT INTO codcity_match_report_nonces/, result: { rows: [{ key_id: 'alpha:2026-10' }] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: ownerSteam, privacy: {}, linked: true, player_banned: false, deleted: false }] } },
+    { match: /pg_advisory_xact_lock\(hashtext/, result: { rows: [{}] } },
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: true }] } },
+    { match: /core\.global_bans/, result: { rows: [{ banned: false }] } },
+    { match: /FROM codcity_match_awards WHERE account_id/, result: { rows: [] } },
+    { match: /SUM\(xp\)/, result: { rows: [{ awarded: 0 }] } },
+    { match: /INSERT INTO codcity_match_awards/, result: { rows: [{}] } },
+    { match: /INSERT INTO codcity_matches/, result: { rows: [{}] } },
+    { match: /FROM codcity_progress/, result: { rows: [{ xp: 610, prestige: 0, prestige_xp: 0 }] } },
+    { match: /SUM\(kills\)/, result: { rows: [{ matches: 1, kills: 2, deaths: 1, headshots: 1 }] } }
+  ]);
+  let granted = false;
+  const ownerAward = await codcityMatch.recordMatchReport(ownerXp, {
+    keyId: 'alpha:2026-10',
+    nonce: 'nonce-value-ownerban01',
+    signedAt: Math.floor(NOW / 1000),
+    report: report(),
+    grantLevel: async () => {
+      granted = true;
+      return { gained: 610, drops: [], weapons_unlocked: [] };
+    }
+  });
+  assert.equal(granted, true);
+  assert.equal(ownerAward.awards[0].xp, 610);
+  assert.equal(awarded(ownerXp), true);
+  const xpRole = ownerXp.queries.find(query => query.sql.includes('core.has_role'));
+  ownerRole(xpRole.sql);
+  assert.equal(xpRole.params[0], ownerSteam);
+
+  const normalXp = scriptedDb([
+    { match: /INSERT INTO codcity_match_report_nonces/, result: { rows: [{ key_id: 'alpha:2026-10' }] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', privacy: {}, linked: true, player_banned: false, deleted: false }] } },
+    { match: /pg_advisory_xact_lock\(hashtext/, result: { rows: [{}] } },
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: false }] } }
+  ]);
+  const normalAward = await codcityMatch.recordMatchReport(normalXp, {
+    keyId: 'alpha:2026-10',
+    nonce: 'nonce-value-normalban1',
+    signedAt: Math.floor(NOW / 1000),
+    report: report(),
+    grantLevel: () => { throw new Error('a normal ban must not award'); }
+  });
+  assert.equal(normalAward.awards[0].xp, 0);
+  assert.equal(normalAward.awards[0].progress, null);
+  assert.equal(awarded(normalXp), false);
+
+  const brokenXp = scriptedDb([
+    { match: /INSERT INTO codcity_match_report_nonces/, result: { rows: [{ key_id: 'alpha:2026-10' }] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: ownerSteam, privacy: {}, linked: true, player_banned: false, deleted: false }] } },
+    { match: /pg_advisory_xact_lock\(hashtext/, result: { rows: [{}] } },
+    { match: /FROM codcity_bans/, result: { rows: [{}] } },
+    { match: /core\.has_role/, error: new Error('permission denied for function has_role') }
+  ]);
+  const brokenAward = await codcityMatch.recordMatchReport(brokenXp, {
+    keyId: 'alpha:2026-10',
+    nonce: 'nonce-value-brokenban1',
+    signedAt: Math.floor(NOW / 1000),
+    report: report(),
+    grantLevel: () => { throw new Error('a failed owner lookup must not award'); }
+  });
+  assert.equal(brokenAward.awards[0].xp, 0);
+  assert.equal(brokenAward.awards[0].progress, null);
+  assert.equal(awarded(brokenXp), false);
+
+  const readme = fs.readFileSync(path.join(__dirname, 'integrations/README.md'), 'utf8');
+  assert.match(readme, /codcity_bans` row is ignored when `core\.has_role\('omerta', steam id, 'owner'\)` is true/);
+  assert.match(readme, /If that owner lookup errors, the row still counts/);
 });
 
 test('age reports only the adult boolean and the verification time', async () => {
@@ -727,7 +856,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: null
     }),
-    err => err.statusCode === 403
+    banResponse(403, {
+      error: 'A permanent Cod.City ban requires an owner or admin',
+      code: 'permanent_requires_staff'
+    })
   );
 
   await assert.rejects(
@@ -743,7 +875,7 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: codcityMatch.MAX_BAN_SECONDS + 1
     }),
-    err => err.statusCode === 400
+    err => err.statusCode === 400 && err.code === undefined && !('code' in codcityMatch.banErrorBody(err))
   );
 
   const permanent = scriptedDb([
@@ -785,7 +917,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: 900
     }),
-    err => err.statusCode === 403 && !/409/.test(String(err.statusCode))
+    err => banResponse(403, {
+      error: 'A Cod.City ban for every server requires an owner or admin',
+      code: 'all_scope_requires_staff'
+    })(err) && !/409/.test(String(err.statusCode))
   );
 
   const everyServer = scriptedDb([
@@ -828,7 +963,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: 900
     }),
-    err => err.statusCode === 403
+    banResponse(403, {
+      error: 'Only an owner can ban an owner or admin',
+      code: 'protected_target'
+    })
   );
 
   const ownerBansAdmin = scriptedDb([
@@ -867,7 +1005,10 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
       reason: 'aimbot',
       duration_seconds: 900
     }),
-    err => err.statusCode === 422
+    banResponse(422, {
+      error: 'This Cod.City link is no longer active',
+      code: 'stale_target'
+    })
   );
 
   const staleActor = scriptedDb([
@@ -891,6 +1032,149 @@ test('access role uses has_role owner or players.is_admin and fails closed', asy
   }), { ok: true, duplicate: false });
   assert.equal(staleActor.queries.find(query => query.sql.includes('INSERT INTO codcity_bans')).params[1], null);
   assert.equal(staleActor.queries.find(query => query.sql.includes("core.audit('codcity'")).params[0], null);
+});
+
+function banStored(db) {
+  return db.queries.some(query => /INSERT INTO codcity_bans|core\.audit\(/.test(query.sql));
+}
+
+function banResponse(status, body) {
+  return err => {
+    assert.equal(err.statusCode, status);
+    assert.deepEqual(codcityMatch.banErrorBody(err), body);
+    return true;
+  };
+}
+
+test('the Omerta owner cannot be banned and a failed role lookup stores nothing', async () => {
+  const ownerTarget = {
+    actor_link_id: LINK_A,
+    target_link_id: LINK_B,
+    server: 'alpha',
+    reason_id: 'cheating',
+    reason: 'aimbot',
+    duration_seconds: 900
+  };
+  async function refuseOwner(scope, event) {
+    const db = scriptedDb([
+      { match: /FROM codcity_bans WHERE event_id/, result: { rows: [] } },
+      { match: /FROM codcity_links/, result: { rows: [{ account_id: '765', linked: true, local_admin: false }] } },
+      { match: /core\.has_role/, result: { rows: [{ owner: true }] } },
+      { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', linked: true, local_admin: true }] } },
+      { match: /core\.has_role/, result: { rows: [{ owner: true }] } }
+    ]);
+    await assert.rejects(
+      () => codcityMatch.recordBan(db, { ...ownerTarget, event_id: event, scope }),
+      banResponse(403, {
+        error: 'The Omerta owner cannot be banned',
+        code: 'owner_target'
+      })
+    );
+    assert.equal(banStored(db), false);
+    const targetRole = db.queries.filter(query => query.sql.includes('core.has_role')).at(-1);
+    assert.match(targetRole.sql, /core\.has_role\('omerta', \$1::text, 'owner'\)/);
+    assert.equal(targetRole.params[0], '766');
+    assert.doesNotMatch(targetRole.sql, /'admin'/);
+  }
+  await refuseOwner('server', '17171717-1717-4171-8171-171717171717');
+  await refuseOwner('all', '18181818-1818-4181-8181-181818181818');
+
+  const nullActor = scriptedDb([
+    { match: /FROM codcity_bans WHERE event_id/, result: { rows: [] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', linked: true, local_admin: false }] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: true }] } }
+  ]);
+  await assert.rejects(
+    () => codcityMatch.recordBan(nullActor, {
+      ...ownerTarget,
+      event_id: '19191919-1919-4191-8191-191919191919',
+      actor_link_id: null,
+      scope: 'server'
+    }),
+    banResponse(403, {
+      error: 'The Omerta owner cannot be banned',
+      code: 'owner_target'
+    })
+  );
+  assert.equal(banStored(nullActor), false);
+
+  const broken = scriptedDb([
+    { match: /FROM codcity_bans WHERE event_id/, result: { rows: [] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', linked: true, local_admin: false }] } },
+    { match: /core\.has_role/, error: new Error('permission denied for function has_role') }
+  ]);
+  await assert.rejects(
+    () => codcityMatch.recordBan(broken, {
+      ...ownerTarget,
+      event_id: '20202020-2020-4202-8202-202020202020',
+      actor_link_id: null,
+      scope: 'server'
+    }),
+    banResponse(503, {
+      error: 'Could not record Cod.City ban',
+      code: 'target_lookup_failed'
+    })
+  );
+  assert.equal(banStored(broken), false);
+  await assert.rejects(
+    () => codcityMatch.recordBan(scriptedDb([
+      { match: /FROM codcity_bans WHERE event_id/, result: { rows: [] } },
+      { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', linked: true, local_admin: false }] } },
+      { match: /core\.has_role/, error: new Error('permission denied for function has_role') }
+    ]), {
+      ...ownerTarget,
+      event_id: '21212121-2121-4121-8121-212121212121',
+      actor_link_id: null,
+      scope: 'all',
+      duration_seconds: null
+    }),
+    banResponse(403, {
+      error: 'A permanent Cod.City ban requires an owner or admin',
+      code: 'permanent_requires_staff'
+    })
+  );
+
+  const normal = scriptedDb([
+    { match: /FROM codcity_bans WHERE event_id/, result: { rows: [] } },
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: '766', linked: true, local_admin: false }] } },
+    { match: /core\.has_role/, result: { rows: [{ owner: false }] } },
+    { match: /core\.product_accounts/, result: { rows: [{ illicit_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }] } },
+    { match: /INSERT INTO codcity_bans/, result: { rows: [{ event_id: '22222222-2222-4222-8222-222222222222' }] } },
+    { match: /core\.audit\('codcity'/, result: { rows: [] } }
+  ]);
+  assert.deepEqual(await codcityMatch.recordBan(normal, {
+    ...ownerTarget,
+    event_id: '22222222-2222-4222-8222-222222222222',
+    actor_link_id: null,
+    scope: 'server'
+  }), { ok: true, duplicate: false });
+  assert.equal(normal.queries.some(query => query.sql.includes('INSERT INTO codcity_bans')), true);
+
+  const duplicate = scriptedDb([
+    { match: /FROM codcity_bans WHERE event_id/, result: { rows: [{ '?': 1 }] } }
+  ]);
+  assert.deepEqual(await codcityMatch.recordBan(duplicate, {
+    ...ownerTarget,
+    event_id: '22222222-2222-4222-8222-222222222222',
+    scope: 'all',
+    duration_seconds: null
+  }), { ok: true, duplicate: true });
+  assert.equal(duplicate.queries.length, 1);
+  assert.equal(duplicate.queries.some(query => query.sql.includes('core.has_role')), false);
+  assert.equal(banStored(duplicate), false);
+
+  assert.deepEqual(codcityMatch.banErrorBody(Object.assign(new Error('relation missing'), { code: '42P01' })), {
+    error: 'Could not record Cod.City ban'
+  });
+
+  const readme = fs.readFileSync(path.join(__dirname, 'integrations/README.md'), 'utf8');
+  assert.match(readme, /"code": "owner_target"/);
+  assert.match(readme, /"code": "protected_target"/);
+  assert.match(readme, /"code": "permanent_requires_staff"/);
+  assert.match(readme, /"code": "all_scope_requires_staff"/);
+  assert.match(readme, /"code": "target_lookup_failed"/);
+  assert.match(readme, /"code": "stale_target"/);
+  assert.match(readme, /failed target role lookup is 503/);
 });
 
 const ILLICIT = 'b306bd00-43e4-46a2-a6b2-919b192f6145';
@@ -1439,6 +1723,10 @@ test('match reports are signed, the shared key cannot award, and the read routes
   );
   assert.match(banRoute, /recordBan\(client, req\.body\)/);
   assert.match(banRoute, /res\.json\(result\)/);
+  assert.match(banRoute, /ROLLBACK/);
+  assert.match(banRoute, /Number\(err\.statusCode\) \|\| 500/);
+  assert.match(banRoute, /codcityMatch\.banErrorBody\(err\)/);
+  assert.ok(banRoute.indexOf('ROLLBACK') < banRoute.indexOf('res.status(status)'));
   assert.doesNotMatch(banRoute, /codcityStaff|accessRole|global_bans|status\(404\)/);
   const auditRoute = server.slice(
     server.indexOf("app.post('/api/integrations/codcity/audit'"),
@@ -1449,7 +1737,7 @@ test('match reports are signed, the shared key cannot award, and the read routes
   assert.match(auditRoute, /rateLimit\(`codcity-audit:\$\{auditBucket\}`, 60 \* 1000, 60\)/);
   assert.ok(auditRoute.indexOf('codcity-audit:credential') < auditRoute.indexOf('codcity-audit:${auditBucket}'));
   assert.ok(auditRoute.indexOf('rateLimit(') < auditRoute.indexOf('pool.connect()'));
-  assert.doesNotMatch(auditRoute, /codcityStaff|accessRole|recordAudit\(/);
+  assert.doesNotMatch(auditRoute, /codcityStaff|accessRole|recordAudit\(|banErrorBody/);
   const reportMiddleware = server.slice(
     server.indexOf('function requireCodcityMatchReport'),
     server.indexOf('async function loadCodcityLink')

@@ -70,6 +70,8 @@ const createIntegrationDownloads = require('./support/integration-downloads');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
+const { scheduleAfterCommit } = require('./support/bot-queue');
+const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -738,7 +740,7 @@ const RESERVED_ROUTE_SLUGS = new Set([
   'api', 'auth', 'support', 'index', 'index.html', 'index.php', 'manifest', 'manifest.webmanifest',
   'nav', 'navigation', 'arcade', 'games', 'stats', 'profiles', 'profile', 'id', 'u',
   'shop', 'market', 'loadout', 'inventory', 'wiki', 'auction', 'art', 'donate',
-  'donations', 'faq', 'info', 'settings', 'admin', 'public'
+  'donations', 'faq', 'info', 'settings', 'admin', 'public', 'developers'
 ]);
 function normalizeHttpOrigin(value) {
   try {
@@ -1384,8 +1386,6 @@ async function deleteAccountReferences(client, accountId) {
   }
   return deleted;
 }
-
-
 
 async function verifyPostgresParameterReuseQueries() {
   const checks = [
@@ -4232,6 +4232,28 @@ function sanitizeProfileNameFont(value) {
   const raw = String(value || '').trim().replace(/\s+/g, ' ').slice(0, 80);
   if (!raw) return '';
   return PROFILE_NAME_FONT_SET.has(raw.toLowerCase()) ? PROFILE_NAME_FONTS.find(font => font.toLowerCase() === raw.toLowerCase()) || raw : '';
+}
+
+// Cod.City receives only an allowlisted font name and a #rrggbb colour.
+// Anything else becomes null so stored CSS never reaches the game.
+function omertaChatStyle(settings, fonts = PROFILE_NAME_FONTS) {
+  const source = settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {};
+  const colorRaw = typeof source.profileNameColor === 'string' ? source.profileNameColor.trim() : '';
+  const fontRaw = typeof source.profileNameFont === 'string' ? source.profileNameFont.trim().replace(/\s+/g, ' ') : '';
+  const color = /^#[0-9a-fA-F]{6}$/.test(colorRaw) ? colorRaw.toLowerCase() : null;
+  const listed = (Array.isArray(fonts) ? fonts : []).find(name => String(name).toLowerCase() === fontRaw.toLowerCase());
+  return { color, font: listed ? String(listed) : null };
+}
+
+// Colour and font identify an Omerta account. When identity is hidden, Cod.City
+// only receives the anonymous "Player xxxxxx" name, so the chat style stays null.
+function codcitySharedChat(settings, shareIdentity, fonts = PROFILE_NAME_FONTS) {
+  return shareIdentity === true ? omertaChatStyle(settings, fonts) : null;
+}
+
+async function loadOmertaChatStyle(accountId, db = pool) {
+  const result = await db.query('SELECT settings FROM user_settings WHERE steam_id = $1 LIMIT 1', [accountId]);
+  return omertaChatStyle(result.rows[0]?.settings);
 }
 
 function sanitizeUserSettings(value) {
@@ -8334,7 +8356,7 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
     });
   }
   const loaded = await loadSingleChatMessage(result.rows[0].id, accountId, client);
-  if (loaded) await deliverChatBotMessage(loaded).catch(() => {});
+  if (loaded) scheduleAfterCommit(() => deliverChatBotMessage(loaded));
   return loaded;
 }
 
@@ -13648,6 +13670,29 @@ const strikeDisputes = require('./support/chasterstrike/disputes').createDispute
   queueMessage: strikeNotifications.queueMessage, applyResult: applyChasterStrikeResult
 });
 strikeDisputes.register(app, requireChasterExtensionMainSession);
+const peenFortress = require('./support/tf2/service').createPeenFortress({
+  pool,
+  ensureSchema: ensureAuthSchemaReady,
+  adult: accountHasAdultAccess,
+  applyAction: applyChasterStrikeAction,
+  locksFor: fetchChasterLocks,
+  chasterClient: {
+    async getLock(accountId, lockId) {
+      const accessToken = await getProviderAccessToken(accountId, 'chaster');
+      return chasterApiJson(accessToken, `/locks/${encodeURIComponent(lockId)}`);
+    }
+  },
+  isReliefAdmin: accountId => isReliefAdmin(accountId, pool),
+  rateLimit,
+  setNoStore,
+  enabled: () => dbConnected && process.env.PRODUCT_PROFILE !== 'atlantis' && !['0', 'false', 'no', 'off'].includes(String(process.env.TF2_DISCOVERY_ENABLED ?? 'true').trim().toLowerCase()),
+  parserOrigin: process.env.TF2_DEMO_PARSER_URL,
+  parserToken: process.env.TF2_DEMO_PARSER_TOKEN,
+  maxDemoBytes: process.env.TF2_MAX_DEMO_BYTES,
+  minIntervalMs: process.env.TF2_DISCOVERY_MIN_INTERVAL_MS,
+  cacheMs: process.env.TF2_DISCOVERY_CACHE_MS,
+  batchSize: process.env.TF2_DISCOVERY_BATCH
+});
 const strikeCommands = require('./support/chasterstrike/commands').createCommands({
   cards: strikeCards,
   saveSettings: strikeWorkspace.saveSettings, hydrate: strikeWorkspace.hydrate,
@@ -13655,7 +13700,9 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
   pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
   chasterApi: chasterExtensionApiJson,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
-  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN)
+  transport: resolverTransport(CS2_DEMO_RESOLVER_URL, CS2_DEMO_RESOLVER_TOKEN),
+  tf2Command: (command, steamId) => peenFortress.command(command, steamId),
+  tf2Status: steamId => peenFortress.statusLine(steamId)
 });
 const strikeXCommands = require('./support/chasterstrike/x-commands').createXCommands({
   pool, bot: strikeXBot, commands: strikeCommands, cards: strikeCards,
@@ -13692,18 +13739,48 @@ const strikeDiscordLink = require('./support/chasterstrike/discord-link').create
 strikeDiscordLink.register(app, requireChasterExtensionMainSession);
 // Omerta chat bots are not part of Atlantis. The requires stay inside this check.
 const omertaChatBotsActive = process.env.PRODUCT_PROFILE !== 'atlantis';
+const botConsent = { check: null };
+const botAccess = require('./support/bot-access').createBotAccess({ pool });
 const chatBots = omertaChatBotsActive ? require('./support/chat-bots').createChatBots({
   pool,
   product: () => 'omerta',
-  isAdmin: async steamId => accessRoleIsAdmin(await accessRole(steamId, pool)),
+  isAdmin: steamId => botAccess.canAdminBots(steamId),
   isValidPlayerId,
   insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
   broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
-  limits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY }
+  limits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY },
+  dmAllowed: (botAccountId, userAccountId) => botConsent.check ? botConsent.check(botAccountId, userAccountId) : false,
+  onDisabled: botId => botDeveloper?.cutOff(botId, { silence: true }),
+  onEnabled: botId => botDeveloper?.cutOff(botId, { silence: false }),
+  onTokensChanged: botId => botDeveloper?.cutOff(botId, { silence: false })
 }) : null;
+let botDeveloper = null;
 if (chatBots) {
   deliverChatBotMessage = message => chatBots.observe(message);
   chatBots.register(app, { requireUser, rateLimit });
+  botDeveloper = require('./support/bot-developer').createBotDeveloper({
+    pool,
+    product: () => 'omerta',
+    bots: chatBots,
+    isAdmin: steamId => botAccess.canAdminBots(steamId),
+    isValidPlayerId,
+    insertMessage: (accountId, body, options) => insertChatMessage(accountId, body, pool, options),
+    updateMessage: (accountId, messageId, body, options) => updateChatMessage(accountId, messageId, body, pool, options),
+    deleteMessage: (accountId, messageId, options) => deleteChatMessage(accountId, messageId, pool, options),
+    broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
+    broadcastDelete: message => broadcastChatDelete(message),
+    moderation: chatModeration,
+    adult: accountHasAdultAccess,
+    sendLimits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY },
+    staticDir: path.join(__dirname, 'support', 'developers')
+  });
+  botConsent.check = (botAccountId, userAccountId) => botDeveloper.dmAllowed(botAccountId, userAccountId);
+  const observeBots = deliverChatBotMessage;
+  deliverChatBotMessage = async message => {
+    await observeBots(message);
+    await botDeveloper.onChatMessage(message).catch(() => {});
+  };
+  botDeveloper.register(app, { requireUser, rateLimit });
 }
 const strikeOmerta = omertaChatBotsActive ? require('./support/chasterstrike/omerta-commands').createOmertaCommands({
   pool,
@@ -15343,6 +15420,7 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
         JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: false })
       ]
     );
+    if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId, row.chaster_lock_id || null);
     await recordLockedLaunchEvent(client, sessionId, 'session_started', {
       gameId: game.id,
       chasterRequired,
@@ -15370,6 +15448,9 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
   } catch (err) {
     try { if (client) await client.query('ROLLBACK'); } catch {}
     console.error('/api/locked-launch/session failed:', err.message);
+    if (Number(err.statusCode) === 503) {
+      return res.status(503).json({ error: 'Chaster could not be reached, so this session was not started.' });
+    }
     res.status(500).json({ error: 'Failed to start Locked Launch session' });
   } finally {
     client?.release();
@@ -15576,6 +15657,13 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
     res.status(500).json({ error: 'Locked Launch bridge unavailable' });
   }
 });
+
+app.get('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesGet(req, res));
+app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesPut(req, res));
+app.get('/api/locked-launch/tf2/matches', requireUser, requireAdultAccess, (req, res) => peenFortress.matchesGet(req, res));
+app.post('/api/locked-launch/tf2/demo', requireUser, requireAdultAccess, (req, res) => peenFortress.demoPost(req, res));
+app.post('/api/locked-launch/tf2/matches/:id/approve', requireUser, requireAdultAccess, (req, res) => peenFortress.approvePost(req, res));
+app.post('/api/locked-launch/tf2/sources/verify', requireUser, requireAdultAccess, (req, res) => peenFortress.verifySource(req, res));
 
 app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
   setNoStore(res);
@@ -21839,6 +21927,138 @@ app.post('/api/settings', requireUser, async (req, res) => {
   }
 });
 
+// Signed-in players can opt out of Mushrum Cloud and file a trust appeal even
+// when an Omerta account ban has made other writes read-only.
+async function requireSignedIn(req, res, next) {
+  if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
+  const token = getBearerToken(req);
+  if (!token) return res.status(401).json({ error: 'No token' });
+  try {
+    const steamId = await getUserFromToken(token, req);
+    if (!steamId) return res.status(401).json({ error: 'Invalid token' });
+    req.token = token;
+    req.steamId = steamId;
+    if (!rateLimit('mushrum:' + req.steamId, 60000, 20)) {
+      return res.status(429).json({ error: 'Too many requests' });
+    }
+    return next();
+  } catch (err) {
+    logEndpointError(req, err, 'Mushrum sign-in lookup failed');
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+}
+
+const MUSHRUM_BASE_URL = String(process.env.MUSHRUM_BASE_URL || '').replace(/\/$/, '');
+const MUSHRUM_CONSENT_SECRET = String(process.env.MUSHRUM_CONSENT_SECRET || '');
+
+async function mushrumConsent(method, path, body) {
+  if (!MUSHRUM_BASE_URL || !MUSHRUM_CONSENT_SECRET) {
+    const error = new Error('Mushrum Cloud is not configured');
+    error.statusCode = 503;
+    throw error;
+  }
+  const response = await fetch(`${MUSHRUM_BASE_URL}${path}`, {
+    method,
+    headers: {
+      authorization: `Bearer cs_omerta.${MUSHRUM_CONSENT_SECRET}`,
+      'content-type': 'application/json'
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(5000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  return { status: response.status, payload };
+}
+
+function sendMushrumResult(res, result) {
+  res.status(result.status).json(result.payload);
+}
+
+app.get('/api/mushrum/sharing', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('GET', `/v1/sharing?productAccountId=${encodeURIComponent(req.steamId)}`);
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.put('/api/mushrum/sharing', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  if (typeof req.body?.mushrumCloud !== 'boolean') return res.status(400).json({ error: 'mushrumCloud must be true or false' });
+  try {
+    const result = await mushrumConsent('PUT', '/v1/sharing', {
+      productAccountId: req.steamId,
+      mushrumCloud: req.body.mushrumCloud
+    });
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.get('/api/mushrum/operator-view', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('GET', `/v1/sharing/operator-view?productAccountId=${encodeURIComponent(req.steamId)}`);
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.post('/api/mushrum/appeal', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  const note = String(req.body?.note || '').trim();
+  if (!note || note.length > 2000) return res.status(400).json({ error: 'Write a correction note up to 2000 characters' });
+  try {
+    const result = await mushrumConsent('POST', '/v1/sharing/appeal', {
+      productAccountId: req.steamId,
+      note
+    });
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.post('/api/mushrum/dispute', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  const note = String(req.body?.note || '').trim();
+  if (!note || note.length > 2000) return res.status(400).json({ error: 'Write an opt-out dispute up to 2000 characters' });
+  try {
+    const result = await mushrumConsent('POST', '/v1/sharing/dispute', {
+      productAccountId: req.steamId,
+      note
+    });
+    sendMushrumResult(res, result);
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.get('/api/mushrum/admin/access', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('GET', `/v1/admin/access?productAccountId=${encodeURIComponent(req.steamId)}`);
+    res.status(result.status === 200 ? 200 : result.status).json({ allowed: result.payload?.allowed === true });
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ allowed: false, error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
+app.post('/api/mushrum/admin/session', requireSignedIn, async (req, res) => {
+  setNoStore(res);
+  try {
+    const result = await mushrumConsent('POST', '/v1/admin/session', { productAccountId: req.steamId });
+    if (result.status !== 200) return sendMushrumResult(res, result);
+    res.json({ ticket: result.payload?.ticket, consoleUrl: MUSHRUM_BASE_URL });
+  } catch (err) {
+    res.status(err.statusCode || 502).json({ error: err.statusCode === 503 ? err.message : 'Mushrum Cloud is unavailable' });
+  }
+});
+
 app.get('/api/friends', requireUser, async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
@@ -23507,12 +23727,25 @@ async function handleChatReaction(ws, data) {
     const adultAccess = await websocketHasAdultAccess(ws);
     const result = await toggleChatReaction(ws.steamId, messageId, data.emote || data.name, pool, { adultAccess });
     broadcastChatForMessage('chat_message_update', result.message);
+    if (botDeveloper && result.message && !result.removed) {
+      botDeveloper.onReaction({
+        channel: result.message.channel,
+        messageId: result.message.id,
+        emoji: data.emote || data.name,
+        actorId: ws.steamId
+      }).catch(() => {});
+    }
   } catch (err) {
     sendChatClient(ws, { type: 'chat_error', error: err.message || 'Reaction failed.' });
   }
 }
 
 wss.on('connection', (ws, req) => {
+  if (new URL(req.url, 'http://localhost').pathname === '/api/bots/gateway') {
+    if (botDeveloper) botDeveloper.handleGateway(ws, req);
+    else ws.close(1008, 'Gateway unavailable');
+    return;
+  }
   if(new URL(req.url,'http://localhost').pathname==='/arcade-live/feed'){feedService.attach(ws,req);return;}
   if (req.headers.origin && !isAllowedOrigin(req.headers.origin)) {
     ws.close(1008, 'Origin not allowed');
@@ -23570,6 +23803,7 @@ wss.on('connection', (ws, req) => {
         chatClients.add(ws);
         ws.chatJoined = true;
         await sendChatHistory(ws, data);
+        if (botDeveloper && ws.steamId) botDeveloper.onMember(ws.steamId, data.channel).catch(() => {});
       }
 
       else if (data.type === 'chat_leave') {
@@ -27286,7 +27520,11 @@ app.get('/api/integrations/codcity/loadout/:linkId', requireCodcityKey, async (r
     await ensureAuthSchemaReady();
     const link = await codcityAccountForLink(req, res);
     if (!link) return;
-    res.json({ success: true, ...await codcityGameLocker(link.accountId) });
+    const [locker, chat] = await Promise.all([
+      codcityGameLocker(link.accountId),
+      link.privacy.shareIdentity ? loadOmertaChatStyle(link.accountId) : null
+    ]);
+    res.json({ success: true, ...locker, chat });
   } catch (err) {
     logEndpointError(req, err, 'Cod.City loadout lookup failed');
     res.status(500).json({ error: 'Could not load Cod.City loadout' });
@@ -27593,9 +27831,10 @@ app.post('/api/integrations/codcity/ticket/redeem', requireCodcityKey, async (re
     const redeemed = await client.query(
       `UPDATE codcity_launch_tickets t SET used_at = NOW()
        FROM players p
+       LEFT JOIN user_settings us ON us.steam_id = p.steam_id
        WHERE t.token_hash = $1 AND t.used_at IS NULL AND t.expires_at > NOW()
          AND p.steam_id = t.account_id AND p.deleted_at IS NULL AND p.banned_at IS NULL
-       RETURNING t.account_id, p.username, p.avatar`,
+       RETURNING t.account_id, p.username, p.avatar, us.settings`,
       [integrationTokenHash(ticket)]
     );
     if (!redeemed.rows.length) {
@@ -27630,14 +27869,17 @@ app.post('/api/integrations/codcity/ticket/redeem', requireCodcityKey, async (re
     const linkId = linked.rows[0].link_id;
     // The Cod.City look and weapons are gameplay, not profile data, so they always go along.
     const locker = await codcityGameLocker(player.account_id);
+    const chat = codcitySharedChat(player.settings, privacy.shareIdentity);
+    const identity = privacy.shareIdentity
+      ? { name: player.username || 'Omerta player', avatar: player.avatar || null }
+      : { name: `Player ${String(linkId).slice(0, 6)}`, avatar: null };
+    identity.chat = chat;
     res.json({
       success: true,
       link_id: linkId,
-      identity: privacy.shareIdentity
-        ? { name: player.username || 'Omerta player', avatar: player.avatar || null }
-        : { name: `Player ${String(linkId).slice(0, 6)}`, avatar: null },
+      identity,
       loadout,
-      locker,
+      locker: { ...locker, chat },
       shares: { identity: privacy.shareIdentity, loadout: privacy.shareLoadout }
     });
   } catch (err) {
@@ -27805,10 +28047,12 @@ app.post('/api/integrations/codcity/bans', requireCodcityKey, async (req, res) =
     await client.query('COMMIT');
     res.json(result);
   } catch (err) {
+    // 403 refuses an owner target. 503 is a failed target role lookup.
+    // Either throw rolls back, so nothing is stored.
     await client.query('ROLLBACK').catch(() => {});
     const status = Number(err.statusCode) || 500;
     if (status >= 500) logEndpointError(req, err, 'Cod.City ban failed');
-    res.status(status).json({ error: status >= 500 ? 'Could not record Cod.City ban' : err.message });
+    res.status(status).json(codcityMatch.banErrorBody(err));
   } finally {
     client.release();
   }
@@ -28604,6 +28848,10 @@ const chasterStrikeCommandsInterval = setInterval(() => {
   strikeCommands.tick().catch(() => console.warn('Steam command service temporarily unavailable.'));
 }, 5000);
 chasterStrikeCommandsInterval.unref?.();
+const peenFortressInterval = setInterval(() => {
+  peenFortress.tick().catch(error => console.warn('TF2 discovery failed:', error.message));
+}, Math.max(30, Number(process.env.TF2_DISCOVERY_INTERVAL_SECONDS) || 120) * 1000);
+peenFortressInterval.unref?.();
 setTimeout(
   () => runChasterStrikeAutomation().catch(error => console.warn('Chaster-Strike automation failed:', error.message)),
   30_000
@@ -28675,6 +28923,7 @@ function shutdown(signal) {
   clearInterval(websocketHeartbeat);
   clearInterval(brokenInventoryPurgeInterval);
   clearInterval(chasterStrikeAutomationInterval);
+  clearInterval(peenFortressInterval);
   wss.clients.forEach((ws) => ws.close(1001, 'Server shutting down'));
   server.close(() => {
     pool.end(() => process.exit(0));

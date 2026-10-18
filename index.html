@@ -24162,6 +24162,34 @@
         <div class="settings-section" data-account-required id="profilePrivacySettings" hidden>
           <div class="settings-section-title">🔒 Privacy</div>
           <div class="setting-description" style="margin-bottom:8px;">Only these controls change which profile data is public. Appearance never hides your records.</div>
+          <div class="mushrum-cloud" id="mushrumCloudSettings">
+            <div class="setting-label">Mushrum Cloud</div>
+            <div class="setting-description">Game servers you play on can ask Mushrum whether to review your trust. This stays off until you turn it on. Operators only see a band, a score range, review status, and whether a global ban is active. They do not see your name, IP address, linked accounts, or which Illicit products you use. The result is for a person to review. It is not an automatic ban. Turning this off takes effect immediately. Operators then get the same no-data response they get for someone Mushrum does not know.</div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Share advisory trust</div>
+                <div class="setting-description" id="mushrumCloudStatus">Sign in and open Privacy to load this.</div>
+              </div>
+              <div class="setting-control">
+                <input type="checkbox" id="mushrumCloudShare" class="setting-checkbox" disabled>
+              </div>
+            </div>
+            <div id="mushrumCloudOperatorView" class="setting-description" aria-live="polite">What operators can see loads with this page.</div>
+            <label class="setting-label" for="mushrumCloudAppeal">Ask for a correction</label>
+            <textarea id="mushrumCloudAppeal" class="setting-input" rows="3" maxlength="2000" placeholder="What should be reviewed?"></textarea>
+            <button type="button" class="settings-save" id="mushrumCloudAppealSend">Send correction request</button>
+            <div id="mushrumCloudAppealStatus" class="setting-description" role="status"></div>
+            <label class="setting-label" for="mushrumCloudDispute">Dispute an opt-out</label>
+            <div class="setting-description">If sharing should be off, say so here. Upholding the dispute turns sharing off for the next lookup. Operators still get the same no-data response they get for someone Mushrum does not know.</div>
+            <textarea id="mushrumCloudDispute" class="setting-input" rows="3" maxlength="2000" placeholder="What should be turned off?"></textarea>
+            <button type="button" class="settings-save" id="mushrumCloudDisputeSend">Send opt-out dispute</button>
+            <div id="mushrumCloudDisputeStatus" class="setting-description" role="status"></div>
+            <div id="mushrumCloudConsole" hidden>
+              <div class="setting-description">Operator keys, quotas, the lookup audit, appeals, and opt-out disputes. Trust shown there is for a person to review. It is not an automatic ban.</div>
+              <button type="button" class="settings-save" id="mushrumCloudConsoleOpen">Open Mushrum Cloud console</button>
+              <div id="mushrumCloudConsoleStatus" class="setting-description" role="status"></div>
+            </div>
+          </div>
           <div class="setting-row">
             <div>
               <div class="setting-label">Hide From Leaderboards</div>
@@ -25332,6 +25360,175 @@
       return headers;
     }
 
+    function renderMushrumOperatorView(operatorView) {
+      const view = document.getElementById('mushrumCloudOperatorView');
+      if (!view) return;
+      const trust = operatorView && operatorView.result === 'data' ? operatorView.trust : null;
+      if (!trust) {
+        view.textContent = 'What operators can see: no data. That is the same response they get for a player Mushrum does not know.';
+        return;
+      }
+      view.textContent = `What operators can see: band ${trust.band || 'unknown'}, score range ${trust.scoreBucket || 'unknown'}, review ${trust.reviewStatus || 'none'}, global ban ${trust.hasActiveGlobalBan ? 'yes' : 'no'}. ${operatorView.advisory || 'Trust shown here is advisory. Use it for human review. It is not an automatic ban.'}`;
+    }
+
+    async function loadMushrumCloudPanel() {
+      const box = document.getElementById('mushrumCloudShare');
+      const status = document.getElementById('mushrumCloudStatus');
+      if (!box || !status || !getSessionToken()) return;
+      box.disabled = true;
+      status.textContent = 'Loading Mushrum Cloud…';
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/sharing`, { headers: getSessionAuthHeaders() });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'unavailable');
+        if (!data.linked) {
+          box.checked = false;
+          status.textContent = 'No Illicit ID is linked to this account yet, so there is nothing to share. This page will not create one.';
+          renderMushrumOperatorView({ result: 'no_data' });
+          return;
+        }
+        box.disabled = false;
+        box.checked = data.sharing?.mushrumCloud === true;
+        status.textContent = data.sharing?.explicit
+          ? (box.checked ? 'Sharing is on. It applies to the next lookup.' : 'Sharing is off. New lookups get no data.')
+          : 'You have not chosen yet. The default is off, so operators see no data until you opt in.';
+        renderMushrumOperatorView(data.operatorView);
+      } catch (err) {
+        status.textContent = 'Mushrum Cloud settings are unavailable right now.';
+      } finally {
+        loadMushrumConsoleAccess();
+      }
+    }
+
+    async function loadMushrumConsoleAccess() {
+      const block = document.getElementById('mushrumCloudConsole');
+      if (!block || !getSessionToken()) return;
+      block.hidden = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/admin/access`, { headers: getSessionAuthHeaders() });
+        const data = await res.json().catch(() => ({}));
+        block.hidden = data.allowed !== true;
+      } catch (err) {
+        block.hidden = true;
+      }
+    }
+
+    async function openMushrumConsole() {
+      const status = document.getElementById('mushrumCloudConsoleStatus');
+      if (status) status.textContent = 'Opening the console…';
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/admin/session`, {
+          method: 'POST',
+          headers: getSessionAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ticket || !data.consoleUrl) throw new Error(data.error || 'unavailable');
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `${String(data.consoleUrl).replace(/\/$/, '')}/admin/session`;
+        form.target = '_blank';
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'ticket';
+        input.value = data.ticket;
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+        if (status) status.textContent = 'The console opened in a new tab. That ticket works once.';
+      } catch (err) {
+        if (status) status.textContent = 'The Mushrum Cloud console is not available for this account.';
+      }
+    }
+
+    async function sendMushrumCloudDispute() {
+      const note = document.getElementById('mushrumCloudDispute')?.value.trim() || '';
+      const status = document.getElementById('mushrumCloudDisputeStatus');
+      if (!note) {
+        if (status) status.textContent = 'Write what should be turned off.';
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/dispute`, {
+          method: 'POST',
+          headers: { ...getSessionAuthHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'dispute failed');
+        if (status) status.textContent = 'Opt-out dispute sent. It does not by itself change what operators see.';
+        const field = document.getElementById('mushrumCloudDispute');
+        if (field) field.value = '';
+      } catch (err) {
+        if (status) status.textContent = err.message === 'not_linked'
+          ? 'No Illicit ID is linked yet, so there is no sharing choice to dispute.'
+          : err.message === 'dispute_open'
+            ? 'You already have an open opt-out dispute.'
+            : 'Could not send the opt-out dispute.';
+      }
+    }
+
+    async function saveMushrumCloudShare(checked) {
+      const box = document.getElementById('mushrumCloudShare');
+      const status = document.getElementById('mushrumCloudStatus');
+      if (!box) return;
+      box.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/sharing`, {
+          method: 'PUT',
+          headers: { ...getSessionAuthHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mushrumCloud: checked === true })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'save failed');
+        if (typeof showToast === 'function') showToast(checked ? 'Mushrum Cloud sharing is on.' : 'Mushrum Cloud sharing is off.', 'success');
+        await loadMushrumCloudPanel();
+      } catch (err) {
+        if (status) status.textContent = err.message === 'not_linked'
+          ? 'No Illicit ID is linked yet. This page will not create one.'
+          : 'Could not update Mushrum Cloud sharing.';
+        box.disabled = false;
+      }
+    }
+
+    async function sendMushrumCloudAppeal() {
+      const note = document.getElementById('mushrumCloudAppeal')?.value.trim() || '';
+      const status = document.getElementById('mushrumCloudAppealStatus');
+      if (!note) {
+        if (status) status.textContent = 'Write what should be reviewed.';
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/mushrum/appeal`, {
+          method: 'POST',
+          headers: { ...getSessionAuthHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'appeal failed');
+        if (status) status.textContent = 'Correction request sent. It does not change the advisory result by itself.';
+        const field = document.getElementById('mushrumCloudAppeal');
+        if (field) field.value = '';
+      } catch (err) {
+        if (status) status.textContent = err.message === 'not_linked'
+          ? 'No Illicit ID is linked yet, so there is no trust record to appeal.'
+          : 'Could not send the correction request.';
+      }
+    }
+
+    document.getElementById('mushrumCloudShare')?.addEventListener('change', (event) => {
+      saveMushrumCloudShare(event.target.checked === true);
+    });
+    document.getElementById('mushrumCloudAppealSend')?.addEventListener('click', () => {
+      sendMushrumCloudAppeal();
+    });
+    document.getElementById('mushrumCloudDisputeSend')?.addEventListener('click', () => {
+      sendMushrumCloudDispute();
+    });
+    document.getElementById('mushrumCloudConsoleOpen')?.addEventListener('click', () => {
+      openMushrumConsole();
+    });
+
     function currentSteamProfileId() {
       if (!currentUser) return null;
       return currentUser.steamLinkedId || (isSteamAccountId(currentUser.steamId) ? currentUser.steamId : null);
@@ -25347,7 +25544,10 @@
       const modal = document.getElementById('settingsModal');
       if (!currentUser && !['connections', 'preferences'].includes(page)) page = 'connections';
       modal.dataset.page = page;
-      if (page === 'privacy' && currentUser) loadCodcityHub();
+      if (page === 'privacy' && currentUser) {
+        loadCodcityHub();
+        loadMushrumCloudPanel();
+      }
       const groups = { steamAccountSection: 'connections', apiConnectionsSection: 'connections', adultConnectionsSection: 'connections', profileIdentitySettings: 'profile', profilePrivacySettings: 'privacy', preferencesSettings: 'preferences', securitySettings: 'security', upcomingSettings: 'upcoming' };
       for (const [id, group] of Object.entries(groups)) {
         const section = document.getElementById(id);
@@ -39789,7 +39989,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         const restrictions = moderation.restrictions || [];
         const name = target?.user?.username || 'this player';
         dialog.innerHTML = `<header><h2 id="chatToolsTitle">${caps.admin ? 'Chat administration' : caps.canModerate || caps.canBan ? 'Room moderation' : 'Stream rooms'}</h2><button type="button" data-chat-tools-close aria-label="Close chat tools">×</button></header>
-          <p class="chat-tools-note">${caps.admin ? 'Staff tools. Age verification is managed separately.' : 'Room owners can moderate their own room. Official staff are protected.'}${caps.staff ? ' <a href="/admin/chat" target="_blank" rel="noopener">Open the moderation panel</a>' : ''}</p>
+          <p class="chat-tools-note">${caps.admin ? 'Staff tools. Age verification is managed separately.' : 'Room owners can moderate their own room. Official staff are protected.'}${caps.staff ? ' <a href="/admin/chat" target="_blank" rel="noopener">Open the moderation panel</a>' : ''} <a href="/developers" target="_blank" rel="noopener">Bot portal</a></p>
           <section><label for="chatRoomPicker">Chat room</label><div class="chat-tools-row"><select id="chatRoomPicker"><option value="general">#general</option><option value="trade">#trade</option>${canViewAdultContent() ? '<option value="nsfw">#nsfw</option>' : ''}${communityStreamRooms.map(room => `<option value="${escapeHtml(room.channel)}">${escapeHtml(room.username || 'Stream room')} · ${escapeHtml(providerName(room.provider))}${room.owned ? ' · Yours' : ''}</option>`).join('')}</select><button type="button" data-join-stream-room>Open</button></div>
           ${identities.length ? `<div class="chat-tools-row"><select aria-label="Streaming account" id="chatRoomProvider">${identities.map(identity => `<option value="${escapeHtml(identity.provider)}">${escapeHtml(providerName(identity.provider))} · ${escapeHtml(identity.username || '')}</option>`).join('')}</select><button type="button" data-create-stream-room>Open my room</button></div>` : `<p class="chat-tools-note">Connect ${streamProviders.length === 1 ? 'Twitch' : 'Twitch or Kick'} in Settings to open your own room.</p>`}</section>
           ${target && (caps.canModerate || caps.canBan) ? `<section><h3>${escapeHtml(name)}</h3><label for="chatModerationReason">Reason</label><input id="chatModerationReason" maxlength="160" placeholder="Reason for moderation"><div class="chat-tools-row">${caps.canModerate ? '<button type="button" data-hide-message>Hide message</button>' : ''}${caps.canBan ? '<select id="chatTimeoutLength" aria-label="Restriction duration"><option value="10">10 minutes</option><option value="60">1 hour</option><option value="1440">24 hours</option><option value="ban">Permanent ban</option></select><button type="button" data-restrict-player>Apply restriction</button>' : ''}</div>${caps.admin && caps.canBan ? '<label class="chat-tools-checkbox"><input type="checkbox" id="chatRestrictionGlobal"> Apply across all chat rooms</label>' : ''}</section>` : ''}

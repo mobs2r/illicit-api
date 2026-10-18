@@ -72,11 +72,7 @@ async function applyMigrationFiles(files) {
   for (const file of files) {
     const full = path.join(root, 'supabase/migrations', file);
     if (!fs.existsSync(full)) {
-      const fromPull180 = file === '20261018140000_bot_developer.sql'
-        || file === '20261018200000_bot_admin_disable_and_ai_claims.sql';
-      throw new Error(fromPull180
-        ? `Missing supabase/migrations/${file}. PR #186 depends on PR #180 merging first.`
-        : `Missing supabase/migrations/${file}`);
+      throw new Error(`Missing supabase/migrations/${file}`);
     }
     // One transaction so SET LOCAL lock_timeout in the psql -1 migrations actually applies.
     await pool.query('BEGIN');
@@ -1007,9 +1003,11 @@ async function prepareAuthSchema() {
   await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261009120000_crypto_donation_chains.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(root, 'supabase/migrations/20261010170000_gknuckle_wishes.sql'), 'utf8'));
   // Files above are the former boot list, in boot order. The tail is every other
-  // migration on omerta, in timestamp order, plus PR #180's bot migrations.
-  // SQL file bytes are omerta's. Do not rewrite an applied migration to drop public.
-  // 20261018140000 and 20261018200000 are not in this branch; #186 depends on #180 merging first.
+  // migration on omerta, in timestamp order. SQL file bytes are omerta's.
+  // Do not rewrite an applied migration to drop public.
+  // #180 (bot developer), #181 (peen fortress), and #185 (Mushrum Cloud, plus the
+  // trust migrations that landed with it) are on omerta. Each file runs inside
+  // the BEGIN/COMMIT in applyMigrationFiles.
   await applyMigrationFiles([
     '20260912020822_place_board.sql',
     '20260912024523_multiplayer_world.sql',
@@ -1023,8 +1021,12 @@ async function prepareAuthSchema() {
     '20260927171214_chat_user_safety.sql',
     '20261006150500_chat_admin_panel.sql',
     '20261009180423_gknuckle_bugz_wallet.sql',
+    '20261018050000_peen_fortress.sql',
     '20261018140000_bot_developer.sql',
     '20261018153000_core_account_roles.sql',
+    '20261018160000_mushrum_cloud.sql',
+    '20261018170000_trust_enable_reads.sql',
+    '20261018171000_trust_cases.sql',
     '20261018190000_codcity_match_progression.sql',
     '20261018200000_bot_admin_disable_and_ai_claims.sql',
     '20261018200500_core_active_illicit_id.sql'

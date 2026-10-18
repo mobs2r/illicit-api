@@ -39,6 +39,7 @@ const SLASH_COMMANDS = [
   { name: 'modes', description: 'Enabled match modes' },
   { name: 'rules', description: 'Current lock rules' },
   { name: 'links', description: 'Chaster and the bots' },
+  { name: 'tf2', description: 'Last TF2 match or recent totals', options: [{ name: 'view', description: 'Last match or recent totals', type: 3, required: false, choices: [{ name: 'last', value: 'last' }, { name: 'stats', value: 'stats' }] }] },
   { name: 'ping', description: 'Connection check' },
   { name: 'help', description: 'Command list' },
   { name: 'feedback', description: 'Send a private note to the devs', options: [{ name: 'message', description: '1 to 800 characters', type: 3, required: true, max_length: 800 }] },
@@ -81,6 +82,12 @@ function slashToText(data) {
   if (name === 'match') {
     const count = Number(optionValue(chosen, 'number'));
     return Number.isInteger(count) && count >= 1 && count <= 5 ? `!match ${count}` : null;
+  }
+  if (name === 'tf2') {
+    const view = optionValue(chosen, 'view');
+    if (view === 'last' || view === 'stats') return `!tf2 ${view}`;
+    if (view === undefined || view === null || view === '') return '!tf2';
+    return null;
   }
   if (name === 'feedback') {
     const message = optionValue(chosen, 'message');
