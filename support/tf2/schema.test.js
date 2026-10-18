@@ -50,6 +50,7 @@ test('peen fortress tables are locked down and the adult routes are wired', () =
   assert.match(service, /chaster_lock_id = \$3/);
   assert.match(service, /action_status NOT IN \('apply_unknown', 'apply_failed'\)/);
   assert.match(service, /INTERVAL '5 minutes'/);
+  assert.match(service, /60 \* 1000/);
   assert.match(service, /approverRole !== 'staff'/);
   assert.match(service, /isReliefAdmin/);
   assert.match(service, /Only an admin can verify a TF2 source/);

@@ -681,6 +681,40 @@ test('applying rows older than five minutes become apply_unknown and are not cla
   assert.equal(status, 'apply_unknown');
 });
 
+test('the applying sweep runs at most once a minute', async () => {
+  let clock = Date.parse('2026-10-18T00:00:00Z');
+  let sweeps = 0;
+  let status = 'applying';
+  const db = {
+    async query(sql) {
+      if (sql.includes("action_error = 'apply_timeout'") && sql.includes("INTERVAL '5 minutes'")) {
+        sweeps += 1;
+        if (status === 'applying') status = 'apply_unknown';
+        return { rows: [] };
+      }
+      return { rows: [] };
+    }
+  };
+  const fortress = createPeenFortress({
+    pool: db,
+    enabled: () => false,
+    adult: async () => true,
+    now: () => clock
+  });
+  await fortress.tick();
+  assert.equal(sweeps, 1);
+  assert.equal(status, 'apply_unknown');
+  status = 'applying';
+  clock += 30 * 1000;
+  await fortress.tick();
+  assert.equal(sweeps, 1);
+  assert.equal(status, 'applying');
+  clock += 31 * 1000;
+  await fortress.tick();
+  assert.equal(sweeps, 2);
+  assert.equal(status, 'apply_unknown');
+});
+
 test('only an owner or players.is_admin can mark a TF2 source verified', async () => {
   const deniedDb = createDb([]);
   const denied = createPeenFortress({

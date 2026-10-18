@@ -52,6 +52,7 @@ function createPeenFortress(deps) {
   let nextHttpAt = 0;
   let backoffUntil = 0;
   let ticking = false;
+  let sweptAt = Number.NEGATIVE_INFINITY;
 
   function httpEnabled() {
     return deps.enabled ? deps.enabled() !== false : enabledByEnv();
@@ -438,6 +439,9 @@ function createPeenFortress(deps) {
   }
 
   async function sweepStaleApplying() {
+    const clock = now();
+    if (clock - sweptAt < 60 * 1000) return;
+    sweptAt = clock;
     await query(
       `UPDATE chasterstrike.peen_fortress_matches
        SET action_status = 'apply_unknown', action_error = 'apply_timeout'
