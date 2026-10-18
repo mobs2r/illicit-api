@@ -55,3 +55,19 @@ test('keyholder toggles remove the matching CS2 consequence', () => {
   assert.equal(rulesAreAsStrict({ bombEnabled: true }, { bombEnabled: false }), false);
   assert.equal(rulesAreAsStrict({ autoPenalties: false }, { autoPenalties: true }), false);
 });
+
+test('stricter rules compare event seconds, so added relief is rejected', () => {
+  const mercifulKill = scoreClassicEvent('player_death', { role: 'attacker' }, { preset: 'merciful' }).seconds;
+  const balancedKill = scoreClassicEvent('player_death', { role: 'attacker' }, { preset: 'balanced' }).seconds;
+  assert.equal(mercifulKill, -PRESETS.merciful.kill);
+  assert.equal(balancedKill, -PRESETS.balanced.kill);
+  assert.ok(balancedKill < mercifulKill);
+  assert.equal(rulesAreAsStrict({ preset: 'balanced' }, { preset: 'merciful' }), false);
+  assert.equal(rulesAreAsStrict(
+    { deathEnabled: true, headshotDeathEnabled: false },
+    { deathEnabled: false, headshotDeathEnabled: false }
+  ), false);
+  assert.equal(rulesAreAsStrict({ headshotDeathEnabled: true }, { headshotDeathEnabled: false }), false);
+  assert.equal(rulesAreAsStrict({ preset: 'strict' }, { preset: 'balanced' }), true);
+  assert.equal(rulesAreAsStrict({ preset: 'balanced' }, { preset: 'balanced' }), true);
+});

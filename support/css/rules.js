@@ -55,24 +55,6 @@ function normalizeRules(value = {}) {
   return rules;
 }
 
-const PRESET_RANK = Object.freeze({ merciful: 0, balanced: 1, strict: 2 });
-const PENALTY_TOGGLES = Object.freeze(['deathEnabled', 'headshotDeathEnabled', 'roundLossEnabled']);
-const RELIEF_TOGGLES = Object.freeze(['bombEnabled', 'hostageEnabled', 'mvpEnabled']);
-
-function rulesAreAsStrict(next, previous) {
-  const candidate = normalizeRules(next);
-  const current = normalizeRules(previous);
-  if (PRESET_RANK[candidate.preset] < PRESET_RANK[current.preset]) return false;
-  for (const key of PENALTY_TOGGLES) {
-    if (current[key] === true && candidate[key] !== true) return false;
-  }
-  for (const key of RELIEF_TOGGLES) {
-    if (current[key] !== true && candidate[key] === true) return false;
-  }
-  if (current.autoPenalties === true && candidate.autoPenalties !== true) return false;
-  return true;
-}
-
 function roundLossSeconds(preset) {
   const rules = PRESETS[preset] || PRESETS.balanced;
   return Math.max(1, Math.round(rules.loss / 16));
@@ -154,6 +136,45 @@ function scoreClassicEvent(type, payload, savedRules) {
   };
 }
 
+const STRICTNESS_EVENTS = Object.freeze([
+  ['player_death', { role: 'victim' }],
+  ['player_death', { role: 'victim', headshot: true }],
+  ['player_death', { role: 'attacker' }],
+  ['player_death', { role: 'attacker', headshot: true }],
+  ['bomb_planted', { role: 'planter' }],
+  ['bomb_defused', { role: 'defuser' }],
+  ['hostage_rescued', { role: 'rescuer' }],
+  ['round_end', { won: false, winner: 'T' }],
+  ['round_mvp', { role: 'player' }]
+]);
+
+function rulesAreAsStrict(next, previous) {
+  const candidate = normalizeRules(next);
+  const current = normalizeRules(previous);
+  for (const [type, payload] of STRICTNESS_EVENTS) {
+    const nextSeconds = scoreClassicEvent(type, payload, candidate).seconds;
+    const currentSeconds = scoreClassicEvent(type, payload, current).seconds;
+    if (nextSeconds < currentSeconds) return false;
+  }
+  if (current.autoPenalties === true && candidate.autoPenalties !== true) return false;
+  return true;
+}
+
+function carryClassicSnapshot(prior, accountRules) {
+  if (prior?.classic_rules && typeof prior.classic_rules === 'object') {
+    return {
+      rules: normalizeRules(prior.classic_rules),
+      keyholderId: prior.classic_keyholder_id || null,
+      carried: true
+    };
+  }
+  return {
+    rules: normalizeRules(accountRules || defaultRules()),
+    keyholderId: null,
+    carried: false
+  };
+}
+
 module.exports = {
   BOMB_PLANT_SECONDS,
   BOMB_DEFUSE_SECONDS,
@@ -163,6 +184,7 @@ module.exports = {
   defaultRules,
   normalizeRules,
   rulesAreAsStrict,
+  carryClassicSnapshot,
   roundLossSeconds,
   cleanPayload,
   scoreClassicEvent

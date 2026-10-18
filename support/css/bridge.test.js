@@ -598,6 +598,116 @@ test('an unverifiable lock fails closed and a malformed session id is rejected',
   );
 });
 
+test('ending a keyholder session cannot replace its snapshot with looser account rules', async () => {
+  const { normalizeRules } = require('./rules');
+  const strict = normalizeRules({ preset: 'strict' });
+  const accountId = session().account_id;
+  const held = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId),
+    linkedChasterId: async accountId => accountId === 'holder-omerta' ? 'holder-chaster' : null
+  });
+  held.store.sessions.push(session({
+    status: 'ended',
+    classic_rules: strict,
+    classic_keyholder_id: 'holder-chaster',
+    created_at: '2026-10-18T00:00:00.000Z'
+  }));
+  await held.store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: 'lock-1', chaster_required: true });
+  await assert.rejects(
+    held.service.saveRules(accountId, { gameId: 'css', preset: 'merciful' }),
+    error => error.statusCode === 403
+  );
+  await held.store.saveRules(accountId, 'css', normalizeRules({ preset: 'merciful' }));
+  const next = await held.service.nextSessionSnapshot(accountId, 'css');
+  assert.equal(next.carried, true);
+  assert.equal(next.rules.preset, 'strict');
+  assert.equal(next.keyholderId, 'holder-chaster');
+  const between = await held.service.status(accountId, 'css');
+  assert.equal(between.sessionId, null);
+  assert.equal(between.snapshot.preset, 'strict');
+
+  const lookingSelf = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => selfLockAuthority(approverAccountId)
+  });
+  lookingSelf.store.sessions.push(session({
+    status: 'ended',
+    classic_rules: strict,
+    classic_keyholder_id: 'holder-chaster'
+  }));
+  await lookingSelf.store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: 'lock-1', chaster_required: true });
+  await assert.rejects(
+    lookingSelf.service.saveRules(accountId, { gameId: 'css', preset: 'merciful' }),
+    error => error.statusCode === 403
+  );
+  const stillHeld = await lookingSelf.service.nextSessionSnapshot(accountId, 'css');
+  assert.equal(stillHeld.carried, true);
+  assert.equal(stillHeld.rules.preset, 'strict');
+  assert.equal(stillHeld.keyholderId, 'holder-chaster');
+
+  const fresh = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => selfLockAuthority(approverAccountId)
+  });
+  await fresh.store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: 'lock-new', chaster_required: true });
+  await fresh.store.saveRules(accountId, 'css', normalizeRules({ preset: 'merciful' }));
+  const first = await fresh.service.nextSessionSnapshot(accountId, 'css');
+  assert.equal(first.carried, false);
+  assert.equal(first.rules.preset, 'merciful');
+  assert.equal(first.keyholderId, null);
+
+  const unverified = harness({
+    resolveReliefAuthority: async () => ({ ok: false, reason: 'keyholder_unverified' })
+  });
+  await unverified.store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: 'lock-1', chaster_required: true });
+  await assert.rejects(
+    unverified.service.saveRules(accountId, { gameId: 'css', preset: 'merciful' }),
+    error => error.statusCode === 403
+  );
+  const down = harness({
+    resolveReliefAuthority: async () => ({ ok: false, reason: 'lock_fetch_failed' })
+  });
+  await down.store.setLockedLaunchConfig(accountId, 'css', { chaster_lock_id: 'lock-1', chaster_required: true });
+  await assert.rejects(
+    down.service.saveRules(accountId, { gameId: 'css', preset: 'strict' }),
+    error => error.statusCode === 503
+  );
+});
+
+test('a session rules edit conflicts when the snapshot changed', async () => {
+  const { normalizeRules } = require('./rules');
+  const { store, service } = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId),
+    linkedChasterId: async accountId => accountId === 'holder-omerta' ? 'holder-chaster' : null
+  });
+  store.sessions.push(session({ classic_rules: normalizeRules({ preset: 'balanced' }) }));
+  store.setSessionRules = async () => null;
+  await assert.rejects(
+    service.saveRules('holder-omerta', { gameId: 'css', sessionId: session().id, preset: 'strict' }),
+    error => error.statusCode === 409
+  );
+  assert.equal(store.sessions[0].classic_rules.preset, 'balanced');
+});
+
+test('status shows the snapshot and the sessions a keyholder holds', async () => {
+  const { normalizeRules } = require('./rules');
+  const { store, service } = harness({
+    resolveReliefAuthority: async ({ approverAccountId }) => heldAuthority(approverAccountId),
+    linkedChasterId: async accountId => accountId === 'holder-omerta' ? 'holder-chaster' : null
+  });
+  store.sessions.push(session({ classic_rules: normalizeRules({ preset: 'strict' }) }));
+  const wearer = await service.status(session().account_id, 'css');
+  assert.equal(wearer.sessionId, session().id);
+  assert.equal(wearer.snapshot.preset, 'strict');
+  assert.equal(store.sessions[0].classic_keyholder_id, 'holder-chaster');
+  const holder = await service.status('holder-omerta', 'css');
+  assert.equal(holder.heldSessions.length, 1);
+  assert.equal(holder.heldSessions[0].sessionId, session().id);
+  assert.equal(holder.heldSessions[0].lockId, 'lock-1');
+  assert.equal(holder.heldSessions[0].status, 'active');
+  assert.equal(holder.heldSessions[0].rules.preset, 'strict');
+  assert.equal(Object.hasOwn(holder.heldSessions[0], 'steam_id'), false);
+  assert.equal(Object.hasOwn(holder.heldSessions[0], 'account_id'), false);
+});
+
 test('an account cannot register a sixth Counter-Strike server', async () => {
   const { service } = harness();
   for (let index = 0; index < 5; index += 1) {

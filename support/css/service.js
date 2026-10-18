@@ -2,7 +2,7 @@
 
 const crypto = require('node:crypto');
 const { toSteamId64, steamAliases, STEAM64_RE } = require('./steamid');
-const { normalizeRules, defaultRules, scoreClassicEvent, classicAutoPenaltiesEnabled, rulesAreAsStrict } = require('./rules');
+const { normalizeRules, defaultRules, scoreClassicEvent, classicAutoPenaltiesEnabled, rulesAreAsStrict, carryClassicSnapshot } = require('./rules');
 
 const GAMES = new Set(['css', 'cs16']);
 const EVENT_TYPES = new Set([
@@ -206,15 +206,51 @@ function createPgStore(pool) {
         [sessionId, JSON.stringify(rules)]
       );
     },
-    async setSessionRules(sessionId, rules) {
+    async setSessionRules(sessionId, rules, previous) {
       const result = await pool.query(
         `UPDATE public.locked_launch_sessions
          SET classic_rules = $2::jsonb
-         WHERE id = $1
+         WHERE id = $1 AND classic_rules IS NOT DISTINCT FROM $3::jsonb
          RETURNING id`,
-        [sessionId, JSON.stringify(rules)]
+        [sessionId, JSON.stringify(rules), previous == null ? null : JSON.stringify(normalizeRules(previous))]
       );
       return result.rows[0] || null;
+    },
+    async lockedLaunchConfig(accountId, gameId) {
+      const result = await pool.query(
+        `SELECT chaster_lock_id, chaster_required
+         FROM public.locked_launch_configs
+         WHERE account_id = $1 AND game_id = $2
+         LIMIT 1`,
+        [accountId, gameId]
+      );
+      return result.rows[0] || null;
+    },
+    async latestLockSession(accountId, gameId, lockId) {
+      if (!lockId) return null;
+      const result = await pool.query(
+        `SELECT id, account_id, game_id, status, chaster_lock_id, classic_rules, classic_keyholder_id
+         FROM public.locked_launch_sessions
+         WHERE account_id = $1 AND game_id = $2 AND chaster_lock_id = $3
+           AND classic_rules IS NOT NULL
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [accountId, gameId, lockId]
+      );
+      return result.rows[0] || null;
+    },
+    async heldSessions(keyholderId, gameId) {
+      if (!keyholderId) return [];
+      const result = await pool.query(
+        `SELECT id, game_id, status, chaster_lock_id, classic_rules
+         FROM public.locked_launch_sessions
+         WHERE game_id = $2 AND classic_keyholder_id = $1
+           AND status IN ('created', 'active')
+         ORDER BY created_at DESC
+         LIMIT 20`,
+        [keyholderId, gameId]
+      );
+      return result.rows;
     },
     async rememberKeyholder(sessionId, keyholderId) {
       await pool.query(
@@ -418,6 +454,7 @@ function createMemoryStore() {
   const sessions = [];
   const optins = new Map();
   const judgements = [];
+  const configs = new Map();
   return {
     servers, rules, sessions, optins, judgements,
     async countServers(accountId) { return servers.filter(row => row.account_id === accountId).length; },
@@ -450,11 +487,30 @@ function createMemoryStore() {
       const row = sessions.find(item => item.id === sessionId);
       if (row && !row.classic_rules) row.classic_rules = rules;
     },
-    async setSessionRules(sessionId, rules) {
+    async setSessionRules(sessionId, rules, previous) {
       const row = sessions.find(item => item.id === sessionId);
       if (!row) return null;
+      const current = row.classic_rules == null ? null : JSON.stringify(normalizeRules(row.classic_rules));
+      const expected = previous == null ? null : JSON.stringify(normalizeRules(previous));
+      if (current !== expected) return null;
       row.classic_rules = rules;
       return { id: row.id };
+    },
+    async lockedLaunchConfig(accountId, gameId) {
+      return configs.get(`${accountId}:${gameId}`) || null;
+    },
+    async setLockedLaunchConfig(accountId, gameId, config) {
+      configs.set(`${accountId}:${gameId}`, config || null);
+    },
+    async latestLockSession(accountId, gameId, lockId) {
+      if (!lockId) return null;
+      const matches = sessions.filter(row => row.account_id === accountId && row.game_id === gameId && row.chaster_lock_id === lockId && row.classic_rules);
+      matches.sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+      return matches[matches.length - 1] || null;
+    },
+    async heldSessions(keyholderId, gameId) {
+      if (!keyholderId) return [];
+      return sessions.filter(row => row.game_id === gameId && row.classic_keyholder_id === keyholderId && ['created', 'active'].includes(row.status));
     },
     async rememberKeyholder(sessionId, keyholderId) {
       const row = sessions.find(item => item.id === sessionId);
@@ -670,16 +726,48 @@ function createClassicService(options) {
     }
   }
 
+  function denyWearerAccountSave(lock) {
+    if (lock.transient && lock.kind !== 'keyholder') throw fail(503, 'Chaster could not be reached, so these rules were not changed');
+    if (lock.kind === 'unavailable') throw fail(503, 'Chaster could not be reached, so these rules were not changed');
+    if (lock.kind === 'unverified' || lock.kind === 'keyholder') {
+      throw fail(403, 'The wearer cannot change rules while a keyholder holds this lock');
+    }
+  }
+
   async function wearerMaySaveAccountRules(accountId, gameId) {
+    const config = typeof store.lockedLaunchConfig === 'function'
+      ? await store.lockedLaunchConfig(accountId, gameId)
+      : null;
+    const lockId = config?.chaster_lock_id || null;
+    if (lockId) {
+      const prior = typeof store.latestLockSession === 'function'
+        ? await store.latestLockSession(accountId, gameId, lockId)
+        : null;
+      denyWearerAccountSave(await lockClass({
+        id: prior?.id || `config:${accountId}:${gameId}`,
+        account_id: accountId,
+        game_id: gameId,
+        chaster_lock_id: lockId,
+        classic_keyholder_id: prior?.classic_keyholder_id || null,
+        classic_rules: prior?.classic_rules || null,
+        status: 'active'
+      }));
+    }
     const sessions = (await store.classicSessions(accountId, gameId)).filter(activeMemoryRow);
     for (const session of sessions) {
-      const lock = await lockClass(session);
-      if (lock.transient && lock.kind !== 'keyholder') throw fail(503, 'Chaster could not be reached, so these rules were not changed');
-      if (lock.kind === 'unavailable') throw fail(503, 'Chaster could not be reached, so these rules were not changed');
-      if (lock.kind === 'unverified' || lock.kind === 'keyholder') {
-        throw fail(403, 'The wearer cannot change rules while a keyholder holds this lock');
-      }
+      if (lockId && session.chaster_lock_id === lockId) continue;
+      denyWearerAccountSave(await lockClass(session));
     }
+  }
+
+  async function writeSessionRules(session, rules) {
+    const saved = await store.setSessionRules(session.id, rules, session.classic_rules ?? null);
+    if (!saved) {
+      const still = await store.sessionById(session.id);
+      if (still) throw fail(409, 'These rules changed. Load them again before editing');
+      throw fail(404, 'Active Counter-Strike session not found');
+    }
+    session.classic_rules = rules;
   }
 
   async function applyJudgement(judgement, session) {
@@ -763,9 +851,8 @@ function createClassicService(options) {
       const lock = await lockClass(session);
       if (lock.kind === 'self' || lock.kind === 'none') {
         if (accountId !== session.account_id) throw fail(404, 'Active Counter-Strike session not found');
+        await writeSessionRules(session, rules);
         await store.saveRules(session.account_id, session.game_id, rules);
-        await store.setSessionRules(session.id, rules);
-        session.classic_rules = rules;
         return { gameId: session.game_id, sessionId: session.id, rules };
       }
       if (accountId === session.account_id) {
@@ -787,26 +874,58 @@ function createClassicService(options) {
       if (!rulesAreAsStrict(rules, current) && !(keyholder && input.approveLoosening === true)) {
         throw fail(403, 'These rules can only be made stricter unless the keyholder approves a loosening');
       }
-      const saved = await store.setSessionRules(session.id, rules);
-      if (!saved) throw fail(404, 'Active Counter-Strike session not found');
-      session.classic_rules = rules;
+      await writeSessionRules(session, rules);
       return { gameId: session.game_id, sessionId: session.id, rules };
+    },
+    async nextSessionSnapshot(accountId, gameId) {
+      if (!GAMES.has(gameId)) throw fail(400, 'Unsupported Counter-Strike game');
+      const config = typeof store.lockedLaunchConfig === 'function'
+        ? await store.lockedLaunchConfig(accountId, gameId)
+        : null;
+      const lockId = config?.chaster_lock_id || null;
+      const prior = lockId && typeof store.latestLockSession === 'function'
+        ? await store.latestLockSession(accountId, gameId, lockId)
+        : null;
+      return carryClassicSnapshot(prior, await rulesFor(accountId, gameId));
     },
     async status(accountId, gameId) {
       if (!GAMES.has(gameId)) throw fail(400, 'Unsupported Counter-Strike game');
       await sweepStaleApplying();
       const holderId = await linkedChasterId(accountId).catch(() => null);
-      const [rules, servers, pending] = await Promise.all([
+      const [rules, servers, pending, sessions] = await Promise.all([
         rulesFor(accountId, gameId),
         store.serversForAccount(accountId),
-        store.pendingForAccount(accountId, gameId, holderId)
+        store.pendingForAccount(accountId, gameId, holderId),
+        store.classicSessions(accountId, gameId)
       ]);
+      const own = sessions.find(row => activeMemoryRow(row)) || null;
+      if (own?.chaster_lock_id && !own.classic_keyholder_id) await lockClass(own);
+      const config = typeof store.lockedLaunchConfig === 'function'
+        ? await store.lockedLaunchConfig(accountId, gameId)
+        : null;
+      let snapshot = null;
+      if (own?.classic_rules) snapshot = normalizeRules(own.classic_rules);
+      else if (config?.chaster_lock_id && typeof store.latestLockSession === 'function') {
+        const prior = await store.latestLockSession(accountId, gameId, config.chaster_lock_id);
+        if (prior?.classic_rules) snapshot = normalizeRules(prior.classic_rules);
+      }
+      const held = holderId && typeof store.heldSessions === 'function'
+        ? await store.heldSessions(holderId, gameId)
+        : [];
       return {
         gameId,
         rules,
         roundLossSeconds: require('./rules').roundLossSeconds(rules.preset),
+        snapshot,
+        sessionId: own?.id || null,
         servers: servers.filter(row => row.game_id === gameId).map(publicServer),
-        pending: pending.map(publicJudgement)
+        pending: pending.map(publicJudgement),
+        heldSessions: held.map(row => ({
+          sessionId: row.id,
+          lockId: row.chaster_lock_id || null,
+          status: row.status,
+          rules: row.classic_rules ? normalizeRules(row.classic_rules) : null
+        }))
       };
     },
     async optIn(accountId, input) {

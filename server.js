@@ -15404,13 +15404,37 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
     const chasterEndsAt = chasterLock?.endsAt ? new Date(chasterLock.endsAt) : null;
     const endsAt = chasterRequired ? chasterEndsAt : requestedEndsAt;
     let classicRules = null;
+    let classicKeyholderId = null;
     if (game.classicBridge === true) {
-      const { normalizeRules, defaultRules } = require('./support/css/rules');
-      const savedRules = await client.query(
-        'SELECT config FROM chasterstrike.locked_launch_rules WHERE account_id = $1 AND game_id = $2 LIMIT 1',
-        [req.steamId, game.id]
-      );
-      classicRules = normalizeRules(savedRules.rows[0]?.config || defaultRules());
+      const { carryClassicSnapshot, normalizeRules, defaultRules } = require('./support/css/rules');
+      if (row.chaster_lock_id) {
+        const prior = await client.query(
+          `SELECT classic_rules, classic_keyholder_id
+           FROM locked_launch_sessions
+           WHERE account_id = $1 AND game_id = $2 AND chaster_lock_id = $3
+             AND classic_rules IS NOT NULL
+           ORDER BY created_at DESC
+           LIMIT 1`,
+          [req.steamId, game.id, row.chaster_lock_id]
+        );
+        let accountRules = null;
+        if (!prior.rows[0]?.classic_rules) {
+          const savedRules = await client.query(
+            'SELECT config FROM chasterstrike.locked_launch_rules WHERE account_id = $1 AND game_id = $2 LIMIT 1',
+            [req.steamId, game.id]
+          );
+          accountRules = savedRules.rows[0]?.config || defaultRules();
+        }
+        const carried = carryClassicSnapshot(prior.rows[0] || null, accountRules);
+        classicRules = carried.rules;
+        classicKeyholderId = carried.keyholderId;
+      } else {
+        const savedRules = await client.query(
+          'SELECT config FROM chasterstrike.locked_launch_rules WHERE account_id = $1 AND game_id = $2 LIMIT 1',
+          [req.steamId, game.id]
+        );
+        classicRules = normalizeRules(savedRules.rows[0]?.config || defaultRules());
+      }
     }
     await client.query(
       `INSERT INTO locked_launch_sessions (
@@ -15437,8 +15461,8 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
     );
     if (classicRules) {
       await client.query(
-        'UPDATE locked_launch_sessions SET classic_rules = $2::jsonb WHERE id = $1',
-        [sessionId, JSON.stringify(classicRules)]
+        'UPDATE locked_launch_sessions SET classic_rules = $2::jsonb, classic_keyholder_id = $3 WHERE id = $1',
+        [sessionId, JSON.stringify(classicRules), classicKeyholderId]
       );
     }
     if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId, row.chaster_lock_id || null);
