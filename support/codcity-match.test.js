@@ -512,6 +512,7 @@ test('age reports only the adult boolean and the verification time', async () =>
     return true;
   }), { adult: true, checked_at: '2026-10-01T00:00:00.000Z' });
   assert.deepEqual(seen, ['765']);
+  assert.equal(adult.queries.some(query => /SAVEPOINT/i.test(query.sql)), false);
   const ageSql = adult.queries.map(query => query.sql).join('\n');
   assert.match(ageSql, /status = 'approved'/);
   assert.match(ageSql, /age_threshold >= 18/);
@@ -922,7 +923,7 @@ function runGate(gate, req) {
 test('illicit id is the core account uuid for a live link and fails closed', async () => {
   const linked = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
-    { match: /core\.product_accounts/, result: { rows: [{ illicit_id: ILLICIT.toUpperCase(), email: 'player@example.com', product_account_id: STEAM }] } }
+    { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: ILLICIT.toUpperCase(), email: 'player@example.com', product_account_id: STEAM }] } }
   ]);
   const supplied = {
     params: { link: LINK_A, illicit_id: FORGED_ILLICIT },
@@ -933,11 +934,11 @@ test('illicit id is the core account uuid for a live link and fails closed', asy
   const hit = await codcityMatch.readIllicitId(supplied, linked);
   assert.deepEqual(hit, { illicit_id: ILLICIT });
   assert.deepEqual(Object.keys(hit), ['illicit_id']);
-  const core = linked.queries.find(query => query.sql.includes('core.product_accounts'));
+  const core = linked.queries.find(query => query.sql.includes('core.active_illicit_id'));
   assert.equal(core.params[0], STEAM);
-  assert.match(core.sql, /SELECT illicit_id::text AS illicit_id/);
-  assert.match(core.sql, /product = 'omerta'/);
-  assert.doesNotMatch(core.sql, /email|steam_id|username/);
+  assert.match(core.sql, /SELECT core\.active_illicit_id\('omerta', \$1::text\)::text AS illicit_id/);
+  assert.doesNotMatch(core.sql, /email|steam_id|username|FROM core\.accounts/);
+  assert.equal(linked.queries.some(query => /SAVEPOINT/i.test(query.sql)), false);
   assert.equal(JSON.stringify(hit).includes(FORGED_ILLICIT), false);
   assert.equal(JSON.stringify(hit).includes(STEAM), false);
   assert.equal(JSON.stringify(hit).includes('player@example.com'), false);
@@ -946,33 +947,94 @@ test('illicit id is the core account uuid for a live link and fails closed', asy
     { match: /FROM codcity_links/, result: { rows: [] } }
   ]);
   assert.deepEqual(await codcityMatch.illicitForLink(unknown, '00000000-0000-4000-8000-000000000000'), { illicit_id: null });
-  assert.equal(unknown.queries.some(query => query.sql.includes('core.product_accounts')), false);
+  assert.equal(unknown.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
 
-  const deleted = scriptedDb([
+  const deletedPlayer = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: true }] } }
   ]);
-  assert.deepEqual(await codcityMatch.illicitForLink(deleted, LINK_A), { illicit_id: null });
-  assert.equal(deleted.queries.some(query => query.sql.includes('core.product_accounts')), false);
+  assert.deepEqual(await codcityMatch.illicitForLink(deletedPlayer, LINK_A), { illicit_id: null });
+  assert.equal(deletedPlayer.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
 
   const unlinked = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: false, deleted: false }] } }
   ]);
   assert.deepEqual(await codcityMatch.illicitForLink(unlinked, LINK_A), { illicit_id: null });
-  assert.equal(unlinked.queries.some(query => query.sql.includes('core.product_accounts')), false);
+  assert.equal(unlinked.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
+
+  for (const status of ['suspended', 'deleted']) {
+    const inactive = scriptedDb([
+      { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+      { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: null }] } }
+    ]);
+    assert.deepEqual(await codcityMatch.illicitForLink(inactive, LINK_A), { illicit_id: null }, status);
+    const lookup = inactive.queries.find(query => query.sql.includes('core.active_illicit_id'));
+    assert.equal(lookup.params[0], STEAM);
+    assert.equal(JSON.stringify({ illicit_id: null }).includes(ILLICIT), false);
+  }
 
   const unmapped = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
-    { match: /core\.product_accounts/, result: { rows: [] } }
+    { match: /core\.active_illicit_id/, result: { rows: [] } }
   ]);
   assert.deepEqual(await codcityMatch.illicitForLink(unmapped, LINK_A), { illicit_id: null });
 
   const broken = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
-    { match: /core\.product_accounts/, error: new Error('permission denied for table product_accounts') }
+    { match: /core\.active_illicit_id/, error: new Error('permission denied for function active_illicit_id') }
   ]);
   assert.deepEqual(await codcityMatch.illicitForLink(broken, LINK_A), { illicit_id: null });
   assert.deepEqual(await codcityMatch.illicitForLink(scriptedDb([]), 'not-a-link'), { illicit_id: null });
   assert.deepEqual(await codcityMatch.readIllicitId({ params: {} }, scriptedDb([])), { illicit_id: null });
+});
+
+test('eligibility on the pool does not issue a savepoint', async () => {
+  const steps = [
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false, player_banned: false }] } },
+    { match: /FROM codcity_bans/, result: { rows: [] } },
+    { match: /core\.global_bans/, result: { rows: [{ banned: false }] } }
+  ];
+  const pool = scriptedDb(steps.map(step => ({ ...step })));
+  await codcityMatch.eligibility(pool, LINK_A);
+  assert.equal(pool.queries.some(query => /SAVEPOINT/i.test(query.sql)), false);
+
+  const client = scriptedDb(steps.map(step => ({ ...step, result: step.result })));
+  client.release = () => {};
+  await codcityMatch.eligibility(client, LINK_A);
+  assert.equal(client.queries.some(query => query.sql === 'SAVEPOINT codcity_global_ban'), true);
+});
+
+test('a transaction client still wraps the active illicit id lookup in a savepoint', async () => {
+  const client = scriptedDb([
+    { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
+    { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: ILLICIT }] } }
+  ]);
+  client.release = () => {};
+  assert.deepEqual(await codcityMatch.illicitForLink(client, LINK_A), { illicit_id: ILLICIT });
+  assert.equal(client.queries.some(query => query.sql === 'SAVEPOINT codcity_active_illicit'), true);
+  assert.equal(client.queries.some(query => query.sql === 'RELEASE SAVEPOINT codcity_active_illicit'), true);
+});
+
+test('active_illicit_id returns a uuid only when core.accounts.status is active', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261018200500_core_active_illicit_id.sql'), 'utf8');
+  assert.match(sql, /psql -1 -v ON_ERROR_STOP=1/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION core\.active_illicit_id\(p_product text, p_account_id text\)/);
+  assert.match(sql, /RETURNS uuid/);
+  assert.match(sql, /SECURITY DEFINER/);
+  assert.match(sql, /SET search_path = core, pg_temp/);
+  assert.match(sql, /FROM core\.product_accounts pa/);
+  assert.match(sql, /JOIN core\.accounts a ON a\.illicit_id = pa\.illicit_id/);
+  assert.match(sql, /a\.status = 'active'/);
+  assert.match(sql, /suspended/);
+  assert.match(sql, /deleted/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION core\.active_illicit_id\(text, text\) FROM PUBLIC/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION core\.active_illicit_id\(text, text\) TO omerta_app/);
+  assert.match(sql, /OWNER TO postgres/);
+  assert.doesNotMatch(sql, /GRANT SELECT ON TABLE core\.accounts/);
+  assert.doesNotMatch(sql, /email|steam_id|is_staff/);
+  assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\s*;/im);
+  const readme = fs.readFileSync(path.join(__dirname, 'integrations/README.md'), 'utf8');
+  assert.match(readme, /PastPort must treat `illicit_id` only as a label, never as proof of identity/);
+  assert.match(readme, /core\.accounts\.status` is `active`/);
 });
 
 test('illicit id requires the Cod.City server key and ignores a client-supplied id', async () => {
@@ -987,7 +1049,7 @@ test('illicit id requires the Cod.City server key and ignores a client-supplied 
   };
   const db = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [{ account_id: STEAM, linked: true, deleted: false }] } },
-    { match: /core\.product_accounts/, result: { rows: [{ illicit_id: ILLICIT, email: 'player@example.com' }] } }
+    { match: /core\.active_illicit_id/, result: { rows: [{ illicit_id: ILLICIT, email: 'player@example.com' }] } }
   ]);
 
   const missing = await runGate(gate, supplied);
@@ -1019,7 +1081,7 @@ test('illicit id requires the Cod.City server key and ignores a client-supplied 
   assert.equal(JSON.stringify(hit).includes(STEAM), false);
   assert.equal(JSON.stringify(hit).includes('player@example.com'), false);
   assert.equal(db.queries.find(query => query.sql.includes('FROM codcity_links')).params[0], LINK_A);
-  assert.equal(db.queries.find(query => query.sql.includes('core.product_accounts')).params[0], STEAM);
+  assert.equal(db.queries.find(query => query.sql.includes('core.active_illicit_id')).params[0], STEAM);
 
   const echoed = scriptedDb([
     { match: /FROM codcity_links/, result: { rows: [] } }
@@ -1033,7 +1095,7 @@ test('illicit id requires the Cod.City server key and ignores a client-supplied 
   const echoedGate = await runGate(gate, echoedReq);
   assert.equal(echoedGate.nexted, true);
   assert.deepEqual(await codcityMatch.readIllicitId(echoedReq, echoed), { illicit_id: null });
-  assert.equal(echoed.queries.some(query => query.sql.includes('core.product_accounts')), false);
+  assert.equal(echoed.queries.some(query => /core\.(product_accounts|active_illicit_id)/.test(query.sql)), false);
   assert.equal(echoed.queries[0].params[0], FORGED_ILLICIT);
 });
 

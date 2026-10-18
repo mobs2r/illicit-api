@@ -341,7 +341,17 @@ function reportProgress(payload, stats = {}) {
   };
 }
 
+// SAVEPOINT is valid only inside a transaction. Pool.query autocommits, and
+// the failed savepoint is logged by Postgres. A checked-out client has
+// release and is the transaction client used by match reports, bans, and
+// audit. Eligibility, access-role, and the illicit-id route pass the pool.
+// Age does not use this helper.
+function usesTransactionClient(db) {
+  return typeof db?.release === 'function';
+}
+
 async function withSavepoint(db, name, fn) {
+  if (!usesTransactionClient(db)) return fn();
   let savepoint = false;
   try {
     await db.query(`SAVEPOINT ${name}`);
@@ -717,19 +727,28 @@ function canonicalIllicitId(value) {
   return LINK_ID.test(id) ? id : null;
 }
 
-// core.accounts.illicit_id for a live Omerta link. The only input is the link
-// id already stored on our side. Unknown, unlinked, and deleted links, and a
-// missing core mapping, are the same null. A thrown lookup fails closed.
+// core.accounts.illicit_id for a live Omerta link, and only when
+// core.accounts.status is active. core.active_illicit_id is SECURITY DEFINER.
+// omerta_app does not read core.accounts. Suspended, deleted, unknown,
+// unlinked, and a missing mapping are the same null. A thrown lookup fails closed.
 async function illicitForLink(db, linkId) {
   const denied = { illicit_id: null };
   try {
     const link = await resolveLink(db, linkId);
     if (!link?.account_id || link.linked !== true) return denied;
-    return { illicit_id: canonicalIllicitId(await illicitId(db, link.account_id)) };
+    return { illicit_id: canonicalIllicitId(await activeIllicitId(db, link.account_id)) };
   } catch (err) {
     console.warn(`Cod.City illicit id lookup failed closed: ${err.message}`);
     return denied;
   }
+}
+
+async function activeIllicitId(db, accountId) {
+  const result = await withSavepoint(db, 'codcity_active_illicit', () => db.query(
+    `SELECT core.active_illicit_id('omerta', $1::text)::text AS illicit_id`,
+    [accountId]
+  ));
+  return result.rows[0]?.illicit_id || null;
 }
 
 // Path link only. Query, body, and any other request id are not read.

@@ -29968,8 +29968,9 @@ app.get('/api/integrations/codcity/age/:link', requireCodcityKey, async (req, re
   }
 });
 
-// core.accounts uuid for a live link. The path link is the only input.
-// Unknown, unlinked, and deleted links are 200 { illicit_id: null }.
+// core.accounts uuid for a live link whose core status is active.
+// The path link is the only input. PastPort must treat illicit_id as a label.
+// Unknown, unlinked, suspended, and deleted accounts are 200 { illicit_id: null }.
 app.get('/api/integrations/codcity/illicit-id/:link', requireCodcityKey, async (req, res) => {
   try {
     res.status(200).json(await codcityMatch.readIllicitId(req, pool));
