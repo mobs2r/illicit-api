@@ -1409,25 +1409,11 @@ for (const marker of [
 ]) {
   if (!notificationToggleBlock.includes(marker)) fail(`Notification overlay state synchronization is missing: ${marker}`);
 }
-for (const marker of [
-  '$541.03 USD + $125.00 CAD / year',
-  '$125.00 CAD / year',
-  'data-cost-group="domains"',
-  'data-cost-group="services"',
-  'data-cost-group="music"',
-  'id="projectCostPie"',
-  'id="projectCostCurrency"',
-  'id="projectCostConversions"',
-  'api.frankfurter.dev/v2/rates',
-  '<option value="UAH">',
-  '<option value="RUB">',
-  '<option value="KRW">',
-  'Mmm Pro',
-  '$25.00 / month · $300.00 / year',
-  'Railway Hobby',
-  'Kinguin Pass'
-]) {
-  if (!index.includes(marker)) fail(`Annual project cost breakdown is missing: ${marker}`);
+if (!index.includes("if (tabName === 'donations') { window.location.assign('https://illicit.page/#donate'); return false; }")) {
+  fail('Legacy donation routes must hand off to the corporate site');
+}
+for (const marker of ['id="tabDonations"', 'id="donationsView"', 'id="projectCostPie"', 'id="cryptoDonate"', 'function initializeDonationCosts(', 'function createCryptoDonationQuote(']) {
+  if (index.includes(marker)) fail(`Corporate-only donation UI returned to Omerta: ${marker}`);
 }
 if (index.includes('prkr.fun')) fail('Retired prkr.fun domain returned to the project cost breakdown');
 for (const marker of ['ChatGPT / Codex</a>', 'Supabase Free + GitHub Free', 'Future API Costs &amp; Upgrade Watchlist']) {
