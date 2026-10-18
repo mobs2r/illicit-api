@@ -1,6 +1,6 @@
 # Trust checker
 
-A self-contained Node service for Railway. One entrypoint is a cron job that reads linked Steam IDs, asks the enabled ban sources, and writes flags. The other is a password-protected desk where a human confirms, dismisses, or disputes those flags.
+A self-contained Node service for Railway. One entrypoint is a cron job that reads linked Steam IDs, asks the enabled ban sources, and writes flags. The other is a password-protected desk where a human confirms, dismisses, or disputes those flags. Password login stays for now. A follow-up will sign the desk in with the Omerta session.
 
 The desk never bans. A global ban stays a separate human act. Other communities' ban writeups are not stored and are not shown.
 
@@ -33,7 +33,7 @@ core.mark_external_bans_removed(
 core.compute_trust(p_illicit_id uuid) returns numeric
 ```
 
-`TRUST_DESK_DATABASE_URL` logs in as `trust_desk`. That role reads cases, updates a pending row into a decision, and is the role `sql/trust-cases.sql` grants `EXECUTE` on `core.review_trust` and `core.appeal_trust`. Those functions have `EXECUTE` revoked from `public`, `anon`, `authenticated`, and `service_role`, and they run with `search_path = core, pg_temp`. The scraper and `core_api` are not granted either function. `core.review_trust(p_illicit_id uuid, p_reviewer uuid, p_status text, p_note text, p_override numeric, p_override_reason text)` records a human review (`cleared`, `confirmed`, `pending`, `none`). The desk passes `TRUST_DESK_ADMIN_ID` as `p_reviewer`; that uuid has to already exist in `core.accounts`. The checker never inserts an account. Disputed has no database status, so a granted call stores `pending` and prefixes the note. The desk still keeps disputed on the case row. `core.appeal_trust(p_illicit_id uuid, p_note text)` is the appeal entry point for the same role. Applying the script revokes `core_api`'s execute grant on both functions.
+`TRUST_DESK_DATABASE_URL` logs in as `trust_desk`. That role reads cases, updates a pending row into a decision, and is the role `sql/trust-cases.sql` grants `EXECUTE` on `core.review_trust` and `core.appeal_trust`. Those functions have `EXECUTE` revoked from `public`, `anon`, `authenticated`, and `service_role`, and they run with `search_path = core, pg_temp`. The scraper and `core_api` are not granted either function. `core.review_trust(p_illicit_id uuid, p_reviewer uuid, p_status text, p_note text, p_override numeric, p_override_reason text)` records a human review (`cleared`, `confirmed`, `pending`, `none`). The desk passes `TRUST_DESK_ADMIN_ID` as `p_reviewer`. That defaults to `b306bd00-43e4-46a2-a6b2-919b192f6145` (mobs2r, the owner). Startup calls `core.trust_reviewer_is_admin`, which uses `core.has_role('omerta', reviewer, 'admin')` when `core.has_role(text, uuid, text)` exists (the owner satisfies every role) and otherwise requires `core.accounts.is_staff`. The desk refuses to start when that check is false or the function is missing. `core.review_trust` raises `reviewer is not staff` for the same check. The checker never inserts an account. Disputed has no database status, so a granted call stores `pending` and prefixes the note. The desk still keeps disputed on the case row. `core.appeal_trust(p_illicit_id uuid, p_note text)` is the appeal entry point for the same role. Applying the script revokes `core_api`'s execute grant on both functions.
 
 The job also reads:
 
@@ -89,9 +89,9 @@ Politeness: user agent `IllicitTrustChecker/0.1 (+TRUST_CHECKER_CONTACT)`, `robo
 | `TRUST_CHECKER_CONTACT` | before any fetch | role address in the user agent |
 | `TRUST_DB_CA_CERT` | job and desk | PEM of the database CA, or a path to that file. Required at startup. `sslmode` and `sslrootcert` in the URL are ignored |
 | `TRUST_TRUSTED_PROXY` | no | `1` on Railway. Then the client address is the rightmost `X-Forwarded-For` hop. Unset ignores `X-Real-IP` and `X-Forwarded-For` |
-| `TRUST_ADMIN_HASH` | desk | bcrypt (`$2a$`/`$2b$`/`$2y$`) or argon2 (`$argon2`). Password check only |
+| `TRUST_ADMIN_HASH` | desk | bcrypt (`$2a$`/`$2b$`/`$2y$`) or argon2 (`$argon2`). Password check only. A later change will replace this with the Omerta session |
 | `TRUST_SESSION_SECRET` | desk | random 32 bytes. Signs the session cookie. Not the password hash |
-| `TRUST_DESK_ADMIN_ID` | desk | `core.accounts.illicit_id` of the desk admin, passed as `p_reviewer` |
+| `TRUST_DESK_ADMIN_ID` | desk | `core.accounts.illicit_id` recorded as `p_reviewer`. Defaults to the owner, `b306bd00-43e4-46a2-a6b2-919b192f6145`. Startup refuses unless that account is an Omerta admin |
 | `TRUST_INGEST_TOKEN` | private port | random 32 bytes. Bearer for `/internal/*` only |
 | `TRUST_PRIVATE_PORT` | no | second listen port for `/internal/*`. Do not attach a public domain |
 | `TRUST_SOURCE_STEAM` | no | `1` to enable |

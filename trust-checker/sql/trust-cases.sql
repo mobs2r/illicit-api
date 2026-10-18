@@ -7,7 +7,10 @@
 -- trust_desk reads cases, updates a pending row to a decision, stores session
 -- hashes, and is the only role this script grants EXECUTE on
 -- core.review_trust and core.appeal_trust.
--- The reviewer argument has to be an existing core.accounts illicit_id.
+-- The reviewer argument has to be an existing core.accounts illicit_id that
+-- is an Omerta admin. When core.has_role(text, uuid, text) exists, that is
+-- core.has_role('omerta', p_reviewer, 'admin'). The owner account satisfies
+-- every role. Until that function exists, core.accounts.is_staff must be true.
 -- Set the trust_desk password outside this file.
 
 begin;
@@ -125,6 +128,69 @@ grant select, insert, delete on core.trust_sessions to trust_desk;
 grant select, insert, update, delete on core.trust_cache to trust_checker;
 grant select, insert, update on core.trust_cursors to trust_checker;
 
+-- Same staff/admin check the desk runs at startup. SECURITY DEFINER so
+-- trust_desk can ask without a table grant on core.accounts.
+create or replace function core.trust_reviewer_is_admin(p_reviewer uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = core, pg_temp
+as $fn$
+declare
+  allowed boolean;
+begin
+  if p_reviewer is null then
+    return false;
+  end if;
+  if to_regprocedure('core.has_role(text,uuid,text)') is not null then
+    return coalesce(core.has_role('omerta', p_reviewer, 'admin'), false);
+  end if;
+  select is_staff into allowed
+  from core.accounts
+  where illicit_id = p_reviewer;
+  return coalesce(allowed, false);
+end
+$fn$;
+
+-- Keep the deployed review body and reject a reviewer who is not staff/admin.
+create or replace function core.review_trust(
+  p_illicit_id uuid,
+  p_reviewer uuid,
+  p_status text,
+  p_note text,
+  p_override numeric default null,
+  p_override_reason text default null
+) returns void
+language plpgsql
+security definer
+set search_path = core, pg_temp
+as $fn$
+begin
+  if not core.trust_reviewer_is_admin(p_reviewer) then
+    raise exception 'reviewer is not staff';
+  end if;
+  if p_status not in ('cleared','confirmed','pending','none') then
+    raise exception 'bad review status';
+  end if;
+  update core.trust_scores set
+    review_status = p_status,
+    reviewed_by = p_reviewer,
+    reviewed_at = now(),
+    review_note = p_note,
+    override_score = p_override,
+    override_reason = p_override_reason
+  where illicit_id = p_illicit_id;
+  perform core.audit(
+    'core',
+    p_reviewer,
+    'trust_review:' || p_status,
+    p_illicit_id,
+    jsonb_build_object('override', p_override)
+  );
+end
+$fn$;
+
 -- EXECUTE is granted to trust_desk and taken from the public web roles,
 -- the scraper, and core_api. The owner keeps its existing privilege.
 do $$
@@ -144,7 +210,7 @@ begin
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'core'
-      and p.proname in ('review_trust', 'appeal_trust')
+      and p.proname in ('review_trust', 'appeal_trust', 'trust_reviewer_is_admin')
   loop
     execute format('revoke all on function %s from public', fn);
     foreach role_name in array array['anon', 'authenticated', 'service_role', 'trust_checker', 'core_api']

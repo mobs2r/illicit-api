@@ -10,6 +10,9 @@ function positiveInt(value, fallback) {
   return n;
 }
 
+// mobs2r, the owner. core.has_role treats the owner as satisfying every role.
+const DESK_OWNER_ID = "b306bd00-43e4-46a2-a6b2-919b192f6145";
+
 function loadConfig(env = process.env) {
   const contact = String(env.TRUST_CHECKER_CONTACT || "").trim();
   const privateRaw = String(env.TRUST_PRIVATE_PORT || "").trim();
@@ -25,7 +28,7 @@ function loadConfig(env = process.env) {
     adminHash: String(env.TRUST_ADMIN_HASH || "").trim(),
     sessionSecret: String(env.TRUST_SESSION_SECRET || "").trim(),
     ingestToken: String(env.TRUST_INGEST_TOKEN || "").trim(),
-    deskAdminId: String(env.TRUST_DESK_ADMIN_ID || "").trim(),
+    deskAdminId: String(env.TRUST_DESK_ADMIN_ID || DESK_OWNER_ID).trim(),
     flags: {
       steam: flag(env.TRUST_SOURCE_STEAM),
       steamhistory: flag(env.TRUST_SOURCE_STEAMHISTORY),
@@ -61,6 +64,7 @@ function secretLooksRandom(value) {
 }
 
 module.exports = {
+  DESK_OWNER_ID,
   loadConfig,
   anySourceEnabled,
   userAgent,

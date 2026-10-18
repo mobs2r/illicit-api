@@ -14,7 +14,7 @@ const { accountFromCases, signalsFrom } = require("../cases/store");
 //
 // core.review_trust(
 //   p_illicit_id uuid,
-//   p_reviewer uuid,          -- TRUST_DESK_ADMIN_ID, a core.accounts row
+//   p_reviewer uuid,          -- TRUST_DESK_ADMIN_ID, an omerta admin account
 //   p_status text,            -- cleared | confirmed | pending | none
 //   p_note text,
 //   p_override numeric,
@@ -54,6 +54,7 @@ const SQL = {
     on conflict (key) do nothing
   `,
   canReview: `select has_function_privilege(current_user, 'core.review_trust(uuid,uuid,text,text,numeric,text)', 'EXECUTE') as ok`,
+  reviewerIsAdmin: `select core.trust_reviewer_is_admin($1::uuid) as ok`,
   review: `select core.review_trust($1::uuid, $2::uuid, $3::text, $4::text, $5::numeric, $6::text)`,
   casesForAccount: `
     select id, illicit_id, steam_id64, status, score, band, db_score, note,
@@ -355,6 +356,12 @@ function createAdapter(pool) {
         inserted += before.rowCount || 0;
       }
       return { seeded: true, inserted };
+    },
+
+    async reviewerIsAdmin(reviewerId) {
+      if (!UUID.test(String(reviewerId || ""))) return false;
+      const result = await rows(SQL.reviewerIsAdmin, [reviewerId]);
+      return Boolean(result[0] && result[0].ok === true);
     },
 
     async reviewTrust({ illicitId, deskStatus, note, reviewerId }) {
