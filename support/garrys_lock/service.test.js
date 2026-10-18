@@ -61,6 +61,10 @@ function harness() {
   async function query(sql, params = []) {
     const text = sql.replace(/\s+/g, ' ').trim();
     if (/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|ROLLBACK TO)\b/i.test(text) || text.includes('pg_advisory_xact_lock')) {
+      if (text.startsWith('BEGIN')) {
+        state.trace = state.trace || [];
+        state.trace.push('begin');
+      }
       return { rows: [] };
     }
     failMissing(text);
@@ -101,6 +105,14 @@ function harness() {
     if (text.includes('secret_hash = $1')) {
       const row = state.servers.get(params[0]);
       return { rows: row ? [{ ...row }] : [] };
+    }
+    if (text.startsWith('SELECT server_key, account_id') && text.includes('server_key = $1')) {
+      const row = [...state.servers.values()].find(item => item.server_key === params[0]);
+      return { rows: row ? [{ ...row }] : [] };
+    }
+    if (text.includes('keyholder_chaster_id = $2')) {
+      const hit = state.consequences.some(row => row.session_id === params[0] && row.keyholder_chaster_id === params[1]);
+      return { rows: hit ? [{ '?column?': 1 }] : [] };
     }
     if (text.startsWith('SELECT steam_id FROM chasterstrike.garrys_lock_participants')) {
       return { rows: [...(state.participants.get(params[0]) || [])].map(steam_id => ({ steam_id })) };
@@ -174,6 +186,7 @@ function harness() {
         status: params[6],
         reason: params[7],
         steam_id: params[8],
+        keyholder_chaster_id: params[9] || null,
         event_name: state.eventNames.get(params[1]) || '',
         created_at: new Date(),
         updated_at: new Date()
@@ -199,6 +212,7 @@ function harness() {
       return { rows: [{ ...row }] };
     }
     if (text.startsWith('UPDATE chasterstrike.garrys_lock_consequences')) {
+      if (state.finishMiss) return { rows: [] };
       const row = state.consequences.find(item => item.id === params[0] && item.status === 'applying');
       if (!row) return { rows: [] };
       row.status = params[1];
@@ -270,7 +284,7 @@ function harness() {
   const service = createGarrysLockService({
     pool,
     applyAction: async (...args) => {
-      if (state.applyError) throw new Error(state.applyError);
+      if (state.applyError) throw (state.applyError instanceof Error ? state.applyError : new Error(state.applyError));
       state.applied.push(args);
     },
     findExtensionSession: async () => state.extension,
@@ -325,6 +339,7 @@ test('opted-in penalties apply once and a forged or duplicate event does not', a
   }]);
   const first = await service.ingest(session(), death(), authed());
   assert.equal(first.status, 200);
+  assert.ok(state.trace.indexOf('lock') < state.trace.indexOf('begin'));
   assert.equal(first.body.results[0].disposition, 'recorded');
   assert.equal(first.body.results[0].consequences[0].status, 'applied');
   assert.equal(state.applied.length, 1);
@@ -370,7 +385,12 @@ test('keyholder locks never auto-apply relief and a server secret cannot be inve
   selfServer.account_id = owner;
   const ownLock = await self.service.ingest(session(), death('death-0003'), authed());
   assert.equal(ownLock.body.results[0].consequences[0].status, 'pending_approval');
+  selfServer.account_id = serverOwner;
+  selfServer.verified_by = owner;
+  const verifierWears = await self.service.ingest(session(), death('death-0004'), authed());
+  assert.equal(verifierWears.body.results[0].consequences[0].status, 'pending_approval');
   assert.equal(self.state.applied.length, 1);
+  assert.equal(self.state.consequences[0].keyholder_chaster_id, null);
 });
 
 test('a wearer cannot approve removal and a linked keyholder can', async () => {
@@ -407,11 +427,21 @@ test('only an admin can mark a registered server verified', async () => {
   assert.equal(denied.statusCode, 403);
   assert.equal([...state.servers.values()][0].verified, false);
   state.admins.add(owner);
+  const wearing = res();
+  await service.httpVerifyServer({ steamId: owner, params: { serverKey: 'community-server' }, body: { verified: true } }, wearing);
+  assert.equal(wearing.statusCode, 403);
+  assert.equal([...state.servers.values()][0].verified, false);
+  state.admins.add(serverOwner);
+  const owns = res();
+  await service.httpVerifyServer({ steamId: serverOwner, params: { serverKey: 'community-server' }, body: { verified: true } }, owns);
+  assert.equal(owns.statusCode, 403);
+  state.admins.add(other);
   const allowed = res();
-  await service.httpVerifyServer({ steamId: owner, params: { serverKey: 'community-server' }, body: { verified: true } }, allowed);
+  await service.httpVerifyServer({ steamId: other, params: { serverKey: 'community-server' }, body: { verified: true } }, allowed);
   assert.equal(allowed.body.verified, true);
   assert.equal(allowed.body.accountId, serverOwner);
   assert.equal([...state.servers.values()][0].verified, true);
+  assert.equal([...state.servers.values()][0].verified_by, other);
 });
 
 test('registration shows the server secret once and stores only its hash', async () => {
@@ -479,12 +509,26 @@ test('a Chaster timeout is not retried, and a legacy event still gets its own id
   }]);
   const failed = await service.ingest(session(), { eventType: 'player.died', steamId: owner, payload: { weapon: 'crowbar' } }, authed());
   assert.equal(failed.body.results[0].disposition, 'recorded');
-  assert.equal(failed.body.results[0].consequences[0].status, 'failed');
+  assert.equal(failed.body.results[0].consequences[0].status, 'apply_unknown');
   assert.match(state.consequences[0].reason, /timed out/);
   const retry = await service.ingest(session(), { events: [{ id: failed.body.results[0].id, event: 'player.died', steamId: owner }] }, authed());
   assert.equal(retry.body.results[0].disposition, 'duplicate');
-  assert.equal(state.consequences.filter(row => row.status === 'failed').length, 1);
+  assert.equal(state.consequences.filter(row => row.status === 'apply_unknown').length, 1);
   assert.equal(state.applied.length, 0);
+  state.applyError = Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+  const reset = await service.ingest(session(), death('death-0091'), authed());
+  assert.equal(reset.body.results[0].consequences[0].status, 'apply_unknown');
+  state.applyError = Object.assign(new Error('aborted'), { name: 'AbortError' });
+  const aborted = await service.ingest(session(), death('death-0092'), authed());
+  assert.equal(aborted.body.results[0].consequences[0].status, 'apply_unknown');
+  state.applyError = 'lock rejected the change';
+  const definite = await service.ingest(session(), death('death-0093'), authed());
+  assert.equal(definite.body.results[0].consequences[0].status, 'failed');
+  state.applyError = null;
+  state.finishMiss = true;
+  const missed = await service.ingest(session(), death('death-0094'), authed());
+  assert.equal(missed.body.results[0].consequences[0].status, 'apply_unknown');
+  assert.equal(state.consequences.at(-1).status, 'applying');
 });
 
 test('bridge summaries omit conditions and status can see an opted-in player', async () => {
@@ -642,6 +686,7 @@ test('applying rows older than five minutes become apply_unknown and are not sen
     status: 'applying',
     reason: 'penalty',
     event_name: 'player.died',
+    keyholder_chaster_id: 'kh-1',
     created_at: new Date(Date.now() - 6 * 60 * 1000),
     updated_at: new Date(Date.now() - 6 * 60 * 1000)
   }, {
@@ -651,6 +696,7 @@ test('applying rows older than five minutes become apply_unknown and are not sen
     minutes: 1,
     status: 'applying',
     reason: 'penalty',
+    keyholder_chaster_id: 'kh-1',
     event_name: 'player.died',
     created_at: new Date(Date.now() - 4 * 60 * 1000),
     updated_at: new Date(Date.now() - 4 * 60 * 1000)
@@ -682,6 +728,7 @@ test('the stale applying sweep runs at most once a minute', async () => {
     status: 'applying',
     reason: 'penalty',
     event_name: 'player.died',
+    keyholder_chaster_id: 'kh-1',
     created_at: new Date(Date.now() - 6 * 60 * 1000),
     updated_at: new Date(Date.now() - 6 * 60 * 1000)
   });
@@ -764,9 +811,12 @@ test('only the wearer, keyholder, or an admin can act on a consequence', async (
   state.rules.set('session-1', [reliefRule()]);
   const pending = await service.ingest(session(), { events: [{ id: 'round-0014', event: 'round.ended' }] }, authed());
   const consequenceId = pending.body.results[0].consequences[0].id;
+  const callsBeforeStranger = state.lockCalls.length;
   const stranger = res();
   await service.httpApprove({ steamId: other, params: { id: 'session-1', consequenceId } }, stranger);
   assert.equal(stranger.statusCode, 404);
+  assert.equal(state.lockCalls.length, callsBeforeStranger);
+  assert.equal(state.consequences[0].keyholder_chaster_id, 'kh-1');
   const rejected = res();
   await service.httpReject({ steamId: other, params: { id: 'session-1', consequenceId } }, rejected);
   assert.equal(rejected.statusCode, 404);

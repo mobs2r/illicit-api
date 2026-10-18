@@ -1,9 +1,11 @@
 -- Garry's Lock rules, opt-in, and consequences.
--- Apply this file with Supabase. Do not add it to API boot or support/start-up.sql.
+-- Apply this file with the database owner. Do not add it to API boot or support/start-up.sql.
+-- Apply only inside one transaction. The current Supabase CLI does not wrap migrations in a transaction, so SET LOCAL would be a no-op.
+--   psql -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261018052000_garrys_lock_rules.sql
+-- There is no separate BEGIN/COMMIT in this file.
 -- The chasterstrike schema holds Chaster objects that will move to the locklink repo.
 -- omerta_app is created here when it is missing: NOLOGIN and no BYPASSRLS.
 -- Row level security is forced. Re-running this file replaces the omerta_app policies.
--- Supabase runs this file inside a transaction, which is what SET LOCAL applies to.
 
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
@@ -60,6 +62,7 @@ CREATE TABLE IF NOT EXISTS chasterstrike.garrys_lock_consequences (
   steam_id text CHECK (steam_id IS NULL OR steam_id ~ '^7656119[0-9]{10}$'),
   decided_by text CHECK (decided_by IS NULL OR char_length(decided_by) <= 80),
   decided_at timestamptz,
+  keyholder_chaster_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (session_id, event_id, rule_id)
@@ -91,6 +94,11 @@ CREATE INDEX IF NOT EXISTS garrys_lock_consequences_event_id
   ON chasterstrike.garrys_lock_consequences (event_id);
 CREATE INDEX IF NOT EXISTS garrys_lock_consequences_rule_recent
   ON chasterstrike.garrys_lock_consequences (session_id, rule_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS garrys_lock_consequences_applying
+  ON chasterstrike.garrys_lock_consequences(updated_at) WHERE status='applying';
+
+ALTER TABLE chasterstrike.garrys_lock_consequences
+  ADD COLUMN IF NOT EXISTS keyholder_chaster_id text;
 
 DO $$
 BEGIN
@@ -151,6 +159,31 @@ BEGIN
     WHERE table_schema = 'public' AND table_name = 'locked_launch_sessions' AND column_name = 'bridge_token_hash'
   ) THEN
     EXECUTE 'CREATE INDEX IF NOT EXISTS idx_locked_launch_sessions_bridge_token ON public.locked_launch_sessions(bridge_token_hash) WHERE bridge_token_hash IS NOT NULL';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF to_regclass('public.players') IS NULL THEN
+    RAISE EXCEPTION 'public.players is required before Garry''s Lock server owner foreign keys';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_servers_account_fk' AND n.nspname = 'chasterstrike'
+  ) THEN
+    ALTER TABLE chasterstrike.garrys_lock_servers
+      ADD CONSTRAINT garrys_lock_servers_account_fk
+      FOREIGN KEY (account_id) REFERENCES public.players(steam_id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE c.conname = 'garrys_lock_consequences_keyholder_chaster_id_check' AND n.nspname = 'chasterstrike'
+  ) THEN
+    ALTER TABLE chasterstrike.garrys_lock_consequences
+      ADD CONSTRAINT garrys_lock_consequences_keyholder_chaster_id_check
+      CHECK (keyholder_chaster_id IS NULL OR char_length(keyholder_chaster_id) BETWEEN 1 AND 160);
   END IF;
 END $$;
 

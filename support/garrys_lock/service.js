@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { resolveReliefAuthority } = require('../chasterstrike/keyholder');
+const { resolveReliefAuthority, linkedChasterId } = require('../chasterstrike/keyholder');
 const {
   STEAM_ID_RE,
   EVENT_RE,
@@ -29,10 +29,20 @@ const SQL = {
   expire: `UPDATE chasterstrike.garrys_lock_consequences
            SET status = 'apply_unknown', reason = 'timed out before Chaster confirmed', updated_at = NOW()
            WHERE status = 'applying' AND updated_at < NOW() - INTERVAL '5 minutes'`,
-  serverByHash: `SELECT server_key, account_id, secret_hash, verified
+  serverByHash: `SELECT server_key, account_id, secret_hash, verified, verified_by
                   FROM chasterstrike.garrys_lock_servers
                   WHERE secret_hash = $1
                   LIMIT 1`,
+  serverByKey: `SELECT server_key, account_id, verified, verified_by
+                FROM chasterstrike.garrys_lock_servers
+                WHERE server_key = $1
+                LIMIT 1`,
+  wornSession: `SELECT id FROM locked_launch_sessions
+                WHERE account_id = $1 AND game_id = 'gmod' AND status IN ('created', 'active')
+                LIMIT 1`,
+  keyholderActor: `SELECT 1 FROM chasterstrike.garrys_lock_consequences
+                   WHERE session_id = $1 AND keyholder_chaster_id = $2
+                   LIMIT 1`,
   touchServer: `UPDATE chasterstrike.garrys_lock_servers
                 SET hostname = COALESCE(NULLIF($2, ''), hostname), last_seen = NOW()
                 WHERE server_key = $1`,
@@ -67,8 +77,8 @@ const SQL = {
               AND status IN ('applied', 'applying', 'apply_unknown', 'pending_approval')
               AND created_at > NOW() - INTERVAL '1 hour'`,
   insertConsequence: `INSERT INTO chasterstrike.garrys_lock_consequences
-                       (session_id, event_id, rule_id, action, minutes, seconds, status, reason, steam_id, updated_at)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+                       (session_id, event_id, rule_id, action, minutes, seconds, status, reason, steam_id, keyholder_chaster_id, updated_at)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
                      RETURNING id, status`,
   finishConsequence: `UPDATE chasterstrike.garrys_lock_consequences
                       SET status = $2, reason = $3, updated_at = NOW()
@@ -135,6 +145,15 @@ const SQL = {
 
 function missingSchema(err) {
   return err?.code === '42P01' || err?.code === '3F000';
+}
+
+function isUnknownChasterOutcome(error) {
+  const name = String(error?.name || '');
+  if (name === 'AbortError' || name === 'TimeoutError') return true;
+  if (error?.timeout === true) return true;
+  const code = String(error?.code || '');
+  if (['ETIMEDOUT', 'ECONNRESET', 'ECONNABORTED', 'ABORT_ERR'].includes(code)) return true;
+  return /timeout|timed out|aborted|socket hang up/i.test(String(error?.message || ''));
 }
 
 function cleanSessionId(value) {
@@ -229,7 +248,10 @@ function createGarrysLockService(deps) {
   }
 
   function serverTrustsSession(server, session) {
-    return Boolean(server?.verified === true && server.account_id && server.account_id !== session.account_id);
+    if (server?.verified !== true || !server.account_id || !session?.account_id) return false;
+    if (server.account_id === session.account_id) return false;
+    if (server.verified_by && server.verified_by === session.account_id) return false;
+    return true;
   }
 
   async function reliefAuthority(session, approverAccountId) {
@@ -331,6 +353,9 @@ function createGarrysLockService(deps) {
         });
       const awaitingClaim = decision.status === 'apply';
       const status = awaitingClaim ? 'pending_approval' : decision.status;
+      const keyholderChasterId = rule.action === 'remove_time' && context.authority?.ok === true && context.authority.selfLock !== true
+        ? (context.authority.keyholderId || null)
+        : null;
       const row = await client.query(SQL.insertConsequence, [
         session.id,
         inserted.rows[0].id,
@@ -340,7 +365,8 @@ function createGarrysLockService(deps) {
         rule.minutes * 60,
         status,
         decision.reason,
-        storedSteam
+        storedSteam,
+        keyholderChasterId
       ]);
       const item = publicConsequence(row.rows[0], rule, event.name);
       consequences.push(item);
@@ -355,6 +381,12 @@ function createGarrysLockService(deps) {
     return { id: event.id, disposition: 'recorded', consequences };
   }
 
+  async function markFinished(item, status, reason) {
+    const finished = await deps.pool.query(SQL.finishConsequence, [item.id, status, reason]).catch(() => ({ rows: [] }));
+    item.status = finished.rows[0] ? status : 'apply_unknown';
+    return true;
+  }
+
   async function runApply(job) {
     const { session, item, actorAccountId, tokenAccountId } = job;
     const claimed = await deps.pool.query(SQL.claim, [item.id, session.id, actorAccountId || null, job.lockId]);
@@ -365,9 +397,7 @@ function createGarrysLockService(deps) {
     item.status = 'applying';
     const relief = item.action === 'remove_time';
     if (!session.chaster_lock_id || (relief && !tokenAccountId)) {
-      await deps.pool.query(SQL.finishConsequence, [item.id, 'failed', session.chaster_lock_id ? 'no chaster token' : 'no chaster lock']).catch(() => {});
-      item.status = 'failed';
-      return true;
+      return markFinished(item, 'failed', session.chaster_lock_id ? 'no chaster token' : 'no chaster lock');
     }
     try {
       const extension = !relief && typeof deps.findExtensionSession === 'function'
@@ -379,14 +409,11 @@ function createGarrysLockService(deps) {
         { name: item.action, seconds: item.minutes * 60 },
         extension?.session_id || null
       );
-      const finished = await deps.pool.query(SQL.finishConsequence, [item.id, 'applied', item.action === 'remove_time' ? 'verified server' : 'penalty']);
-      item.status = finished.rows[0] ? 'applied' : 'failed';
+      return markFinished(item, 'applied', item.action === 'remove_time' ? 'verified server' : 'penalty');
     } catch (err) {
       const reason = String(err?.message || 'Chaster did not confirm').slice(0, 180);
-      await deps.pool.query(SQL.finishConsequence, [item.id, 'failed', reason]).catch(() => {});
-      item.status = 'failed';
+      return markFinished(item, isUnknownChasterOutcome(err) ? 'apply_unknown' : 'failed', reason);
     }
-    return true;
   }
 
   async function ingest(session, body, meta = {}) {
@@ -395,16 +422,13 @@ function createGarrysLockService(deps) {
     const pendingApply = [];
     let results = [];
     try {
-      await client.query('BEGIN');
-      await client.query(SQL.lock, [`garrys-lock:${session.id}`]);
       const server = await authenticateServer(client, meta);
-      if (!server) {
-        await client.query('ROLLBACK');
-        return { status: 401, body: { error: "Invalid Garry's Lock server secret" } };
-      }
-      await sweepStaleApplies(deps.pool);
+      if (!server) return { status: 401, body: { error: "Invalid Garry's Lock server secret" } };
       const lockId = session.chaster_lock_id;
       const authority = await reliefAuthority(session, null);
+      await client.query('BEGIN');
+      await client.query(SQL.lock, [`garrys-lock:${session.id}`]);
+      await sweepStaleApplies(deps.pool);
       const optedRows = await client.query(SQL.opted, [session.id]);
       const rulesRow = await client.query(SQL.rules, [session.id]);
       const context = {
@@ -482,13 +506,18 @@ function createGarrysLockService(deps) {
     return authority?.ok === true && authority.authorized === true && Boolean(authority.tokenAccountId);
   }
 
-  async function judgementActor(session, accountId) {
+  async function localActor(session, accountId) {
     if (session.account_id === accountId) return 'wearer';
-    if (typeof deps.isAdmin === 'function' && await deps.isAdmin(accountId) === true) return 'admin';
-    const authority = await reliefAuthority(session, accountId);
-    if (authority?.reason === 'lock_fetch_failed') return 'unavailable';
-    if (authority?.ok === true && authority.authorized === true && authority.approverRole === 'keyholder') return 'keyholder';
-    return '';
+    if (await approverIsStaff(accountId)) return 'admin';
+    let linked = null;
+    try {
+      linked = await linkedChasterId(deps.pool, accountId);
+    } catch {
+      linked = null;
+    }
+    if (!linked) return '';
+    const found = await deps.pool.query(SQL.keyholderActor, [session.id, linked]);
+    return found.rows[0] ? 'keyholder' : '';
   }
 
   async function requireOwnerSession(req) {
@@ -512,10 +541,10 @@ function createGarrysLockService(deps) {
   async function requireVisibleSession(req) {
     const session = await loadGmodSession(req);
     const lockId = session.chaster_lock_id;
-    const actor = await judgementActor(session, req.steamId);
-    if (actor === 'unavailable') throw httpError(503, CHASTER_WAIT);
+    const actor = await localActor(session, req.steamId);
     if (!actor) throw httpError(404, 'Locked Launch session not found');
     session.checkedLockId = lockId;
+    session.actor = actor;
     return session;
   }
 
@@ -541,7 +570,9 @@ function createGarrysLockService(deps) {
     const result = await deps.pool.query(SQL.anySession, [id]);
     const session = result.rows[0];
     if (!session || session.game_id !== 'gmod') throw httpError(404, 'Locked Launch session not found');
-    if (!write && session.account_id === req.steamId) return session;
+    const actor = await localActor(session, req.steamId);
+    if (!actor) throw httpError(404, 'Locked Launch session not found');
+    if (!write) return session;
     const authority = await reliefAuthority(session, req.steamId);
     if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
     if (mayApprove(authority)) return session;
@@ -675,22 +706,14 @@ function createGarrysLockService(deps) {
   async function httpReject(req, res) {
     begin(res);
     try {
-      const session = await loadGmodSession(req);
-      const wearer = session.account_id === req.steamId;
-      const admin = !wearer && await approverIsStaff(req.steamId);
-      let authority;
-      if (!wearer && !admin) {
-        authority = await reliefAuthority(session, req.steamId);
-        if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
-        if (!(authority?.ok === true && authority.authorized === true && authority.approverRole === 'keyholder')) {
-          throw httpError(404, 'Locked Launch session not found');
-        }
-      } else {
-        authority = await reliefAuthority(session, req.steamId);
-        if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
-        if (!mayApprove(authority)) {
+      const session = await requireVisibleSession(req);
+      const authority = await reliefAuthority(session, req.steamId);
+      if (authority?.reason === 'lock_fetch_failed') throw httpError(503, CHASTER_WAIT);
+      if (!mayApprove(authority)) {
+        if (session.actor === 'wearer' || session.actor === 'admin') {
           throw httpError(403, 'Only the Chaster keyholder or an admin can approve time removal');
         }
+        throw httpError(404, 'Locked Launch session not found');
       }
       const id = String(req.params?.consequenceId || '');
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw httpError(404, 'Consequence not found');
@@ -727,6 +750,13 @@ function createGarrysLockService(deps) {
       if (!admin) throw httpError(403, 'Only an admin can verify a game server');
       const serverKey = cleanServerKey(req.params?.serverKey);
       if (!serverKey) throw httpError(400, 'Server id must be 8 to 64 letters, numbers, underscores, or dashes');
+      const current = await deps.pool.query(SQL.serverByKey, [serverKey]);
+      const server = current.rows[0];
+      if (!server) throw httpError(404, 'Register the game server before verifying it');
+      const worn = await deps.pool.query(SQL.wornSession, [req.steamId]);
+      if (server.account_id === req.steamId || worn.rows[0]) {
+        throw httpError(403, 'An admin cannot verify a server they own or wear a session on');
+      }
       const verified = req.body?.verified === true;
       const updated = await deps.pool.query(SQL.verifyServer, [serverKey, verified, req.steamId]);
       if (!updated.rows[0]) throw httpError(404, 'Register the game server before verifying it');

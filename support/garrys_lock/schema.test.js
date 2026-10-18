@@ -28,6 +28,12 @@ test('Garry\'s Lock SQL stays in the chasterstrike schema and out of API boot', 
   assert.match(migration, /minutes > 0 AND minutes <= 1440/);
   assert.match(migration, /'applying'/);
   assert.match(migration, /'apply_unknown'/);
+  assert.match(migration, /psql -1 -v ON_ERROR_STOP=1 -f supabase\/migrations\/20261018052000_garrys_lock_rules\.sql/);
+  assert.doesNotMatch(migration, /Supabase runs this file inside a transaction/);
+  assert.match(migration, /CREATE INDEX IF NOT EXISTS garrys_lock_consequences_applying\s+ON chasterstrike\.garrys_lock_consequences\(updated_at\) WHERE status='applying'/);
+  assert.match(migration, /FOREIGN KEY \(account_id\) REFERENCES public\.players\(steam_id\) ON DELETE CASCADE/);
+  assert.match(migration, /keyholder_chaster_id/);
+  assert.match(migration, /public\.players is required/);
   assert.doesNotMatch(migration, /'processing'/);
   const wired = server.slice(server.indexOf('const { isReliefAdmin }'), server.indexOf('function garrysLockBridgeIpAllowed'));
   assert.match(wired, /require\('\.\/support\/chasterstrike\/is-relief-admin'\)/);
