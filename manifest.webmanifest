@@ -1,10 +1,12 @@
 {
-  "name": "OMERTA | CrabCoin Arcade",
-  "short_name": "OMERTA",
-  "description": "CrabCoin arcade, profiles, inventory, marketplace, and community chat.",
+  "name": "Vandamebash — чат і аркада",
+  "short_name": "Vandamebash",
+  "description": "Vandamebash — окремий чат, аркада, гаманець і профілі. Українська за замовчуванням, англійська поруч.",
+  "lang": "uk",
   "start_url": "/?tab=profiles",
   "scope": "/",
   "display": "standalone",
   "background_color": "#060607",
-  "theme_color": "#760000"
+  "theme_color": "#760000",
+  "id": "https://vandamebash.com/"
 }

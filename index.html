@@ -37484,6 +37484,8 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     }
 
     function canonicalPublicOrigin() {
+      const configured = window.PRODUCT_WORLD?.publicOrigin;
+      if (configured) return String(configured).endsWith('/') ? String(configured) : `${configured}/`;
       const atlantis = window.ATLANTIS_PROFILE?.product === 'atlantis';
       return atlantis ? window.ATLANTIS_PROFILE.publicOrigin || 'https://ill.up.railway.app/' : 'https://omerta.chat/';
     }

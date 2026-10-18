@@ -37,7 +37,14 @@ test('Chaster callback rejects revoked age verification before exchanging code',
 });
 function helper(name, next, context = {}) {
   const start = source.indexOf('async function ' + name + '(');
-  return vm.runInNewContext(source.slice(start, source.indexOf(next, start)) + ';' + name, { URL, URLSearchParams, Buffer, AbortSignal, AbortController, setTimeout, clearTimeout, ...context });
+  return vm.runInNewContext(source.slice(start, source.indexOf(next, start)) + ';' + name, {
+    URL, URLSearchParams, Buffer, AbortSignal, AbortController, setTimeout, clearTimeout,
+    deployedProduct: { signInProviders: ['chaster', 'x'] },
+    productAllowsSignIn: () => true,
+    PRODUCT_USER_AGENT: 'ProductWidget/1.0 (+https://example.test)',
+    AUTH_RETURN_COOKIE: 'product_auth_return_to',
+    ...context
+  });
 }
 test('X confidential token exchange sends PKCE and Basic auth without leaking secret into body', async () => {
   const exchange = helper('exchangeDirectOAuthCode', 'let appleJwksCache', { fetch: async (url, request) => {

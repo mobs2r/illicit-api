@@ -4,15 +4,15 @@
 // module does not change Omerta or Atlantis routing, auth, or moderation.
 const PROFILES = Object.freeze({
   vandambash: Object.freeze({
-    id: 'vandambash', domain: 'vandambash.com', locale: 'ru', accountNamespace: 'vandambash',
-    primaryAuth: Object.freeze(['steam', 'vk', 'yandex']), fallbackAuth: Object.freeze(['local']),
+    id: 'vandambash', domain: 'vandambash.com', locale: 'ru', locales: Object.freeze(['ru']), accountNamespace: 'vandambash',
+    primaryAuth: Object.freeze(['steam', 'vk', 'yandex', 'telegram']), fallbackAuth: Object.freeze(['local']),
     emoteSources: Object.freeze({ steam: true, discord: false, twitch: true, kick: true }),
     regionalReviewRequired: true
   }),
   vandamebash: Object.freeze({
-    id: 'vandamebash', domain: 'vandamebash.com', locale: 'uk', accountNamespace: 'vandamebash',
-    primaryAuth: Object.freeze(['steam', 'vk', 'yandex']), fallbackAuth: Object.freeze(['local']),
-    emoteSources: Object.freeze({ steam: true, discord: false, twitch: true, kick: true }),
+    id: 'vandamebash', domain: 'vandamebash.com', locale: 'uk', locales: Object.freeze(['uk', 'en']), accountNamespace: 'vandamebash',
+    primaryAuth: Object.freeze(['steam', 'google', 'discord', 'telegram']), fallbackAuth: Object.freeze(['local']),
+    emoteSources: Object.freeze({ steam: true, discord: true, twitch: true, kick: true }),
     regionalReviewRequired: false
   })
 });

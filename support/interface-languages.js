@@ -2,6 +2,14 @@
 (function () {
   'use strict';
   const languages = { en: 'English', 'fr-CA': 'Français (Canada)', es: 'Español', de: 'Deutsch', ru: 'Русский', uk: 'Українська', ko: '한국어', 'zh-Hans': '简体中文', ja: '日本語' };
+  const productWorld = window.PRODUCT_WORLD && typeof window.PRODUCT_WORLD === 'object' ? window.PRODUCT_WORLD : null;
+  const languageStorageKey = String(productWorld?.languageStorageKey || 'omerta_language');
+  const offeredLocales = Array.isArray(productWorld?.locales) && productWorld.locales.length ? [...new Set(productWorld.locales.map(value => String(value)))] : null;
+  if (offeredLocales) {
+    for (const key of Object.keys(languages)) {
+      if (!offeredLocales.includes(key)) delete languages[key];
+    }
+  }
   const columns = ['en', 'fr-CA', 'es', 'de', 'ru', 'zh-Hans', 'ja', 'uk', 'ko'];
   const rows = [
     ['Your account', 'Votre compte', 'Tu cuenta', 'Dein Konto', 'Ваш аккаунт', '你的账户', 'あなたのアカウント', 'Ваш обліковий запис', '내 계정'],
@@ -347,11 +355,40 @@
     ['Refresh', 'Actualiser', 'Actualizar', 'Aktualisieren', 'Обновить', '刷新', '更新', 'Оновити', '새로고침']
   ];
   const catalog = new Map([...rows.map(row => [row[0], [...row, ...(newLocales[row[0]] || ['', ''])]]), ...costRows.map(row => [row[0], row]), ...menuRows.map(row => [row[0], row])]);
+  for (const [localeKey, map] of Object.entries(productWorld?.phrases || {})) {
+    const column = columns.indexOf(localeKey);
+    if (column < 0 || !map || typeof map !== 'object') continue;
+    for (const [english, translated] of Object.entries(map)) {
+      if (!translated) continue;
+      const row = catalog.get(english)?.slice() || Array(columns.length).fill('');
+      row[0] = row[0] || english;
+      row[column] = String(translated);
+      catalog.set(english, row);
+    }
+  }
   const normalize = value => Object.hasOwn(languages, value) ? value : /^fr\b/i.test(value) ? 'fr-CA' : /^zh\b/i.test(value) ? 'zh-Hans' : Object.hasOwn(languages, String(value).split('-')[0]) ? String(value).split('-')[0] : 'en';
-  let locale = 'en';
-  try { locale = normalize(localStorage.getItem('omerta_language') || navigator.language || 'en'); } catch (_) {}
+  function productNormalize(value) {
+    const raw = String(value || '');
+    if (!offeredLocales) return normalize(raw);
+    const base = raw.split('-')[0];
+    const requested = Object.hasOwn(languages, raw) ? raw : Object.hasOwn(languages, base) ? base : '';
+    if (requested && offeredLocales.includes(requested)) return requested;
+    return offeredLocales.includes(productWorld.defaultLocale) ? productWorld.defaultLocale : offeredLocales[0];
+  }
+  function initialLocale() {
+    let requested = '';
+    try { requested = new URLSearchParams(window.location.search).get('lang') || ''; } catch (_) {}
+    let stored = '';
+    try { stored = localStorage.getItem(languageStorageKey) || ''; } catch (_) {}
+    return productNormalize(requested || stored || productWorld?.defaultLocale || navigator.language || 'en');
+  }
+  let locale = initialLocale();
   const aliases = { 'Home': 'Navigation', 'Games and arcade': 'Games', 'Music and radio': 'Music + radio', 'Item wiki': 'Item Wiki', 'Player market': 'Player Market', 'Art gallery': 'Art', 'Integration downloads': 'Integration Downloads', 'Legal and information': 'Legal + Info', 'Interface Language': 'Interface language' };
-  const translate = text => locale === 'en' ? text : catalog.get(aliases[text] || text)?.[columns.indexOf(locale)] || text;
+  const translate = text => {
+    const key = aliases[text] || text;
+    if (locale === 'en') return productWorld?.phrases?.en?.[key] || text;
+    return catalog.get(key)?.[columns.indexOf(locale)] || text;
+  };
   const guideUi = key => {
     const index = guideUiKeys.indexOf(key);
     return index < 0 ? key : guideUiLocales[locale]?.[index] || guideUiLocales.en[index];
@@ -363,7 +400,7 @@
   const originals = new WeakMap();
   // These are interface-owned elements only. Profiles, artwork, item names,
   // messages, identifiers and editor values deliberately stay outside this list.
-  const selector = '[data-i18n], #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, .settings-section-title, .settings-subgroup-title, .danger-action-title, #apiConnectionCategory option, #refreshApiConnections, #profileShowcaseInput option, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
+  const selector = '[data-i18n], #navigationGreeting h1, #currentViewTitle, #commandPaletteTitle, .command-result-name, .command-group-label, .command-empty, .command-help-set span, .nav-filter-chip, .nav-filter-clear, .b1-claim-pill, .setting-label, .settings-section-title, .settings-subgroup-title, .danger-action-title, #apiConnectionCategory option, #refreshApiConnections, #profileShowcaseInput option, #profileBioLimit, #avatarShape option, #saveSettings, #localLoginBtn, #localRegisterBtn, #statusSignInBtn, #statusSendBtn, #statusSpinBtn, #assistantTitle, #assistantAsk, .assistant-action, .omerta-btn, .mini-tab, #chatToggleBtn > span:nth-child(2), .donation-cost-title, .domain-cost-group strong';
   const attributeSelector = '#tabBar .tab, #commandPaletteSearch, #navigationSearch, #profileBioInput, #assistantSearch, #communityChatInput, .win-btn, .hud-tool-btn, #notificationsToggle, #themeToggle, #settingsToggle, #audioToggle, #audioVolumeMenu, #quickVolume, #assistantToggle, #assistantClose, #chatPopoutBtn, #chatDockBtn, #closeCommandPalette, #languageSelect';
   const initialTextTargets = [];
   const initialAttributeTargets = [];
@@ -408,8 +445,8 @@
     observer?.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder'] });
   }
   function setLanguage(value) {
-    locale = normalize(value);
-    try { localStorage.setItem('omerta_language', locale); } catch (_) {}
+    locale = productNormalize(value);
+    try { localStorage.setItem(languageStorageKey, locale); } catch (_) {}
     render();
     window.dispatchEvent(new CustomEvent('omerta-language-change', { detail: { locale } }));
   }
@@ -426,6 +463,7 @@
         select.appendChild(option);
       });
       select.addEventListener('change', () => setLanguage(select.value));
+      if (offeredLocales && offeredLocales.length < 2) select.hidden = true;
     }
     let pending = false;
     observer = new MutationObserver(() => {

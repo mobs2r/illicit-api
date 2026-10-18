@@ -1,15 +1,15 @@
-<section id="omerta-mmm-app" role="region" aria-label="OMERTA arcade and community application">
+<section id="omerta-mmm-app" role="region" aria-label="Застосунок Vandamebash: аркада і чат">
   <iframe
     id="omerta-mmm-frame"
-    src="https://illicit.up.railway.app/?embed=mmm"
-    title="OMERTA arcade, inventory, profiles, and community chat"
+    src="https://vandamebash.com/?embed=mmm"
+    title="Vandamebash: аркада, інвентар, профілі та чат"
     loading="eager"
     referrerpolicy="strict-origin-when-cross-origin"
     allow="autoplay; clipboard-read; clipboard-write; fullscreen; payment; hid; gamepad"
     allowfullscreen
   ></iframe>
   <noscript>
-    <a href="https://omerta.chat/" target="_blank" rel="noopener">Open OMERTA</a>
+    <a href="https://vandamebash.com/" target="_blank" rel="noopener">Відкрити Vandamebash</a>
   </noscript>
 </section>
 
@@ -32,7 +32,7 @@
 
     const syncRoute = () => {
       const outer = new URL(window.location.href);
-      const app = new URL('https://illicit.up.railway.app/');
+      const app = new URL('https://vandamebash.com/');
       outer.searchParams.forEach((value, key) => {
         if (key.toLowerCase() !== 'embed') app.searchParams.append(key, value);
       });
@@ -43,7 +43,7 @@
 
     syncRoute();
     window.addEventListener('message', event => {
-      if (event.origin !== 'https://illicit.up.railway.app') return;
+      if (event.origin !== 'https://vandamebash.com') return;
       if (event.data?.type === 'omerta:title' && typeof event.data.title === 'string') {
         const title = event.data.title.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 512);
         if (title) document.title = title;
@@ -51,7 +51,7 @@
       }
       if (event.data?.type !== 'omerta:route' || typeof event.data.path !== 'string') return;
       if (!/^\/?[?#]/.test(event.data.path)) return;
-      const route = new URL(event.data.path, 'https://illicit.up.railway.app');
+      const route = new URL(event.data.path, 'https://vandamebash.com');
       window.history.replaceState({}, document.title, `${window.location.pathname}${route.search}${route.hash}`);
     });
     window.addEventListener('popstate', syncRoute);
