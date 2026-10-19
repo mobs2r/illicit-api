@@ -11,7 +11,7 @@ This is the handbook for keeping Illicit API healthy over the long run. Any cont
 | cod.city | `mobs2r/cod.city` | `main` | Railway |
 | gk.style (gKnuckle portal) | `mobs2r/gknuckle-portal` | `main` | Railway |
 | Tor mirrors | `services/tor-onion` in this repo | `omerta` | Railway |
-| illicit.page | `mobs2r/illicit-corporation-site` | `main` | mmm.page |
+| illicit.page | `mobs2r/illicit-page` | `main` | mmm.page |
 
 **Data:** Supabase Postgres. Never run a local database for a hosted instance.
 
@@ -57,7 +57,7 @@ The CSS block that starts with the comment `/* Illicit footer: one bottom bar ..
 - `support/chasterstrike/extension.css` here
 - `web/brand.css` in cod.city
 - `public/style.css` in gknuckle-portal
-- `index.html` in illicit-corporation-site
+- `index.html` in illicit-page
 
 Change all four copies together. A site sets only `--illicit-footer-bg` and the `--if-*` colour tokens.
 
