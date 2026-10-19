@@ -11,7 +11,7 @@
   }
   let token = saved('illicit_support_guest_mode') === '1' ? '' : saved('crabcoin_token');
   let session = { signedIn: false, staff: false }, scope = 'mine', selected = null, lastMessage = '0', seen = new Set();
-  let tickets = [], next = null, listSignature = '', emotes = [], polling = false, failureDelay = 5000;
+  let tickets = [], next = null, listSignature = '', emotes = [], polling = false, failureDelay = 5000, olderLoaded = false;
   let loginPopup = null, loginNonce = '', pendingCreate = null, pendingReply = null;
   const notice = message => { $('notice').textContent = message || ''; };
   async function request(path, { method = 'GET', body, auth = token } = {}) {
@@ -53,8 +53,10 @@
     const activeScope = scope;
     const data = await request(`/api/support/tickets?${query({ status: scope === 'staff' ? $('status-filter').value : '', ...(older && next ? next : {}) })}`);
     if (activeScope !== scope) return;
-    tickets = older ? [...tickets, ...data.tickets.filter(t => !tickets.some(old => old.id === t.id))] : data.tickets;
-    next = data.next; renderTickets();
+    if (older) { olderLoaded = true; tickets = [...tickets, ...data.tickets.filter(t => !tickets.some(old => old.id === t.id))]; next = data.next; }
+    else if (olderLoaded) tickets = [...data.tickets, ...tickets.filter(t => !data.tickets.some(fresh => fresh.id === t.id))];
+    else { tickets = data.tickets; next = data.next; }
+    renderTickets();
   }
   function renderMeta(ticket) {
     $('thread-title').textContent = ticket.subject;
@@ -144,11 +146,11 @@
   });
   $('new-ticket').addEventListener('click', newTicket);
   for (const [buttonId, nextScope] of [['my-tickets', 'mine'], ['staff-inbox', 'staff']]) $(buttonId).addEventListener('click', () => {
-    scope = nextScope; selected = null; tickets = []; next = null; newTicket();
+    scope = nextScope; selected = null; tickets = []; next = null; olderLoaded = false; newTicket();
     $('my-tickets').setAttribute('aria-pressed', String(scope === 'mine')); $('staff-inbox').setAttribute('aria-pressed', String(scope === 'staff')); $('queue-filter').hidden = scope !== 'staff';
     loadTickets().catch(error => notice(error.message));
   });
-  $('status-filter').addEventListener('change', () => loadTickets().catch(error => notice(error.message)));
+  $('status-filter').addEventListener('change', () => { olderLoaded = false; next = null; loadTickets().catch(error => notice(error.message)); });
   $('more-tickets').addEventListener('click', event => action(event.currentTarget, () => loadTickets(true)));
   $('close-ticket').addEventListener('click', event => action(event.currentTarget, async () => {
     await request(`/api/support/tickets/${selected}`, { method: 'PATCH', body: { scope, status: $('close-ticket').dataset.status } }); await loadMessages(); await loadTickets();
@@ -172,7 +174,8 @@
     } catch (error) { notice(error.message); }
   });
   $('signout').addEventListener('click', async () => {
-    save('illicit_support_guest_mode', '1'); token = ''; scope = 'mine'; selected = null; tickets = []; next = null;
+    save('illicit_support_guest_mode', '1'); token = ''; scope = 'mine'; selected = null; tickets = []; next = null; olderLoaded = false;
+    $('my-tickets').setAttribute('aria-pressed', 'true'); $('staff-inbox').setAttribute('aria-pressed', 'false'); $('queue-filter').hidden = true;
     try { await refreshSession(''); newTicket(); await loadTickets(); notice('Guest session selected. Account tickets stay with your Omerta account.'); } catch (error) { notice(error.message); }
   });
   async function poll() {

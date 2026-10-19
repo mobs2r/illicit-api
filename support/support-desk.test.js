@@ -133,6 +133,10 @@ test('schema is private, indexed, idempotent and only trusts the existing API da
   assert.match(sql, /CREATE POLICY support_api_only.*TO omerta_app/); assert.doesNotMatch(sql, /SECURITY DEFINER|CREATE ROLE|TO anon|TO authenticated|DROP TABLE/);
   assert.match(sql, /UNIQUE \(ticket_id, client_nonce\)/); assert.match(sql, /support_desk_message_cursor/);
   assert.ok(require('./schema-bootstrap').TAIL_MIGRATION_FILES.includes('20261019001015_support_desk.sql'));
+  const grantSql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261019001556_support_desk_least_privilege.sql'), 'utf8');
+  assert.match(grantSql, /REVOKE ALL ON support_desk_tickets, support_desk_messages FROM omerta_app/);
+  assert.match(grantSql, /GRANT SELECT, INSERT ON support_desk_messages TO omerta_app/);
+  assert.doesNotMatch(grantSql, /GRANT.*DELETE/);
 });
 
 test('HTTP auth fails closed, rate limits writes, keeps transcripts private and serves a strict iframe policy', async t => {
