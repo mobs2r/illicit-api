@@ -70,7 +70,9 @@ Connection routes:
 
 ## Locked Launch / Garry's Lock
 
-The files under `support/garrys_lock` connect a Garry's Mod server to a temporary tracking session. The addon receives a per-session bridge token, displays synchronized read-only lock state, and forwards server/player events for auditing. Ending local tracking never changes or unlocks the remote Chaster lock.
+The files under `support/garrys_lock` connect a Garry's Mod server to a Locked Launch session. The addon receives a per-session bridge token, shows the timer plus active rule summaries, and reports events only for SteamIDs that opted in. Configured rules can add lock time. On a keyholder-held lock, removing time stays pending until that Chaster keyholder or an admin approves it. A verified server auto-applies time removal only on a self-lock. A self-lock is a live lock whose keyholder is null; the wearer may approve, and a verified server owned by someone else may apply that relief. Game servers authenticate events with a per-server secret that is shown once and stored only as a hash. The wearer's Omerta account cannot approve or edit rules while a different Chaster keyholder holds the lock. Ending local tracking does not unlock the Chaster lock. The addon never receives Chaster credentials.
+
+New tables live in the Postgres schema `chasterstrike` and are applied from `supabase/migrations/20261018052000_garrys_lock_rules.sql`. An active session scores its rules snapshot. Session start stores the live Chaster keyholder id. A restart on the same lock, or a new lock with that same keyholder, carries the previous snapshot forward. Account rules seed only the first snapshot for that keyholder. Account-rules saves check the configured lock even when no session is active, refuse a cleared config while a keyholder id is stored, and fail closed if that lock cannot be verified. On a keyholder lock only that keyholder can loosen the snapshot. An admin who is not wearing it can only tighten it, and that includes the penalty's filters, cooldown, cap, and approval as well as its minutes. A restart that now reads as a self-lock keeps the previous keyholder id, and while that id is stored every edit stays a keyholder-lock edit. Renaming a relief counts as a new relief. A session rules write matches the stored snapshot and returns 409 when it changed. The API does not create them at boot. Until that migration is applied, the bridge keeps the timer and reports nobody, and event ingest returns 503. Row level security is enabled. The migration creates `omerta_app` as `NOLOGIN NOBYPASSRLS` when that role is missing and forces row level security. `public.locked_launch_events` remains the older audit log and still depends on the database owner until its own `omerta_app` policies exist.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -81,8 +83,19 @@ The files under `support/garrys_lock` connect a Garry's Mod server to a temporar
 | POST | `/api/locked-launch/session` | Start read-only tracking and issue a bridge token |
 | GET | `/api/locked-launch/session/:id` | Refresh lock state, extensions, and synchronization health |
 | POST | `/api/locked-launch/session/:id/end` | End local tracking without changing the remote lock |
-| GET | `/api/locked-launch/bridge/:id` | Serve the authenticated Garry's Mod timer state |
-| POST | `/api/locked-launch/bridge/:id/events` | Record authenticated addon events |
+| GET | `/api/locked-launch/bridge/:id` | Serve the authenticated Garry's Mod timer, opted-in SteamIDs, and rule summaries |
+| POST | `/api/locked-launch/bridge/:id/events` | Garry's Mod events use the server secret and rules engine. Every other game keeps the bridge-token audit row |
+| GET / PUT | `/api/locked-launch/session/:id/rules` | Read or replace the session snapshot. A stale snapshot returns 409 |
+| GET | `/api/locked-launch/garrys-lock/status` | Show the wearer's session and, for its keyholder, the session id and snapshot |
+| PUT | `/api/locked-launch/garrys-lock/rules` | Save account rules. The configured lock is checked even between sessions |
+| GET / POST | `/api/locked-launch/session/:id/participants` | List players, or add a SteamID as pending until that account confirms |
+| POST | `/api/locked-launch/session/:id/participants/confirm` | The signed-in Steam account confirms its own pending invite |
+| DELETE | `/api/locked-launch/session/:id/participants/:steamId` | Remove an opted-in SteamID |
+| GET | `/api/locked-launch/session/:id/consequences` | List recent rule consequences without player identifiers |
+| POST | `/api/locked-launch/session/:id/consequences/:consequenceId/approve` | Keyholder approves a pending time change |
+| POST | `/api/locked-launch/session/:id/consequences/:consequenceId/reject` | Keyholder rejects a pending time change |
+| POST | `/api/locked-launch/servers` | Register a game server and show its secret once |
+| POST | `/api/locked-launch/servers/:serverKey/verify` | Admin marks a registered game server verified or unverified |
 
 ## Chaster-Strike
 

@@ -3384,7 +3384,7 @@ const STEAM_ID_RE = /^\d{17}$/;
 const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:chatbot|google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
-  gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
+  gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true, supportsRules: true },
   tf2: { id: 'tf2', name: 'Team Fortress 2', steamAppId: '440', source: 'peen_fortress', supportsHud: true },
   cs2: { id: 'cs2', name: 'Counter-Strike 2', steamAppId: '730', source: 'steam_demo_share_code', supportsDemoShareCode: true, supportsPishockZeus: true },
   css: { id: 'css', name: 'Counter-Strike: Source', steamAppId: '240', source: 'css_sourcemod', supportsAddon: true, classicBridge: true },
@@ -13707,6 +13707,7 @@ const strikeCommands = require('./support/chasterstrike/commands').createCommand
   cards: strikeCards,
   saveSettings: strikeWorkspace.saveSettings, hydrate: strikeWorkspace.hydrate,
   changePreference: strikeNotifications.changePreference,
+  gmodStatus: steamId => garrysLock.statusForSteam(steamId),
   pool, ensureSchema: ensureAuthSchemaReady, steamIdentity: strikeWorkspace.steamIdentity,
   chasterApi: chasterExtensionApiJson,
   enabled: () => dbConnected && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
@@ -15353,6 +15354,21 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
   const game = gameId ? LOCKED_LAUNCH_GAMES[gameId] : null;
   if (!game) return res.status(400).json({ error: 'Unsupported Locked Launch game' });
   const durationMinutes = Math.max(5, Math.min(1440, Math.floor(Number(req.body.durationMinutes) || 30)));
+  let preparedSeed = null;
+  if (game.id === 'gmod') {
+    try {
+      const preview = await pool.query(
+        `SELECT chaster_lock_id FROM locked_launch_configs
+         WHERE account_id = $1 AND game_id = $2
+         LIMIT 1`,
+        [req.steamId, game.id]
+      );
+      const previewLock = String(preview.rows[0]?.chaster_lock_id || '').trim();
+      if (previewLock) preparedSeed = await garrysLock.prepareSeed(req.steamId, previewLock);
+    } catch {
+      preparedSeed = null;
+    }
+  }
   let client = null;
   try {
     client = await pool.connect();
@@ -15457,6 +15473,7 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
       requestedEndsAt: requestedEndsAt.toISOString(),
       chasterEndsAt: chasterEndsAt?.toISOString() || null
     });
+    if (game.id === 'gmod') await garrysLock.seedParticipant(client, sessionId, req.steamId, preparedSeed);
     await client.query('COMMIT');
     res.json({
       success: true,
@@ -15473,9 +15490,11 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
       chasterLock,
       bridgeToken: game.supportsAddon ? bridgeToken : null,
       bridgeStatusUrl: game.supportsAddon ? `${API_ORIGIN}/api/locked-launch/bridge/${sessionId}` : null,
-      notes: game.classicBridge
-        ? 'Opt in with a participating server id. Penalties from server events may change the linked Chaster lock. Time removal waits for approval unless the lock is a self-lock and staff marked that server verified. The session bridge token reports only this account. Community servers use a separate server token.'
-        : 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
+      notes: game.id === 'gmod'
+        ? 'Rules can add lock time from opted-in game events. A verified server auto-applies time removal only on a self-lock. A keyholder-held lock still waits. Ending tracking does not unlock the Chaster lock.'
+        : game.classicBridge
+          ? 'Opt in with a participating server id. Penalties from server events may change the linked Chaster lock. Time removal waits for approval unless the lock is a self-lock and staff marked that server verified. The session bridge token reports only this account. Community servers use a separate server token.'
+          : 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
     });
   } catch (err) {
     try { if (client) await client.query('ROLLBACK'); } catch {}
@@ -15714,6 +15733,28 @@ require('./support/css/routes').registerClassicCounterStrike(app, {
   isReliefAdmin
 });
 
+const garrysLock = require('./support/garrys_lock/service').createGarrysLockService({
+  pool,
+  applyAction: applyChasterStrikeAction,
+  findExtensionSession: findActiveChasterStrikeExtensionSession,
+  isAdmin: accountId => isReliefAdmin(accountId, pool),
+  chasterClient: {
+    async getLock(accountId, lockId) {
+      const accessToken = await getProviderAccessToken(accountId, 'chaster');
+      return chasterApiJson(accessToken, `/locks/${encodeURIComponent(lockId)}`);
+    }
+  },
+  recordAudit: recordLockedLaunchEvent
+});
+
+function garrysLockBridgeIpAllowed(req, res) {
+  const ip = requestClientIp(req) || req.ip || 'unknown';
+  if (rateLimit(`garrys-lock-bridge:${ip}`, 60 * 1000, 120)) return true;
+  setNoStore(res);
+  res.status(429).json({ error: 'Too many bridge requests' });
+  return false;
+}
+
 app.get('/api/locked-launch/bridge/:id', async (req, res, next) => {
   if (req.params.id === 'classic') return next();
   setNoStore(res);
@@ -15721,7 +15762,22 @@ app.get('/api/locked-launch/bridge/:id', async (req, res, next) => {
     const row = await authenticateLockedLaunchBridge(req);
     if (!row) return res.status(401).json({ error: 'Invalid Locked Launch bridge token' });
     const refreshed = await refreshLockedLaunchSession(row);
-    res.json({ session: lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock), serverTime: new Date().toISOString() });
+    const session = lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock);
+    if (refreshed.row.game_id !== 'gmod') {
+      return res.json({ session, serverTime: new Date().toISOString() });
+    }
+    if (!garrysLockBridgeIpAllowed(req, res)) return;
+    const extras = await garrysLock.bridgeExtras(refreshed.row, {
+      serverSecret: req.get('x-garrys-lock-secret'),
+      hostname: req.get('x-garrys-lock-hostname')
+    });
+    res.json({
+      session,
+      serverTime: new Date().toISOString(),
+      optedIn: extras.optedIn,
+      rules: extras.rules,
+      lastConsequence: extras.lastConsequence
+    });
   } catch (err) {
     logEndpointError(req, err, 'Locked Launch bridge refresh failed');
     res.status(500).json({ error: 'Locked Launch bridge unavailable' });
@@ -15739,15 +15795,32 @@ app.post('/api/locked-launch/bridge/:id/events', async (req, res, next) => {
     if (!lockedLaunchSessionJson(refreshed.row, refreshed.chasterLock).active) {
       return res.status(409).json({ error: 'This Locked Launch session is no longer active' });
     }
-    const eventType = String(req.body.eventType || 'event').toLowerCase().replace(/[^a-z0-9_.:-]/g, '').slice(0, 60) || 'event';
-    const payload = req.body.payload && typeof req.body.payload === 'object' ? req.body.payload : {};
-    await recordLockedLaunchEvent(pool, row.id, eventType, payload);
-    res.json({ success: true });
+    if (refreshed.row.game_id === 'gmod' && !garrysLockBridgeIpAllowed(req, res)) return;
+    const outcome = await garrysLock.dispatchBridgeEvent(refreshed.row, req.body || {}, {
+      serverSecret: req.get('x-garrys-lock-secret'),
+      hostname: req.get('x-garrys-lock-hostname')
+    });
+    return res.status(outcome.status).json(outcome.body);
   } catch (err) {
     logEndpointError(req, err, 'Locked Launch bridge event failed');
-    res.status(500).json({ error: 'Could not record Locked Launch event' });
+    const status = Number(err.statusCode) === 400 ? 400 : 500;
+    res.status(status).json({ error: status === 400 ? err.message : 'Could not record Locked Launch event' });
   }
 });
+
+app.get('/api/locked-launch/session/:id/rules', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetRules(req, res));
+app.put('/api/locked-launch/session/:id/rules', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPutRules(req, res));
+app.get('/api/locked-launch/garrys-lock/status', requireUser, requireAdultAccess, (req, res) => garrysLock.httpStatus(req, res));
+app.put('/api/locked-launch/garrys-lock/rules', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPutAccountRules(req, res));
+app.get('/api/locked-launch/session/:id/participants', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetParticipants(req, res));
+app.post('/api/locked-launch/session/:id/participants', requireUser, requireAdultAccess, (req, res) => garrysLock.httpPostParticipant(req, res));
+app.post('/api/locked-launch/session/:id/participants/confirm', requireUser, requireAdultAccess, (req, res) => garrysLock.httpConfirmParticipant(req, res));
+app.delete('/api/locked-launch/session/:id/participants/:steamId', requireUser, requireAdultAccess, (req, res) => garrysLock.httpDeleteParticipant(req, res));
+app.get('/api/locked-launch/session/:id/consequences', requireUser, requireAdultAccess, (req, res) => garrysLock.httpGetConsequences(req, res));
+app.post('/api/locked-launch/session/:id/consequences/:consequenceId/approve', requireUser, requireAdultAccess, (req, res) => garrysLock.httpApprove(req, res));
+app.post('/api/locked-launch/session/:id/consequences/:consequenceId/reject', requireUser, requireAdultAccess, (req, res) => garrysLock.httpReject(req, res));
+app.post('/api/locked-launch/servers', requireUser, requireAdultAccess, (req, res) => garrysLock.httpRegisterServer(req, res));
+app.post('/api/locked-launch/servers/:serverKey/verify', requireUser, requireAdultAccess, (req, res) => garrysLock.httpVerifyServer(req, res));
 
 app.post('/api/logout', async (req, res) => {
   setNoStore(res);
@@ -28822,20 +28895,35 @@ app.get([
   return sendWidgetHtml(res);
 });
 
-const garrysLockSupportFiles = {
-  'README.md': path.join(__dirname, 'support', 'garrys_lock', 'README.md'),
-  'lua/autorun/server/garrys_lock.lua': path.join(__dirname, 'support', 'garrys_lock', 'lua', 'autorun', 'server', 'garrys_lock.lua'),
-  'lua/autorun/client/garrys_lock_hud.lua': path.join(__dirname, 'support', 'garrys_lock', 'lua', 'autorun', 'client', 'garrys_lock_hud.lua')
-};
+const garrysLockSupportRoot = path.resolve(__dirname, 'support', 'garrys_lock');
+const garrysLockSupportTypes = new Map([
+  ['.lua', 'text/plain; charset=utf-8'],
+  ['.md', 'text/markdown; charset=utf-8'],
+  ['.txt', 'text/plain; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8']
+]);
 
-app.get('/support/garrys_lock/:file(*)', requireUser, requireAdultAccess, (req, res) => {
-  const relativeFile = String(req.params.file || '').replace(/\\/g, '/');
-  const filePath = garrysLockSupportFiles[relativeFile];
-  if (!filePath || !fs.existsSync(filePath)) return res.status(404).json({ error: 'Support file not found' });
+function sendGarrysLockSupportFile(req, res) {
+  const requested = String(req.params.file || '').replace(/\\/g, '/');
+  if (!requested || requested.includes('\0') || requested.split('/').some(part => !part || part === '.' || part === '..')) {
+    return res.status(400).json({ error: 'Invalid support file' });
+  }
+  const filePath = path.resolve(garrysLockSupportRoot, requested);
+  const rootPrefix = `${garrysLockSupportRoot}${path.sep}`;
+  if (filePath !== garrysLockSupportRoot && !filePath.startsWith(rootPrefix)) {
+    return res.status(404).json({ error: 'Support file not found' });
+  }
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    return res.status(404).json({ error: 'Support file not found' });
+  }
+  const type = garrysLockSupportTypes.get(path.extname(filePath).toLowerCase());
+  if (!type) return res.status(404).json({ error: 'Support file not found' });
   res.setHeader('Cache-Control', 'public, max-age=300');
-  res.type(relativeFile.endsWith('.lua') ? 'text/plain; charset=utf-8' : 'text/markdown; charset=utf-8');
+  res.type(type);
   return res.sendFile(filePath);
-});
+}
+
+app.get('/support/garrys_lock/:file(*)', requireUser, requireAdultAccess, (req, res) => sendGarrysLockSupportFile(req, res));
 
 const integrationSupportRoot = path.resolve(__dirname, 'support', 'integrations');
 const integrationSupportTypes = new Map([

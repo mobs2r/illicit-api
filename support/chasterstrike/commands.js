@@ -48,6 +48,12 @@ function createCommands(deps) {
   const replies=new Map();
   async function answer(command, steamId, resolverReady) {
     if (!/^7656119\d{10}$/.test(steamId || '')) return 'Open the extension and reconnect Steam.';
+    async function gmodLine(discreet) {
+      if (typeof deps.gmodStatus !== 'function') return '';
+      const gmod = await deps.gmodStatus(steamId);
+      if (!gmod || gmod.active !== true) return '';
+      return discreet ? "Garry's Lock: active session." : `Garry's Lock: active session, ${Number(gmod.ruleCount) || 0} rules.`;
+    }
     if (command==='ping') return `Pong! Bot and backend connected. Resolver: ${resolverReady?'ready':'reconnecting'}.`;
     if (command==='links') return 'Open Chaster-Strike from your lock: https://chaster.app/locks\nBot: https://steamcommunity.com/id/ChasterStrike/\nX: https://x.com/ChasterStrike\nDiscord: open Chaster-Strike and choose Link Discord, then DM the bot.';
     if (command === 'tf2' || command === 'tf2 last' || command === 'tf2 stats') {
@@ -88,9 +94,13 @@ function createCommands(deps) {
           try { tf2 = await deps.tf2Status(steamId) || ''; }
           catch { tf2 = 'TF2: status is temporarily unavailable.'; }
         }
-        if (classic && tf2) return `${classic}\n${tf2}`;
-        if (classic) return `${classic}\nNo CS2 session is linked.`;
-        if (tf2) return tf2;
+        const gmod = await gmodLine(false);
+        const lines = [];
+        if (classic) lines.push(classic);
+        if (tf2) lines.push(tf2);
+        else if (classic) lines.push('No CS2 session is linked.');
+        if (gmod) lines.push(gmod);
+        if (lines.length) return lines.join('\n');
       }
       return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
     }
@@ -174,6 +184,10 @@ function createCommands(deps) {
         const extra = await deps.tf2Status(steamId);
         if (extra) lines.push(extra);
       } catch { lines.push('TF2: status is temporarily unavailable.'); }
+    }
+    if (command === 'status') {
+      const line = await gmodLine(prefs.discreet === true);
+      if (line) lines.push(line);
     }
     if(command==='queue')return lines.filter(line=>line.startsWith('Processing:')||line.startsWith('Last attempt:')||line.startsWith('Blocked:')).concat('Queued jobs retry after at least five minutes; this command does not force a retry.').join('\n');
     if (command === 'status') {

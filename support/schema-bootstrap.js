@@ -75,6 +75,7 @@ const TAIL_MIGRATION_FILES = Object.freeze([
   '20261009180423_gknuckle_bugz_wallet.sql',
   '20261018050000_peen_fortress.sql',
   '20261018051000_chasterstrike_classic_counterstrike.sql',
+  '20261018052000_garrys_lock_rules.sql',
   '20261018140000_bot_developer.sql',
   '20261018153000_core_account_roles.sql',
   '20261018190000_codcity_match_progression.sql',
