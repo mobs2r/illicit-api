@@ -74,6 +74,7 @@ const { scheduleAfterCommit } = require('./support/bot-queue');
 const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
+const { registerSupportDeskRoutes } = require('./support/support-desk');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
 const { createCodcityOnboarding } = require('./support/auth/codcity-onboarding');
 const { createXboxLicenseService } = require('./support/codcity-xbox-licenses');
@@ -1298,6 +1299,9 @@ const ACCOUNT_ID_COLUMNS = [
   ['player_emotes', 'steam_id'],
   ['chat_messages', 'steam_id'],
   ['chat_messages', 'recipient_steam_id'],
+  ['support_desk_tickets', 'account_id'],
+  ['support_desk_tickets', 'assigned_to'],
+  ['support_desk_messages', 'account_id'],
   ['chat_dm_threads', 'account_id'],
   ['chat_dm_threads', 'contact_account_id'],
   ['chat_reactions', 'steam_id'],
@@ -17760,6 +17764,20 @@ registerChatAdminRoutes(app, {
   adultAccess: req => requestHasAdultAccess(req, req.steamId),
   hidden: removed => removed.forEach(broadcastChatDelete),
   staticDir: path.join(__dirname, 'support', 'chat-admin')
+});
+
+registerSupportDeskRoutes(app, {
+  pool, requireUser, getBearerToken, accessRole, accessRoleIsAdmin, rateLimit,
+  available: () => dbConnected,
+  resolveEmotes: resolveChatEmotesForBody,
+  checkBody: async (body, accountId, client) => {
+    if (accountId) await ensureChatCanPost(accountId, client, 'dm');
+    const terms = await loadChatBlockedTerms(client);
+    if (chatTextContainsBlockedTerm(body, terms)) {
+      throw Object.assign(new Error('Message blocked by chat moderation.'), { statusCode: 400 });
+    }
+    return body;
+  }
 });
 
 app.get('/api/chat/emotes', requireUser, async (req, res) => {

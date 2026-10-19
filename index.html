@@ -24,6 +24,7 @@
   <link rel="apple-touch-icon" href="https://asset.mmm.page/7b/048955273245e39145e1fcae42b213/104lgbc.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <script src="/interface-languages.js" defer></script>
+  <script src="/support/login-bridge.js"></script>
   <meta name="theme-color" content="#0B0908">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Audiowide&family=Averia+Serif+Libre&family=BIZ+UDMincho&family=Balsamiq+Sans&family=Bangers&family=Barlow&family=Bebas+Neue&family=Bitter&family=Bree+Serif&family=Bubblegum+Sans&family=Bungee+Hairline&family=Cabin+Sketch&family=Calistoga&family=Cardo&family=Chango&family=Cinzel&family=Codystar&family=Coiny&family=Comic+Neue&family=Coming+Soon&family=Cormorant&family=Cormorant+Garamond&family=Courier+Prime&family=Creepster&family=Crete+Round&family=Cutive+Mono&family=Dancing+Script&family=Dekko&family=Dela+Gothic+One&family=Della+Respira&family=Diplomata&family=DM+Sans&family=Domine&family=DotGothic16&family=EB+Garamond&family=Erica+One&family=Fascinate&family=Finger+Paint&family=Fira+Code&family=Flavors&family=Freckle+Face&family=Fredericka+the+Great&family=Gamja+Flower&family=Gochi+Hand&family=Heebo&family=Henny+Penny&family=Homemade+Apple&family=IBM+Plex+Mono&family=IBM+Plex+Sans&family=IBM+Plex+Serif&family=Inria+Serif&family=Inter&family=Itim&family=JetBrains+Mono&family=Karla&family=Kirang+Haerang&family=Knewave&family=Lato&family=Lora&family=Luckiest+Guy&family=Permanent+Marker&family=Playfair+Display&family=Roboto+Mono&family=Rubik+Glitch&family=Rye&family=Special+Elite&family=Work+Sans&display=swap" rel="stylesheet">
@@ -34109,6 +34110,7 @@
 
     function notifyEmbeddedAuthOpener(payload) {
       try {
+        if (window.IllicitSupportLogin?.active) return payload.token ? window.IllicitSupportLogin.complete(payload.token) : false;
         if (!window.opener || window.opener.closed) return false;
         window.opener.postMessage({ type: 'omerta-auth-complete', ...payload }, window.location.origin);
         window.setTimeout(() => window.close(), 120);
@@ -34275,6 +34277,7 @@
           pachinkoBalanceSeq = 0;
         }
         currentUser = signedInUser;
+        if (window.IllicitSupportLogin?.complete(token)) return;
         codcityHubCache = null;
         startCodcityNotifications();
         setPachinkoBalance(signedInUser.balance, { source: 'auth' });

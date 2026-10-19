@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Illicit · Support</title>
+  <link rel="stylesheet" href="/support/desk.css">
+  <script src="/support/desk.js" defer></script>
+</head>
+<body>
+  <main class="desk">
+    <header class="topbar"><div><span class="eyebrow">ILLICIT CORPORATION</span><h1>Support</h1></div><div class="identity"><span id="identity">Guest</span><button id="signin" type="button">Sign in with Omerta</button><button id="signout" type="button" hidden>Use guest session</button></div></header>
+    <p class="privacy">Private conversations with Illicit. Guest tickets stay in this browser; sign in to keep them with your account.</p>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <div class="workspace">
+      <aside aria-label="Support tickets">
+        <div class="tabs"><button id="my-tickets" aria-pressed="true" type="button">My tickets</button><button id="staff-inbox" aria-pressed="false" type="button" hidden>Staff inbox</button></div>
+        <label id="queue-filter" hidden>Status<select id="status-filter"><option value="">All tickets</option><option value="open">Open</option><option value="waiting">Waiting</option><option value="closed">Closed</option></select></label>
+        <button id="new-ticket" class="primary" type="button">+ New ticket</button>
+        <nav id="tickets" aria-label="Ticket list"></nav>
+        <button id="more-tickets" type="button" hidden>Older tickets</button>
+      </aside>
+      <section class="conversation" aria-labelledby="conversation-title">
+        <form id="create-ticket">
+          <h2 id="conversation-title">How can we help?</h2>
+          <label id="guest-name-label">Your name<input id="guest-name" maxlength="40" value="Guest" autocomplete="nickname"></label>
+          <label>Subject<input id="subject" maxlength="160" required placeholder="A short description"></label>
+          <label>Message<textarea id="first-message" maxlength="2000" rows="6" required placeholder="Tell us what’s happening…"></textarea></label>
+          <button class="primary" type="submit">Open ticket</button>
+        </form>
+        <div id="thread" hidden>
+          <header class="thread-head"><div><h2 id="thread-title"></h2><p id="ticket-meta"></p></div><div class="thread-actions"><button id="assign" type="button" hidden>Assign to me</button><button id="close-ticket" type="button">Close ticket</button></div></header>
+          <div id="messages" class="messages" role="log" aria-live="polite" aria-label="Ticket messages" tabindex="0"></div>
+          <form id="reply"><label for="reply-body">Reply</label><textarea id="reply-body" maxlength="2000" rows="3" required placeholder="Write a message…"></textarea><div class="compose-actions"><button id="emotes-toggle" type="button" hidden aria-expanded="false">Emotes</button><span id="reply-hint"></span><button class="primary" type="submit">Send</button></div></form>
+          <section id="emotes" aria-label="Your chat emotes" hidden><label>Find an emote<input id="emote-search" type="search" placeholder="Search emotes"></label><div id="emote-list"></div></section>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

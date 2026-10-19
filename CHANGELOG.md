@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Illicit Corporation contact now has private, persistent guest/account support tickets, linked-account emotes and a verified owner/admin inbox, without mixing ticket conversations into public chat.
+
 - The public economy dashboard responds again. Super Animal Royale level updates broadcast the refreshed level. CS2 demo uploads and the resolver share a 512 MiB default cap (`MAX_CS2_DEMO_BYTES`).
 - Cod.City chat gets the same emote library as Omerta chat (Steam plus linked Twitch, Kick, Discord and Telegram), and the lookup no longer waits on a Steam backpack refresh, which was timing out Cod.City's request and dropping every emote.
 - Chaster-Strike's X link opens Omerta Connections at the X provider and recognizes the exact Steam identity verified in both services; opted-in public reports use the full Steam-style identity/rank/stats card without capability links or credentials, full cards restore a readable rank label, and Steam card status now explains whether privacy hid identity details.

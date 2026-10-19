@@ -78,7 +78,8 @@ const TAIL_MIGRATION_FILES = Object.freeze([
   '20261018153000_core_account_roles.sql',
   '20261018190000_codcity_match_progression.sql',
   '20261018200000_bot_admin_disable_and_ai_claims.sql',
-  '20261018200500_core_active_illicit_id.sql'
+  '20261018200500_core_active_illicit_id.sql',
+  '20261019001015_support_desk.sql'
 ]);
 
 // On disk, and deliberately not applied. Mushrum Cloud and trust-checker are

@@ -21,7 +21,7 @@
     "migrate": "node support/migrate.js",
     "doctor:strict": "node support/doctor.js --strict",
     "check:quick": "node --check server.js && node support/doctor.js",
-    "test": "node --test support/codcity-developer.test.js support/codcity-wiki.test.js && npm run test:gknuckle && npm run test:tf2 && npm run check && npm run test:chaster",
+    "test": "node --test support/support-desk.test.js support/codcity-developer.test.js support/codcity-wiki.test.js && npm run test:gknuckle && npm run test:tf2 && npm run check && npm run test:chaster",
     "test:tf2": "node --test support/tf2/*.test.js",
     "test:chaster": "node --test support/chasterstrike/*.test.js support/chat-bots.test.js support/atlantis/test/isolation.test.js services/cs2-demo-resolver/*.test.js",
     "test:gknuckle": "node --test support/gknuckle-bugz.test.js",
