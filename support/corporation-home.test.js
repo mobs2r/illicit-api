@@ -27,7 +27,7 @@ test('corporation homepage uses the requested product and world branding', () =>
   assert.match(html, /<h3>Faked ID<\/h3>/);
   assert.doesNotMatch(html, /<h3>Illicit ID<\/h3>|LockLink|Explore the platform|Build with Illicit/);
   assert.match(html, /href="#platform">Explore /);
-  assert.match(html, /href="https:\/\/github\.com\/mobs2r\/illicit-corporation-site"[^>]*>Build /);
+  assert.match(html, /href="https:\/\/github\.com\/mobs2r\/illicit-page"[^>]*>Build /);
   assert.match(html, /class="world-sigil" aria-hidden="true"><svg class="world-zap"[^>]*><path d="[^"]+"\/><\/svg><\/span><h3>Omerta Chat/);
   assert.match(html, /class="world-sigil" aria-hidden="true">🔱︎<\/span><h3>Atlantis Chat/);
   assert.match(html, /<p>One coin, many worlds\.\.\.<\/p>/);

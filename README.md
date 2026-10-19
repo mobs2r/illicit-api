@@ -1,6 +1,6 @@
 # Illicit Corporation
 
-This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps six non-adult platform services, and links to the two independent chat worlds. The public [Illicit Corporation static-site repository](https://github.com/mobs2r/illicit-corporation-site) publishes only these front-end assets at `https://mobs2r.github.io/illicit-corporation-site/`; the mmm.page widget remains a separate publishing step.
+This branch is the neutral entry point for the Illicit ecosystem. Its front page introduces the company, maps six non-adult platform services, and links to the two independent chat worlds. The public [Illicit Corporation static-site repository](https://github.com/mobs2r/illicit-page) publishes only these front-end assets at `https://mobs2r.github.io/illicit-page/`; the mmm.page widget remains a separate publishing step.
 
 ## Branches and deployments
 
@@ -28,6 +28,6 @@ Omerta and Atlantis remain separate worlds; following their links never transfer
 
 ## GitHub Pages and mmm.page
 
-The private application repository's current GitHub plan does not support Pages. A separate public repository publishes only `index.html` and `manifest.webmanifest`, with no server code, migrations, or secrets. The Pages URL is `https://mobs2r.github.io/illicit-corporation-site/`. Keep the public repository synchronized when this source page changes.
+The private application repository's current GitHub plan does not support Pages. A separate public repository publishes only `index.html` and `manifest.webmanifest`, with no server code, migrations, or secrets. The Pages URL is `https://mobs2r.github.io/illicit-page/`. Keep the public repository synchronized when this source page changes.
 
 When ready, paste [`support/mmm-corporation-embed.html`](support/mmm-corporation-embed.html) into an mmm.page HTML/embed block and verify the rendered height on desktop and mobile. The static corporate page contains no login or payment flow. Keep the Omerta and Atlantis embeds in their own branches; their OAuth and session origins are not interchangeable with the corporation site.
