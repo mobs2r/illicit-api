@@ -370,6 +370,7 @@ const RULES_CONFLICT = 'These rules changed. Reload them and try again.';
 
 function createGarrysLockService(deps) {
   const lockCache = new Map();
+  // Five registrations an hour. The counter lives in this process only.
   const registrationHits = new Map();
   let lastSweepAt = 0;
 

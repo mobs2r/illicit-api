@@ -15755,7 +15755,8 @@ function garrysLockBridgeIpAllowed(req, res) {
   return false;
 }
 
-app.get('/api/locked-launch/bridge/:id', async (req, res) => {
+app.get('/api/locked-launch/bridge/:id', async (req, res, next) => {
+  if (req.params.id === 'classic') return next();
   setNoStore(res);
   try {
     const row = await authenticateLockedLaunchBridge(req);
@@ -15783,7 +15784,8 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
   }
 });
 
-app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
+app.post('/api/locked-launch/bridge/:id/events', async (req, res, next) => {
+  if (req.params.id === 'classic') return next();
   setNoStore(res);
   try {
     const row = await authenticateLockedLaunchBridge(req);
