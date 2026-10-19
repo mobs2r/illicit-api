@@ -378,8 +378,10 @@ function createPgStore(pool) {
     },
     async insertCappedPenalty(row, limits) {
       const client = await pool.connect();
+      let broken = false;
       try {
         await client.query('BEGIN');
+        await client.query("SET LOCAL lock_timeout = '5s'");
         await client.query(`SELECT pg_advisory_xact_lock(hashtext('classic-cap:' || $1))`, [limits.accountId]);
         const hour = await client.query(
           `SELECT COALESCE(SUM(j.seconds), 0)::int AS total
@@ -422,10 +424,15 @@ function createPgStore(pool) {
         const placed = inserted.rows[0];
         return placed ? { id: placed.id, disposition: placed.disposition } : null;
       } catch (error) {
-        try { await client.query('ROLLBACK'); } catch {}
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackError) {
+          broken = true;
+          client.release(rollbackError);
+        }
         throw error;
       } finally {
-        client.release();
+        if (!broken) client.release();
       }
     },
     async claimPendingApply(id) {
