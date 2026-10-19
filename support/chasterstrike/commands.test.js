@@ -224,6 +224,26 @@ test('keyholder chat preferences belong to holder, and malformed changes never w
   const text=await f.service.answer('settings',holder,true);assert.doesNotMatch(text,/read-only/);assert.match(text,/!cards on\/off/);
 });
 
+test('status includes classic sessions without lock times, tokens, or lock ids', async () => {
+  const f = fixture();
+  f.state.candidates = [];
+  const original = f.deps.pool.query;
+  f.deps.pool.query = async (sql, args) => {
+    if (String(sql).includes("game_id IN ('css','cs16')")) return { rows: [{ game_id: 'css', status: 'active' }, { game_id: 'cs16', status: 'created' }] };
+    return original(sql, args);
+  };
+  const alone = await f.service.answer('status', steamId, true);
+  assert.match(alone, /Counter-Strike: Source: active Locked Launch session/);
+  assert.match(alone, /Counter-Strike 1.6: active Locked Launch session/);
+  assert.match(alone, /No CS2 session is linked/);
+  assert.doesNotMatch(alone, /ends_at|bridge token|lock id|omerta\.chat/i);
+  f.state.candidates = [{ session_id: 'session', lock_id: 'lock', chaster_user_id: 'wearer', account_id: 'account' }];
+  const linked = await f.service.answer('status', steamId, true);
+  assert.match(linked, /Steam: connected/);
+  assert.match(linked, /Counter-Strike: Source: active Locked Launch session/);
+  assert.doesNotMatch(linked, /omerta\.chat/);
+});
+
 test('worker applies ordered switches once when a reply is retried',async()=>{
   const f=fixture(),writes=[];
   f.deps.changePreference=async(source,key,value)=>writes.push(value);

@@ -3387,6 +3387,8 @@ const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true },
   tf2: { id: 'tf2', name: 'Team Fortress 2', steamAppId: '440', source: 'peen_fortress', supportsHud: true },
   cs2: { id: 'cs2', name: 'Counter-Strike 2', steamAppId: '730', source: 'steam_demo_share_code', supportsDemoShareCode: true, supportsPishockZeus: true },
+  css: { id: 'css', name: 'Counter-Strike: Source', steamAppId: '240', source: 'css_sourcemod', supportsAddon: true, classicBridge: true },
+  cs16: { id: 'cs16', name: 'Counter-Strike 1.6', steamAppId: '10', source: 'cs16_amxx', supportsAddon: true, classicBridge: true },
   webfishing_lure: { id: 'webfishing_lure', name: 'WEBFISHING', steamAppId: '3146520', source: 'resupplylocker_webfishing', usesAccountBridge: true }
 };
 const publicCache = new Map();
@@ -9329,6 +9331,10 @@ async function fetchChasterLock(accountId, lockId) {
   const accessToken = await getProviderAccessToken(accountId, 'chaster');
   const payload = await chasterApiJson(accessToken, `/locks/${encodeURIComponent(cleanLockId)}`);
   const lock = normalizeChasterLock(payload, cleanLockId);
+  Object.defineProperty(lock, 'classicKeyholder', {
+    value: require('./support/css/rules').classifyFetchedKeyholder(payload),
+    enumerable: false
+  });
   await persistChasterLockProfiles(accountId, [lock]);
   return lock;
 }
@@ -15401,6 +15407,20 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
     const requestedEndsAt = new Date(Date.now() + durationMinutes * 60 * 1000);
     const chasterEndsAt = chasterLock?.endsAt ? new Date(chasterLock.endsAt) : null;
     const endsAt = chasterRequired ? chasterEndsAt : requestedEndsAt;
+    let classicRules = null;
+    let classicKeyholderId = null;
+    if (game.classicBridge === true) {
+      const { createPgStore, nextSessionSnapshot } = require('./support/css/service');
+      const { keyholderFromFetchedLock } = require('./support/css/rules');
+      const fetched = keyholderFromFetchedLock(chasterLock);
+      const seeded = await nextSessionSnapshot(createPgStore(client), req.steamId, game.id, {
+        lockId: row.chaster_lock_id || null,
+        keyholderId: fetched.ok === true && fetched.selfLock === false ? fetched.keyholderId : null,
+        keyholderUnverified: Boolean(row.chaster_lock_id) && fetched.ok !== true
+      });
+      classicRules = seeded.rules;
+      classicKeyholderId = seeded.keyholderId;
+    }
     await client.query(
       `INSERT INTO locked_launch_sessions (
          id, account_id, game_id, steam_app_id, status, chaster_lock_id, chaster_required,
@@ -15421,9 +15441,15 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
         chasterLock?.status || null,
         chasterLock ? 'synced' : 'local',
         bridgeTokenHash,
-        JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: false })
+        JSON.stringify({ chaster: chasterLock, source: game.source, remoteLockControlled: game.classicBridge === true })
       ]
     );
+    if (classicRules) {
+      await client.query(
+        'UPDATE locked_launch_sessions SET classic_rules = $2::jsonb, classic_keyholder_id = $3 WHERE id = $1',
+        [sessionId, JSON.stringify(classicRules), classicKeyholderId]
+      );
+    }
     if (game.id === 'tf2') await peenFortress.snapshotSession(client, sessionId, req.steamId, row.chaster_lock_id || null);
     await recordLockedLaunchEvent(client, sessionId, 'session_started', {
       gameId: game.id,
@@ -15447,7 +15473,9 @@ app.post('/api/locked-launch/session', requireUser, requireAdultAccess, async (r
       chasterLock,
       bridgeToken: game.supportsAddon ? bridgeToken : null,
       bridgeStatusUrl: game.supportsAddon ? `${API_ORIGIN}/api/locked-launch/bridge/${sessionId}` : null,
-      notes: 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
+      notes: game.classicBridge
+        ? 'Opt in with a participating server id. Penalties from server events may change the linked Chaster lock. Time removal waits for approval unless the lock is a self-lock and staff marked that server verified. The session bridge token reports only this account. Community servers use a separate server token.'
+        : 'This integration verifies and tracks Chaster state. It never unlocks, extends, or otherwise changes the remote lock.'
     });
   } catch (err) {
     try { if (client) await client.query('ROLLBACK'); } catch {}
@@ -15649,7 +15677,45 @@ async function authenticateLockedLaunchBridge(req) {
   return row;
 }
 
-app.get('/api/locked-launch/bridge/:id', async (req, res) => {
+app.get('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesGet(req, res));
+app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesPut(req, res));
+app.get('/api/locked-launch/tf2/matches', requireUser, requireAdultAccess, (req, res) => peenFortress.matchesGet(req, res));
+app.post('/api/locked-launch/tf2/demo', requireUser, requireAdultAccess, (req, res) => peenFortress.demoPost(req, res));
+app.post('/api/locked-launch/tf2/matches/:id/approve', requireUser, requireAdultAccess, (req, res) => peenFortress.approvePost(req, res));
+app.post('/api/locked-launch/tf2/sources/verify', requireUser, requireAdultAccess, (req, res) => peenFortress.verifySource(req, res));
+
+const { resolveReliefAuthority, linkedChasterId } = require('./support/chasterstrike/keyholder');
+const classicChasterClient = {
+  async getLock(accountId, lockId) {
+    const accessToken = await getProviderAccessToken(accountId, 'chaster');
+    return chasterApiJson(accessToken, `/locks/${encodeURIComponent(lockId)}`);
+  }
+};
+
+require('./support/css/routes').registerClassicCounterStrike(app, {
+  pool,
+  requireUser,
+  requireAdultAccess,
+  requireStaffOperator,
+  rateLimit,
+  setNoStore,
+  getRequestAuthToken,
+  requestClientIp,
+  recordEvent: recordLockedLaunchEvent,
+  applyLockTime: (accountId, lockId, action) => applyChasterStrikeAction(accountId, lockId, action),
+  resolveReliefAuthority: args => resolveReliefAuthority({
+    db: pool,
+    chasterClient: classicChasterClient,
+    ...args,
+    isAdmin: accountId => isReliefAdmin(accountId, pool)
+  }),
+  linkedChasterId: accountId => linkedChasterId(pool, accountId),
+  isAdmin: accountId => isReliefAdmin(accountId, pool),
+  isReliefAdmin
+});
+
+app.get('/api/locked-launch/bridge/:id', async (req, res, next) => {
+  if (req.params.id === 'classic') return next();
   setNoStore(res);
   try {
     const row = await authenticateLockedLaunchBridge(req);
@@ -15662,14 +15728,8 @@ app.get('/api/locked-launch/bridge/:id', async (req, res) => {
   }
 });
 
-app.get('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesGet(req, res));
-app.put('/api/locked-launch/tf2/rules', requireUser, requireAdultAccess, (req, res) => peenFortress.rulesPut(req, res));
-app.get('/api/locked-launch/tf2/matches', requireUser, requireAdultAccess, (req, res) => peenFortress.matchesGet(req, res));
-app.post('/api/locked-launch/tf2/demo', requireUser, requireAdultAccess, (req, res) => peenFortress.demoPost(req, res));
-app.post('/api/locked-launch/tf2/matches/:id/approve', requireUser, requireAdultAccess, (req, res) => peenFortress.approvePost(req, res));
-app.post('/api/locked-launch/tf2/sources/verify', requireUser, requireAdultAccess, (req, res) => peenFortress.verifySource(req, res));
-
-app.post('/api/locked-launch/bridge/:id/events', async (req, res) => {
+app.post('/api/locked-launch/bridge/:id/events', async (req, res, next) => {
+  if (req.params.id === 'classic') return next();
   setNoStore(res);
   try {
     const row = await authenticateLockedLaunchBridge(req);

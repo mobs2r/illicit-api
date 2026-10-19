@@ -1,9 +1,10 @@
 'use strict';
+const { classicSessionStatus } = require('../css/status');
 const { messageFor, DEFAULTS } = require('./notifications');
 const { cardData } = require('./player-card');
 const {RULES,USAGE,parseSetting,changeSetting}=require('./command-settings');
 const HELP = [
-  '• !status — connections and processing',
+  '• !status — connections, processing, and CS:S / 1.6 sessions',
   '• !last [pet] — latest playercard (e.g. !last mobs2r)',
   '• !tf2 — last TF2 match. Use !tf2 stats for recent totals.',
   '• !match 1–5 — recent card (1 = newest)',
@@ -70,14 +71,26 @@ function createCommands(deps) {
       const recipient=wearerSteam===steamId ? row.chaster_user_id : lock.keyholder?._id && await deps.steamIdentity(lock.keyholder._id,row.lock_id)===steamId ? lock.keyholder._id : null;
       if(!recipient)continue;
       valid.push({ row, lock, recipient, wearerSteam, live });
-      if (valid.length > 1 && command!=='last') return 'More than one active session is linked. Open the extension on the lock you want to inspect.';
+      if (valid.length > 1 && command!=='last') {
+        if (command === 'status') {
+          const classic = await classicSessionStatus(deps, steamId);
+          const base = 'More than one active session is linked. Open the extension on the lock you want to inspect.';
+          return classic ? `${base}\n${classic}` : base;
+        }
+        return 'More than one active session is linked. Open the extension on the lock you want to inspect.';
+      }
     }
     if (!valid.length) {
-      if (command === 'status' && deps.tf2Status) {
-        try {
-          const extra = await deps.tf2Status(steamId);
-          if (extra) return extra;
-        } catch { return 'TF2: status is temporarily unavailable.'; }
+      if (command === 'status') {
+        const classic = await classicSessionStatus(deps, steamId);
+        let tf2 = '';
+        if (deps.tf2Status) {
+          try { tf2 = await deps.tf2Status(steamId) || ''; }
+          catch { tf2 = 'TF2: status is temporarily unavailable.'; }
+        }
+        if (classic && tf2) return `${classic}\n${tf2}`;
+        if (classic) return `${classic}\nNo CS2 session is linked.`;
+        if (tf2) return tf2;
       }
       return 'No active linked session found. Open Chaster-Strike from your Chaster lock and connect this Steam account in Settings.';
     }
@@ -163,6 +176,10 @@ function createCommands(deps) {
       } catch { lines.push('TF2: status is temporarily unavailable.'); }
     }
     if(command==='queue')return lines.filter(line=>line.startsWith('Processing:')||line.startsWith('Last attempt:')||line.startsWith('Blocked:')).concat('Queued jobs retry after at least five minutes; this command does not force a retry.').join('\n');
+    if (command === 'status') {
+      const classic = await classicSessionStatus(deps, steamId);
+      if (classic) lines.push(classic);
+    }
     return lines.join('\n');
   }
   async function tick() {

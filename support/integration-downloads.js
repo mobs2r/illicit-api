@@ -467,6 +467,32 @@ module.exports = function createIntegrationDownloads(rootDir) {
       ]
     },
     {
+      id: 'resupplylocker-classic-counter-strike',
+      title: 'ResupplyLocker · Classic Counter-Strike Locked Launch',
+      game: 'Counter-Strike: Source and Counter-Strike 1.6',
+      iconUrl: 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/240/ea4cb35069726b8dd6dcad1be93d119dcbf4977d.ico',
+      iconLabel: 'CS',
+      summary: 'SourceMod and AMX Mod X plugins that report opted-in Locked Launch players. The server stores a bridge token, not API_SECRET.',
+      status: 'developer',
+      format: 'zip',
+      downloadFileName: 'ResupplyLocker-Classic-CounterStrike-LockedLaunch.zip',
+      installTarget: 'SourceMod scripting/ for CS:S, or AMX Mod X scripting/ for CS 1.6',
+      steps: [
+        'Register a server from the CS:S or Counter-Strike 1.6 Locked Launch panel and copy the one-time bridge token into the server convar.',
+        'CS:S: compile illicit_locked_launch.sp with SourceMod and SteamWorks, then set illicit_locked_launch_url and illicit_locked_launch_token.',
+        'CS 1.6: install the easy_http module, compile illicit_locked_launch.sma, set illicit_ll_url and illicit_ll_token, and enable server logging with log on.',
+        'Players opt into the server id from their own Locked Launch session. The plugin posts events only for those Steam IDs.'
+      ],
+      guideUrl: '/support/integrations/counter_strike',
+      requiresServerSecret: false,
+      files: [
+        ['support/integrations/counter_strike/sourcemod/scripting/illicit_locked_launch.sp', 'ResupplyLocker/sourcemod/scripting/illicit_locked_launch.sp'],
+        ['support/integrations/counter_strike/amxmodx/scripting/illicit_locked_launch.sma', 'ResupplyLocker/amxmodx/scripting/illicit_locked_launch.sma'],
+        ['support/integrations/counter_strike/amxmodx/scripting/include/easy_http.inc', 'ResupplyLocker/amxmodx/scripting/include/easy_http.inc'],
+        ['support/css/README.md', 'ResupplyLocker/README.md']
+      ]
+    },
+    {
       id: 'resupplylocker-counter-strike-sharp',
       title: 'ResupplyLocker · CounterStrikeSharp',
       game: 'Counter-Strike 2',

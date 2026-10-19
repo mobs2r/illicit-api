@@ -59,7 +59,7 @@ const DIRECT_SQL_FILES = Object.freeze([
 ]);
 
 // Tail migrations, timestamp order, each wrapped in BEGIN/COMMIT.
-// 20261018050000 follows 20261009180423.
+// 20261018050000 follows 20261009180423. 20261018051000 follows that.
 const TAIL_MIGRATION_FILES = Object.freeze([
   '20260912020822_place_board.sql',
   '20260912024523_multiplayer_world.sql',
@@ -74,6 +74,7 @@ const TAIL_MIGRATION_FILES = Object.freeze([
   '20261006150500_chat_admin_panel.sql',
   '20261009180423_gknuckle_bugz_wallet.sql',
   '20261018050000_peen_fortress.sql',
+  '20261018051000_chasterstrike_classic_counterstrike.sql',
   '20261018140000_bot_developer.sql',
   '20261018153000_core_account_roles.sql',
   '20261018190000_codcity_match_progression.sql',

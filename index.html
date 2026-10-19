@@ -47171,9 +47171,25 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         releaseDate: '2004-11-01',
         steamId: '240',
         downloadPackage: 'resupplylocker-counter-strike-sourcemod',
+        lockedLaunch: true,
+        lockedLaunchSource: 'css_sourcemod',
         headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/240/header.jpg',
         steam: 'https://store.steampowered.com/app/240/',
         steamdb: 'https://steamdb.info/app/240/',
+        official: 'https://blog.counter-strike.net/'
+      },
+      cs16: {
+        name: 'Counter-Strike 1.6',
+        developer: 'Valve Corporation',
+        tags: ['FPS', 'Classic'],
+        releaseDate: '2000-11-09',
+        steamId: '10',
+        lockedLaunch: true,
+        lockedLaunchSource: 'cs16_amxx',
+        downloadPackage: 'resupplylocker-classic-counter-strike',
+        headerImage: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/10/header.jpg',
+        steam: 'https://store.steampowered.com/app/10/',
+        steamdb: 'https://steamdb.info/app/10/',
         official: 'https://blog.counter-strike.net/'
       },
       csgo: {
@@ -47329,7 +47345,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     };
 
     const gameLibraryIds = [
-      'webfishing_lure', 'super_animal_royale', 'gmod', 'cs2', 'tf2', 'css', 'csgo', 'l4d',
+      'webfishing_lure', 'super_animal_royale', 'gmod', 'cs2', 'tf2', 'css', 'cs16', 'csgo', 'l4d',
       'l4d2', 'sbox', 'treason', 'wardogs', 'gta_iii', 'gta_vice_city', 'gta_san_andreas',
       'gta_v', 'red_dead_redemption_2', 'eve_online', 'project_zomboid', 'minecraft', 'osu'
     ];
@@ -47828,6 +47844,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       if (gameId === 'gmod') return 'Garrys Lock web mode. Lua displays verified state and emits consented, audited events; it never receives Chaster credentials.';
       if (gameId === 'tf2') return 'Peen Fortress web mode. HUD addons are visual/event bridges while the API verifies Chaster state.';
       if (gameId === 'cs2') return 'Chaster-Strike syncs CS2 match tokens, analyzes one player, and applies the exact consequence automatically for extension locks unless manual verification is enabled.';
+      if (gameId === 'css' || gameId === 'cs16') return 'Participating servers report opted-in players. CS:S uses the SourceMod plugin. Counter-Strike 1.6 uses the AMX Mod X plugin with easy_http. There is no Valve share code and this page does not parse demos. Penalties may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.';
       if (gameId === 'webfishing_lure') return 'ResupplyLocker links the active WEBFISHING cloud session to verified Chaster state. The mod receives status only, never Chaster credentials.';
       return 'Read-only Chaster tracking with an audited game bridge.';
     }
@@ -47904,6 +47921,46 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         ? `<div><div class="setting-label">CS2 Demo Share Code</div><input id="lockedLaunchShareCode" class="setting-input" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx" autocomplete="off" data-no-autofill="true"></div>
            <label class="item-meta" style="display:flex;gap:6px;align-items:center;"><input id="lockedLaunchPishockZeus" type="checkbox"> Record Zeus bridge events for an attached PiShock profile (no device command)</label>`
         : '';
+      const classicGame = gameId === 'css' || gameId === 'cs16';
+      const classicFields = classicGame ? `
+          <div class="locked-launch-grid">
+            <div>
+              <div class="setting-label">Rule preset</div>
+              <select class="setting-select" id="classicCsPreset">
+                <option value="merciful">Merciful</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="strict">Strict</option>
+              </select>
+            </div>
+            <div>
+              <div class="setting-label">Participating server id</div>
+              <input id="classicCsServerId" class="setting-input" placeholder="Server id from registration" autocomplete="off" data-no-autofill="true">
+            </div>
+          </div>
+          <div class="item-meta" id="classicCsToggles">
+            <label><input type="checkbox" data-classic-rule="deathEnabled" checked> Deaths</label>
+            <label><input type="checkbox" data-classic-rule="headshotDeathEnabled" checked> Headshot deaths</label>
+            <label><input type="checkbox" data-classic-rule="bombEnabled" checked> Bomb</label>
+            <label><input type="checkbox" data-classic-rule="hostageEnabled" checked> Hostages</label>
+            <label><input type="checkbox" data-classic-rule="roundLossEnabled" checked> Round losses</label>
+            <label><input type="checkbox" data-classic-rule="mvpEnabled" checked> MVP</label>
+            <label><input type="checkbox" data-classic-rule="autoPenalties" checked> Auto penalties</label>
+          </div>
+          <div class="locked-launch-actions">
+            <button type="button" class="omerta-btn" onclick="saveClassicCounterStrikeRules()">Save Rules</button>
+            <button type="button" class="omerta-btn" onclick="optInClassicCounterStrike()">Opt In To Server</button>
+          </div>
+          <div>
+            <div class="setting-label">Register a server</div>
+            <input id="classicCsServerLabel" class="setting-input" placeholder="Public server label" autocomplete="off" data-no-autofill="true">
+            <button type="button" class="omerta-btn" onclick="registerClassicCounterStrikeServer()">Register Server</button>
+          </div>
+          <code class="item-meta" id="classicCsServerToken" style="display:none;overflow-wrap:anywhere;"></code>
+          <div class="item-meta" id="classicCsServers"></div>
+          <div class="item-meta" id="classicCsPending"></div>` : '';
+      const launchStatus = classicGame
+        ? 'Penalties from a participating server may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.'
+        : 'Locked Launch tracking is read-only. Chaster-Strike consequences below require a separate confirmation.';
       return `
         <div class="locked-launch-panel" id="lockedLaunchPanel" data-locked-game="${escapeHtml(gameId)}">
           <div>
@@ -47919,6 +47976,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
             <div><div class="setting-label">Local Reference Minutes</div><input id="lockedLaunchDuration" class="setting-input" type="number" min="5" max="1440" step="5" value="30" autocomplete="off" data-no-autofill="true"></div>
             ${cs2Fields}
           </div>
+          ${classicFields}
           <label class="item-meta locked-launch-require"><input id="lockedLaunchChasterRequired" type="checkbox" checked> Require a verified active Chaster lock. Chaster remains authoritative if its timer is extended.</label>
           <div class="locked-launch-actions">
             <button type="button" class="omerta-btn" onclick="saveLockedLaunchConfig('${escapeHtml(gameId)}')">Save Config</button>
@@ -47929,7 +47987,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
             <button type="button" class="omerta-btn" id="lockedLaunchDisconnect" onclick="disconnectChaster()">Disconnect API</button>
           </div>
           <div class="item-meta" id="lockedLaunchTimer">No active session.</div>
-          <div class="item-meta" id="lockedLaunchStatus">Locked Launch tracking is read-only. Chaster-Strike consequences below require a separate confirmation.</div>
+          <div class="item-meta" id="lockedLaunchStatus">${escapeHtml(launchStatus)}</div>
           <code class="item-meta" id="lockedLaunchBridge" style="display:none;overflow-wrap:anywhere;"></code>
           ${gameId === 'cs2' ? chasterStrikePanelHtml() : ''}
         </div>
@@ -48057,6 +48115,122 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       }
     }
 
+    function classicLockedLaunchGameId() {
+      const gameId = document.getElementById('lockedLaunchPanel')?.dataset?.lockedGame || '';
+      return gameId === 'css' || gameId === 'cs16' ? gameId : '';
+    }
+
+    function classicRuleBody(gameId) {
+      const body = { gameId, preset: document.getElementById('classicCsPreset')?.value || 'balanced' };
+      document.querySelectorAll('[data-classic-rule]').forEach(input => { body[input.dataset.classicRule] = input.checked === true; });
+      return body;
+    }
+
+    async function classicLockedLaunchRequest(path, options = {}) {
+      const restrictedCurrent = restrictedGameContext();
+      if (!restrictedCurrent) return null;
+      const res = await fetch(`${API_BASE}${path}`, {
+        method: options.method || 'GET',
+        credentials: 'include',
+        headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...getSessionAuthHeaders() },
+        body: options.body ? JSON.stringify(options.body) : undefined
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!restrictedCurrent()) return null;
+      if (!res.ok) throw new Error(data.error || 'Classic Counter-Strike request failed');
+      return data;
+    }
+
+    async function loadClassicCounterStrike(gameId) {
+      if (gameId !== 'css' && gameId !== 'cs16') return;
+      try {
+        const data = await classicLockedLaunchRequest(`/api/locked-launch/classic/status?gameId=${encodeURIComponent(gameId)}`);
+        if (!data || classicLockedLaunchGameId() !== gameId) return;
+        const preset = document.getElementById('classicCsPreset');
+        if (preset && data.rules?.preset) preset.value = data.rules.preset;
+        document.querySelectorAll('[data-classic-rule]').forEach(input => {
+          if (typeof data.rules?.[input.dataset.classicRule] === 'boolean') input.checked = data.rules[input.dataset.classicRule];
+        });
+        const servers = document.getElementById('classicCsServers');
+        if (servers) {
+          servers.innerHTML = (data.servers || []).map(server => `<div>${escapeHtml(server.label || 'Server')} · ${escapeHtml(server.id)} · ${server.verified ? 'verified' : 'unverified'}</div>`).join('') || 'No server registered on this account.';
+        }
+        const pending = document.getElementById('classicCsPending');
+        if (pending) {
+          pending.innerHTML = (data.pending || []).map(item => {
+            const seconds = Number(item.seconds) || 0;
+            const change = seconds > 0 ? `add ${seconds}s` : seconds < 0 ? `remove ${Math.abs(seconds)}s` : 'record only';
+            return `<div>${escapeHtml(item.label || 'Event')} · ${escapeHtml(change)} <button type="button" class="omerta-btn" data-classic-id="${escapeHtml(item.id)}" data-classic-decide="approve">Approve</button> <button type="button" class="omerta-btn" data-classic-id="${escapeHtml(item.id)}" data-classic-decide="reject">Reject</button></div>`;
+          }).join('') || '';
+          pending.querySelectorAll('[data-classic-decide]').forEach(button => {
+            button.onclick = () => decideClassicCounterStrike(button.dataset.classicId, button.dataset.classicDecide);
+          });
+        }
+      } catch (err) {
+        const status = document.getElementById('lockedLaunchStatus');
+        if (status && classicLockedLaunchGameId() === gameId) status.textContent = err.message || 'Classic Counter-Strike status unavailable.';
+      }
+    }
+
+    async function saveClassicCounterStrikeRules() {
+      const gameId = classicLockedLaunchGameId();
+      if (!gameId) return;
+      try {
+        await classicLockedLaunchRequest('/api/locked-launch/classic/rules', { method: 'PUT', body: classicRuleBody(gameId) });
+        showToast('Classic Counter-Strike rules saved.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not save rules.', 'warning');
+      }
+    }
+
+    async function optInClassicCounterStrike() {
+      const gameId = classicLockedLaunchGameId();
+      if (!gameId || !lockedLaunchActiveSession?.id) return showToast('Start Locked Launch before opting into a server.', 'warning');
+      const serverId = document.getElementById('classicCsServerId')?.value.trim() || '';
+      try {
+        const data = await classicLockedLaunchRequest('/api/locked-launch/classic/opt-in', { method: 'POST', body: { sessionId: lockedLaunchActiveSession.id, serverId } });
+        if (!data) return;
+        showToast(data.verified ? 'Opted in. This server is staff-verified.' : 'Opted in. Time removal waits for the lock keyholder.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not opt in.', 'warning');
+      }
+    }
+
+    async function registerClassicCounterStrikeServer() {
+      const gameId = classicLockedLaunchGameId();
+      if (!gameId) return;
+      try {
+        const data = await classicLockedLaunchRequest('/api/locked-launch/classic/servers', {
+          method: 'POST',
+          body: { gameId, label: document.getElementById('classicCsServerLabel')?.value.trim() || '' }
+        });
+        if (!data) return;
+        const token = document.getElementById('classicCsServerToken');
+        if (token) {
+          token.style.display = 'block';
+          token.textContent = `Server ${data.serverId}. Bridge token (shown once): ${data.bridgeToken}`;
+        }
+        const input = document.getElementById('classicCsServerId');
+        if (input) input.value = data.serverId;
+        showToast('Server registered. Copy the bridge token into the game server now.', 'success');
+        loadClassicCounterStrike(gameId);
+      } catch (err) {
+        showToast(err.message || 'Could not register server.', 'warning');
+      }
+    }
+
+    async function decideClassicCounterStrike(id, decision) {
+      const gameId = classicLockedLaunchGameId();
+      if (!gameId || !id) return;
+      try {
+        await classicLockedLaunchRequest(`/api/locked-launch/classic/judgements/${encodeURIComponent(id)}/decide`, { method: 'POST', body: { decision } });
+        showToast(decision === 'approve' ? 'Judgement sent to Chaster.' : 'Judgement rejected.', 'success');
+        loadClassicCounterStrike(gameId);
+      } catch (err) {
+        showToast(err.message || 'Could not decide that judgement.', 'warning');
+      }
+    }
+
     async function loadLockedLaunchStatus(gameId) {
       const restrictedCurrent = restrictedGameContext();
       if (!restrictedCurrent) return;
@@ -48079,10 +48253,13 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           renderLockedLaunchTimer();
         }
         const status = document.getElementById('lockedLaunchStatus');
-        if (status) status.textContent = data.linked?.chasterToken
-          ? 'Chaster API linked. Locked Launch stays read-only; Chaster-Strike requires explicit approval for every consequence.'
-          : 'Link Chaster to verify a lock and apply approved Chaster-Strike consequences.';
+        if (status) status.textContent = gameId === 'css' || gameId === 'cs16'
+          ? 'Penalties from a participating server may change the linked Chaster lock. Time removal from an unverified source needs the lock keyholder or an admin, unless the lock is a self-lock.'
+          : data.linked?.chasterToken
+            ? 'Chaster API linked. Locked Launch stays read-only; Chaster-Strike requires explicit approval for every consequence.'
+            : 'Link Chaster to verify a lock and apply approved Chaster-Strike consequences.';
         if (data.linked?.chasterToken) loadChasterLocks();
+        if (gameId === 'css' || gameId === 'cs16') loadClassicCounterStrike(gameId);
       } catch (err) {
         if (!restrictedCurrent()) return;
         const status = document.getElementById('lockedLaunchStatus');
@@ -48945,6 +49122,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         startLockedLaunchClock();
         const status = document.getElementById('lockedLaunchStatus');
         if (status) status.textContent = data.notes || 'Session created.';
+        if (gameId === 'css' || gameId === 'cs16') loadClassicCounterStrike(gameId);
         const bridge = document.getElementById('lockedLaunchBridge');
         if (bridge && data.bridgeToken) {
           bridge.style.display = 'block';
