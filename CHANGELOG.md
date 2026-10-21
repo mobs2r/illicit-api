@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Outbound HTTP redirects strip credential headers across origins. follow-redirects is 1.16.1 (GHSA-q3jh-wrc6-jgq8, GHSA-8r9p-f939-6h3c).
+
 - Illicit Corporation contact now has private, persistent guest/account support tickets, linked-account emotes and a verified owner/admin inbox, without mixing ticket conversations into public chat.
 
 - The public economy dashboard responds again. Super Animal Royale level updates broadcast the refreshed level. CS2 demo uploads and the resolver share a 512 MiB default cap (`MAX_CS2_DEMO_BYTES`).
