@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Redirects drop credential headers across origins (follow-redirects 1.16.1). Sharp and the Node engine are unchanged.
+
 - Cod.City chat gets the same emote library as Omerta chat (Steam plus linked Twitch, Kick, Discord and Telegram), and the lookup no longer waits on a Steam backpack refresh, which was timing out Cod.City's request and dropping every emote.
 - Chaster-Strike's X link opens Omerta Connections at the X provider and recognizes the exact Steam identity verified in both services; opted-in public reports use the full Steam-style identity/rank/stats card without capability links or credentials, full cards restore a readable rank label, and Steam card status now explains whether privacy hid identity details.
 
