@@ -63,6 +63,14 @@ Change all four copies together. A site sets only `--illicit-footer-bg` and the 
 
 ## Before every push
 
+Before rotating `SESSION_SECRET` or an API/database value used by its fallback,
+run `npm run audit:credentials` inside the existing application environment.
+It uses a read-only transaction and prints only aggregate decryption counts.
+An unreadable ciphertext exits with code 2: preserve the row and recover the
+original encryption secret before any cutover. Database errors exit with code 1.
+Do not replace unreadable credentials with empty values, and do not print or
+export their plaintext during recovery.
+
 ```sh
 npm ci       # first time only
 npm test     # about 10 s: gKnuckle ledger, 500+ unit and source tests, endpoint audit, HTTP smoke tests
