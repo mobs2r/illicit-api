@@ -2,8 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {createBotOnboarding}=require('./bot-onboarding');
 const steam='76561198000000001';
-test('available mode controls exclude Rush while historical demo classification remains supported',()=>{
-  assert.deepEqual(require('./modes').DEFAULT_MODES,['premier','competitive','wingman']);
+test('new contracts include RUSH while historical demo classification remains supported',()=>{
+  assert.deepEqual(require('./modes').DEFAULT_MODES,['premier','competitive','wingman','rush']);
   assert.equal(require('./command-settings').parseSetting('mode rush on'),null);
 });
 function fixture(){

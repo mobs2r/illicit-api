@@ -50,6 +50,8 @@ test('only selected modes count, including verified Wingman and Rush; training i
   assert.equal(demoMode({},[],null),'unknown');
   assert.equal(demoMode({},[ev('server_cvar',1,{cvarname:'game_type',cvarvalue:'0'}),ev('server_cvar',2,{cvarname:'game_mode',cvarvalue:'6'})],null),'rush');
   assert.equal(demoMode({},[ev('server_cvar',1,{name:'game_type',value:'0'}),ev('server_cvar',2,{name:'game_mode',value:'6'})],null),'rush');
+  assert.equal(demoMode({map_name:'rush_001'},[ev('server_cvar',1,{name:'game_mode',value:'6'})],null),'rush','RUSH servers only send game_mode');
+  assert.equal(demoMode({},[ev('server_cvar',1,{name:'game_mode',value:'2'})],null),'unknown');
   const queued={match_making_mode:6,is_matchmaking:true,is_valve_dedicated_server:true};
   assert.equal(demoMode({},[],null,[queued]),'rush');
   assert.equal(demoMode({},[],null,[{...queued,is_valve_dedicated_server:false}]),'unknown');
@@ -98,4 +100,13 @@ test('bounded feed retains full flash counts for scoring and does not fabricate 
   assert.equal(p.breakdown.find(e=>e.label.includes('Objectives')).seconds,-6000);
   const old=publicMainSession({},[{stats}]).analyses[0].stats;
   assert.equal(old.rounds[0].events[0].seconds,null);
+});
+
+test('the patched demo parser only loads on glibc Linux x64',()=>{
+  const {canUsePatched}=require('./demoparser.cjs');
+  const env=(platform,arch,glibc)=>({platform,arch,report:{getReport:()=>({header:{glibcVersionRuntime:glibc}})}});
+  assert.equal(canUsePatched(env('linux','x64','2.36')),true);
+  assert.equal(canUsePatched(env('linux','x64',undefined)),false,'musl');
+  assert.equal(canUsePatched(env('linux','arm64','2.36')),false);
+  assert.equal(canUsePatched(env('darwin','x64',undefined)),false);
 });

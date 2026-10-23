@@ -1,6 +1,6 @@
 'use strict';
 window.StrikeSettings = (() => {
-  const modes = {premier:'Premier',competitive:'Competitive',wingman:'Wingman'};
+  const modes = {premier:'Premier',competitive:'Competitive',wingman:'Wingman',rush:'RUSH'};
   const flags = ['kickPenaltyEnabled','coopEnabled','bombEnabled','hostageEnabled','flashesEnabled','clutchFreeze','topFraggerEnabled','bottomFraggerEnabled','negativeKdPenaltyEnabled','lossStreakPenaltyEnabled','humiliationPenaltyEnabled','teamKillPenaltyEnabled','manualApproval','leaderboardEnabled'];
   const dailyTaskDefinitions = [
     ['win','Win a match','Count wins across matches.'],
@@ -13,7 +13,7 @@ window.StrikeSettings = (() => {
     ['clutchesWon','Clutches','Count won clutches across matches.']
   ];
   const dailyTaskPenalty = {win:1800,positive_kd:900,top_frag:1200,kills:300,assists:180,headshots:120,mvps:300,clutchesWon:600};
-  const modeNotes={};
+  const modeNotes={rush:'3v3, 12 rounds.'};
   const amountDefaults={death:180,kill:150,win:1800,draw:600,loss:3600,topFragger:1200,bottomFragger:1200,negativeKd:900,lossStreak:1800,humiliation:300,teamKill:600,kick:600,coop:300,cap:10800,frost:14400};
   const amountFields=[['win','Win','Taken off for a win.'],['loss','Defeat','Added for a loss.'],['draw','Draw','Added for a draw.'],['kill','Kill','Taken off per kill.'],['death','Death','Added per death.'],['topFragger','Top Fragger','Taken off when you top your team.'],['bottomFragger','Bottom Fragger','Added when you finish last.'],['negativeKd','Negative K/D','Added when K/D is below 1.0.'],['lossStreak','Loss Streak','Added after three straight losses.'],['humiliation','Humiliation','Added per knife, Zeus, grenade or fire death.'],['teamKill','Team Kill','Added per team kill.'],['kick','Kick','Added for a verified kick.'],['coop','Keyholder Co-Op','Taken off for co-op with your keyholder.'],['frost','Frost','Added on a severe loss when Freeze is timed.'],['cap','Match Limit','Most time one match can add.']];
   const units={s:1,m:60,h:3600,d:86400};
