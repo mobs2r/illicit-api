@@ -4,6 +4,7 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Compressed request bodies reject trailing bytes (body-parser 1.20.9). Sharp and the Node engine are unchanged.
 - Redirects drop credential headers across origins (follow-redirects 1.16.1). Sharp and the Node engine are unchanged.
 
 - Cod.City chat gets the same emote library as Omerta chat (Steam plus linked Twitch, Kick, Discord and Telegram), and the lookup no longer waits on a Steam backpack refresh, which was timing out Cod.City's request and dropping every emote.
