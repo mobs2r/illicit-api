@@ -79,17 +79,19 @@ export CARGO_TARGET_DIR="$CACHE_ROOT/target"
 mkdir -p "$RUSTUP_HOME" "$CARGO_HOME" "$CARGO_TARGET_DIR"
 
 if [[ ! -x "$CARGO_HOME/bin/rustc" ]] || ! "$CARGO_HOME/bin/rustc" --version 2>/dev/null | grep -q "^rustc ${RUST_TOOLCHAIN} "; then
-  installer="$(mktemp)"
+  installer_dir="$(mktemp -d)"
+  installer="$installer_dir/rustup-init"
   curl --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 -fsSL "$RUSTUP_INIT_URL" -o "$installer"
   actual="$(sha256sum "$installer" | awk '{print $1}')"
   if [[ "$actual" != "$RUSTUP_INIT_SHA256" ]]; then
     echo "build-demoparser2: rustup-init ${RUSTUP_INIT_VERSION} sha256 ${actual} != ${RUSTUP_INIT_SHA256}" >&2
-    rm -f "$installer"
+    rm -rf "$installer_dir"
     exit 1
   fi
   chmod 755 "$installer"
+  # rustup-init is a multicall binary. It installs only when argv0 is rustup-init.
   RUSTUP_INIT_SKIP_PATH_CHECK=yes "$installer" -y --default-toolchain "$RUST_TOOLCHAIN" --profile minimal --no-modify-path
-  rm -f "$installer"
+  rm -rf "$installer_dir"
 fi
 # shellcheck disable=SC1091
 source "$CARGO_HOME/env"
