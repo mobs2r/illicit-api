@@ -64,7 +64,8 @@ function containsDeniedRef(text, digests) {
 }
 
 // Throws unless databaseUrl provably points at a non-Omerta Supabase project.
-// Error messages never include the URL, so passwords cannot leak into logs.
+// Error messages never include the URL or any project ref, so neither
+// passwords nor project refs leak into logs.
 function assertNotOmertaDatabase(databaseUrl, env = process.env) {
   const digests = deniedDigests(env);
   let url;
@@ -88,7 +89,7 @@ function assertNotOmertaDatabase(databaseUrl, env = process.env) {
   const expected = listRefs(env.ATLANTIS_SUPABASE_PROJECT_REF)[0];
   if (expected && expected !== ref)
     throw new Error(
-      `Atlantis refuses to start: ATLANTIS_DATABASE_URL points at Supabase project ${ref}, not ATLANTIS_SUPABASE_PROJECT_REF`,
+      "Atlantis refuses to start: ATLANTIS_DATABASE_URL does not point at the Supabase project named by ATLANTIS_SUPABASE_PROJECT_REF",
     );
   return ref;
 }

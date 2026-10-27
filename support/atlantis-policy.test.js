@@ -255,8 +255,31 @@ test("Omerta database guard fails closed", () => {
   assert.equal(assertNotOmertaDatabase(direct(atlantis), { ...withOmerta, ATLANTIS_SUPABASE_PROJECT_REF: atlantis }), atlantis);
   assert.throws(
     () => assertNotOmertaDatabase(direct("someotherproject0001"), { ...withOmerta, ATLANTIS_SUPABASE_PROJECT_REF: atlantis }),
-    /not ATLANTIS_SUPABASE_PROJECT_REF/,
+    /does not point at the Supabase project named by ATLANTIS_SUPABASE_PROJECT_REF/,
   );
+
+  // No error message ever names a project ref (actual, expected or denied) or the password.
+  const refs = [atlantis, omerta, "someotherproject0001"];
+  const failing = [
+    [direct("someotherproject0001"), { ...withOmerta, ATLANTIS_SUPABASE_PROJECT_REF: atlantis }],
+    [pooler("someotherproject0001"), { ...withOmerta, ATLANTIS_SUPABASE_PROJECT_REF: atlantis }],
+    [direct(omerta), withOmerta],
+    [pooler(omerta), withOmerta],
+    [`${direct(atlantis)}?options=${omerta}`, withOmerta],
+    ["postgres://postgres:secretpw@db.example.test/db", withOmerta],
+    ["not a url", withOmerta],
+  ];
+  for (const [url, env] of failing) {
+    let message = "";
+    try {
+      assertNotOmertaDatabase(url, env);
+    } catch (err) {
+      message = err.message;
+    }
+    assert.ok(message, `expected ${url} to be refused`);
+    for (const ref of refs) assert.ok(!message.toLowerCase().includes(ref), "error message must not include a project ref");
+    assert.ok(!message.includes("secretpw"));
+  }
 
   // Unparseable or non-Supabase URLs are refused in production, and errors never echo the password.
   for (const url of ["", "not a url", "postgres://postgres:secretpw@db.example.test/db", "postgres://postgres:secretpw@localhost/db"]) {
