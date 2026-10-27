@@ -27,7 +27,7 @@ function htmlHelper(name, context = {}) {
 const SERVER_FUNCTIONS = [
   'b1CollectorPublicRow', 'b1CollectorsPublicSummary', 'b1LeaderboardTier', 'buildB1LeaderboardPage', 'b1LeaderboardPayload', 'b1IndexedCollectorRow',
   'chasterstrikeLeaderboardExcludedSteamIds', 'b1PublicAvatar', 'b1PublicDisplayName', 'b1PublicCollector', 'b1AssertPublicJson', 'partitionB1Owners',
-  'emptyB1LeaderboardSnapshot', 'pageCachedB1Leaderboard', 'loadCachedB1Leaderboard', 'buildB1LeaderboardSnapshot', 'loadB1CollectorsPublicPayload'
+  'emptyB1LeaderboardSnapshot', 'pageCachedB1Leaderboard', 'loadCachedB1Leaderboard', 'b1ChasterstrikeMemberExists', 'buildB1LeaderboardSnapshot', 'loadB1CollectorsPublicPayload'
 ];
 const registry = [{ steamId: '76561198000000001', name: 'Curated', avatar: 'https://avatars.fastly.steamstatic.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_full.jpg' }];
 
@@ -199,6 +199,65 @@ test('an unavailable index does not name the curated registry', async () => {
   assert.doesNotMatch(JSON.stringify(data), /7656119\d{10}|steamcommunity|Curated/);
 });
 
+test('an opted-in member with a linked Steam account is named and a non-member is not', async () => {
+  const now = new Date().toISOString();
+  const linkedSteam = '76561198000000031';
+  const { b1ChasterstrikeMemberExists: memberSqlFor } = serverContext();
+  const memberSql = memberSqlFor('latest.steam_inventory_id');
+  const curatedMemberSql = memberSqlFor('collector_ids.steam_inventory_id');
+  for (const sql of [memberSql, curatedMemberSql]) {
+    assert.match(sql, /sc\.steam_id = (?:latest|collector_ids)\.steam_inventory_id/);
+    assert.match(sql, /si\.steam_id = (?:latest|collector_ids)\.steam_inventory_id/);
+    assert.match(sql, /es\.chaster_user_id IN \([\s\S]*chasterstrike_steam_identities ident[\s\S]*ident\.steam_id = (?:latest|collector_ids)\.steam_inventory_id/);
+    assert.match(sql, /sc\.account_id IN \([\s\S]*chasterstrike_principals linked/);
+    assert.match(sql, /es\.account_id IN \([\s\S]*chasterstrike_principals linked/);
+    assert.match(sql, /ai\.provider = 'steam'[\s\S]*ai\.provider_user_id = (?:latest|collector_ids)\.steam_inventory_id/);
+    assert.match(sql, /si\.steam_id IN \([\s\S]*ai\.account_id = p\.steam_id/);
+    assert.match(sql, /cp\.omerta_account_id = p\.steam_id/);
+    assert.doesNotMatch(sql, /sc\.account_id = p\.steam_id/);
+    assert.doesNotMatch(sql, /es\.account_id = p\.steam_id/);
+    assert.doesNotMatch(sql, /si\.steam_id = p\.steam_id/);
+    assert.doesNotMatch(sql, /(?:chaster_user_id|omerta_account_id|account_id) = (?:latest|collector_ids)\.steam_inventory_id/);
+    assert.doesNotMatch(sql, /chaster_user_id = p\.steam_id/);
+  }
+  assert.match(extract(server, 'loadB1IndexedOwnerRows'), /b1ChasterstrikeMemberExists\('latest\.steam_inventory_id'\)/);
+  assert.match(extract(server, 'buildB1LeaderboardSnapshot'), /b1ChasterstrikeMemberExists\('collector_ids\.steam_inventory_id'\)/);
+  const linksLikeWithLike = curatedMemberSql.includes('sc.steam_id = collector_ids.steam_inventory_id')
+    && curatedMemberSql.includes('es.chaster_user_id IN')
+    && !/sc\.account_id = p\.steam_id/.test(curatedMemberSql)
+    && !/es\.account_id = p\.steam_id/.test(curatedMemberSql);
+  const context = serverContext({
+    pool: { query: async () => ({ rows: [{
+      steam_inventory_id: linkedSteam,
+      sort_order: 1,
+      account_id: 'chaster:linked-user',
+      username: 'Linked Member',
+      b1_leaderboard_opt_in: true,
+      chasterstrike_member: linksLikeWithLike,
+      cache_b1_count: 12,
+      cache_b1_last_synced: now,
+      cache_b1_sync_status: 'success'
+    }] }) },
+    loadB1IndexedOwnerRows: async () => [{
+      steam_inventory_id: '76561198000000032',
+      indexed_b1_count: 40,
+      indexed_b1_last_synced: now,
+      indexed_b1_sync_status: 'success',
+      account_id: 'local-stranger',
+      username: 'Not A Member',
+      b1_leaderboard_opt_in: true,
+      chasterstrike_member: false
+    }]
+  });
+  const data = await context.loadB1CollectorsPublicPayload();
+  const json = JSON.stringify(data);
+  assert.deepEqual(plain(data.collectors.map(row => row.display_name)), ['Linked Member']);
+  assert.equal(data.collectors[0].steam_id, undefined);
+  assert.equal(data.other_owners, 1);
+  assert.equal(data.singles, 0);
+  assert.doesNotMatch(json, /7656119\d{10}|steamcommunity|chaster:linked-user|Not A Member/i);
+});
+
 test('index query is read-only, reuses settings json, and honours opt-out, opt-in, and the exclude list', () => {
   const sql = extract(server, 'loadB1IndexedOwnerRows');
   const env = fs.readFileSync(path.join(__dirname, '..', '.env.example'), 'utf8');
@@ -212,7 +271,8 @@ test('index query is read-only, reuses settings json, and honours opt-out, opt-i
   assert.match(sql, /NOT \(latest\.steam_inventory_id = ANY\(\$2::text\[\]\)\)/);
   assert.match(sql, /latest\.b1_count >= 1/);
   assert.match(sql, /b1LeaderboardVisible/);
-  assert.match(sql, /chasterstrike_principals/);
+  assert.match(sql, /b1ChasterstrikeMemberExists\('latest\.steam_inventory_id'\)/);
+  assert.match(extract(server, 'b1ChasterstrikeMemberExists'), /chasterstrike_principals/);
   assert.match(sql, /user_settings/);
   assert.doesNotMatch(sql, /ADD COLUMN|CREATE TABLE/);
   assert.match(server, /CHASTERSTRIKE_LEADERBOARD_EXCLUDE_STEAMIDS/);

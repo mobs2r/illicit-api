@@ -47,7 +47,7 @@ function collectors(connected) {
         { steam_inventory_id: registry[1].steamId, sort_order: 2, cache_b1_count: 7, cache_b1_last_synced: new Date().toISOString() }] };
     } }
   });
-  vm.runInContext(['b1CollectorPublicRow', 'b1CollectorsPublicSummary', 'b1LeaderboardTier', 'buildB1LeaderboardPage', 'b1LeaderboardPayload', 'b1IndexedCollectorRow', 'chasterstrikeLeaderboardExcludedSteamIds', 'b1PublicAvatar', 'b1PublicDisplayName', 'b1PublicCollector', 'b1AssertPublicJson', 'partitionB1Owners', 'emptyB1LeaderboardSnapshot', 'pageCachedB1Leaderboard', 'loadCachedB1Leaderboard', 'buildB1LeaderboardSnapshot', 'loadB1CollectorsPublicPayload'].map(name => extract(server, name)).join('\n'), context);
+  vm.runInContext(['b1CollectorPublicRow', 'b1CollectorsPublicSummary', 'b1LeaderboardTier', 'buildB1LeaderboardPage', 'b1LeaderboardPayload', 'b1IndexedCollectorRow', 'chasterstrikeLeaderboardExcludedSteamIds', 'b1PublicAvatar', 'b1PublicDisplayName', 'b1PublicCollector', 'b1AssertPublicJson', 'partitionB1Owners', 'emptyB1LeaderboardSnapshot', 'pageCachedB1Leaderboard', 'loadCachedB1Leaderboard', 'b1ChasterstrikeMemberExists', 'buildB1LeaderboardSnapshot', 'loadB1CollectorsPublicPayload'].map(name => extract(server, name)).join('\n'), context);
   return { load: () => context.loadB1CollectorsPublicPayload(), queries };
 }
 
