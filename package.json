@@ -7,6 +7,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build": "bash scripts/build-demoparser2.sh",
+    "build:demoparser": "bash scripts/build-demoparser2.sh",
     "build:walletconnect": "node support/build-walletconnect.js",
     "postinstall": "node support/build-walletconnect.js",
     "prestart": "node support/build-walletconnect.js && node support/build-frontend.js",

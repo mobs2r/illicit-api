@@ -1,6 +1,6 @@
 # demoparser2 (patched for RUSH)
 
-`demoparser2.linux-x64-gnu.node` is a build of [LaihoE/demoparser](https://github.com/LaihoE/demoparser) at commit `45ca85a` with one change. `support/chasterstrike/demoparser.cjs` loads it on glibc Linux x64 (Railway) and falls back to the npm package everywhere else.
+`demoparser2.linux-x64-gnu.node` is not stored in git. `scripts/build-demoparser2.sh` checks out [LaihoE/demoparser](https://github.com/LaihoE/demoparser) at `45ca85aeac8fb0de9d385124d2c7fe0e7b8ff0c8`, applies `rush-qangle.patch`, and builds it with Rust `1.97.0` for `x86_64-unknown-linux-gnu`. Omerta Chat's Railpack build runs that script (`npm run build` in `package.json`, with `protobuf-compiler` and a C toolchain from `railpack.json`). `support/chasterstrike/demoparser.cjs` loads the result on glibc Linux x64 and falls back to the npm package everywhere else.
 
 The npm build (0.41.3 and 0.42.0) fails on every RUSH demo with `MalformedMessage`. RUSH's conveyor (`CFuncConveyor`) uses a body component whose `m_angRotation` is `qangle_precise` with a bit count of 32, which is sent as three plain floats. The parser read it as a 20-bit precise angle, lost its place and failed a few fields later. The fix, in `src/parser/src/first_pass/sendtables.rs`:
 
@@ -12,6 +12,8 @@ The npm build (0.41.3 and 0.42.0) fails on every RUSH demo with `MalformedMessag
          }
 ```
 
-The build also drops the `voice` feature from `src/node/Cargo.toml`, since nothing here reads voice data. Output on upstream's `test_demo.dem` is byte-for-byte the same as npm 0.42.0.
+The patch also drops the `voice` feature from `src/node/Cargo.toml` (and the Opus crates that feature locked), because nothing here reads voice data and that feature is not defined on this commit. Upstream `src/csgoproto/build.rs` clones SteamDatabase/GameTracking-CS2 at floating HEAD and regenerates `protobuf.rs`. The patch pins that clone to `04d3e4a67ac60168d0e79594c69a2116bb3b7278`, the snapshot that was HEAD on 2026-10-23.
 
-To rebuild: install Rust and `protobuf-compiler`, apply the diff, run `cargo build --release` in `src/node`, then `strip --strip-unneeded -o vendor/demoparser2/demoparser2.linux-x64-gnu.node target/release/liblaihoe_demoparser2.so`. Delete this folder once an npm release reads RUSH demos.
+Output on upstream's `test_demo.dem` is byte-for-byte the same as npm 0.42.0 for the unpatched parser. Delete this folder and `support/chasterstrike/demoparser.cjs` once an npm release reads RUSH demos.
+
+To rebuild by hand: `bash scripts/build-demoparser2.sh` on glibc Linux x64, with `protobuf-compiler` installed. The script installs Rust 1.97.0 itself.

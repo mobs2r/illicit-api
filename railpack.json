@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "buildAptPackages": [
+    "protobuf-compiler",
+    "git",
+    "ca-certificates",
+    "curl",
+    "build-essential",
+    "pkg-config"
+  ]
+}

@@ -86,7 +86,7 @@ Apply the additive Strike block in `support/start-up.sql` before deploying this 
 
 Kills, fractional assists, and modest headshot credits offset deaths. Round lines add first-death taxes, multi-kill credits, and clutch-win credits. Freeze requires preset/contract opt-in plus either the severe-loss cliff or a lost 1v3+ decisive round. A recorded match-end event identifies a decisive round; missing roster snapshots never infer a clutch. The native parser remains in its worker. Tick output must use row arrays (`orderBySteamid: false`), not grouped objects.
 
-RUSH demos need the patched parser in `vendor/demoparser2` (see its README); `demoparser.cjs` loads it on glibc Linux x64 and falls back to the npm package elsewhere. RUSH servers send `game_mode 6` without `game_type`, which `demoMode` reads as RUSH.
+RUSH demos need the patched parser built into `vendor/demoparser2` (see its README). The Railway build compiles it from a pinned demoparser commit; `demoparser.cjs` loads it on glibc Linux x64 and falls back to the npm package elsewhere. RUSH servers send `game_mode 6` without `game_type`, which `demoMode` reads as RUSH.
 
 rank_v2 amounts live in the contract's `amounts` object, keyed as in `MODERN_AMOUNTS` (rewards stored as positive seconds). Inputs accept `90`, `"90s"`, `"5m"`, `"1.5h"`, `"1h30m"` or `"2d"`; missing keys fall back to the old fixed values, so saved configs score the same. With Freeze on, `freezeMode: "timed"` (the default) adds the `frost` amount on top of the match limit instead of emitting a Chaster freeze; `"indefinite"` emits the freeze. The severe-loss cliff is 16 deaths, 10 in Wingman and 8 in RUSH. Legacy and rank_v1 contracts are unchanged.
 

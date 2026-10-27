@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The npm build of demoparser2 cannot read RUSH demos. vendor/demoparser2 has a patched Linux build.
+// The npm build of demoparser2 cannot read RUSH demos. The Railway build writes a patched Linux addon here.
 const PATCHED = path.join(__dirname, '..', '..', 'vendor', 'demoparser2', 'demoparser2.linux-x64-gnu.node');
 
 function canUsePatched(env = process) {

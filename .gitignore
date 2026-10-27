@@ -38,6 +38,9 @@ support/integrations/webfishing_lure/gdweave/bridge/obj/
 # Local agent worktrees
 .claude/worktrees/
 
+# Built by scripts/build-demoparser2.sh during the Railway/CI build. Do not commit the native addon.
+vendor/demoparser2/*.node
+
 # Trust-checker runtime. Case files contain linked Steam IDs and stay off the desk's public pages.
 trust-checker/data/
 trust-checker/.cache/

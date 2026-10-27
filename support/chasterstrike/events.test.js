@@ -103,9 +103,10 @@ test('bounded feed retains full flash counts for scoring and does not fabricate 
 });
 
 test('the patched demo parser only loads on glibc Linux x64',()=>{
-  const {canUsePatched}=require('./demoparser.cjs');
+  const fs=require('node:fs');
+  const {canUsePatched,PATCHED}=require('./demoparser.cjs');
   const env=(platform,arch,glibc)=>({platform,arch,report:{getReport:()=>({header:{glibcVersionRuntime:glibc}})}});
-  assert.equal(canUsePatched(env('linux','x64','2.36')),true);
+  assert.equal(canUsePatched(env('linux','x64','2.36')),fs.existsSync(PATCHED));
   assert.equal(canUsePatched(env('linux','x64',undefined)),false,'musl');
   assert.equal(canUsePatched(env('linux','arm64','2.36')),false);
   assert.equal(canUsePatched(env('darwin','x64',undefined)),false);
