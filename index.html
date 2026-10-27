@@ -4845,7 +4845,8 @@
     .b1-tier-pill.gold { background: rgba(255, 196, 54, .16); border: 1px solid #FFCF5C; color: #FFD66B; }
     .b1-tier-pill.diamond { background: rgba(160, 230, 255, .16); border: 1px solid #C8F4FF; color: #E6FAFF; }
 
-    .b1-collector-singles {
+    .b1-collector-singles,
+    .b1-collector-others {
       border-top: 1px dashed #4A1C17;
       color: #D9A94A;
       font-size: 12px;
@@ -22705,13 +22706,13 @@
                   </div>
                   <div class="b1-collector-stats" aria-label="B1 leaderboard summary">
                     <div class="b1-collector-stat"><strong id="b1RegisteredCount">—</strong><span>Collectors</span></div>
-                    <div class="b1-collector-stat"><strong id="b1ClaimedCount">—</strong><span>Claimed Profiles</span></div>
+                    <div class="b1-collector-stat"><strong id="b1ClaimedCount">—</strong><span>Other owners</span></div>
                     <div class="b1-collector-stat"><strong id="b1RegistryTotal">—</strong><span>Total B1</span></div>
                   </div>
                 </div>
                 <div class="b1-collector-controls">
-                  <input type="search" class="search-input" id="b1CollectorSearch" placeholder="Search collector name or SteamID64" autocomplete="off" aria-label="Search B1 collectors">
-                  <select class="filter-select" id="b1CollectorScope" aria-label="Filter B1 collectors"><option value="all">All Collectors</option><option value="claimed">Claimed</option><option value="unclaimed">Unclaimed</option></select>
+                  <input type="search" class="search-input" id="b1CollectorSearch" placeholder="Search display name" autocomplete="off" aria-label="Search B1 collectors">
+                  <select class="filter-select" id="b1CollectorScope" aria-label="Filter B1 collectors"><option value="all">All collectors</option></select>
                   <select class="filter-select" id="b1CollectorSort" aria-label="Sort B1 collectors"><option value="count">Highest B1</option><option value="name">Name</option></select>
                 </div>
                 <div class="b1-collector-table">
@@ -24182,6 +24183,15 @@
           </div>
           <div class="setting-row">
             <div>
+              <div class="setting-label">Public B1 leaderboard</div>
+              <div class="setting-description">Show your display name on the public B1 board. Off until you turn this on. Only signed-up Chaster-Strike players are listed, and Steam IDs are never shown.</div>
+            </div>
+            <div class="setting-control">
+              <input type="checkbox" id="b1LeaderboardVisible" class="setting-checkbox">
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
               <div class="setting-label">Profile</div>
               <div class="setting-description">Allow other users to open your profile page.</div>
             </div>
@@ -24985,6 +24995,7 @@
       avatarShape: 'circle',
       gravatarEmail: '',
       hideFromLeaderboard: false,
+      b1LeaderboardVisible: false,
       publicProfile: true,
       publicInventory: true,
       publicActivity: true,
@@ -27933,6 +27944,7 @@
       if (gravatarInput) gravatarInput.value = userSettings.gravatarEmail || '';
       const checkboxValues = {
         hideFromLeaderboard: !!userSettings.hideFromLeaderboard,
+        b1LeaderboardVisible: userSettings.b1LeaderboardVisible === true,
         publicProfile: userSettings.publicProfile !== false,
         publicInventory: userSettings.publicInventory !== false,
         publicActivity: userSettings.publicActivity !== false,
@@ -27996,6 +28008,7 @@
       userSettings.avatarShape = document.getElementById('avatarShape')?.value === 'square' ? 'square' : 'circle';
       userSettings.gravatarEmail = document.getElementById('gravatarEmail')?.value || '';
       userSettings.hideFromLeaderboard = document.getElementById('hideFromLeaderboard')?.checked === true;
+      userSettings.b1LeaderboardVisible = document.getElementById('b1LeaderboardVisible')?.checked === true;
       userSettings.publicProfile = document.getElementById('publicProfile')?.checked !== false;
       userSettings.publicInventory = document.getElementById('publicInventory')?.checked !== false;
       userSettings.showBackpack = userSettings.publicInventory;
@@ -34995,6 +35008,7 @@
     let b1CollectorsPollAttempts = 0;
     let b1CollectorsPage = { has_more: false, next_offset: null };
     let b1CollectorsSingles = 0;
+    let b1CollectorsOtherOwners = 0;
     const B1_COLLECTORS_PAGE_SIZE = 100;
     const B1_COLLECTOR_AVATAR_FALLBACK = 'https://avatars.fastly.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
 
@@ -37569,7 +37583,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const scope = document.getElementById('b1CollectorScope')?.value || 'all';
       const sort = document.getElementById('b1CollectorSort')?.value || 'count';
       return b1CollectorsData.filter(collector => {
-        const haystack = [collector.steam_username, collector.username, collector.illicit_username, collector.steam_id]
+        const haystack = [collector.display_name, collector.username, collector.illicit_username]
           .filter(Boolean).join(' ').toLowerCase();
         if (search && !haystack.includes(search)) return false;
         if (scope === 'claimed' && !collector.claimed) return false;
@@ -37577,9 +37591,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         return true;
       }).sort((a, b) => {
         if (sort === 'name') {
-          const displayName = collector => collector.claimed
-            ? (collector.illicit_username || collector.steam_username || collector.username || '')
-            : (collector.steam_username || collector.username || '');
+          const displayName = collector => collector.display_name || collector.illicit_username || collector.username || '';
           return displayName(a).localeCompare(displayName(b));
         }
         const aKnown = b1CollectorHasCount(a);
@@ -37597,21 +37609,19 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         if (element) element.textContent = value;
       };
       setText('b1RegisteredCount', Number(summary.registered ?? b1CollectorsData.length).toLocaleString());
-      setText('b1ClaimedCount', Number(summary.claimed ?? b1CollectorsData.filter(row => row.claimed).length).toLocaleString());
+      setText('b1ClaimedCount', Number(summary.other_owners ?? b1CollectorsOtherOwners ?? 0).toLocaleString());
       setText('b1RegistryTotal', Number(summary.total_b1 ?? b1CollectorsData.reduce((total, row) => total + (b1CollectorHasCount(row) ? Number(row.b1_count) : 0), 0)).toLocaleString());
     }
 
     function b1CollectorNameLinkHtml(collector = {}) {
-      const claimedProfile = collector.claimed && (collector.uid || collector.profile_username || collector.account_id);
-      const displayName = claimedProfile
-        ? (collector.illicit_username || collector.steam_username || collector.username || 'Collector')
-        : (collector.steam_username || collector.username || 'Steam collector');
-      const href = claimedProfile
-        ? queryRouteAbsolute('id', collector.uid || collector.profile_username || collector.account_id)
-        : collector.steam_profile_url;
-      const external = claimedProfile ? '' : ' target="_blank" rel="noopener noreferrer"';
-      const name = claimedProfile ? styledProfileNameHtml(displayName, collector) : escapeHtml(displayName);
-      return `<a class="b1-collector-name" href="${escapeHtml(href || '#')}"${external}>${name}</a>`;
+      const displayName = String(collector.display_name || collector.illicit_username || collector.username || collector.steam_username || 'Collector')
+        .replace(/7656119\d{10}/g, '')
+        .replace(/https?:\/\/steamcommunity\.com\S*/gi, '')
+        .trim() || 'Collector';
+      const name = typeof styledProfileNameHtml === 'function'
+        ? styledProfileNameHtml(displayName, collector)
+        : escapeHtml(displayName);
+      return `<span class="b1-collector-name">${name}</span>`;
     }
 
     function renderB1Collectors() {
@@ -37627,24 +37637,23 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       }
       const sortMode = document.getElementById('b1CollectorSort')?.value || 'count';
       container.innerHTML = sorted.map((collector, index) => {
-        const steamName = escapeHtml(collector.steam_username || collector.username || 'Steam collector');
         const hasCount = b1CollectorHasCount(collector);
         const countLabel = hasCount ? Math.max(0, Number(collector.b1_count)).toLocaleString() : '—';
-        const countTitle = collector.b1_sync_status === 'error' ? (hasCount ? 'Last verified count. Steam refresh is unavailable.' : 'Steam inventory is currently unavailable. Retrying later.') : !hasCount ? 'First scan pending' : 'Verified Steam inventory';
+        const countTitle = collector.b1_sync_status === 'error' ? (hasCount ? 'Last verified count. Refresh is unavailable.' : 'Count is currently unavailable. Retrying later.') : !hasCount ? 'First scan pending' : 'Verified count';
         const tier = collector.b1_tier === 'diamond' || collector.b1_tier === 'gold' ? collector.b1_tier : '';
         const rank = sortMode === 'count' && Number.isFinite(Number(collector.rank)) && Number(collector.rank) > 0 ? Number(collector.rank) : index + 1;
-        return `<div class="b1-collector-row${tier ? ` b1-tier-${tier}` : ''}" data-b1-steam-id="${escapeHtml(collector.steam_id)}"${tier ? ` data-b1-tier="${tier}"` : ''}>
+        const avatar = String(collector.avatar || '');
+        const safeAvatar = avatar && !/steamcommunity\.com/i.test(avatar) && !/7656119\d{10}/.test(avatar) ? avatar : B1_COLLECTOR_AVATAR_FALLBACK;
+        return `<div class="b1-collector-row${tier ? ` b1-tier-${tier}` : ''}" data-b1-rank="${rank}"${tier ? ` data-b1-tier="${tier}"` : ''}>
           <span class="b1-collector-rank">${rank}</span>
           <span class="b1-collector-identity">
-            <a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer" title="Open ${steamName} on Steam"><img class="b1-collector-avatar" src="${escapeHtml(collector.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'"></a>
+            <img class="b1-collector-avatar" src="${escapeHtml(safeAvatar)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'">
             <span class="b1-collector-copy">
               ${b1CollectorNameLinkHtml(collector)}
-              <span class="b1-collector-links">
-                <span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span>${tier ? `<span class="b1-tier-pill ${tier}">${tier === 'diamond' ? 'Diamond' : 'Gold'}</span>` : ''}
-              </span>
+              <span class="b1-collector-links">${tier ? `<span class="b1-tier-pill ${tier}">${tier === 'diamond' ? 'Diamond' : 'Gold'}</span>` : ''}</span>
             </span>
           </span>
-          <span class="b1-collector-count" title="${escapeHtml(countTitle)}"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span><small class="b1-sync-note">${collector.b1_sync_status === 'error' ? (hasCount ? 'Cached · retrying later' : 'Steam unavailable') : !hasCount ? 'Scanning…' : ''}</small></span>
+          <span class="b1-collector-count" title="${escapeHtml(countTitle)}"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span><small class="b1-sync-note">${collector.b1_sync_status === 'error' ? (hasCount ? 'Cached · retrying later' : 'Unavailable') : !hasCount ? 'Scanning…' : ''}</small></span>
         </div>`;
       }).join('') + footer;
       b1CollectorBindFooter(container);
@@ -37654,8 +37663,9 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       if (b1CollectorsPage && b1CollectorsPage.has_more) {
         return '<div class="b1-collector-more"><button type="button" class="omerta-btn" data-b1-more>Load more collectors</button></div>';
       }
-      const singles = Math.max(0, Number(b1CollectorsSingles) || 0);
-      return `<div class="b1-collector-singles" data-b1-singles="${singles}">&amp; ${singles.toLocaleString()} singles in your area...</div>`;
+      const singles = Math.max(0, Number(typeof b1CollectorsSingles === 'undefined' ? 0 : b1CollectorsSingles) || 0);
+      const others = Math.max(0, Number(typeof b1CollectorsOtherOwners === 'undefined' ? 0 : b1CollectorsOtherOwners) || 0);
+      return `<div class="b1-collector-others" data-b1-others="${others}">${others.toLocaleString()} other owners</div><div class="b1-collector-singles" data-b1-singles="${singles}">&amp; ${singles.toLocaleString()} singles in your area...</div>`;
     }
 
     function b1CollectorBindFooter(container) {
@@ -37665,14 +37675,16 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     function b1CollectorApplyPayload(payload = {}, options = {}) {
       const offset = options.append ? b1CollectorsData.length : 0;
       const rows = payload.collectors.map((collector, index) => ({ ...collector, registry_order: Number.isFinite(Number(collector.registry_order)) ? Number(collector.registry_order) : offset + index }));
+      const rowKey = row => `${row.rank || ''}:${row.display_name || ''}:${row.b1_count ?? ''}`;
       if (options.append) {
-        const seen = new Set(b1CollectorsData.map(row => row.steam_id));
-        b1CollectorsData = b1CollectorsData.concat(rows.filter(row => !seen.has(row.steam_id)));
+        const seen = new Set(b1CollectorsData.map(rowKey));
+        b1CollectorsData = b1CollectorsData.concat(rows.filter(row => !seen.has(rowKey(row))));
       } else {
         b1CollectorsData = rows;
       }
       b1CollectorsSummary = payload.summary || {};
       b1CollectorsSingles = Math.max(0, Number(payload.singles ?? b1CollectorsSummary.singles) || 0);
+      b1CollectorsOtherOwners = Math.max(0, Number(payload.other_owners ?? b1CollectorsSummary.other_owners) || 0);
       b1CollectorsPage = payload.page || { has_more: false, next_offset: null };
     }
 

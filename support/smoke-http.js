@@ -230,13 +230,12 @@ async function run() {
     assert([401,503].includes(response.status), `Rewards must require authentication: ${method} ${rewardPath} returned ${response.status}`);
   }
   const b1Collectors = await b1CollectorsResponse.json();
+  const b1Json = JSON.stringify(b1Collectors);
   assert(b1CollectorsResponse.status === 200, `Expected hidden B1 collector leaderboard 200, received ${b1CollectorsResponse.status}`);
-  assert(Array.isArray(b1Collectors.collectors) && b1Collectors.collectors.length === 9, 'Hidden B1 collector leaderboard did not return the curated SteamID64 registry');
-  assert(b1Collectors.collectors.every(collector => /^\d{17}$/.test(collector.steam_id) && collector.claimed === false), 'Disconnected B1 collector fallback did not preserve unclaimed SteamID64 identities');
-  assert(b1Collectors.collectors.some(collector => collector.steam_id === '76561199041513241' && collector.username === 'mobs2r'), 'mobs2r is missing from the hidden B1 collector leaderboard');
-  assert(b1Collectors.collectors.every(collector => collector.b1_count === null), 'Disconnected collectors must not display unsynced inventories as zero');
-  assert(!JSON.stringify(b1Collectors).includes('steamcommunity.com/id/'), 'Hidden B1 collector payload exposed mutable Steam vanity URLs');
-  assert(!JSON.stringify(b1Collectors).includes('balance'), 'Hidden B1 collector payload exposed normal leaderboard economy fields');
+  assert(Array.isArray(b1Collectors.collectors) && b1Collectors.collectors.length === 0, 'Disconnected B1 leaderboard must not name anyone');
+  assert(!/7656119\d{10}/.test(b1Json), 'Public B1 payload included a SteamID64');
+  assert(!/steamcommunity\.com/i.test(b1Json), 'Public B1 payload included a Steam profile link');
+  assert(!b1Json.includes('balance'), 'Hidden B1 collector payload exposed normal leaderboard economy fields');
 
   const ownOriginLogin = await fetch(`${baseUrl}/api/auth/local`, {
     method: 'POST',

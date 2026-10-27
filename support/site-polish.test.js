@@ -444,13 +444,15 @@ test('B1 collector names link to the correct profile and only claimed names rece
   const claimed = nameLink({
     claimed: true,
     uid: 42,
+    display_name: 'Crab Queen',
     illicit_username: 'Crab Queen',
     steam_username: 'Steam Queen',
+    steam_profile_url: 'https://steamcommunity.com/profiles/76561198000000002',
     profile_name_color: '#AA00FF',
     profile_name_font: 'Pixelify Sans'
   });
-  assert.match(claimed, /href="https:\/\/illicit\.page\/\?id=42"/);
-  assert.doesNotMatch(claimed, /target="_blank"/);
+  assert.doesNotMatch(claimed, /href=|steamcommunity|7656119/);
+  assert.match(claimed, /class="b1-collector-name"/);
   assert.match(claimed, /data-profile-color=&quot;#AA00FF&quot;|data-profile-color="#AA00FF"/);
   assert.match(claimed, />Crab Queen<\/span>/);
   assert.equal(styledCalls.length, 1);
@@ -463,11 +465,9 @@ test('B1 collector names link to the correct profile and only claimed names rece
     profile_name_color: '#FF0000',
     profile_name_font: 'Pixelify Sans'
   });
-  assert.match(unclaimed, /href="https:\/\/steamcommunity\.com\/profiles\/76561198000000002"/);
-  assert.match(unclaimed, /target="_blank" rel="noopener noreferrer"/);
-  assert.match(unclaimed, />Steam Collector<\/a>/);
-  assert.doesNotMatch(unclaimed, /data-profile-(?:color|font)/);
-  assert.equal(styledCalls.length, 1);
+  assert.doesNotMatch(unclaimed, /href=|steamcommunity|7656119|target="_blank"/);
+  assert.match(unclaimed, />Steam Collector<\/span>/);
+  assert.equal(styledCalls.length, 2);
 });
 
 test('B1 rows retain Steam avatars while limiting visible badges and metadata to claim state', () => {
@@ -497,10 +497,9 @@ test('B1 rows retain Steam avatars while limiting visible badges and metadata to
   };
   helper('renderB1Collectors', context)();
 
-  assert.equal((container.innerHTML.match(/class="b1-claim-pill/g) || []).length, 2);
-  assert.match(container.innerHTML, />Claimed<\/span>/);
-  assert.match(container.innerHTML, />Unclaimed<\/span>/);
+  assert.equal((container.innerHTML.match(/class="b1-claim-pill/g) || []).length, 0);
   assert.match(container.innerHTML, /src="https:\/\/steam\.example\/one\.jpg"/);
+  assert.doesNotMatch(container.innerHTML, /steamcommunity\.com|7656119\d{10}|href=/i);
   assert.doesNotMatch(container.innerHTML, /illicit\.example\/one\.jpg/);
   assert.doesNotMatch(container.innerHTML, /b1-profile-pill|Steam parsed|Registry fallback|Illicit profile|Illicit:|Synced just now|inventories counted|refreshing missing/i);
 
