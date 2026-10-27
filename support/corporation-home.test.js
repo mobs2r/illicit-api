@@ -125,7 +125,7 @@ test('light theme carries Omerta green and Atlantis gold across the shared marks
 test('footer keeps only the corporation wordmark and navigation', () => {
   assert.match(html, /<div class="footer-identity">\s*<a class="brand" href="\.\/"><span class="brand-copy">ILLICIT<small>CORPORATION<\/small><\/span><\/a>/);
   assert.doesNotMatch(html, /footer-brands|footer-brand-divider|footer-llc-mark|llc-red|Illicit LLC/);
-  assert.doesNotMatch(html, /footer-contact|footer-email|footer-social|contact-dialog|contact-form|310 Wall Street|mobs2r@waifu\.club/);
+  assert.doesNotMatch(html, /footer-contact|footer-email|footer-social|contact-dialog|contact-form|123 Example Street|contact@example\.com/);
   assert.match(html, /<nav class="footer-links" aria-label="Footer navigation">/);
   assert.doesNotMatch(html, /This page is the platform entry point/);
   assert.match(html, /@keyframes brand-orbit/);

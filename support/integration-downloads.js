@@ -409,8 +409,10 @@ module.exports = function createIntegrationDownloads(rootDir) {
       ],
       guideUrl: '/support/integrations/webfishing_lure',
       requiresServerSecret: false,
+      remoteFiles: [
+        { key: 'WEBFISHING_BRIDGE_DLL_URL', archivePath: 'ResupplyLocker/IllicitWebfishingBridge.dll' }
+      ],
       files: [
-        ['support/integrations/webfishing_lure/gdweave/IllicitWebfishingBridge.dll', 'ResupplyLocker/IllicitWebfishingBridge.dll'],
         ['support/integrations/webfishing_lure/gdweave/manifest.json', 'ResupplyLocker/manifest.json'],
         ['support/integrations/webfishing_lure/gdweave/config.example.json', 'ResupplyLocker/config.example.json']
       ]

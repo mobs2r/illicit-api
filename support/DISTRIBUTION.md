@@ -34,8 +34,8 @@ Do not upload `server.js`, `.env`, database exports, OAuth secrets, `API_SECRET`
 
 1. Run `npm run check` before publishing.
 2. Build WEBFISHING from `support/integrations/webfishing_lure/gdweave/bridge` when its C# source changes.
-3. Copy only the reviewed DLL to `support/integrations/webfishing_lure/gdweave/IllicitWebfishingBridge.dll`.
-4. Do not commit `bridge/bin` or `bridge/obj`; they are local compiler output.
+3. Upload only the reviewed DLL to the external file host and set `WEBFISHING_BRIDGE_DLL_URL`. Do not commit `IllicitWebfishingBridge.dll`.
+4. Do not commit `bridge/bin`, `bridge/obj`, or `catalog.json`; compiler output and the generated WEBFISHING catalog stay outside git. Set `WEBFISHING_CATALOG_URL` after uploading a reviewed catalog.
 5. Verify the on-site manifest and download every changed package once from the deployed Railway URL.
 6. Verify every HTML relay forwards `?art`, `?arcade=typing`, `?id=1`, and hash routes without losing a GitHub project-site pathname.
 7. Confirm each ZIP contains only `ResupplyLocker/INSTALL.md` and the files for the runtime named in its filename.
