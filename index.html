@@ -12679,6 +12679,97 @@
       white-space: nowrap;
     }
 
+    button.pachinko-feed-transcript {
+      background: none;
+      border: 0;
+      color: #BFEA8D;
+      cursor: pointer;
+      font: inherit;
+      font-size: 8px;
+      padding: 0;
+      text-align: left;
+      text-decoration: underline dotted;
+    }
+
+    button.pachinko-feed-transcript:hover,
+    button.pachinko-feed-transcript:focus-visible {
+      color: #E2FFC4;
+    }
+
+    .pachinko-feed-result.is-retrying,
+    .pachinko-feed-result.is-unconfirmed {
+      color: #FACC15;
+    }
+
+    .pachinko-sync-status {
+      align-self: center;
+      color: var(--text-muted);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .pachinko-sync-status[data-state="live"] { color: #64FF64; }
+    .pachinko-sync-status[data-state="pending"] { color: #FACC15; }
+    .pachinko-sync-status[data-state="offline"] { color: #FF6171; }
+
+    .toast-count:not(:empty) {
+      font-weight: 700;
+      margin-left: 6px;
+      opacity: 0.85;
+    }
+
+    .pachinko-transcript-dialog {
+      background: var(--card-bg, #15171c);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      color: inherit;
+      max-width: min(760px, 94vw);
+      padding: 14px 16px;
+      width: 100%;
+    }
+
+    .pachinko-transcript-dialog header {
+      align-items: center;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .pachinko-transcript-dialog header button {
+      background: none;
+      border: 0;
+      color: inherit;
+      cursor: pointer;
+      font-size: 20px;
+    }
+
+    .pachinko-transcript-scroll {
+      max-height: 60vh;
+      overflow: auto;
+    }
+
+    .pachinko-transcript-table {
+      border-collapse: collapse;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      width: 100%;
+    }
+
+    .pachinko-transcript-table th,
+    .pachinko-transcript-table td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 4px 6px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .pachinko-transcript-table td small {
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .pachinko-transcript-table tr[data-status="pending"] td { color: #FACC15; }
+    .pachinko-transcript-table tr[data-status="refunded"] td { color: var(--text-muted); }
+
     .pachinko-feed-row .ball-preview {
       height: 22px;
       margin: 0;
@@ -20759,6 +20850,7 @@
                 </div>
                 <div class="game-controls pachinko-controls">
                   <div class="game-stat">↓ <span id="pachinkoBallsDropped">0</span></div>
+                  <span class="pachinko-sync-status" id="pachinkoSyncStatus" data-state="offline" role="status" aria-live="polite">Connecting…</span>
                   <div class="game-stat"><img class="coin-img" src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/lgrzgX.png" alt="coins" draggable="false" decoding="async"> <span id="pachinkoScore">0</span></div>
                   <span id="pachinkoBalance" hidden>0</span>
                   <label class="pachinko-social-toggle pachinko-control-toggle" for="pachinkoSocialBalls">
@@ -26558,19 +26650,37 @@
       });
     }
 
+    const activeToasts = new Map();
     function showToast(message, type = 'success') {
       const container = document.getElementById('toastContainer');
       if (!container) return;
+      // The same message repeated while it is still on screen bumps a ×N
+      // counter instead of stacking another copy.
+      const key = `${type}\u0000${message}`;
+      const existing = activeToasts.get(key);
+      if (existing && existing.toast.isConnected) {
+        existing.count += 1;
+        existing.toast.dataset.count = String(existing.count);
+        const badge = existing.toast.querySelector('.toast-count');
+        if (badge) badge.textContent = `×${existing.count}`;
+        clearTimeout(existing.timer);
+        existing.timer = existing.hide();
+        return;
+      }
       const toast = document.createElement('div');
       toast.className = `toast ${type}`;
       const icon = type === 'error' ? '!' : type === 'warning' ? '!' : '⚡';
-      toast.innerHTML = `<span>${icon}</span><span>${coinize(escapeHtml(message))}</span>`;
+      toast.innerHTML = `<span>${icon}</span><span>${coinize(escapeHtml(message))}</span><span class="toast-count" aria-hidden="true"></span>`;
       container.appendChild(toast);
-      setTimeout(() => {
+      const entry = { toast, count: 1, timer: null };
+      entry.hide = () => setTimeout(() => {
+        if (activeToasts.get(key) === entry) activeToasts.delete(key);
         toast.style.opacity = '0';
         toast.style.transform = 'translateX(12px)';
         setTimeout(() => toast.remove(), 220);
       }, 3200);
+      entry.timer = entry.hide();
+      activeToasts.set(key, entry);
     }
 
     async function readApiJson(res, fallbackMessage = 'Request failed.') {
@@ -34281,6 +34391,10 @@
         codcityHubCache = null;
         startCodcityNotifications();
         setPachinkoBalance(signedInUser.balance, { source: 'auth' });
+        // A socket opened before sign-in never authenticated, so every synced
+        // drop failed with "Sign in before dropping synced balls."
+        ensurePachinkoAuth();
+        updatePachinkoSyncStatus();
         try {
           await syncSettingsFromProfile();
           await refreshServerInventory();
@@ -40704,7 +40818,6 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
     let pachinkoServerClockOffsetMs = 0;
     let pachinkoSyncedBoard = null;
     let pachinkoReconnectTimer = null;
-    let pachinkoLocalFallbackUntil = 0;
     let pachinkoClientSeq = 1;
     const pachinkoPendingClientBets = new Map();
     const pachinkoLiveClientIds = new Map();
@@ -42535,8 +42648,10 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
 
       pachinkoSocket.addEventListener('open', () => {
         pachinkoSocketReady = true;
-        const token = localStorage.getItem('crabcoin_token');
-        if (token) sendPachinkoSocket({ type: 'auth', token });
+        pachinkoSocketAuthed = false;
+        pachinkoAuthSentToken = '';
+        ensurePachinkoAuth();
+        updatePachinkoSyncStatus();
         sendPachinkoSocket({ type: 'pachinko_join' });
         sendPachinkoSocket({ type: 'roulette_join' });
       });
@@ -42550,6 +42665,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       pachinkoSocket.addEventListener('close', () => {
         pachinkoSocketReady = false;
         pachinkoRemoteMode = false;
+        pachinkoSocketAuthed = false;
+        pachinkoAuthSentToken = '';
+        const unsent = pachinkoQueuedDrops;
+        pachinkoQueuedDrops = [];
+        unsent.forEach(item => cancelPendingPachinkoDrops(item.clientIds));
+        updatePachinkoSyncStatus();
         if (!pachinkoReconnectTimer) {
           pachinkoReconnectTimer = setTimeout(() => {
             pachinkoReconnectTimer = null;
@@ -42613,6 +42734,200 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       };
     }
 
+    // Wagers only run on the server table. The old 8-second "local fallback"
+    // deducted and paid out coins in the browser without any server record.
+    const PACHINKO_CLIENT_DROP_DEBOUNCE_MS = 350;
+    const PACHINKO_AUTH_WAIT_MS = 6000;
+    let pachinkoSocketAuthed = false;
+    let pachinkoAuthSentToken = '';
+    let pachinkoLastDropAt = 0;
+    let pachinkoQueuedDrops = [];
+    let pachinkoAuthWaitTimer = null;
+    const pachinkoRetryingClientIds = new Set();
+    const pachinkoNoticeBuffers = new Map();
+
+    function ensurePachinkoAuth() {
+      const token = getSessionToken() || '';
+      if (!token || !pachinkoSocket || pachinkoSocket.readyState !== WebSocket.OPEN) return false;
+      if (pachinkoSocketAuthed && token === pachinkoAuthSentToken) return true;
+      if (token !== pachinkoAuthSentToken) {
+        pachinkoSocketAuthed = false;
+        pachinkoAuthSentToken = token;
+        sendPachinkoSocket({ type: 'auth', token });
+      }
+      return false;
+    }
+
+    function updatePachinkoSyncStatus() {
+      const el = document.getElementById('pachinkoSyncStatus');
+      if (!el) return;
+      const open = pachinkoSocket && pachinkoSocket.readyState === WebSocket.OPEN;
+      const confirming = pachinkoRetryingClientIds.size;
+      let text = 'Live';
+      let state = 'live';
+      if (!open) { text = 'Reconnecting…'; state = 'offline'; }
+      else if (currentUser && !pachinkoSocketAuthed) { text = 'Signing in…'; state = 'pending'; }
+      else if (confirming) { text = `Confirming ${confirming} payout${confirming === 1 ? '' : 's'}…`; state = 'pending'; }
+      el.textContent = text;
+      el.dataset.state = state;
+    }
+
+    function pachinkoClientDropBlocked(now = Date.now()) {
+      if (now - pachinkoLastDropAt < PACHINKO_CLIENT_DROP_DEBOUNCE_MS) return 'debounce';
+      if (!pachinkoSocket || pachinkoSocket.readyState !== WebSocket.OPEN) return 'offline';
+      return '';
+    }
+
+    function canStartPachinkoDrop() {
+      const blocked = pachinkoClientDropBlocked();
+      if (blocked === 'debounce') return false;
+      if (blocked === 'offline') {
+        connectPachinkoSync();
+        updatePachinkoSyncStatus();
+        showToast('Reconnecting to the Pachinko table. Your coins were not touched.', 'warning');
+        return false;
+      }
+      pachinkoLastDropAt = Date.now();
+      return true;
+    }
+
+    function cancelPendingPachinkoDrops(clientIds) {
+      const ids = new Set((clientIds || []).map(String));
+      ids.forEach(id => {
+        pachinkoPendingClientBets.delete(id);
+        pachinkoLiveClientIds.delete(id);
+      });
+      pachinkoBalls = pachinkoBalls.filter(ball => !ball.pendingRemote || !ids.has(String(ball.clientId)));
+    }
+
+    function flushQueuedPachinkoDrops() {
+      if (pachinkoAuthWaitTimer) { clearTimeout(pachinkoAuthWaitTimer); pachinkoAuthWaitTimer = null; }
+      const queued = pachinkoQueuedDrops;
+      pachinkoQueuedDrops = [];
+      queued.forEach(message => {
+        if (!sendPachinkoSocket(message)) cancelPendingPachinkoDrops(message.clientIds);
+      });
+    }
+
+    // Drops wait for auth_success instead of racing it. A drop sent before the
+    // server finished checking the token used to fail with "Sign in before
+    // dropping synced balls."
+    function queuePachinkoDrop(message) {
+      if (ensurePachinkoAuth()) {
+        if (!sendPachinkoSocket(message)) {
+          cancelPendingPachinkoDrops(message.clientIds);
+          showToast('Reconnecting to the Pachinko table. Your coins were not touched.', 'warning');
+        }
+        return;
+      }
+      pachinkoQueuedDrops.push(message);
+      updatePachinkoSyncStatus();
+      if (!pachinkoAuthWaitTimer) {
+        pachinkoAuthWaitTimer = setTimeout(() => {
+          pachinkoAuthWaitTimer = null;
+          const stale = pachinkoQueuedDrops;
+          pachinkoQueuedDrops = [];
+          stale.forEach(item => cancelPendingPachinkoDrops(item.clientIds));
+          if (stale.length) showToast('Could not confirm your sign-in with the table. Your coins were not touched.', 'warning');
+          updatePachinkoSyncStatus();
+        }, PACHINKO_AUTH_WAIT_MS);
+      }
+    }
+
+    // Several balls in one bundle often hit the same problem at once; show one
+    // toast for the group instead of one per ball.
+    function queuePachinkoNotice(kind, dropId, render, type = 'warning') {
+      let buffer = pachinkoNoticeBuffers.get(kind);
+      if (!buffer) {
+        buffer = { ids: [], timer: null };
+        pachinkoNoticeBuffers.set(kind, buffer);
+      }
+      if (dropId && !buffer.ids.includes(dropId)) buffer.ids.push(dropId);
+      if (buffer.timer) return;
+      buffer.timer = setTimeout(() => {
+        pachinkoNoticeBuffers.delete(kind);
+        showToast(render(buffer.ids), type);
+      }, 600);
+    }
+
+    function pachinkoFeedPickupHtml(entry = {}) {
+      const count = Math.max(1, Number(entry.count) || 1);
+      const rewards = Array.isArray(entry.itemRewards) ? entry.itemRewards : [];
+      const itemCount = Math.max(Number(entry.itemRewardCount) || 0, rewards.length);
+      if (itemCount >= 2) {
+        return `<button type="button" class="pachinko-feed-pickup pachinko-feed-transcript" data-pachinko-bet="${escapeHtml(String(entry.id || ''))}" title="Show every ball in this bet">Picked up ${itemCount} items.</button>`;
+      }
+      const name = itemCount === 1 && rewards[0] ? getCatalogItem(rewards[0].itemId).name : '';
+      if (name) return `<small class="pachinko-feed-pickup">Picked up ${escapeHtml(name)}</small>`;
+      return `<small class="pachinko-feed-pickup">${count} ball${count === 1 ? '' : 's'}</small>`;
+    }
+
+    function pachinkoFeedResultState(entry = {}) {
+      const count = Math.max(1, Number(entry.count) || 1);
+      const settled = Number(entry.settled) || 0;
+      const result = Number(entry.winnings || 0);
+      if (Number(entry.unconfirmed) > 0) return { text: `${Number(entry.unconfirmed)} delayed`, cls: 'is-pending is-unconfirmed' };
+      if (Number(entry.retrying) > 0) return { text: 'Confirming…', cls: 'is-pending is-retrying' };
+      if (settled < count) return { text: `${settled}/${count}`, cls: 'is-pending' };
+      return { text: `${result > 0 ? '+' : ''}${result.toFixed(3)}`, cls: result > 0 ? 'is-win' : result < 0 ? 'is-loss' : 'is-neutral' };
+    }
+
+    function pachinkoTranscriptTime(value) {
+      if (!value) return '—';
+      const date = new Date(value);
+      return Number.isFinite(date.getTime()) ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+    }
+
+    function pachinkoTranscriptHtml(transcript) {
+      const balls = Array.isArray(transcript?.balls) ? transcript.balls : [];
+      const totals = transcript?.totals || {};
+      const statusLabel = { confirmed: 'Confirmed', pending: 'Pending', refunded: 'Refunded' };
+      const coin = value => (value === null || value === undefined ? '—' : `${Number(value) > 0 ? '+' : ''}${Number(value).toFixed(3)}`);
+      const rows = balls.map(ball => `<tr data-status="${escapeHtml(ball.status)}">
+          <td>${Number(ball.ball) || ''}</td>
+          <td><code>${escapeHtml(ball.drop_id)}</code></td>
+          <td>${pachinkoTranscriptTime(ball.dropped_at)}</td>
+          <td>${ball.slot ? `Slot ${Number(ball.slot)}` : '—'}${ball.multiplier !== null && ball.multiplier !== undefined && !ball.item ? ` · ${escapeHtml(pachinkoMultiplierLabel(Number(ball.multiplier)))}` : ''}</td>
+          <td>${ball.item ? escapeHtml(ball.item.name || ball.item.item_id) : '—'}</td>
+          <td>${ball.status === 'refunded' ? `Refund ${Number(ball.refund || 0).toFixed(3)}` : coin(ball.payout)}</td>
+          <td>${escapeHtml(statusLabel[ball.status] || 'Pending')}<small>${pachinkoTranscriptTime(ball.settled_at)}</small></td>
+        </tr>`).join('');
+      return `<header><h2 id="pachinkoTranscriptTitle">${escapeHtml(transcript?.owner_name || 'Player')}'s bet</h2><button type="button" data-pachinko-transcript-close aria-label="Close bet transcript">×</button></header>
+        <p class="item-meta">${Number(totals.balls) || balls.length} balls · ${Number(totals.confirmed) || 0} confirmed · ${Number(totals.pending) || 0} pending · ${Number(totals.refunded) || 0} refunded · ${Number(totals.items) || 0} items · bet ${Number(totals.bet || 0).toFixed(3)} · result ${coin(totals.result || 0)}</p>
+        <div class="pachinko-transcript-scroll"><table class="pachinko-transcript-table">
+          <thead><tr><th>#</th><th>Drop ID</th><th>Dropped</th><th>Slot</th><th>Item</th><th>Payout</th><th>Status</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>`;
+    }
+
+    async function openPachinkoTranscript(batchId) {
+      const id = String(batchId || '');
+      if (!/^pf-[a-z0-9]{4,16}-\d{1,9}$/.test(id)) return;
+      document.getElementById('pachinkoTranscriptDialog')?.close();
+      const dialog = document.createElement('dialog');
+      dialog.id = 'pachinkoTranscriptDialog';
+      dialog.className = 'pachinko-transcript-dialog';
+      dialog.setAttribute('aria-labelledby', 'pachinkoTranscriptTitle');
+      dialog.innerHTML = '<header><h2 id="pachinkoTranscriptTitle">Bet transcript</h2><button type="button" data-pachinko-transcript-close aria-label="Close bet transcript">×</button></header><p role="status">Loading every ball in this bet…</p>';
+      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      dialog.addEventListener('click', event => {
+        if (event.target.closest('[data-pachinko-transcript-close]') || event.target === dialog) dialog.close();
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      try {
+        const res = await fetch(`${API_BASE}/api/public/pachinko/bets/${encodeURIComponent(id)}`, { cache: 'no-store' });
+        const data = await readApiJson(res, 'Bet history unavailable.');
+        if (!dialog.isConnected) return;
+        if (!res.ok) throw new Error(apiErrorMessage(data, 'Bet history unavailable.'));
+        dialog.innerHTML = pachinkoTranscriptHtml(data);
+      } catch (err) {
+        if (!dialog.isConnected) return;
+        const status = dialog.querySelector('[role="status"]');
+        if (status) status.textContent = err.message || 'Bet history unavailable.';
+      }
+    }
+
     function renderPachinkoFeed(feed = [], daily = null) {
       if (daily) {
         const drops = document.getElementById('pachinkoBallsDropped');
@@ -42634,22 +42949,24 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const rows = feed.slice(0, 18).map(entry => {
         const item = getCatalogItem(entry.itemId || 'clash');
         const state = { quality: entry.quality, paintIndex: entry.paintIndex, paintSeed: entry.paintSeed };
-        const settled = Number(entry.settled) >= Number(entry.count);
-        const result = Number(entry.winnings || 0);
-        const resultClass = settled ? (result > 0 ? 'is-win' : result < 0 ? 'is-loss' : 'is-neutral') : 'is-pending';
-        const count = Math.max(1, Number(entry.count) || 1);
-        const pickups = (Array.isArray(entry.itemRewards) ? entry.itemRewards : [])
-          .map(reward => getCatalogItem(reward.itemId).name)
-          .filter(Boolean);
-        const resultText = settled ? `${result > 0 ? '+' : ''}${result.toFixed(3)}` : `${Number(entry.settled) || 0}/${count}`;
+        // Several item pickups in one bet collapse to "Picked up N items.",
+        // which opens the server-recorded transcript for that bet.
+        const outcome = pachinkoFeedResultState(entry);
         return `<div class="pachinko-feed-row">
           ${renderBallPreview(item, state)}
-          <span class="pachinko-feed-name" title="${escapeHtml(entry.ownerName || 'Player')}">${escapeHtml(entry.ownerName || 'Player')}<small class="pachinko-feed-pickup">${pickups.length ? `Picked up ${escapeHtml(pickups.join(', '))}` : `${count} ball${count === 1 ? '' : 's'}`}</small></span>
+          <span class="pachinko-feed-name" title="${escapeHtml(entry.ownerName || 'Player')}">${escapeHtml(entry.ownerName || 'Player')}${pachinkoFeedPickupHtml(entry)}</span>
           <span class="pachinko-feed-bet"><span class="pachinko-feed-coin" aria-hidden="true">&#129689;</span> ${Number(entry.totalBet || entry.bet || 0).toFixed(3)}</span>
-          <strong class="pachinko-feed-result ${resultClass}">${resultText}</strong>
+          <strong class="pachinko-feed-result ${outcome.cls}">${outcome.text}</strong>
         </div>`;
       }).join('');
       container.innerHTML = '<div class="pachinko-feed-header"><span></span><span>Player / pickup</span><span>Bet</span><span>Result</span></div>' + rows;
+      if (!container.dataset.transcriptBound) {
+        container.dataset.transcriptBound = '1';
+        container.addEventListener('click', event => {
+          const button = event.target.closest('[data-pachinko-bet]');
+          if (button) openPachinkoTranscript(button.dataset.pachinkoBet);
+        });
+      }
     }
 
     function applyPachinkoSnapshot(data) {
@@ -42720,8 +43037,46 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         return;
       }
       if (data.type === 'auth_success') {
+        pachinkoSocketAuthed = true;
         sendPachinkoSocket({ type: 'pachinko_join' });
         sendPachinkoSocket({ type: 'roulette_join' });
+        flushQueuedPachinkoDrops();
+        updatePachinkoSyncStatus();
+        return;
+      }
+      if (data.type === 'auth_error') {
+        pachinkoSocketAuthed = false;
+        const unsent = pachinkoQueuedDrops;
+        pachinkoQueuedDrops = [];
+        unsent.forEach(item => cancelPendingPachinkoDrops(item.clientIds));
+        if (unsent.length) showToast('Your session expired. Sign in again to drop synced balls.', 'warning');
+        updatePachinkoSyncStatus();
+        return;
+      }
+      if (data.type === 'pachinko_settle_retrying') {
+        if (data.clientId) pachinkoRetryingClientIds.add(String(data.clientId));
+        updatePachinkoSyncStatus();
+        return;
+      }
+      if (data.type === 'pachinko_unconfirmed') {
+        if (data.clientId) pachinkoRetryingClientIds.delete(String(data.clientId));
+        updatePachinkoSyncStatus();
+        if (data.recoverable) {
+          queuePachinkoNotice('delayed', data.dropId, ids => `Payout delayed for ${ids.length} ball${ids.length === 1 ? '' : 's'}. If it can't be confirmed, the stake is refunded automatically.`);
+        } else {
+          queuePachinkoNotice('unconfirmed', data.dropId, ids => `Payout could not be confirmed for ${ids.length} ball${ids.length === 1 ? '' : 's'}. Contact support with drop ID${ids.length === 1 ? '' : 's'}: ${ids.join(', ')}`, 'error');
+        }
+        return;
+      }
+      if (data.type === 'pachinko_refunded') {
+        if (data.clientId) {
+          pachinkoRetryingClientIds.delete(String(data.clientId));
+          pachinkoLiveClientIds.delete(String(data.clientId));
+        }
+        const serverBalance = parseCoinBalanceValue(data.new_balance);
+        if (serverBalance !== null) setPachinkoBalance(serverBalance, { source: 'pachinko', seq: data.balance_seq });
+        updatePachinkoSyncStatus();
+        queuePachinkoNotice('refunded', data.dropId, ids => `Refunded the stake for ${ids.length} ball${ids.length === 1 ? '' : 's'} that never landed.`, 'success');
         return;
       }
       if (data.type === 'pachinko_snapshot') {
@@ -42744,6 +43099,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       }
       if (data.type === 'pachinko_score') {
         if (data.clientId) pachinkoLiveClientIds.delete(String(data.clientId));
+        if (data.clientId && pachinkoRetryingClientIds.delete(String(data.clientId))) updatePachinkoSyncStatus();
         if (data.steamId === (currentUser?.steamId || currentUser?.id)) {
           const scoreDelta = Number(data.score) || 0;
           pachinkoScore += scoreDelta;
@@ -42772,21 +43128,22 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         return;
       }
       if (data.type === 'pachinko_error') {
+        // The server rejected the drop before taking the bet, so the balance
+        // shown is still right: just remove the pending balls.
         const ids = Array.isArray(data.clientIds) && data.clientIds.length
           ? data.clientIds
           : data.clientId
             ? [data.clientId]
             : [...pachinkoPendingClientBets.keys()];
-        const refund = ids.reduce((sum, id) => {
-          pachinkoLiveClientIds.delete(String(id));
-          const bet = pachinkoPendingClientBets.get(id) || 0;
-          pachinkoPendingClientBets.delete(id);
-          return sum + bet;
-        }, 0);
-        if (refund) setPachinkoBalance(getPachinkoBalance() + refund, { source: 'pachinko' });
-        pachinkoBalls = pachinkoBalls.filter(ball => !ball.pendingRemote || !ids.includes(ball.clientId));
+        cancelPendingPachinkoDrops(ids);
+        if (data.code === 'auth_required') {
+          pachinkoSocketAuthed = false;
+          pachinkoAuthSentToken = '';
+          ensurePachinkoAuth();
+          updatePachinkoSyncStatus();
+        }
         showToast(data.error || 'Pachinko sync failed.', 'warning');
-        pachinkoLocalFallbackUntil = Date.now() + 8000;
+        return;
       }
       if (data.type === 'roulette_snapshot') {
         rouletteState = { ...rouletteState, ...data };
@@ -42958,24 +43315,20 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       if (totalCost > GAME_MAX_BET) return showToast(`Bundle total cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`, 'warning');
       const balance = accountBalanceSnapshot();
       if (balance < totalCost || !hasSpendableBalance(totalCost)) return showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
-      const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
-      if (!serverMode) setPachinkoBalance(balance - totalCost, { source: 'pachinko' });
-      const clientIds = dropPachinko(total, bet, { serverMode });
-      if (serverMode) {
-        clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
-        const sent = sendPachinkoSocket({
-          type: 'pachinko_drop',
-          clientLocal: true,
-          clientIds,
-          bet,
-          count: total,
-          itemId: selectedPachinkoBall,
-          trailName: getEquippedTrailId(),
-          social: pachinkoSocialBalls,
-          ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
-        });
-        if (!sent) activatePendingPachinkoFallback(clientIds);
-      }
+      if (!canStartPachinkoDrop()) return;
+      const clientIds = dropPachinko(total, bet, { serverMode: true });
+      clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
+      queuePachinkoDrop({
+        type: 'pachinko_drop',
+        clientLocal: true,
+        clientIds,
+        bet,
+        count: total,
+        itemId: selectedPachinkoBall,
+        trailName: getEquippedTrailId(),
+        social: pachinkoSocialBalls,
+        ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
+      });
       showToast(`${total}-ball bundle entered the ${pachinkoSocialBalls ? 'shared' : 'private'} table.`, 'success');
     }
 
@@ -42992,41 +43345,20 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         showToast(`Keep at least ${ECONOMY_MIN_AMOUNT.toFixed(1)} coins after betting.`, 'warning');
         return;
       }
-      const serverMode = pachinkoSocketReady && Date.now() > pachinkoLocalFallbackUntil;
-      if (!serverMode) setPachinkoBalance(balance - bet, { source: 'pachinko' });
-      const clientIds = dropPachinko(1, bet, { serverMode });
-      if (serverMode) {
-        clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
-        const sent = sendPachinkoSocket({
-          type: 'pachinko_drop',
-          clientLocal: true,
-          clientIds,
-          bet,
-          count: 1,
-          itemId: selectedPachinkoBall,
-          trailName: getEquippedTrailId(),
-          social: pachinkoSocialBalls,
-          ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
-        });
-        if (!sent) activatePendingPachinkoFallback(clientIds);
-      }
-    }
-
-    function activatePendingPachinkoFallback(clientIds) {
-      const ids = new Set(clientIds.map(String));
-      let fallbackCost = 0;
-      pachinkoBalls.forEach(ball => {
-        if (!ids.has(String(ball.clientId)) || !ball.pendingRemote) return;
-        ball.pendingRemote = false;
-        ball.serverMode = false;
-        ball.vy = 0.18;
-        ball.lastProgressAt = performance.now();
-        fallbackCost += Number(ball.bet) || 0;
+      if (!canStartPachinkoDrop()) return;
+      const clientIds = dropPachinko(1, bet, { serverMode: true });
+      clientIds.forEach(id => pachinkoPendingClientBets.set(id, bet));
+      queuePachinkoDrop({
+        type: 'pachinko_drop',
+        clientLocal: true,
+        clientIds,
+        bet,
+        count: 1,
+        itemId: selectedPachinkoBall,
+        trailName: getEquippedTrailId(),
+        social: pachinkoSocialBalls,
+        ownerName: currentUser?.username || currentUser?.displayName || currentUser?.steamId || 'Player'
       });
-      clientIds.forEach(id => pachinkoPendingClientBets.delete(id));
-      if (fallbackCost > 0) setPachinkoBalance(getPachinkoBalance() - Number(fallbackCost.toFixed(3)), { source: 'pachinko' });
-      pachinkoLocalFallbackUntil = Date.now() + 8000;
-      runPachinko();
     }
 
     function stopPachinkoAutoDrop(notify = true) {

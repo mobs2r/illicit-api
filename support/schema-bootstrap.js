@@ -91,7 +91,8 @@ const TAIL_MIGRATION_FILES = Object.freeze([
 const HELD_MIGRATIONS = Object.freeze([
   '20261018160000_mushrum_cloud.sql',
   '20261018170000_trust_enable_reads.sql',
-  '20261018171000_trust_cases.sql'
+  '20261018171000_trust_cases.sql',
+  '20261027130000_pachinko_drop_ledger.sql'
 ]);
 
 function sqlFilesToRun() {
@@ -1907,11 +1908,20 @@ async function applyArcadeEconomySchema() {
       );
       ALTER TABLE buy_orders
         ADD COLUMN IF NOT EXISTS escrowed boolean NOT NULL DEFAULT false;
-      ALTER TABLE transactions
-        ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
-        ADD COLUMN IF NOT EXISTS balance_after numeric(20,3),
-        ADD COLUMN IF NOT EXISTS counterparty_id text,
-        ADD COLUMN IF NOT EXISTS reference_id text;
+      -- Guarded like start-up.sql: an unconditional ALTER/DROP TRIGGER locks
+      -- transactions and blocks every live coin write during deploys.
+      DO $txcols$
+      BEGIN
+        IF (SELECT count(*) FROM information_schema.columns
+            WHERE table_schema = current_schema() AND table_name = 'transactions'
+              AND column_name IN ('metadata', 'balance_after', 'counterparty_id', 'reference_id')) < 4 THEN
+          ALTER TABLE transactions
+            ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+            ADD COLUMN IF NOT EXISTS balance_after numeric(20,3),
+            ADD COLUMN IF NOT EXISTS counterparty_id text,
+            ADD COLUMN IF NOT EXISTS reference_id text;
+        END IF;
+      END $txcols$;
       CREATE OR REPLACE FUNCTION capture_transaction_receipt_balance()
       RETURNS trigger
       LANGUAGE plpgsql
@@ -1924,10 +1934,19 @@ async function applyArcadeEconomySchema() {
         RETURN NEW;
       END;
       $$;
-      DROP TRIGGER IF EXISTS transactions_capture_balance ON transactions;
-      CREATE TRIGGER transactions_capture_balance
-        BEFORE INSERT ON transactions
-        FOR EACH ROW EXECUTE FUNCTION capture_transaction_receipt_balance();
+      DO $txtrigger$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_trigger
+          WHERE tgname = 'transactions_capture_balance'
+            AND tgrelid = to_regclass('transactions')
+            AND NOT tgisinternal
+        ) THEN
+          CREATE TRIGGER transactions_capture_balance
+            BEFORE INSERT ON transactions
+            FOR EACH ROW EXECUTE FUNCTION capture_transaction_receipt_balance();
+        END IF;
+      END $txtrigger$;
       CREATE TABLE IF NOT EXISTS economy_treasury (
         id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
         balance numeric(20,3) NOT NULL DEFAULT 0 CHECK (balance >= 0),
