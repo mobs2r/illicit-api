@@ -1,0 +1,8 @@
+config.json
+.env
+logs/
+references/
+*.wav
+*.mp3
+*.vsnd
+*.vsnd_c

@@ -1,0 +1,71 @@
+[
+  {
+    "provider": {
+      "name": "Counter-Strike 2",
+      "appid": 730,
+      "version": 14029,
+      "steamid": "76561197960265839",
+      "timestamp": 1761530880
+    },
+    "map": { "mode": "competitive", "name": "de_mirage", "phase": "live", "round": 4 },
+    "player": {
+      "steamid": "76561197960265839",
+      "name": "Wearer",
+      "team": "CT",
+      "activity": "playing",
+      "state": {
+        "health": 100,
+        "armor": 100,
+        "helmet": true,
+        "flashed": 0,
+        "smoked": 0,
+        "burning": 0,
+        "money": 4200,
+        "round_kills": 0,
+        "round_killhs": 0
+      },
+      "match_stats": { "kills": 3, "assists": 1, "deaths": 1, "mvps": 0, "score": 6 },
+      "weapons": {
+        "weapon_0": { "name": "weapon_knife", "type": "Knife", "state": "holstered" },
+        "weapon_1": { "name": "weapon_taser", "type": "Taser", "state": "active" }
+      }
+    }
+  },
+  {
+    "provider": {
+      "name": "Counter-Strike 2",
+      "appid": 730,
+      "version": 14029,
+      "steamid": "76561197960265839",
+      "timestamp": 1761530881
+    },
+    "player": {
+      "steamid": "76561197960265839",
+      "name": "Wearer",
+      "team": "CT",
+      "activity": "playing",
+      "state": { "health": "0", "armor": 0, "helmet": false, "flashed": 0, "burning": 0, "money": 4200, "round_kills": 0 },
+      "match_stats": { "kills": 3, "assists": 1, "deaths": "2", "mvps": 0, "score": 6 },
+      "weapons": {
+        "weapon_1": { "name": "weapon_taser", "type": "Taser", "state": "active" }
+      }
+    },
+    "previously": {
+      "player": {
+        "state": { "health": "100" },
+        "match_stats": { "deaths": "1" }
+      }
+    },
+    "allplayers": {
+      "76561197960265950": {
+        "name": "Enemy",
+        "steamid": "76561197960265950",
+        "team": "T",
+        "state": { "health": 100 },
+        "weapons": {
+          "weapon_2": { "name": "weapon_taser", "state": "active", "type": "Taser" }
+        }
+      }
+    }
+  }
+]
