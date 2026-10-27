@@ -96,4 +96,4 @@ Saved JSON contracts default to balanced. Keyholder snapshots prevent loosening 
 
 ## Zeus shock companion
 
-`support/chasterstrike/zeus-shock/` is a local Node program the wearer runs on their own PC. It watches for a Zeus x27 kill of that player and can fire their PiShock. It does not talk to Omerta, Chaster, or Atlantis Chat, and it does not use the database. Dry-run stays on until the wearer turns it off. The folder README describes the signal and the cases where a live match cannot identify the weapon.
+`support/chasterstrike/zeus-shock/` is a local Node program the wearer runs on their own PC. It watches for a Zeus x27 kill of that player and can fire their PiShock. Official matches use a playback-loopback fingerprint of the victim taser hit plus a one-step local GSI death. Community servers can still use the console weapon line. It does not talk to Omerta, Chaster, or Atlantis Chat, and it does not use the database. Dry-run stays on until the wearer turns it off. The folder README describes the gates and the cases the output mix cannot prove.

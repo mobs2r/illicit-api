@@ -158,6 +158,31 @@ function deathIdFor(steamId, deaths, state) {
   return `gsi:${account}:seq:${state.seq}`;
 }
 
+function exactOneStep(before, after) {
+  return before != null && after != null && after - before === 1;
+}
+
+// Audio shocks need the health drop and the deaths counter on the same GSI
+// update. A later packet that only bumps deaths, or a spectate switch that
+// skips the 0 HP frame, is still a death for the console path and is not
+// eligible for audio.
+function audioSteps(isLocal, health, deaths, healthBefore, deathsBeforeField, deathsBeforeState) {
+  const healthStep = Boolean(isLocal && health === 0 && healthBefore != null && healthBefore > 0);
+  let deathsStep = false;
+  if (isLocal) {
+    const fromField = deathsBeforeField == null ? null : exactOneStep(deathsBeforeField, deaths);
+    const fromState = deathsBeforeState == null ? null : exactOneStep(deathsBeforeState, deaths);
+    if (fromField == null) deathsStep = fromState === true;
+    else if (fromState == null) deathsStep = fromField === true;
+    else deathsStep = fromField === true && fromState === true;
+  }
+  return {
+    healthStep,
+    deathsStep,
+    audioEligible: Boolean(healthStep && deathsStep)
+  };
+}
+
 // Diff one GSI payload against the previous local-player snapshot.
 // A death is health crossing to 0, a deaths-counter increase, or the observed
 // player switching away from the local player while they were alive (CS2
@@ -193,6 +218,18 @@ function diffGsi(state, payload) {
   if (isLocal && playerName) next.localName = playerName;
   if (isLocal && health != null && health > 0) next.deathOpen = false;
 
+  const healthBefore = prevHealthField != null
+    ? prevHealthField
+    : (isLocal && next.wasLocal ? next.health : null);
+  const steps = audioSteps(
+    isLocal,
+    health,
+    deaths,
+    healthBefore,
+    prevDeathsField,
+    next.wasLocal ? next.deaths : null
+  );
+
   if (isLocal && health === 0) {
     const fromField = prevHealthField != null && prevHealthField > 0;
     const fromState = next.wasLocal && next.health != null && next.health > 0;
@@ -207,7 +244,10 @@ function diffGsi(state, payload) {
         previousHealth: fromField ? prevHealthField : next.health,
         health: 0,
         deaths,
-        implied: false
+        implied: false,
+        healthStep: steps.healthStep,
+        deathsStep: steps.deathsStep,
+        audioEligible: steps.audioEligible
       };
     }
   }
@@ -229,7 +269,10 @@ function diffGsi(state, payload) {
       previousHealth: next.health,
       health: 0,
       deaths: null,
-      implied: true
+      implied: true,
+      healthStep: false,
+      deathsStep: false,
+      audioEligible: false
     };
   }
   if (death) next.deathOpen = true;
@@ -259,6 +302,7 @@ function playerMatches(player, identity) {
 
 module.exports = {
   STEAM64_BASE,
+  audioSteps,
   diffGsi,
   isZeusWeapon,
   parseConsoleLine,

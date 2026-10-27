@@ -28,7 +28,16 @@ const ENV_KEYS = Object.freeze({
   CHASTERSTRIKE_CONSOLE_LOG: 'consoleLogPath',
   CHASTERSTRIKE_LOCAL_NAME: 'localPlayerName',
   CHASTERSTRIKE_LOCAL_STEAMID: 'localSteamId',
-  CHASTERSTRIKE_CORRELATION_MS: 'correlationWindowMs'
+  CHASTERSTRIKE_CORRELATION_MS: 'correlationWindowMs',
+  CHASTERSTRIKE_AUDIO: 'audioEnabled',
+  CHASTERSTRIKE_AUDIO_WINDOW_MS: 'audioWindowMs',
+  CHASTERSTRIKE_AUDIO_THRESHOLD: 'audioThreshold',
+  CHASTERSTRIKE_AUDIO_MAX_ILD: 'audioMaxIld',
+  CHASTERSTRIKE_AUDIO_MAX_ITD_MS: 'audioMaxItdMs',
+  CHASTERSTRIKE_AUDIO_LEVEL_MIN: 'audioLevelMin',
+  CHASTERSTRIKE_AUDIO_LEVEL_MAX: 'audioLevelMax',
+  CHASTERSTRIKE_AUDIO_FULL_RMS: 'audioFullLevelRms',
+  CHASTERSTRIKE_REFERENCE_DIR: 'referenceDir'
 });
 
 function parseEnvFile(text) {
@@ -65,6 +74,24 @@ function parseBool(value, fallback, name, errors) {
   if (['false', '0', 'no', 'off'].includes(text)) return false;
   errors.push(`${name} must be true or false`);
   return true;
+}
+
+function capFloat(value, { fallback, min, max, name, errors, warnings }) {
+  if (value == null || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isFinite(n)) {
+    errors.push(`${name} must be a number`);
+    return fallback;
+  }
+  if (n > max) {
+    warnings.push(`${name} capped at ${max}`);
+    return max;
+  }
+  if (n < min) {
+    warnings.push(`${name} raised to ${min}`);
+    return min;
+  }
+  return n;
 }
 
 function capInt(value, { fallback, min, max, name, errors, warnings, raiseToMin }) {
@@ -124,6 +151,33 @@ function normalizeConfig(raw) {
   const correlationWindowMs = capInt(input.correlationWindowMs, {
     fallback: 5000, min: MIN_CORRELATION_MS, max: MAX_CORRELATION_MS, name: 'correlationWindowMs', errors, warnings, raiseToMin: true
   });
+  const audioEnabled = parseBool(input.audioEnabled, true, 'audioEnabled', errors);
+  let audioWindowMs = capInt(input.audioWindowMs, {
+    fallback: 300, min: 50, max: 500, name: 'audioWindowMs', errors, warnings, raiseToMin: true
+  });
+  if (audioWindowMs > 300) warnings.push('audioWindowMs is wider than 300; a wider window can pair a nearby Zeus with your death');
+  const audioThreshold = capFloat(input.audioThreshold, {
+    fallback: 0.82, min: 0.6, max: 0.99, name: 'audioThreshold', errors, warnings
+  });
+  const audioMaxIld = capFloat(input.audioMaxIld, {
+    fallback: 0.05, min: 0.005, max: 0.12, name: 'audioMaxIld', errors, warnings
+  });
+  const audioMaxItdMs = capFloat(input.audioMaxItdMs, {
+    fallback: 0.03, min: 0.005, max: 0.08, name: 'audioMaxItdMs', errors, warnings
+  });
+  const audioLevelMin = capFloat(input.audioLevelMin, {
+    fallback: 0.75, min: 0.5, max: 0.95, name: 'audioLevelMin', errors, warnings
+  });
+  const audioLevelMax = capFloat(input.audioLevelMax, {
+    fallback: 1.25, min: 1.05, max: 1.5, name: 'audioLevelMax', errors, warnings
+  });
+  let audioFullLevelRms = null;
+  if (input.audioFullLevelRms != null && input.audioFullLevelRms !== '') {
+    const rms = Number(input.audioFullLevelRms);
+    if (!Number.isFinite(rms) || rms <= 0) errors.push('audioFullLevelRms must be a positive number');
+    else audioFullLevelRms = rms;
+  }
+  const referenceDir = String(input.referenceDir || 'references').trim() || 'references';
   const gsiPort = capInt(input.gsiPort, {
     fallback: 3199, min: 1, max: 65535, name: 'gsiPort', errors, warnings
   });
@@ -143,6 +197,18 @@ function normalizeConfig(raw) {
     cooldownSeconds,
     cooldownMs: cooldownSeconds * 1000,
     correlationWindowMs,
+    audioEnabled,
+    audioWindowMs,
+    audioThreshold,
+    audioNearMissRatio: 0.85,
+    audioHitMargin: 0.08,
+    audioMaxIld,
+    audioMaxItdMs,
+    audioMinCoherence: 0.9,
+    audioLevelMin,
+    audioLevelMax,
+    audioFullLevelRms,
+    referenceDir,
     gsiPort,
     gsiToken,
     consoleLogPath: String(input.consoleLogPath || '').trim(),
@@ -165,6 +231,15 @@ function publicConfig(config) {
     maxDuration: config.maxDuration,
     cooldownSeconds: config.cooldownSeconds,
     correlationWindowMs: config.correlationWindowMs,
+    audioEnabled: config.audioEnabled,
+    audioWindowMs: config.audioWindowMs,
+    audioThreshold: config.audioThreshold,
+    audioMaxIld: config.audioMaxIld,
+    audioMaxItdMs: config.audioMaxItdMs,
+    audioLevelMin: config.audioLevelMin,
+    audioLevelMax: config.audioLevelMax,
+    audioFullLevelSet: Boolean(config.audioFullLevelRms),
+    referenceDir: config.referenceDir,
     gsiHost: '127.0.0.1',
     gsiPort: config.gsiPort,
     gsiTokenSet: Boolean(config.gsiToken),

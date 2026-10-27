@@ -5,7 +5,7 @@ const { createCorrelator } = require('./correlate');
 const { createLogger } = require('./log');
 const { createDispatcher } = require('./safety');
 
-function createCore({ settings, secrets, fetchImpl, log, now }) {
+function createCore({ settings, secrets, fetchImpl, log, now, onZeusDeath }) {
   const normalized = normalizeConfig(settings);
   const config = normalized.config;
   const secretBag = secrets || secretsFrom(config);
@@ -20,7 +20,9 @@ function createCore({ settings, secrets, fetchImpl, log, now }) {
   const correlator = createCorrelator({
     identity: { name: config.localPlayerName, steamId: config.localSteamId },
     windowMs: config.correlationWindowMs,
-    onZeusDeath: (death) => dispatcher.trigger(death),
+    audioWindowMs: config.audioWindowMs,
+    dryRun: config.dryRun,
+    onZeusDeath: onZeusDeath || ((death) => dispatcher.trigger(death)),
     onNote: (message, fields) => logger.write('info', message, fields)
   });
   return {

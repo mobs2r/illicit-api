@@ -103,6 +103,13 @@ function createDispatcher({ settings, secrets, fetchImpl, log, now }) {
         victim: death.victim && death.victim.name,
         attacker: death.attacker && death.attacker.name
       };
+      if (death.audio) {
+        fields.audioName = death.audio.name;
+        fields.audioScore = death.audio.score;
+        fields.audioIld = death.audio.ild;
+        fields.audioItdMs = death.audio.itdMs;
+        fields.audioLevelRatio = death.audio.levelRatio;
+      }
       if (output.dryRun || !secretBag.complete) {
         logger.write('info', 'dry-run zeus trigger', {
           ...fields,

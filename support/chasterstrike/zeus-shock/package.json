@@ -9,6 +9,11 @@
     "start": "node cli.js",
     "check": "node cli.js --check",
     "test-beep": "node cli.js --test-beep",
+    "calibrate": "node cli.js --calibrate",
+    "extract-sounds": "node extract-sounds.js",
     "test": "node --test *.test.js"
+  },
+  "optionalDependencies": {
+    "loopback-capture": "3.0.2"
   }
 }

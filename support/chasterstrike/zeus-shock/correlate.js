@@ -9,7 +9,7 @@ function lineKey(parsed, raw) {
   return `${victim}|${parsed.weapon}|${hash}`;
 }
 
-function createCorrelator({ identity, windowMs, onZeusDeath, onNote }) {
+function createCorrelator({ identity, windowMs, audioWindowMs, dryRun, onZeusDeath, onNote }) {
   let gsiSeen = false;
   let gsiState = null;
   let current = {
@@ -19,7 +19,10 @@ function createCorrelator({ identity, windowMs, onZeusDeath, onNote }) {
   let steamWarned = false;
   const pendingLines = [];
   const pendingDeaths = [];
+  const pendingAudio = [];
   const recent = [];
+  const audioWait = audioWindowMs == null ? 300 : audioWindowMs;
+  const logNearMiss = dryRun !== false;
   const note = onNote || (() => {});
   const deliver = onZeusDeath || (() => {});
 
@@ -80,12 +83,68 @@ function createCorrelator({ identity, windowMs, onZeusDeath, onNote }) {
     }
   }
 
+  function identityPassed(report) {
+    return Boolean(report && report.checks && report.checks.some((item) => item.id === 'identity' && item.pass));
+  }
+
+  function explainIneligible() {
+    for (const death of pendingDeaths) {
+      if (death.done || death.audioEligible || death.audioExplained) continue;
+      const hit = pendingAudio.find((item) => !item.done && Math.abs(item.at - death.at) <= audioWait);
+      if (!hit) continue;
+      death.audioExplained = true;
+      note('audio matched but the GSI update was not a one-step local health drop with deaths + 1; no shock', {
+        deathId: death.id,
+        deltaMs: Math.abs(hit.at - death.at),
+        healthStep: death.healthStep,
+        deathsStep: death.deathsStep
+      });
+    }
+  }
+
+  async function tryAudio(t) {
+    for (const death of pendingDeaths) {
+      if (death.done || !death.audioEligible) continue;
+      const hit = pendingAudio.find((item) => !item.done && Math.abs(item.at - death.at) <= audioWait);
+      if (!hit) continue;
+      hit.done = true;
+      death.done = true;
+      for (const other of pendingAudio) {
+        if (!other.done && Math.abs(other.at - hit.at) <= 400) other.done = true;
+      }
+      const report = hit.report;
+      await emit({
+        deathId: death.id,
+        source: 'gsi+audio',
+        weapon: 'taser',
+        at: t,
+        audio: {
+          name: report.name,
+          score: report.score,
+          ild: report.ild,
+          itdMs: report.itdMs,
+          levelRatio: report.levelRatio
+        }
+      });
+    }
+    explainIneligible();
+  }
+
   async function expire(t) {
     for (const death of pendingDeaths) {
       if (death.done) continue;
       if (t - death.at < windowMs) continue;
       death.done = true;
-      note('local death, killer weapon unknown; no shock', { deathId: death.id });
+      note('local death, killer weapon unknown; no shock', { deathId: death.id, audioEligible: Boolean(death.audioEligible) });
+    }
+    for (const hit of pendingAudio) {
+      if (hit.done) continue;
+      if (t - hit.at < audioWait) continue;
+      hit.done = true;
+      note('taser-hit audio had no eligible local GSI death inside the window; no shock', {
+        score: hit.report.score,
+        name: hit.report.name
+      });
     }
     for (const line of pendingLines) {
       if (line.done) continue;
@@ -106,6 +165,7 @@ function createCorrelator({ identity, windowMs, onZeusDeath, onNote }) {
     }
     prune(pendingLines, t);
     prune(pendingDeaths, t);
+    prune(pendingAudio, t);
   }
 
   function prune(list, t) {
@@ -127,8 +187,16 @@ function createCorrelator({ identity, windowMs, onZeusDeath, onNote }) {
       gsiSeen = true;
       rememberIdentity(diff.identity);
       if (diff.death) {
-        pendingDeaths.push({ id: diff.death.id, at: t, done: false });
+        pendingDeaths.push({
+          id: diff.death.id,
+          at: t,
+          done: false,
+          audioEligible: Boolean(diff.death.audioEligible),
+          healthStep: Boolean(diff.death.healthStep),
+          deathsStep: Boolean(diff.death.deathsStep)
+        });
         await tryPair(t);
+        await tryAudio(t);
       }
       await expire(t);
       return diff;
@@ -176,6 +244,28 @@ function createCorrelator({ identity, windowMs, onZeusDeath, onNote }) {
       pendingLines.push(pending);
       await tryPair(t);
       await expire(t);
+      return { matched: 'pending' };
+    },
+    async onAudio(report, t) {
+      if (!report) return null;
+      const at = t == null ? report.at : t;
+      const stamped = { ...report, at };
+      if (logNearMiss || report.qualified || identityPassed(report)) {
+        const checks = (report.checks || [])
+          .map((item) => `${item.pass ? 'PASS' : 'FAIL'} ${item.id}: ${item.detail}`)
+          .join('; ');
+        note(report.qualified ? 'audio checks passed' : 'audio near-miss', {
+          qualified: Boolean(report.qualified),
+          score: report.score,
+          name: report.name,
+          checks,
+          at
+        });
+      }
+      if (!report.qualified) return { matched: 'rejected' };
+      pendingAudio.push({ at, done: false, report: stamped });
+      await tryAudio(at);
+      await expire(at);
       return { matched: 'pending' };
     },
     async tick(t) {
