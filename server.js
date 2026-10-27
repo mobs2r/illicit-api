@@ -3356,6 +3356,22 @@ let b1CollectorProfileCache = { profiles: new Map(), fetchedAt: null, expiresAt:
 let b1CollectorProfileRequest = null;
 let b1CollectorRegistryRefresh = null;
 let b1CollectorRegistryRefreshAllowedAt = 0;
+// The ?b1 board indexes every Steam inventory with a verified count of 2+.
+// Tiers are strictly-greater-than thresholds; exactly-one owners are only
+// counted in the closing "singles" line.
+const B1_LEADERBOARD_MIN_LISTED = 2;
+const B1_LEADERBOARD_GOLD_ABOVE = 100;
+const B1_LEADERBOARD_DIAMOND_ABOVE = 1000;
+const B1_LEADERBOARD_PAGE_DEFAULT = 100;
+const B1_LEADERBOARD_PAGE_MAX = 250;
+const B1_INDEXED_PROFILE_CACHE_MS = 10 * 60 * 1000;
+const B1_LEADERBOARD_CACHE_MS = 8 * 60 * 1000;
+const B1_STEAM_LOOKUP_MIN_INTERVAL_MS = 60 * 1000;
+const b1IndexedProfileCache = new Map();
+let b1LeaderboardCache = { snapshot: null, expiresAt: 0 };
+let b1LeaderboardFlight = null;
+let b1IndexedSteamLookupFlight = null;
+let b1IndexedSteamLookupNotBefore = 0;
 const PROFILE_NAME_FONTS = [
   'Arial', 'EB Garamond', 'Lora', 'Lato', 'Roboto Mono', 'Times New Roman',
   'Anton', 'Della Respira', 'Balsamiq Sans', 'Calistoga', 'Creepster', 'Dancing Script', 'Finger Paint',
@@ -4279,7 +4295,9 @@ function sanitizeUserSettings(value) {
     'publicCryptoNfts',
     'displayBirthday',
     'soundEnabled',
-    'chasterMode'
+    'chasterMode',
+    // Explicit opt-in for the public ?b1 board. Absent or false stays off.
+    'b1LeaderboardVisible'
   ];
   boolKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) settings[key] = raw[key] === true;
@@ -16910,15 +16928,384 @@ function b1CollectorsPublicSummary(collectors, profileState = {}) {
   };
 }
 
-async function loadB1CollectorsPublicPayload(options = {}) {
-  const profileState = await loadB1CollectorSteamProfiles({ force: options.forceProfiles === true });
-  const profiles = profileState.profiles || new Map();
-  const fallbackRows = () => B1_COLLECTORS.map((registry, index) => b1CollectorPublicRow(registry, { sort_order: index + 1 }, profiles.get(registry.steamId)));
-  if (!dbConnected) {
-    const collectors = fallbackRows();
-    return { collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false };
-  }
+function b1LeaderboardTier(count) {
+  if (count === null || count === undefined || count === '') return null;
+  const value = Number(count);
+  if (!Number.isFinite(value)) return null;
+  if (value > B1_LEADERBOARD_DIAMOND_ABOVE) return 'diamond';
+  if (value > B1_LEADERBOARD_GOLD_ABOVE) return 'gold';
+  return 'standard';
+}
 
+// Pure ranking step shared by the live and fallback payloads. Rows with an
+// unknown count (first scan pending) stay listed so curated collectors do not
+// vanish before their first scan; known counts of 0 are dropped and known
+// counts of exactly 1 are folded into the singles total.
+function buildB1LeaderboardPage(rows = [], options = {}) {
+  const limit = Math.max(1, Math.min(B1_LEADERBOARD_PAGE_MAX, Number.parseInt(options.limit, 10) || B1_LEADERBOARD_PAGE_DEFAULT));
+  const offset = Math.max(0, Number.parseInt(options.offset, 10) || 0);
+  const known = row => row && row.b1_count !== null && row.b1_count !== undefined && Number.isFinite(Number(row.b1_count));
+  let singles = 0;
+  const listed = [];
+  for (const row of rows) {
+    if (!known(row)) {
+      listed.push({ ...row, b1_tier: null });
+      continue;
+    }
+    const count = Math.max(0, Number(row.b1_count) || 0);
+    if (count === 1) singles += 1;
+    if (count < B1_LEADERBOARD_MIN_LISTED) continue;
+    listed.push({ ...row, b1_count: count, b1_tier: b1LeaderboardTier(count) });
+  }
+  listed.sort((a, b) => {
+    const aKnown = known(a);
+    const bKnown = known(b);
+    if (aKnown !== bKnown) return aKnown ? -1 : 1;
+    const delta = aKnown ? Number(b.b1_count) - Number(a.b1_count) : 0;
+    if (delta) return delta;
+    const orderDelta = (Number(a.registry_order) || 0) - (Number(b.registry_order) || 0);
+    return orderDelta || String(a.steam_id).localeCompare(String(b.steam_id));
+  });
+  listed.forEach((row, index) => { row.rank = index + 1; });
+  const pageRows = listed.slice(offset, offset + limit);
+  const nextOffset = offset + pageRows.length;
+  return {
+    listed,
+    collectors: pageRows,
+    singles,
+    tiers: {
+      gold: listed.filter(row => row.b1_tier === 'gold').length,
+      diamond: listed.filter(row => row.b1_tier === 'diamond').length
+    },
+    page: {
+      offset,
+      limit,
+      total: listed.length,
+      has_more: nextOffset < listed.length,
+      next_offset: nextOffset < listed.length ? nextOffset : null
+    }
+  };
+}
+
+function b1LeaderboardPayload(rows, profileState = {}, options = {}) {
+  const board = buildB1LeaderboardPage(rows, options);
+  const base = b1CollectorsPublicSummary(board.listed, profileState);
+  return {
+    collectors: board.collectors,
+    summary: {
+      ...base,
+      indexed: board.listed.length + board.singles,
+      singles: board.singles,
+      gold: board.tiers.gold,
+      diamond: board.tiers.diamond,
+      total_b1: base.total_b1 + board.singles,
+      thresholds: { listed_min: B1_LEADERBOARD_MIN_LISTED, gold_above: B1_LEADERBOARD_GOLD_ABOVE, diamond_above: B1_LEADERBOARD_DIAMOND_ABOVE }
+    },
+    singles: board.singles,
+    page: board.page
+  };
+}
+
+// Read-only index of every verified Steam inventory count outside the curated
+// registry: b1_inventory_cache rows plus synced players.b1_count, newest wins
+// per SteamID64 (same newest-sync rule as b1CollectorPublicRow). Deleted and
+// hide_from_leaderboard accounts are left out entirely. Everyone else is
+// returned so non-opted-in owners can be counted anonymously. Naming happens
+// later, and only for signed-up Chaster-Strike users who set
+// user_settings.settings.b1LeaderboardVisible.
+async function loadB1IndexedOwnerRows() {
+  const result = await pool.query(
+    `WITH cache_rows AS (
+       SELECT c.steam_inventory_id,
+              COALESCE(c.account_id, linked.account_id) AS account_id,
+              c.b1_count, c.synced_at AS b1_last_synced, c.sync_status AS b1_sync_status
+       FROM b1_inventory_cache c
+       LEFT JOIN LATERAL (
+         SELECT ai.account_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam' AND ai.provider_user_id = c.steam_inventory_id
+         LIMIT 1
+       ) linked ON true
+       WHERE c.synced_at IS NOT NULL
+     ),
+     account_rows AS (
+       SELECT COALESCE(steam_link.provider_user_id, p.steam_id) AS steam_inventory_id,
+              p.steam_id AS account_id,
+              p.b1_count, p.b1_last_synced, p.b1_sync_status
+       FROM players p
+       LEFT JOIN LATERAL (
+         SELECT ai.provider_user_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam' AND ai.account_id = p.steam_id
+         ORDER BY (ai.provider_user_id = p.steam_id) DESC
+         LIMIT 1
+       ) steam_link ON true
+       WHERE p.b1_last_synced IS NOT NULL
+     ),
+     latest AS (
+       SELECT DISTINCT ON (owner_rows.steam_inventory_id) owner_rows.*
+       FROM (SELECT * FROM cache_rows UNION ALL SELECT * FROM account_rows) owner_rows
+       WHERE owner_rows.steam_inventory_id ~ '^7656119[0-9]{10}$'
+         AND NOT (owner_rows.steam_inventory_id = ANY($1::text[]))
+       ORDER BY owner_rows.steam_inventory_id, owner_rows.b1_last_synced DESC NULLS LAST, owner_rows.b1_count DESC
+     )
+     SELECT latest.steam_inventory_id,
+            latest.b1_count AS indexed_b1_count,
+            latest.b1_last_synced AS indexed_b1_last_synced,
+            latest.b1_sync_status AS indexed_b1_sync_status,
+            p.steam_id AS account_id,
+            p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
+            COALESCE(p.hide_from_leaderboard, false) AS hide_from_leaderboard,
+            COALESCE(us.settings->>'b1LeaderboardVisible', 'false') = 'true' AS b1_leaderboard_opt_in,
+            EXISTS (
+              SELECT 1 FROM chasterstrike_principals cp WHERE cp.omerta_account_id = p.steam_id
+              UNION ALL
+              SELECT 1 FROM chasterstrike_steam_connections sc WHERE sc.account_id = p.steam_id
+              UNION ALL
+              SELECT 1 FROM chasterstrike_extension_sessions es
+                WHERE es.account_id = p.steam_id AND es.deleted_at IS NULL
+              UNION ALL
+              SELECT 1 FROM chasterstrike_steam_identities si
+                WHERE si.steam_id = latest.steam_inventory_id OR si.steam_id = p.steam_id
+            ) AS chasterstrike_member,
+            us.settings->>'profileNameColor' AS profile_name_color,
+            us.settings->>'profileNameFont' AS profile_name_font
+     FROM latest
+     LEFT JOIN players p ON p.steam_id = latest.account_id AND p.deleted_at IS NULL
+     LEFT JOIN user_settings us ON us.steam_id = p.steam_id
+     WHERE latest.b1_count >= 1
+       AND (latest.account_id IS NULL OR p.steam_id IS NOT NULL)
+       AND COALESCE(p.hide_from_leaderboard, false) = false
+       AND NOT (latest.steam_inventory_id = ANY($2::text[]))
+     ORDER BY latest.b1_count DESC, latest.steam_inventory_id`,
+    [B1_COLLECTOR_STEAM_IDS, [...chasterstrikeLeaderboardExcludedSteamIds()]]
+  );
+  return result.rows;
+}
+
+function b1IndexedCollectorRow(row, steamProfile = null) {
+  return {
+    ...b1CollectorPublicRow(
+      { steamId: row.steam_inventory_id, name: null, avatar: row.avatar || null },
+      {
+        account_id: row.account_id || null,
+        uid: row.uid,
+        username: row.username,
+        login_username: row.login_username,
+        vanity_slug: row.vanity_slug,
+        profile_name_color: row.profile_name_color,
+        profile_name_font: row.profile_name_font,
+        cache_b1_count: row.indexed_b1_count,
+        cache_b1_last_synced: row.indexed_b1_last_synced,
+        cache_b1_sync_status: row.indexed_b1_sync_status,
+        sort_order: B1_COLLECTOR_STEAM_IDS.length + 1
+      },
+      steamProfile
+    ),
+    registry_order: B1_COLLECTOR_STEAM_IDS.length,
+    b1_source: 'index',
+    hide_from_leaderboard: row.hide_from_leaderboard === true,
+    b1_leaderboard_opt_in: row.b1_leaderboard_opt_in === true,
+    chasterstrike_member: row.chasterstrike_member === true
+  };
+}
+
+async function loadB1IndexedSteamProfiles(steamIds = []) {
+  const now = Date.now();
+  const profiles = new Map();
+  const missing = [];
+  for (const steamId of steamIds) {
+    const cached = b1IndexedProfileCache.get(steamId);
+    if (cached && cached.expiresAt > now) {
+      if (cached.profile) profiles.set(steamId, cached.profile);
+    } else if (!missing.includes(steamId)) {
+      missing.push(steamId);
+    }
+  }
+  if (!missing.length) return profiles;
+  if (b1IndexedSteamLookupFlight) {
+    await b1IndexedSteamLookupFlight.catch(() => {});
+    for (const steamId of missing) {
+      const cached = b1IndexedProfileCache.get(steamId);
+      if (cached?.profile && cached.expiresAt > Date.now()) profiles.set(steamId, cached.profile);
+    }
+    return profiles;
+  }
+  if (now < b1IndexedSteamLookupNotBefore) return profiles;
+  b1IndexedSteamLookupNotBefore = now + B1_STEAM_LOOKUP_MIN_INTERVAL_MS;
+  const lookup = (async () => {
+    const fetched = await fetchSteamProfileSummaries(missing);
+    const fetchedAt = Date.now();
+    for (const steamId of missing) {
+      const profile = fetched.get(steamId) || null;
+      b1IndexedProfileCache.set(steamId, { profile, expiresAt: fetchedAt + B1_INDEXED_PROFILE_CACHE_MS });
+      if (profile) profiles.set(steamId, profile);
+    }
+  })().catch(err => {
+    console.warn('Could not load indexed B1 Steam profiles:', err.message || err);
+  }).finally(() => {
+    if (b1IndexedSteamLookupFlight === lookup) b1IndexedSteamLookupFlight = null;
+    if (b1IndexedProfileCache.size > 5000) {
+      const expiredAt = Date.now();
+      for (const [steamId, entry] of b1IndexedProfileCache) {
+        if (entry.expiresAt <= expiredAt) b1IndexedProfileCache.delete(steamId);
+      }
+    }
+  });
+  b1IndexedSteamLookupFlight = lookup;
+  await lookup;
+  return profiles;
+}
+
+// Server-only exclude list. Alyx's SteamID must be set in
+// CHASTERSTRIKE_LEADERBOARD_EXCLUDE_STEAMIDS. Never hardcode it, and never
+// put the value in a response, log line, or rendered page.
+function chasterstrikeLeaderboardExcludedSteamIds() {
+  return new Set(String(process.env.CHASTERSTRIKE_LEADERBOARD_EXCLUDE_STEAMIDS || '')
+    .split(',')
+    .map(value => value.trim())
+    .filter(value => /^7656119\d{10}$/.test(value)));
+}
+
+function b1PublicAvatar(url) {
+  const value = String(url || '').trim();
+  if (!value || /steamcommunity\.com/i.test(value) || /7656119\d{10}/.test(value)) return null;
+  if (!/^https:\/\/(?:avatars\.fastly\.steamstatic\.com|community\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|community\.cloudflare\.steamstatic\.com|steamcommunity-a\.akamaihd\.net)\//i.test(value)) return null;
+  return value.slice(0, 300);
+}
+
+function b1PublicDisplayName(row = {}) {
+  const raw = row.display_name || row.illicit_username || row.username || row.steam_username || 'Collector';
+  const cleaned = String(raw)
+    .replace(/7656119\d{10}/g, '')
+    .replace(/https?:\/\/steamcommunity\.com\S*/gi, '')
+    .trim()
+    .slice(0, 80);
+  return cleaned || 'Collector';
+}
+
+function b1PublicCollector(row = {}) {
+  return {
+    display_name: b1PublicDisplayName(row),
+    avatar: b1PublicAvatar(row.avatar),
+    b1_count: row.b1_count === null || row.b1_count === undefined || !Number.isFinite(Number(row.b1_count))
+      ? null
+      : Math.max(0, Number(row.b1_count) || 0),
+    b1_tier: row.b1_tier === 'gold' || row.b1_tier === 'diamond' || row.b1_tier === 'standard' ? row.b1_tier : null,
+    rank: Number(row.rank) || null,
+    b1_sync_status: row.b1_sync_status === 'error' ? 'error' : (row.b1_count === null || row.b1_count === undefined ? 'pending' : 'success'),
+    profile_name_color: row.profile_name_color || '',
+    profile_name_font: row.profile_name_font || ''
+  };
+}
+
+function b1AssertPublicJson(value) {
+  const json = JSON.stringify(value);
+  if (/7656119\d{10}/.test(json) || /steamcommunity\.com/i.test(json) || /"steam_id"/.test(json) || /steam_profile_url/.test(json)) {
+    throw new Error('B1 leaderboard payload failed the public privacy check');
+  }
+  return value;
+}
+
+function partitionB1Owners(rows = []) {
+  const excluded = chasterstrikeLeaderboardExcludedSteamIds();
+  const named = [];
+  let singles = 0;
+  let otherOwners = 0;
+  let anonymousB1 = 0;
+  for (const row of rows) {
+    const steamId = String(row?.steam_id || '');
+    if (!steamId || excluded.has(steamId) || row.hide_from_leaderboard === true) continue;
+    const known = row.b1_count !== null && row.b1_count !== undefined && Number.isFinite(Number(row.b1_count));
+    const count = known ? Math.max(0, Number(row.b1_count) || 0) : null;
+    if (known && count <= 0) continue;
+    const visible = row.b1_leaderboard_opt_in === true && row.chasterstrike_member === true;
+    if (known && count === 1) {
+      singles += 1;
+      anonymousB1 += 1;
+      continue;
+    }
+    if (visible) {
+      named.push(row);
+      continue;
+    }
+    if (known && count >= B1_LEADERBOARD_MIN_LISTED) {
+      otherOwners += 1;
+      anonymousB1 += count;
+    }
+  }
+  return { named, singles, otherOwners, anonymousB1 };
+}
+
+function emptyB1LeaderboardSnapshot(extra = {}) {
+  return {
+    listed: [],
+    singles: 0,
+    otherOwners: 0,
+    anonymousB1: 0,
+    summary: {
+      registered: 0,
+      steam_profiles_loaded: 0,
+      claimed: 0,
+      counted: 0,
+      total_b1: 0,
+      last_b1_sync: null,
+      steam_profiles_refreshed_at: null,
+      steam_profiles_stale: true,
+      indexed: 0,
+      singles: 0,
+      other_owners: 0,
+      gold: 0,
+      diamond: 0,
+      thresholds: { listed_min: B1_LEADERBOARD_MIN_LISTED, gold_above: B1_LEADERBOARD_GOLD_ABOVE, diamond_above: B1_LEADERBOARD_DIAMOND_ABOVE }
+    },
+    stale: true,
+    refreshing: false,
+    ...extra
+  };
+}
+
+function pageCachedB1Leaderboard(snapshot = emptyB1LeaderboardSnapshot(), options = {}) {
+  const limit = Math.max(1, Math.min(B1_LEADERBOARD_PAGE_MAX, Number.parseInt(options.limit, 10) || B1_LEADERBOARD_PAGE_DEFAULT));
+  const offset = Math.max(0, Number.parseInt(options.offset, 10) || 0);
+  const listed = Array.isArray(snapshot.listed) ? snapshot.listed : [];
+  const collectors = listed.slice(offset, offset + limit);
+  const nextOffset = offset + collectors.length;
+  return b1AssertPublicJson({
+    collectors,
+    summary: snapshot.summary,
+    singles: snapshot.singles || 0,
+    other_owners: snapshot.otherOwners || 0,
+    page: {
+      offset,
+      limit,
+      total: listed.length,
+      has_more: nextOffset < listed.length,
+      next_offset: nextOffset < listed.length ? nextOffset : null
+    },
+    stale: snapshot.stale === true,
+    refreshing: snapshot.refreshing === true
+  });
+}
+
+async function loadCachedB1Leaderboard(options = {}) {
+  const now = Date.now();
+  if (options.force !== true && b1LeaderboardCache.snapshot && b1LeaderboardCache.expiresAt > now) {
+    return b1LeaderboardCache.snapshot;
+  }
+  if (options.force !== true && b1LeaderboardFlight) return b1LeaderboardFlight;
+  const flight = buildB1LeaderboardSnapshot().then(snapshot => {
+    b1LeaderboardCache = { snapshot, expiresAt: Date.now() + B1_LEADERBOARD_CACHE_MS };
+    return snapshot;
+  }).finally(() => {
+    if (b1LeaderboardFlight === flight) b1LeaderboardFlight = null;
+  });
+  if (options.force !== true) b1LeaderboardFlight = flight;
+  return flight;
+}
+
+async function buildB1LeaderboardSnapshot() {
+  if (!dbConnected) return emptyB1LeaderboardSnapshot();
   const result = await pool.query(
     `WITH collector_ids AS (
        SELECT steam_inventory_id, sort_order
@@ -16931,8 +17318,12 @@ async function loadB1CollectorsPublicPayload(options = {}) {
             claimed.username,
             claimed.login_username,
             claimed.vanity_slug,
+            claimed.avatar,
             claimed.profile_name_color,
             claimed.profile_name_font,
+            claimed.hide_from_leaderboard,
+            claimed.b1_leaderboard_opt_in,
+            claimed.chasterstrike_member,
             claimed.b1_count AS account_b1_count,
             claimed.b1_last_synced AS account_b1_last_synced,
             claimed.b1_sync_status AS account_b1_sync_status,
@@ -16941,9 +17332,22 @@ async function loadB1CollectorsPublicPayload(options = {}) {
             cache.sync_status AS cache_b1_sync_status
      FROM collector_ids
      LEFT JOIN LATERAL (
-       SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug,
+       SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
               us.settings->>'profileNameColor' AS profile_name_color,
               us.settings->>'profileNameFont' AS profile_name_font,
+              COALESCE(p.hide_from_leaderboard, false) AS hide_from_leaderboard,
+              COALESCE(us.settings->>'b1LeaderboardVisible', 'false') = 'true' AS b1_leaderboard_opt_in,
+              EXISTS (
+                SELECT 1 FROM chasterstrike_principals cp WHERE cp.omerta_account_id = p.steam_id
+                UNION ALL
+                SELECT 1 FROM chasterstrike_steam_connections sc WHERE sc.account_id = p.steam_id
+                UNION ALL
+                SELECT 1 FROM chasterstrike_extension_sessions es
+                  WHERE es.account_id = p.steam_id AND es.deleted_at IS NULL
+                UNION ALL
+                SELECT 1 FROM chasterstrike_steam_identities si
+                  WHERE si.steam_id = collector_ids.steam_inventory_id OR si.steam_id = p.steam_id
+              ) AS chasterstrike_member,
               p.b1_count, p.b1_last_synced, p.b1_sync_status
        FROM players p
        LEFT JOIN user_settings us ON us.steam_id = p.steam_id
@@ -16966,35 +17370,87 @@ async function loadB1CollectorsPublicPayload(options = {}) {
      ORDER BY collector_ids.sort_order`,
     [B1_COLLECTOR_STEAM_IDS]
   );
-  const fallbackBySteamId = new Map(B1_COLLECTORS.map(collector => [collector.steamId, collector]));
-  const collectors = result.rows.map(row => b1CollectorPublicRow(
-    fallbackBySteamId.get(row.steam_inventory_id),
-    row,
-    profiles.get(row.steam_inventory_id)
-  ));
+  const registryOrder = new Map(B1_COLLECTORS.map((collector, index) => [collector.steamId, index]));
+  const collectors = result.rows.map(row => ({
+    ...b1CollectorPublicRow(B1_COLLECTORS[registryOrder.get(row.steam_inventory_id)] || { steamId: row.steam_inventory_id, name: null, avatar: null }, row, null),
+    b1_source: 'registry',
+    avatar: b1PublicAvatar(row.avatar) || b1PublicAvatar(B1_COLLECTORS[registryOrder.get(row.steam_inventory_id)]?.avatar),
+    hide_from_leaderboard: row.hide_from_leaderboard === true,
+    b1_leaderboard_opt_in: row.b1_leaderboard_opt_in === true,
+    chasterstrike_member: row.chasterstrike_member === true
+  }));
   const shouldRefreshCounts = collectors.some(collector => collector.b1_count_stale);
   if (shouldRefreshCounts) queueB1CollectorRegistryRefresh();
-  return {
-    collectors,
-    summary: b1CollectorsPublicSummary(collectors, profileState),
-    stale: profileState.stale === true,
+  let indexedRows = [];
+  let indexStale = false;
+  try {
+    indexedRows = await loadB1IndexedOwnerRows();
+  } catch (err) {
+    indexStale = true;
+    console.warn('Indexed B1 owners unavailable; public board omits unnamed owners:', err.message || err);
+  }
+  const partitioned = partitionB1Owners(collectors.concat(indexedRows.map(row => ({
+    ...b1IndexedCollectorRow(row),
+    avatar: b1PublicAvatar(row.avatar)
+  }))));
+  const missingNames = partitioned.named
+    .filter(row => !String(row.illicit_username || '').trim())
+    .map(row => row.steam_id);
+  const profiles = missingNames.length ? await loadB1IndexedSteamProfiles(missingNames) : new Map();
+  const named = partitioned.named.map(row => {
+    const profile = profiles.get(row.steam_id);
+    if (!profile) return row;
+    return {
+      ...row,
+      username: row.illicit_username || profile.username || row.username,
+      steam_username: profile.username || row.steam_username,
+      avatar: row.avatar || b1PublicAvatar(profile.avatar)
+    };
+  });
+  const board = buildB1LeaderboardPage(named, { limit: Math.max(1, named.length), offset: 0 });
+  const summary = b1CollectorsPublicSummary(board.listed, {});
+  return b1AssertPublicJson({
+    listed: board.listed.map(row => b1PublicCollector(row)),
+    singles: partitioned.singles,
+    otherOwners: partitioned.otherOwners,
+    anonymousB1: partitioned.anonymousB1,
+    summary: {
+      ...summary,
+      indexed: board.listed.length + partitioned.singles + partitioned.otherOwners,
+      singles: partitioned.singles,
+      other_owners: partitioned.otherOwners,
+      gold: board.tiers.gold,
+      diamond: board.tiers.diamond,
+      total_b1: summary.total_b1 + partitioned.anonymousB1,
+      thresholds: { listed_min: B1_LEADERBOARD_MIN_LISTED, gold_above: B1_LEADERBOARD_GOLD_ABOVE, diamond_above: B1_LEADERBOARD_DIAMOND_ABOVE }
+    },
+    stale: indexStale,
     refreshing: Boolean(b1CollectorRegistryRefresh)
+  });
+}
+
+async function loadB1CollectorsPublicPayload(options = {}) {
+  const snapshot = await loadCachedB1Leaderboard(options);
+  return pageCachedB1Leaderboard(snapshot, options);
+}
+
+function b1LeaderboardPageOptions(query = {}) {
+  return {
+    limit: parseLimit(query.limit, B1_LEADERBOARD_PAGE_DEFAULT, B1_LEADERBOARD_PAGE_MAX),
+    offset: Math.max(0, Number.parseInt(query.offset, 10) || 0)
   };
 }
 
 app.get('/api/public/b1-collectors', async (req, res) => {
   setNoStore(res);
   try {
-    return res.json(await loadB1CollectorsPublicPayload());
+    return res.json(await loadB1CollectorsPublicPayload(b1LeaderboardPageOptions(req.query)));
   } catch (err) {
     logEndpointError(req, err, 'B1 collector leaderboard failed');
-    const profileState = await loadB1CollectorSteamProfiles().catch(() => ({ profiles: new Map(), stale: true }));
-    const collectors = B1_COLLECTORS.map((registry, index) => b1CollectorPublicRow(
-      registry,
-      { sort_order: index + 1 },
-      profileState.profiles?.get(registry.steamId)
-    ));
-    return res.json({ collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false });
+    if (b1LeaderboardCache.snapshot) {
+      return res.json(pageCachedB1Leaderboard(b1LeaderboardCache.snapshot, b1LeaderboardPageOptions(req.query)));
+    }
+    return res.json(pageCachedB1Leaderboard(emptyB1LeaderboardSnapshot(), b1LeaderboardPageOptions(req.query)));
   }
 });
 
@@ -17007,13 +17463,11 @@ app.post('/api/public/b1-collectors/refresh', requireUser, async (req, res) => {
   }
   try {
     const refreshed = await (queueB1CollectorRegistryRefresh({ force: true }) || refreshB1CollectorBatch(2));
-    await loadB1CollectorSteamProfiles({ force: true });
-    const payload = await loadB1CollectorsPublicPayload();
+    b1LeaderboardCache = { snapshot: null, expiresAt: 0 };
+    const payload = await loadB1CollectorsPublicPayload({ ...b1LeaderboardPageOptions(req.query), force: true });
     return res.json({
-      counts: refreshed.counts,
-      errors: refreshed.errors,
-      failed: Object.keys(refreshed.errors).length,
-      complete: Object.keys(refreshed.errors).length === 0,
+      failed: Object.keys(refreshed.errors || {}).length,
+      complete: Object.keys(refreshed.errors || {}).length === 0,
       ...payload,
       refreshing: false
     });
@@ -22071,6 +22525,9 @@ app.post('/api/settings', requireUser, async (req, res) => {
     );
     clearPublicProfileCache(steamId);
     invalidatePublicEconomyCache();
+    if (Object.prototype.hasOwnProperty.call(settings, 'b1LeaderboardVisible') || Object.prototype.hasOwnProperty.call(settings, 'hideFromLeaderboard')) {
+      b1LeaderboardCache = { snapshot: null, expiresAt: 0 };
+    }
     res.json({ success: true, avatar: resolvedAvatar || null });
   } catch (err) {
     console.error('/api/settings failed:', err.message);

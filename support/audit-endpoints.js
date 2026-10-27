@@ -600,7 +600,9 @@ for (const marker of [
   'steamcommunity.com/profiles/${steamId}',
   'const claimed = Boolean(row.account_id)',
   'account_id: claimed ? row.account_id : null',
-  'await loadB1CollectorsPublicPayload()',
+  'await loadB1CollectorsPublicPayload(b1LeaderboardPageOptions(req.query))',
+  'await loadB1IndexedOwnerRows()',
+  'COALESCE(p.hide_from_leaderboard, false) = false',
   'B1_COLLECTORS.map('
 ]) {
   if (!b1CollectorRoute.includes(marker)) fail(`B1 collector claim/cache contract is missing: ${marker}`);
