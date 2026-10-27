@@ -28887,7 +28887,7 @@ const chasterStrikeCompanionRoot = path.join(__dirname, 'support', 'chasterstrik
 for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles)) {
   app.get(route, (req, res) => {
     res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-store' : 'public, max-age=300');
-    if (file === 'extension-main.html') {
+    if (file === 'extension-config.html') {
       const offer = chasterStrikeCompanion.companionOffer({ env: process.env, rootDir: chasterStrikeCompanionRoot });
       const html = chasterStrikeCompanion.renderExtensionPage(offer, path.join(__dirname, 'support', 'chasterstrike', file));
       return res.type(type).send(html);

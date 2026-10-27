@@ -38,8 +38,21 @@ function createWindow() {
   windowRef.on('closed', () => { windowRef = null; });
 }
 
+function appDataDir() {
+  try {
+    if (app.isPackaged) return app.getPath('userData');
+  } catch { /* electron app is not ready */ }
+  return ROOT;
+}
+
 function runCli(args) {
-  const child = spawn('node', [path.join(ROOT, 'cli.js'), ...args], { cwd: ROOT, detached: true, stdio: 'ignore' });
+  const home = appDataDir();
+  const child = spawn(process.execPath, [path.join(ROOT, 'cli.js'), ...args], {
+    cwd: home,
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', CHASTERSTRIKE_HOME: home },
+    detached: true,
+    stdio: 'ignore'
+  });
   child.unref();
 }
 
@@ -88,7 +101,7 @@ function settingsFrom(config, shock) {
 }
 
 async function signIn() {
-  const loaded = loadConfigFiles(ROOT, process.env);
+  const loaded = loadConfigFiles(appDataDir(), process.env);
   const tokens = await signInWithChaster({
     apiBase: loaded.config.apiBaseUrl,
     open: url => shell.openExternal(url)
@@ -116,7 +129,7 @@ async function signOut() {
 }
 
 app.whenReady().then(async () => {
-  const loaded = loadConfigFiles(ROOT, process.env);
+  const loaded = loadConfigFiles(appDataDir(), process.env);
   dryRun = loaded.config.dryRun !== false;
   await readSession();
   tray = new Tray(iconPath());
@@ -127,7 +140,7 @@ app.whenReady().then(async () => {
 });
 
 ipcMain.handle('load', async () => {
-  const loaded = loadConfigFiles(ROOT, process.env);
+  const loaded = loadConfigFiles(appDataDir(), process.env);
   dryRun = loaded.config.dryRun !== false;
   await readSession();
   rebuildTray();
@@ -137,7 +150,7 @@ ipcMain.handle('load', async () => {
 
 ipcMain.handle('save-settings', async (_event, values) => {
   if (!signedIn) return { ok: false, reason: 'signed-out' };
-  const current = loadConfigFiles(ROOT, process.env).config;
+  const current = loadConfigFiles(appDataDir(), process.env).config;
   const next = normalizeConfig({ ...current, ...values, dryRun: current.dryRun }).config;
   const previous = await readPiShock();
   const shock = {
@@ -146,7 +159,7 @@ ipcMain.handle('save-settings', async (_event, values) => {
     code: values.code || (previous && previous.code) || ''
   };
   await createKeychain().save('pishock', JSON.stringify(shock));
-  const file = path.join(ROOT, 'config.json');
+  const file = path.join(appDataDir(), 'config.json');
   const saved = {
     dryRun: next.dryRun,
     mode: next.mode,

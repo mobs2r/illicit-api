@@ -10,7 +10,8 @@ const express = require('express');
 const companion = require('./companion-download');
 
 const root = path.join(__dirname, 'zeus-shock');
-const template = path.join(__dirname, 'extension-main.html');
+const template = path.join(__dirname, 'extension-config.html');
+const mainPage = path.join(__dirname, 'extension-main.html');
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zeus-companion-'));
@@ -19,9 +20,9 @@ function fixture() {
   fs.writeFileSync(path.join(dir, 'README.md'), '# Setup\nCopy config.example.json to config.json.\n');
   fs.writeFileSync(path.join(dir, '.env.example'), 'PISHOCK_API_KEY=\n');
   fs.writeFileSync(path.join(dir, '.gitignore'), 'config.json\n.env\n');
-  fs.writeFileSync(path.join(dir, 'start.sh'), '#!/bin/sh\nexec node cli.js "$@"\n');
-  fs.chmodSync(path.join(dir, 'start.sh'), 0o755);
-  fs.writeFileSync(path.join(dir, 'start.bat'), '@echo off\r\nnode cli.js %*\r\n');
+  fs.mkdirSync(path.join(dir, 'dist'));
+  fs.writeFileSync(path.join(dir, 'dist', 'Chaster-Strike.exe'), 'windows-portable-exe');
+  fs.writeFileSync(path.join(dir, 'dist', 'Chaster-Strike.AppImage'), 'linux-appimage');
   fs.writeFileSync(path.join(dir, 'config.json'), '{"apiKey":"super-secret-api-key"}\n');
   fs.writeFileSync(path.join(dir, '.env'), 'PISHOCK_API_KEY=super-secret-api-key\n');
   fs.mkdirSync(path.join(dir, 'logs'));
@@ -61,11 +62,13 @@ test('per-OS download URLs override the shared URL and the local zip', () => {
   assert.equal(offer.linuxUrl, 'https://files.example/shared.zip');
 });
 
-test('the offer points at the local per-OS zips when the env URL is unset', () => {
-  const offer = companion.companionOffer({ env: {}, rootDir: root });
+test('the offer points at the local single-file routes when the artifacts exist', () => {
+  const dir = fixture();
+  const offer = companion.companionOffer({ env: {}, rootDir: dir });
   assert.equal(offer.windowsUrl, '/chasterstrike/companion/download?os=windows');
   assert.equal(offer.linuxUrl, '/chasterstrike/companion/download?os=linux');
   assert.equal(offer.guideUrl, '/chasterstrike/companion/guide');
+  assert.equal(companion.companionOffer({ env: {}, rootDir: root }), null);
 });
 
 test('the extension page renders both download buttons and omits the section when unavailable', () => {
@@ -88,66 +91,39 @@ test('the extension page renders both download buttons and omits the section whe
   assert.equal(hidden.includes('id="companionDownload"'), false);
   assert.equal(hidden.includes('Download for Windows'), false);
   assert.equal(fs.readFileSync(template, 'utf8').includes(companion.MARKER), true);
+  assert.equal(fs.readFileSync(mainPage, 'utf8').includes(companion.MARKER), false);
+  assert.equal(fs.readFileSync(mainPage, 'utf8').includes('Companion App'), false);
 });
 
-test('the companion zip leaves out config, env, logs, and reference audio', () => {
-  const dir = fixture();
-  const zip = companion.buildCompanionZip(dir);
-  assert.deepEqual(companion.zipNames(zip.buffer), zip.names);
-  assert.ok(zip.names.includes('zeus-shock/cli.js'));
-  assert.ok(zip.names.includes('zeus-shock/README.md'));
-  assert.ok(zip.names.includes('zeus-shock/.env.example'));
-  assert.ok(zip.names.includes('zeus-shock/.gitignore'));
-  assert.equal(zip.names.some(name => name.endsWith('/config.json') || name.endsWith('/.env')), false);
-  assert.equal(zip.names.some(name => name.includes('/logs/') || name.includes('/references/') || name.endsWith('.wav')), false);
-  assert.equal(zip.buffer.includes(Buffer.from('super-secret-api-key')), false);
-  assert.equal(companion.buildCompanionZip(path.join(os.tmpdir(), 'missing-zeus-companion')), null);
-});
-
-test('windows and linux zips keep their launcher and drop secrets', () => {
-  const windows = companion.buildCompanionZip(root, new Date(), 'windows');
-  const linux = companion.buildCompanionZip(root, new Date(), 'linux');
-  assert.ok(windows.names.includes('zeus-shock/start.bat'));
-  assert.equal(windows.names.includes('zeus-shock/start.sh'), false);
-  assert.ok(linux.names.includes('zeus-shock/start.sh'));
-  assert.equal(linux.names.includes('zeus-shock/start.bat'), false);
-  assert.equal(companion.zipModes(linux.buffer)['zeus-shock/start.sh'], 0o755);
-  assert.match(linux.buffer.toString('utf8'), /#!\/bin\/sh/);
-  assert.match(windows.buffer.toString('utf8'), /node cli\.js %\*/);
-  for (const zip of [windows, linux]) {
-    assert.equal(zip.names.some(name => /(^|\/)(config\.json|\.env)$/.test(name)), false);
-    assert.equal(zip.names.some(name => name.includes('/logs/') || name.includes('/references/') || name.endsWith('.wav')), false);
-  }
-});
-
-test('the download and guide routes serve the zip and the setup guide', async () => {
+test('the download route serves one portable file per OS and never the local config', async () => {
   const dir = fixture();
   const app = express();
-  companion.registerCompanionRoutes(app, { rootDir: dir });
+  companion.registerCompanionRoutes(app, {
+    rootDir: dir,
+    env: { CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_WINDOWS: 'https://files.example/Chaster-Strike.exe' }
+  });
   const server = http.createServer(app);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   try {
-    const linuxZip = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=linux`);
-    assert.equal(linuxZip.status, 200);
-    assert.match(linuxZip.headers.get('content-disposition'), /chaster-strike-zeus-shock-linux\.zip/);
-    const linuxNames = companion.zipNames(Buffer.from(await linuxZip.arrayBuffer()));
-    assert.ok(linuxNames.includes('zeus-shock/start.sh'));
-    assert.equal(linuxNames.includes('zeus-shock/start.bat'), false);
-    const windowsZip = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=windows`);
-    const windowsBody = Buffer.from(await windowsZip.arrayBuffer());
-    const windowsNames = companion.zipNames(windowsBody);
-    assert.ok(windowsNames.includes('zeus-shock/start.bat'));
-    assert.equal(windowsNames.some(name => name.endsWith('/config.json') || name.endsWith('/.env')), false);
-    assert.equal(windowsBody.includes(Buffer.from('super-secret-api-key')), false);
+    const linuxFile = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=linux`, { redirect: 'manual' });
+    assert.equal(linuxFile.status, 200);
+    assert.match(linuxFile.headers.get('content-disposition'), /Chaster-Strike\.AppImage/);
+    assert.equal(await linuxFile.text(), 'linux-appimage');
+    const windowsFile = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=windows`, { redirect: 'manual' });
+    assert.equal(windowsFile.status, 302);
+    assert.equal(windowsFile.headers.get('location'), 'https://files.example/Chaster-Strike.exe');
     const rejected = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=macos`);
     assert.equal(rejected.status, 400);
+    const missing = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download`);
+    assert.equal(missing.status, 400);
     const guide = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/guide`);
     assert.equal(guide.status, 200);
     const html = await guide.text();
     assert.match(html, /Setup guide/);
-    assert.match(html, /config\.example\.json/);
     assert.equal(html.includes('super-secret-api-key'), false);
+    assert.equal(companion.artifactPath(dir, 'windows').endsWith(`${path.sep}dist${path.sep}Chaster-Strike.exe`), true);
+    assert.equal(fs.readFileSync(path.join(dir, 'config.json'), 'utf8').includes('super-secret-api-key'), true);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
@@ -155,7 +131,7 @@ test('the download and guide routes serve the zip and the setup guide', async ()
 
 test('the download section uses the panel color so its labels stay readable', () => {
   const css = fs.readFileSync(path.join(__dirname, 'extension.css'), 'utf8');
-  assert.match(css, /\.companion-download \{[^}]*background:\s*var\(--panel\)/);
+  assert.match(css, /\.config-extension \.companion-download \{[^}]*border-radius:\s*12px/);
   assert.match(css, /body\.companion-guide-page \{[^}]*background:\s*var\(--page\)/);
   assert.match(companion.guidePage('# Setup'), /companion-guide-page/);
 });

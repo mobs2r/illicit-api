@@ -1,5 +1,6 @@
 {
   "name": "chasterstrike-zeus-shock",
+  "version": "1.0.0",
   "private": true,
   "description": "Local companion: shock a PiShock when the CS2 player dies to a Zeus x27. Chaster sign-in goes through Omerta and does not put a client secret in the app.",
   "main": "app/main.js",
@@ -29,15 +30,19 @@
       "ghost.svg",
       "ghost-*.png",
       "ghost.ico",
-      "start.sh",
-      "start.bat",
-      "config.example.json",
-      ".env.example",
-      "README.md",
-      "gamestate_integration_chasterstrike.cfg"
+      "gamestate_integration_chasterstrike.cfg",
+      "node_modules/loopback-capture/**/*",
+      "!**/*.test.js",
+      "!config.json",
+      "!.env",
+      "!.env.*",
+      "!logs/**",
+      "!references/**",
+      "!**/*.{wav,mp3,vsnd,vsnd_c,log}"
     ],
-    "win": { "icon": "ghost.ico", "target": ["nsis", "zip"] },
-    "linux": { "icon": "ghost-256.png", "category": "Utility", "target": ["AppImage", "tar.gz"] }
+    "asarUnpack": ["**/node_modules/loopback-capture/**"],
+    "win": { "icon": "ghost.ico", "target": ["portable"], "artifactName": "Chaster-Strike.${ext}" },
+    "linux": { "icon": "ghost-256.png", "category": "Utility", "target": ["AppImage"], "artifactName": "Chaster-Strike.${ext}" }
   },
   "optionalDependencies": {
     "loopback-capture": "3.0.2"

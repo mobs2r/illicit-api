@@ -13,7 +13,7 @@ const { parseChasterSession, parsePiShock } = require('./app/session');
 const { createCore } = require('./runtime');
 const { createTailer } = require('./tail');
 
-const ROOT = __dirname;
+const ROOT = process.env.CHASTERSTRIKE_HOME || __dirname;
 
 function resolveLogPath(value) {
   if (!value) return '';

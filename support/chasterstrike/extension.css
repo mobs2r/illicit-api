@@ -829,9 +829,9 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
   .main-extension .overview > div { border-radius: 10px; }
   .main-extension .match > summary { margin-inline: -3px; padding-inline: 5px; }
 }
-.companion-download { display: grid; gap: 8px; margin-top: 16px; padding: 16px 18px; background: var(--panel); color: var(--ink); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.companion-download h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; color: var(--ink); }
+.config-extension .companion-download { display: grid; gap: 8px; margin-top: 16px; padding: 14px; background: rgba(255, 255, 255, .018); color: var(--ink); border: 1px solid rgba(190, 184, 230, .12); border-radius: 12px; }
+.config-extension .companion-download h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; color: var(--ink); }
 .companion-ghost { width: 28px; height: 28px; flex: 0 0 auto; }
-.companion-download p { margin: 0; color: var(--muted); }
+.config-extension .companion-download p { margin: 0; color: var(--muted); }
 body.companion-guide-page { background: var(--page); }
 .companion-guide { white-space: pre-wrap; color: var(--ink); font: inherit; margin: 12px 0 0; }
