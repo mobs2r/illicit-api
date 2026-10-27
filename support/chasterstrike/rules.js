@@ -26,6 +26,67 @@ const MODERN_OUTCOMES = Object.freeze({
   dailyTaskPenaltySeconds: 1800
 });
 
+const MINUTE = 60, HOUR = 3600, DAY = 86400;
+const UNIT_SECONDS = { s: 1, m: MINUTE, h: HOUR, d: DAY };
+
+// Keyholders write amounts as seconds or with units: 90, "90s", "5m", "1.5h", "1h30m", "2d".
+function parseDuration(value) {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return NaN;
+  const text = value.trim().toLowerCase();
+  if (/^\d+(\.\d+)?$/.test(text)) return Number(text);
+  if (!/^(\d+(\.\d+)?\s*[smhd]\s*)+$/.test(text)) return NaN;
+  let total = 0;
+  for (const [, amount, unit] of text.matchAll(/(\d+(?:\.\d+)?)\s*([smhd])/g)) total += Number(amount) * UNIT_SECONDS[unit];
+  return Math.round(total);
+}
+
+function formatDuration(seconds) {
+  let left = Math.round(Math.abs(Number(seconds) || 0));
+  if (!left) return '0s';
+  const parts = [];
+  for (const [unit, size] of [['d', DAY], ['h', HOUR], ['m', MINUTE], ['s', 1]]) {
+    if (left >= size) { parts.push(`${Math.floor(left / size)}${unit}`); left %= size; }
+  }
+  return parts.join(' ');
+}
+
+// rank_v2 amounts a keyholder can set: [key, default, min, max, kind, label].
+// Rewards are stored as positive amounts. A penalty only tightens by growing,
+// a reward only by shrinking.
+const MODERN_AMOUNTS = Object.freeze([
+  ['death', 180, 0, DAY, 'penalty', 'Death'],
+  ['kill', 150, 0, HOUR, 'reward', 'Kill'],
+  ['win', 1800, 0, DAY, 'reward', 'Win'],
+  ['draw', 600, 0, 7 * DAY, 'penalty', 'Draw'],
+  ['loss', 3600, 0, 7 * DAY, 'penalty', 'Defeat'],
+  ['topFragger', 1200, 0, DAY, 'reward', 'Top Fragger'],
+  ['bottomFragger', 1200, 0, 7 * DAY, 'penalty', 'Bottom Fragger'],
+  ['negativeKd', 900, 0, 7 * DAY, 'penalty', 'Negative K/D'],
+  ['lossStreak', 1800, 0, 7 * DAY, 'penalty', 'Loss Streak'],
+  ['humiliation', 300, 0, DAY, 'penalty', 'Humiliation'],
+  ['teamKill', 600, 0, DAY, 'penalty', 'Team Kill'],
+  ['kick', 600, 0, 7 * DAY, 'penalty', 'Kick'],
+  ['coop', 300, 0, HOUR, 'reward', 'Keyholder Co-Op'],
+  ['cap', 10800, HOUR, 30 * DAY, 'penalty', 'Match Limit'],
+  ['frost', 4 * HOUR, 15 * MINUTE, 7 * DAY, 'penalty', 'Frost']
+]);
+const FREEZE_MODES = Object.freeze(['timed', 'indefinite']);
+// The severe-loss cliff fits each mode's length. Wingman is first to 9 and
+// RUSH ends within 15 rounds, so 16 deaths was out of reach there.
+const SEVERE_LOSS_DEATHS = Object.freeze({ wingman: 10, rush: 8 });
+
+function normalizeAmounts(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const amounts = {};
+  for (const [key, fallback, min, max, , label] of MODERN_AMOUNTS) {
+    const n = parseDuration(source[key] ?? fallback);
+    if (!Number.isFinite(n) || n < min || n > max) throw new Error(`Invalid contract amount: ${label} must be between ${formatDuration(min)} and ${formatDuration(max)}.`);
+    amounts[key] = Math.round(n);
+  }
+  return amounts;
+}
+
 const DAILY_TASK_PENALTIES = Object.freeze({win:1800,positive_kd:900,top_frag:1200,kills:300,assists:180,headshots:120,mvps:300,clutchesWon:600});
 const DAILY_TASK_KINDS = Object.freeze(Object.keys(DAILY_TASK_PENALTIES));
 
@@ -57,10 +118,14 @@ function normalizeContract(value = {}) {
     const modes=value.enabledModes ?? DEFAULT_MODES;
     if(!Array.isArray(modes)||modes.some(m=>!MODES.includes(m)))throw new Error('Invalid match modes');
     const dailyTasks=normalizeDailyTasks(value);
-    return {preset,scoring,killCredit:150,deathTax:180,assistFraction:.3,
+    const amounts=normalizeAmounts(value.amounts);
+    const freezeMode=value.freezeMode ?? 'timed';
+    if(!FREEZE_MODES.includes(freezeMode))throw new Error('Invalid contract freezeMode');
+    return {preset,scoring,killCredit:amounts.kill,deathTax:amounts.death,assistFraction:.3,
       dailyReliefCapSeconds:null,officialOnly:true,
-      kickPenaltySeconds:value.kickPenaltyEnabled===true?600:0,
-      coopBonusSeconds:value.coopEnabled===true?300:0,
+      kickPenaltySeconds:value.kickPenaltyEnabled===true?amounts.kick:0,
+      coopBonusSeconds:value.coopEnabled===true?amounts.coop:0,
+      amounts,freezeMode,
       kickPenaltyEnabled:value.kickPenaltyEnabled===true,coopEnabled:value.coopEnabled===true,
       bombEnabled:value.bombEnabled!==false,hostageEnabled:value.hostageEnabled!==false,flashesEnabled:value.flashesEnabled!==false,
       clutchFreeze:value.clutchFreeze===true,enabledModes:[...new Set(modes)],
@@ -103,6 +168,8 @@ function contractIsTighter(next, previous) {
     if(b.topFraggerEnabled===false&&a.topFraggerEnabled===true)return false;
     if(b.bottomFraggerEnabled===true&&a.bottomFraggerEnabled!==true)return false;
     for(const task of b.dailyTasks){const candidate=a.dailyTasks.find(item=>item.kind===task.kind);if(!candidate||candidate.target<task.target)return false;}
+    for(const [key,,,,kind] of MODERN_AMOUNTS)if(kind==='penalty'?a.amounts[key]<b.amounts[key]:a.amounts[key]>b.amounts[key])return false;
+    if(b.freezeMode==='indefinite'&&a.freezeMode!=='indefinite')return false;
   }
   const order = ['merciful', 'balanced', 'strict'];
   return order.indexOf(a.preset) >= order.indexOf(b.preset)
@@ -132,18 +199,18 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   line(`MATCH · ${kills} kills`, -kills * contract.killCredit);
   line(`MATCH · ${count(stats.assists)} assists`, -count(stats.assists) * contract.killCredit * contract.assistFraction);
   line(`MATCH · ${Math.min(kills, count(stats.headshots))} headshots`, -Math.min(kills, count(stats.headshots)) * rules.headshot);
-  if (modern && stats.result === 'loss') line('MATCH · Loss', MODERN_OUTCOMES.lossPenaltySeconds, true);
+  if (modern && stats.result === 'loss') line('MATCH · Loss', contract.amounts.loss, true);
   else if (!modern && stats.result === 'loss') line('MATCH · Loss', rules.loss, true);
-  if (modern && stats.result === 'tie') line('MATCH · Draw', MODERN_OUTCOMES.drawPenaltySeconds, true);
-  if (modern && contract.negativeKdPenaltyEnabled && kd < 1) line('MATCH · Negative K/D', MODERN_OUTCOMES.negativeKdPenaltySeconds, true);
+  if (modern && stats.result === 'tie') line('MATCH · Draw', contract.amounts.draw, true);
+  if (modern && contract.negativeKdPenaltyEnabled && kd < 1) line('MATCH · Negative K/D', contract.amounts.negativeKd, true);
   else if (!modern && kd < 0.75) line('MATCH · K/D below 0.75', rules.lowKd, true);
-  if (modern && stats.result === 'win') line('MATCH · Win reward', MODERN_OUTCOMES.winRewardSeconds);
+  if (modern && stats.result === 'win') line('MATCH · Win reward', -contract.amounts.win);
   else if (!modern && stats.result === 'win') line('MATCH · Win reward', rules.win);
-  if (modern && contract.topFraggerEnabled && stats.topFragger === true) line('MATCH · Top fragger reward', MODERN_OUTCOMES.topFraggerRewardSeconds);
-  if (modern && contract.bottomFraggerEnabled && stats.bottomFragger === true) line('MATCH · Bottom fragger penalty', MODERN_OUTCOMES.bottomFraggerPenaltySeconds, true);
-  if (modern && contract.lossStreakPenaltyEnabled && Number(stats.lossStreak) >= MODERN_OUTCOMES.lossStreakThreshold) line(`MATCH · ${MODERN_OUTCOMES.lossStreakThreshold}-match loss streak`, MODERN_OUTCOMES.lossStreakPenaltySeconds, true);
-  if (modern && contract.humiliationPenaltyEnabled && count(stats.humiliationDeaths)) line(`MATCH · ${count(stats.humiliationDeaths)} humiliation ${count(stats.humiliationDeaths) === 1 ? 'death' : 'deaths'}`, count(stats.humiliationDeaths) * MODERN_OUTCOMES.humiliationPenaltySeconds, true);
-  if (modern && contract.teamKillPenaltyEnabled && count(stats.teamKills)) line(`MATCH · ${count(stats.teamKills)} team ${count(stats.teamKills) === 1 ? 'kill' : 'kills'}`, count(stats.teamKills) * MODERN_OUTCOMES.teamKillPenaltySeconds, true);
+  if (modern && contract.topFraggerEnabled && stats.topFragger === true) line('MATCH · Top fragger reward', -contract.amounts.topFragger);
+  if (modern && contract.bottomFraggerEnabled && stats.bottomFragger === true) line('MATCH · Bottom fragger penalty', contract.amounts.bottomFragger, true);
+  if (modern && contract.lossStreakPenaltyEnabled && Number(stats.lossStreak) >= MODERN_OUTCOMES.lossStreakThreshold) line(`MATCH · ${MODERN_OUTCOMES.lossStreakThreshold}-match loss streak`, contract.amounts.lossStreak, true);
+  if (modern && contract.humiliationPenaltyEnabled && count(stats.humiliationDeaths)) line(`MATCH · ${count(stats.humiliationDeaths)} humiliation ${count(stats.humiliationDeaths) === 1 ? 'death' : 'deaths'}`, count(stats.humiliationDeaths) * contract.amounts.humiliation, true);
+  if (modern && contract.teamKillPenaltyEnabled && count(stats.teamKills)) line(`MATCH · ${count(stats.teamKills)} team ${count(stats.teamKills) === 1 ? 'kill' : 'kills'}`, count(stats.teamKills) * contract.amounts.teamKill, true);
   if (modern && contract.dailyTasks.length) {
     const states = Array.isArray(stats.dailyTasks) ? stats.dailyTasks : stats.dailyTask ? [stats.dailyTask] : [];
     for (const task of contract.dailyTasks) {
@@ -172,18 +239,25 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   const excluded=modern&&!contract.enabledModes.includes(mode);
   const modeWarning = excluded ? `Mode ${mode} is not selected or could not be identified. No lock changes are planned.` : confidence === 'low' ? `Mode ${mode}: low confidence. ${contract.officialOnly ? 'Relief is disabled by the contract.' : 'The contract allows non-competitive relief.'}` : '';
   const rawSeconds = breakdown.reduce((total, item) => total + item.seconds, 0);
-  let netSeconds = modern ? Math.min(rules.cap, rawSeconds) : Math.max(-1800, Math.min(rules.cap, rawSeconds));
+  let netSeconds = modern ? Math.min(contract.amounts.cap, rawSeconds) : Math.max(-1800, Math.min(rules.cap, rawSeconds));
   if(contract.dailyReliefCapSeconds!==null)netSeconds = Math.max(-Math.floor(contract.dailyReliefCapSeconds), netSeconds);
   if (confidence === 'low' && contract.officialOnly) netSeconds = Math.max(0, netSeconds);
   if(excluded)netSeconds=0;
   if (netSeconds !== rawSeconds) line('MATCH · Cap / mode adjustment', netSeconds - rawSeconds);
-  const actions = [];
-  if (netSeconds > 0) actions.push({ name: 'add_time', seconds: netSeconds, reason: 'CS2 performance penalty' });
-  if (netSeconds < 0) actions.push({ name: 'remove_time', seconds: Math.abs(netSeconds), reason: 'CS2 performance reward' });
   const thrown = rounds.some(round => round?.matchPoint === true && round.won === false && count(round.clutchAlive) >= 3 && round.clutchWon === false);
-  if (!excluded && contract.clutchFreeze && stats.result === 'loss' && (thrown || (kd < 0.6 && deaths >= 16))) {
-    actions.push({ name: 'freeze', reason: thrown ? 'Lost match-point 1v3+ clutch' : 'Severe loss: below 0.60 K/D with 16+ deaths' });
+  const cliff = modern ? SEVERE_LOSS_DEATHS[mode] || 16 : 16;
+  const freezeReason = !excluded && contract.clutchFreeze && stats.result === 'loss' && (thrown || (kd < 0.6 && deaths >= cliff))
+    ? (thrown ? 'Lost match-point 1v3+ clutch' : `Severe loss: below 0.60 K/D with ${cliff}+ deaths`) : '';
+  // A timed frost adds its length as time instead of a freeze only the keyholder can lift.
+  const frost = freezeReason && modern && contract.freezeMode === 'timed';
+  if (frost) {
+    line(`MATCH · Frost ${formatDuration(contract.amounts.frost)} · ${freezeReason}`, contract.amounts.frost);
+    netSeconds += contract.amounts.frost;
   }
+  const actions = [];
+  if (netSeconds > 0) actions.push({ name: 'add_time', seconds: netSeconds, reason: frost ? `CS2 performance penalty + frost (${freezeReason})` : 'CS2 performance penalty' });
+  if (netSeconds < 0) actions.push({ name: 'remove_time', seconds: Math.abs(netSeconds), reason: 'CS2 performance reward' });
+  if (freezeReason && !frost) actions.push({ name: 'freeze', reason: freezeReason });
   const roundEvents=rounds.filter(round=>Array.isArray(round.events)).map(round=>{
     let killsSeen=0,deathSeen=false;
     const events=round.events.map(event=>{
@@ -214,4 +288,4 @@ function buildPunishmentPlan(stats, preset = 'balanced', savedContract = {}) {
   };
 }
 
-module.exports = { PRESETS, MODERN_OUTCOMES, buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter };
+module.exports = { PRESETS, MODERN_OUTCOMES, MODERN_AMOUNTS, SEVERE_LOSS_DEATHS, parseDuration, formatDuration, buildPunishmentPlan, isPunishmentPreset, normalizeContract, contractIsTighter };

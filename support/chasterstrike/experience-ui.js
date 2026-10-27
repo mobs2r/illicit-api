@@ -62,6 +62,40 @@ const StrikeExperience = (() => {
     }
     return notices.some(Boolean)?`<section class="state-notices" aria-label="Lock notices">${notices.join('')}</section>`:'';
   }
+  function pillIcon(kind) {
+    const paths = {
+      attention: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>',
+      test: '<path d="M9 3h6M10 3v5.2L5.4 19.2A2 2 0 0 0 7.2 22h9.6a2 2 0 0 0 1.8-2.8L14 8.2V3"/><path d="M8.2 14h7.6"/>',
+      self: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
+    };
+    return `<svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[kind] || ''}</svg>`;
+  }
+  function statusBadge(data) {
+    const readiness = data?.readiness || {};
+    const linked = data?.auth?.signedIn === true;
+    const connected = readiness.matchHistoryConnected === true;
+    const ready = connected && readiness.resolverOnline === true && readiness.automationEnabled === true;
+    const label = !linked ? 'Connect' : !connected ? (historyConfigured(data) ? 'Attention' : 'Setup') : ready ? 'Online' : 'Pending';
+    const attention = label === 'Attention';
+    const icon = attention ? pillIcon('attention') : '<span class="status-dot" aria-hidden="true"></span>';
+    return `<span class="badge ${ready ? 'ready' : 'attention'}${attention ? ' lock-pill attention-pill' : ''}" role="status" aria-label="${esc(label)}">${icon}<span class="pill-label">${esc(label)}</span></span>`;
+  }
+  function lockPills(data) {
+    const pills = [];
+    if (data?.selfLock === true) pills.push(lockPill('self', 'Self-Lock', 'Self-lock. You hold this lock yourself.'));
+    if (data?.lock?.isTestLock === true) pills.push(lockPill('test', 'Test Lock', 'Test lock'));
+    return pills.join('');
+  }
+  function lockPill(kind, label, description) {
+    const cls = kind === 'test' ? 'session-role lock-type test-lock lock-pill' : 'session-role lock-pill self-lock';
+    return `<span class="${cls}" role="status" aria-label="${esc(description)}">${pillIcon(kind)}<span class="pill-label">${esc(label)}</span></span>`;
+  }
+  // Only bots whose server credentials are present. Anything else is omitted.
+  function configuredBots(notifications) {
+    const source = notifications && typeof notifications === 'object' ? notifications : {};
+    return [['steam', source.bot], ['x', source.xBot], ['discord', source.discordBot], ['omerta', source.omertaBot]]
+      .filter(([, bot]) => bot?.configured === true).map(([id]) => id);
+  }
   function optionsMarkup(data) {
     if(!data.notifications)return '';
     const options=data.notifications.options||{};
@@ -69,6 +103,6 @@ const StrikeExperience = (() => {
     return `<form id="notificationOptionsForm" class="contract-form notification-options"><div class="section-heading"><h3>My notifications</h3><span class="field-help">Steam · Only for you</span></div><div class="notification-toggles">${choices.map(([key,label,help])=>`<label class="toggle"><input type="checkbox" name="${key}" ${options[key]?'checked':''}><span><strong>${label}</strong><small>${help}</small></span></label>`).join('')}</div><div class="actions"><button type="submit" class="button" ${!data.auth?.signedIn?'disabled':''}>Save notifications</button><span class="field-help">Match cards use the Cards switch above.</span></div></form>`;
   }
   // Older cached main bundles still call this; keep the removed block empty.
-  return {matchProgress,queueMarkup,freezeMarkup,noticesMarkup,snowflakeIcon,pumpkinIcon,historyConfigured,needsFrontSetup,optionsMarkup,helpMarkup:()=>''};
+  return {matchProgress,queueMarkup,freezeMarkup,noticesMarkup,snowflakeIcon,pumpkinIcon,historyConfigured,needsFrontSetup,optionsMarkup,helpMarkup:()=>'',pillIcon,statusBadge,lockPills,configuredBots};
 })();
 if(typeof module!=='undefined')module.exports=StrikeExperience;

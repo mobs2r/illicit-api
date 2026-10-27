@@ -9,7 +9,8 @@ test('bot projection uses the owner-maintained level and exposes aggregates only
     const bot=publicBotProfile({online:true,autoAccept:true,level,friendCount:18,friends:{secret:3},persona:{name:'secret'},friendCapacity:999999});
     assert.equal(bot.level,13);assert.equal(bot.friendCapacity,315);
     assert.equal(bot.friendCount,18);
-    assert.deepEqual(Object.keys(bot),['online','autoAccept','avatarUrl','level','friendCount','friendCapacity']);
+    assert.deepEqual(Object.keys(bot),['online','autoAccept','avatarUrl','level','friendCount','friendCapacity','configured']);
+    assert.equal(bot.configured,false);
     assert.equal(JSON.stringify(bot).includes('secret'),false);
   }
 });
@@ -20,6 +21,8 @@ test('unavailable and malformed bot metadata stays unknown, never a fabricated z
   }
   const avatarUrl='https://steamcdn-a.akamaihd.net/steamcommunity/public/images/avatars/ab/'+'a'.repeat(40)+'_full.jpg';
   assert.equal(publicBotProfile({avatarUrl}).avatarUrl,avatarUrl);
+  assert.equal(publicBotProfile({configured:true,token:'steam-secret',friends:['private']}).configured,true);
+  assert.equal(JSON.stringify(publicBotProfile({configured:true,token:'steam-secret',friends:['private']})).includes('secret'),false);
 });
 test('session projection cannot expose resolver friends or raw personas', () => {
   const session={session:{lock:{_id:'lock',user:{_id:'wearer'}},config:{}},role:'wearer',userId:'wearer'};
