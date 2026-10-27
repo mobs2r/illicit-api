@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const sourceRoot = path.resolve(process.argv[2] || '');
-const outputPath = path.resolve(process.argv[3] || path.join(__dirname, 'catalog.json'));
+const outputPath = path.resolve(process.argv[3] || path.join(__dirname, 'catalog.local.json'));
 const gameBuild = String(process.argv[4] || 'unknown').trim();
 
 if (!sourceRoot || !fs.existsSync(sourceRoot)) {
@@ -92,3 +92,4 @@ const catalog = {
 
 fs.writeFileSync(outputPath, `${JSON.stringify(catalog, null, 2)}\n`, 'utf8');
 console.log(`Wrote ${items.length} trusted WEBFISHING definitions to ${outputPath}`);
+console.log('Upload this file and set WEBFISHING_CATALOG_URL. Do not commit it.');

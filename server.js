@@ -22,6 +22,7 @@ const { promisify } = require('util');
 const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
+const { assetUrl, fetchAssetSync, loadJsonAssetSync } = require('./support/external-assets');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
@@ -5512,7 +5513,28 @@ const ARCADE_CATALOG = [
   { id: 'halloweenScratcher', type: 'scratcher', price: 75, rarity: 'Epic', eventShopOnly: 'halloween' }
 ];
 const ARCADE_CATALOG_BY_ID = new Map(ARCADE_CATALOG.map(item => [item.id, item]));
-const WEBFISHING_NATIVE_CATALOG = require('./support/integrations/webfishing_lure/catalog.json');
+function emptyWebfishingCatalog() {
+  return {
+    schema_version: 1,
+    steam_app_id: '3146520',
+    game_build: '',
+    source: 'unconfigured',
+    generated_at: null,
+    item_count: 0,
+    items: []
+  };
+}
+function webfishingNativeCatalogFromExternal() {
+  const parsed = loadJsonAssetSync('WEBFISHING_CATALOG_URL');
+  if (!parsed || !Array.isArray(parsed.items)) {
+    if (assetUrl('WEBFISHING_CATALOG_URL')) {
+      console.warn('WEBFISHING_CATALOG_URL did not return a catalog with an items array; continuing with an empty catalog');
+    }
+    return emptyWebfishingCatalog();
+  }
+  return parsed;
+}
+const WEBFISHING_NATIVE_CATALOG = webfishingNativeCatalogFromExternal();
 const WEBFISHING_ITEMS_ENABLED = true;
 const WEBFISHING_ITEM_PREFIX = 'webfishing:';
 const WEBFISHING_ITEM_TYPES = new Set(['webfishing_cosmetic', 'webfishing_tool', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible']);
@@ -26064,7 +26086,10 @@ function publicIntegrationDownload(download) {
     requiresServerSecret: download.requiresServerSecret,
     downloadUrl,
     guideUrl: download.guideUrl,
-    contents: (download.files || []).map(([, archivePath]) => archivePath)
+    contents: [
+      ...(download.files || []).map(([, archivePath]) => archivePath),
+      ...(download.remoteFiles || []).filter(remote => assetUrl(remote.key)).map(remote => remote.archivePath)
+    ]
   };
 }
 
@@ -26099,14 +26124,36 @@ app.get('/downloads/:packageId.zip', (req, res) => {
   const download = publicIntegrationDownloads.find(entry => entry.id === packageId && entry.format === 'zip');
   if (!download) return res.status(404).json({ error: 'Download not found' });
   try {
-    const entries = [{ name: 'ResupplyLocker/INSTALL.md', data: Buffer.from(integrationInstallReadme(download), 'utf8') }];
-    for (const [sourcePath, archivePath] of download.files) {
+    const remoteEntries = [];
+    const omittedRemote = [];
+    for (const remote of download.remoteFiles || []) {
+      const archivePath = String(remote.archivePath || '').replace(/\\/g, '/');
+      if (!archivePath || archivePath.includes('..')) continue;
+      let data = null;
+      try {
+        data = fetchAssetSync(remote.key, { maxBytes: 20 * 1024 * 1024 });
+      } catch (err) {
+        console.warn(`Integration file ${archivePath} skipped:`, err.message || err);
+      }
+      if (!data || !data.length) {
+        omittedRemote.push(archivePath);
+        continue;
+      }
+      remoteEntries.push({ name: archivePath, data });
+    }
+    let installText = integrationInstallReadme(download);
+    if (omittedRemote.length) {
+      installText += `\n\n## External files\n\nThese files are hosted outside the repository and were omitted because their URL is unset or unreachable:\n\n${omittedRemote.map(name => `- ${name}`).join('\n')}\n\nSet WEBFISHING_BRIDGE_DLL_URL (environment or support/external-assets.json) to include the bridge DLL.\n`;
+    }
+    const entries = [{ name: 'ResupplyLocker/INSTALL.md', data: Buffer.from(installText, 'utf8') }];
+    for (const [sourcePath, archivePath] of download.files || []) {
       const absolutePath = path.resolve(__dirname, sourcePath);
       if (!absolutePath.startsWith(`${__dirname}${path.sep}`) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
         throw new Error(`Package source is missing: ${sourcePath}`);
       }
       entries.push({ name: archivePath, data: fs.readFileSync(absolutePath) });
     }
+    entries.push(...remoteEntries);
     const archive = createStoredZip(entries);
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.setHeader('Content-Type', 'application/zip');
@@ -26154,15 +26201,19 @@ app.get('/community-pages.css', (req, res) => {
   return res.type('text/css').sendFile(path.join(__dirname, 'community-pages.css'));
 });
 
-app.get('/assets/library/minecraft.jpg', (req, res) => {
+function sendConfiguredLibraryImage(res, key) {
+  const target = assetUrl(key);
+  if (!target) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(404).type('text/plain; charset=utf-8').send('This library image is not configured.');
+  }
   res.setHeader('Cache-Control', 'public, max-age=86400');
-  return res.sendFile(path.join(__dirname, 'assets', 'library', 'minecraft.jpg'));
-});
+  return res.redirect(302, target);
+}
 
-app.get('/assets/library/webfishing.jpg', (req, res) => {
-  res.set('Cache-Control', 'public, max-age=86400');
-  return res.sendFile(path.join(__dirname, 'assets', 'library', 'webfishing.jpg'));
-});
+app.get('/assets/library/minecraft.jpg', (req, res) => sendConfiguredLibraryImage(res, 'LIBRARY_MINECRAFT_IMAGE_URL'));
+
+app.get('/assets/library/webfishing.jpg', (req, res) => sendConfiguredLibraryImage(res, 'LIBRARY_WEBFISHING_IMAGE_URL'));
 
 app.get('/library-assets/hls.min.js', (req, res) => {
   res.set('Cache-Control', 'public, max-age=86400');
