@@ -520,7 +520,7 @@ Connect to `wss://your-app.up.railway.app` and send/receive JSON messages.
 
 1. Fork or push this repo to GitHub.
 2. In Railway, click **New Project → Deploy from GitHub repo** and select the repo.
-3. Railway will detect `package.json` and run `npm start` automatically.
+3. Railway will detect `package.json` and run `npm start` automatically. The Railpack build also runs `npm run build`, which compiles the pinned RUSH demo parser (`scripts/build-demoparser2.sh`) on the Omerta service. That step needs the packages in `railpack.json`.
 4. Go to **Variables** and add `DATABASE_URL`, a 32+ character `API_SECRET`, and a different 32+ character `SESSION_SECRET`.
 5. Add the relevant OAuth variables for each provider you want enabled.
 6. Set `FRONTEND_URL` to `https://illicit.page` (or your frontend URL).

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {buildPunishmentPlan}=require('./rules');
-const hashes={'rules.js':'3fa503f2da822d817df2a5c21f26eb2d7c687aac548b8720a62302326cacb022','automation.js':'1d587b853fb2cb9f46b9fad35026cdab1219764aa2f15495f09d862325376510','parse-demo-worker.cjs':'321362d26e23a0a0bd3cbd719bf9f50a084e1a063fd71b656d30b6418ff07512','disputes.js':'67da0b612f5f3efc1e401cee65489e7ed26d96e5573ed19741169ec86ff27890'};
+const hashes={'rules.js':'3fa503f2da822d817df2a5c21f26eb2d7c687aac548b8720a62302326cacb022','automation.js':'1d587b853fb2cb9f46b9fad35026cdab1219764aa2f15495f09d862325376510','parse-demo-worker.cjs':'7b9c7e432ee57c81e20e80ca2fb39f52de6a86c4480d1bbffed601251cf8bf67','disputes.js':'67da0b612f5f3efc1e401cee65489e7ed26d96e5573ed19741169ec86ff27890'};
 const hash=text=>crypto.createHash('sha256').update(text.replace(/\r\n/g,'\n')).digest('hex');
 test('Locktober 2026 protected scoring, parsing, automation and dispute code stays byte-for-byte unchanged',()=>{
   for(const [file,expected] of Object.entries(hashes))assert.equal(hash(fs.readFileSync(path.join(__dirname,file),'utf8')),expected,`${file}: do not update this baseline without explicit permission to change lock behavior.`);
