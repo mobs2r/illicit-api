@@ -22,7 +22,7 @@ const { promisify } = require('util');
 const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
-const { assetUrl, fetchAsset, loadJsonAsset } = require('./support/external-assets');
+const { assetUrl, fetchAsset, loadJsonAsset, createCatalogRefresher } = require('./support/external-assets');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
@@ -5583,7 +5583,7 @@ function buildWebfishingStaticCatalog(nativeCatalog) {
     });
   }));
 }
-function applyWebfishingCatalog(nativeCatalog, state) {
+function applyWebfishingCatalog(nativeCatalog, state, { warn = true } = {}) {
   for (const id of appliedWebfishingItemIds) ARCADE_CATALOG_BY_ID.delete(id);
   WEBFISHING_NATIVE_CATALOG = nativeCatalog && Array.isArray(nativeCatalog.items) ? nativeCatalog : emptyWebfishingCatalog();
   WEBFISHING_STATIC_CATALOG = buildWebfishingStaticCatalog(WEBFISHING_NATIVE_CATALOG);
@@ -5608,26 +5608,50 @@ function applyWebfishingCatalog(nativeCatalog, state) {
     itemCount: WEBFISHING_STATIC_CATALOG.length,
     message
   };
-  if (state === 'unconfigured' || state === 'unavailable') console.warn(message);
+  if (warn && (state === 'unconfigured' || state === 'unavailable')) console.warn(message);
 }
-function refreshWebfishingCatalog() {
-  if (!assetUrl('WEBFISHING_CATALOG_URL')) return Promise.resolve();
-  return loadJsonAsset('WEBFISHING_CATALOG_URL', { maxBytes: 8 * 1024 * 1024, timeoutMs: 20000 })
-    .then(parsed => {
-      if (!parsed || !Array.isArray(parsed.items)) {
-        console.warn('WEBFISHING_CATALOG_URL did not return a catalog with an items array. Continuing with an empty catalog.');
-        applyWebfishingCatalog(emptyWebfishingCatalog(), 'unavailable');
-        return;
-      }
-      applyWebfishingCatalog(parsed, 'ready');
-    })
-    .catch(err => {
-      console.warn(`WEBFISHING catalog could not be loaded: ${String(err.message || err).replace(/https?:\/\/\S+/g, '[url]')}. Continuing with an empty catalog.`);
-      applyWebfishingCatalog(emptyWebfishingCatalog(), 'unavailable');
-    });
+function webfishingCatalogFailureDetail(err) {
+  return String(err && err.message || err || 'unavailable').replace(/https?:\/\/\S+/g, '[url]');
 }
+const webfishingCatalogRefresher = createCatalogRefresher({
+  load(attempt) {
+    return loadJsonAsset('WEBFISHING_CATALOG_URL', { maxBytes: 8 * 1024 * 1024, timeoutMs: 20000, bypassCache: true })
+      .then(parsed => {
+        if (!parsed || !Array.isArray(parsed.items)) {
+          const error = new Error('WEBFISHING_CATALOG_URL did not return a catalog with an items array');
+          error.code = 'EXTERNAL_ASSET_INVALID';
+          throw error;
+        }
+        return parsed;
+      })
+      .catch(err => {
+        console.warn(`WEBFISHING catalog attempt ${attempt + 1} failed: ${webfishingCatalogFailureDetail(err)}`);
+        throw err;
+      });
+  },
+  onSuccess(parsed) {
+    applyWebfishingCatalog(parsed, 'ready');
+  },
+  onFailure(err) {
+    const detail = webfishingCatalogFailureDetail(err);
+    if (WEBFISHING_STATIC_CATALOG.length) {
+      console.warn(`WEBFISHING catalog refresh failed: ${detail}. Keeping the last good catalog.`);
+      webfishingCatalogStatus = {
+        state: 'stale',
+        checkedAt: new Date().toISOString(),
+        hash: WEBFISHING_CATALOG_HASH,
+        build: String(WEBFISHING_NATIVE_CATALOG.game_build || ''),
+        itemCount: WEBFISHING_STATIC_CATALOG.length,
+        message: 'WEBFISHING catalog refresh failed. Serving the last good catalog.'
+      };
+      return;
+    }
+    console.warn(`WEBFISHING catalog could not be loaded: ${detail}. Continuing with an empty catalog.`);
+    applyWebfishingCatalog(emptyWebfishingCatalog(), 'unavailable', { warn: false });
+  }
+});
 applyWebfishingCatalog(emptyWebfishingCatalog(), assetUrl('WEBFISHING_CATALOG_URL') ? 'loading' : 'unconfigured');
-refreshWebfishingCatalog();
+if (assetUrl('WEBFISHING_CATALOG_URL')) webfishingCatalogRefresher.start();
 const WEBFISHING_STARTER_ITEM_ID = 'webfishing:tool:simple_fishing_rod';
 const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', ...WEBFISHING_ITEM_TYPES]);
 const COIN_BOOSTER_ITEM_IDS = Object.freeze([
@@ -26178,6 +26202,9 @@ app.get('/downloads/:packageId.zip', (req, res) => {
       if (res.headersSent) return;
       if (err.code === 'EXTERNAL_ASSET_TIMEOUT') {
         return res.status(504).json({ error: 'The hosted integration file timed out. Try again shortly.' });
+      }
+      if (err.code === 'EXTERNAL_ASSET_INTEGRITY') {
+        return res.status(502).json({ error: 'The hosted integration file failed its integrity check and was not served.' });
       }
       if (err.code === 'EXTERNAL_ASSET_UPSTREAM' || err.code === 'EXTERNAL_ASSET_EMPTY' || err.code === 'EXTERNAL_ASSET_TOO_LARGE' || err.code === 'EXTERNAL_ASSET_UNAVAILABLE') {
         return res.status(502).json({ error: `The hosted integration file could not be downloaded. Check ${err.assetKey || 'the external asset URL'} and try again.` });
