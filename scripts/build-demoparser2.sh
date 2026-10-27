@@ -10,6 +10,11 @@ OUT="$ROOT/vendor/demoparser2/demoparser2.linux-x64-gnu.node"
 UPSTREAM_REPO="https://github.com/LaihoE/demoparser.git"
 UPSTREAM_COMMIT="45ca85aeac8fb0de9d385124d2c7fe0e7b8ff0c8"
 RUST_TOOLCHAIN="1.97.0"
+# rustup 1.29.2, the current static.rust-lang.org dist as of 2026-10-27.
+# https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init.sha256
+RUSTUP_INIT_VERSION="1.29.2"
+RUSTUP_INIT_SHA256="5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4"
+RUSTUP_INIT_URL="https://static.rust-lang.org/rustup/archive/${RUSTUP_INIT_VERSION}/x86_64-unknown-linux-gnu/rustup-init"
 
 on_railway=0
 if [[ -n "${RAILWAY_ENVIRONMENT:-}${RAILWAY_SERVICE_ID:-}" ]]; then
@@ -32,7 +37,7 @@ if ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
   exit 0
 fi
 
-for cmd in curl git patch strip; do
+for cmd in curl git patch strip sha256sum; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "build-demoparser2: missing $cmd" >&2
     exit 1
@@ -43,21 +48,49 @@ if ! command -v protoc >/dev/null 2>&1; then
   exit 1
 fi
 
-# Prefer the distro gcc. On this image `cc` is clang, and clang's libgcc search
+# Prefer the distro gcc. On some images `cc` is clang, and clang's libgcc search
 # path records a different GCC note than the addon was first linked with.
 if command -v gcc >/dev/null 2>&1; then
   export CC="${CC:-gcc}"
   export CXX="${CXX:-g++}"
 fi
 
-workdir="$(mktemp -d)"
-cleanup() { rm -rf "$workdir"; }
-trap cleanup EXIT
+if [[ -n "${DEMOPARSER_CACHE_DIR:-}" ]]; then
+  CACHE_ROOT="$DEMOPARSER_CACHE_DIR"
+elif [[ "$on_railway" -eq 1 ]]; then
+  # Railpack mounts this path on the build step. See railpack.json.
+  CACHE_ROOT="/opt/demoparser-cache"
+else
+  CACHE_ROOT="$ROOT/.cache/demoparser"
+fi
+mkdir -p "$CACHE_ROOT"
 
-export RUSTUP_HOME="$workdir/rustup"
-export CARGO_HOME="$workdir/cargo"
-curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | \
-  RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --default-toolchain "$RUST_TOOLCHAIN" --profile minimal --no-modify-path
+patch_hash="$(sha256sum "$PATCH" | awk '{print $1}')"
+stamp="${UPSTREAM_COMMIT} ${RUST_TOOLCHAIN} rustup-init ${RUSTUP_INIT_VERSION} ${RUSTUP_INIT_SHA256} patch ${patch_hash}"
+if [[ "$(cat "$CACHE_ROOT/stamp" 2>/dev/null || true)" != "$stamp" ]]; then
+  echo "build-demoparser2: pin changed, clearing compiled artifacts in ${CACHE_ROOT}"
+  find "$CACHE_ROOT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+  printf '%s\n' "$stamp" > "$CACHE_ROOT/stamp"
+fi
+
+export RUSTUP_HOME="$CACHE_ROOT/rustup"
+export CARGO_HOME="$CACHE_ROOT/cargo"
+export CARGO_TARGET_DIR="$CACHE_ROOT/target"
+mkdir -p "$RUSTUP_HOME" "$CARGO_HOME" "$CARGO_TARGET_DIR"
+
+if [[ ! -x "$CARGO_HOME/bin/rustc" ]] || ! "$CARGO_HOME/bin/rustc" --version 2>/dev/null | grep -q "^rustc ${RUST_TOOLCHAIN} "; then
+  installer="$(mktemp)"
+  curl --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 -fsSL "$RUSTUP_INIT_URL" -o "$installer"
+  actual="$(sha256sum "$installer" | awk '{print $1}')"
+  if [[ "$actual" != "$RUSTUP_INIT_SHA256" ]]; then
+    echo "build-demoparser2: rustup-init ${RUSTUP_INIT_VERSION} sha256 ${actual} != ${RUSTUP_INIT_SHA256}" >&2
+    rm -f "$installer"
+    exit 1
+  fi
+  chmod 755 "$installer"
+  RUSTUP_INIT_SKIP_PATH_CHECK=yes "$installer" -y --default-toolchain "$RUST_TOOLCHAIN" --profile minimal --no-modify-path
+  rm -f "$installer"
+fi
 # shellcheck disable=SC1091
 source "$CARGO_HOME/env"
 rustc_version="$(rustc --version)"
@@ -69,27 +102,34 @@ case "$rustc_version" in
     ;;
 esac
 
-echo "build-demoparser2: fetching ${UPSTREAM_REPO} ${UPSTREAM_COMMIT}"
-git -C "$workdir" init -q src
-git -C "$workdir/src" remote add origin "$UPSTREAM_REPO"
-git -C "$workdir/src" fetch --depth 1 origin "$UPSTREAM_COMMIT"
-git -C "$workdir/src" checkout --quiet FETCH_HEAD
-head="$(git -C "$workdir/src" rev-parse HEAD)"
+src="$CACHE_ROOT/src"
+if [[ ! -d "$src/.git" ]] || [[ "$(git -C "$src" rev-parse HEAD 2>/dev/null || true)" != "$UPSTREAM_COMMIT" ]]; then
+  echo "build-demoparser2: fetching ${UPSTREAM_REPO} ${UPSTREAM_COMMIT}"
+  rm -rf "$src"
+  mkdir -p "$src"
+  git -C "$src" init -q
+  git -C "$src" remote add origin "$UPSTREAM_REPO"
+  git -C "$src" fetch --depth 1 origin "$UPSTREAM_COMMIT"
+  git -C "$src" checkout --quiet FETCH_HEAD
+fi
+head="$(git -C "$src" rev-parse HEAD)"
 if [[ "$head" != "$UPSTREAM_COMMIT" ]]; then
   echo "build-demoparser2: checkout ${head} is not ${UPSTREAM_COMMIT}" >&2
   exit 1
 fi
 
-git -C "$workdir/src" apply --check "$PATCH"
-git -C "$workdir/src" apply "$PATCH"
-grep -q 'field.encoder == "qangle_precise" && field.bitcount != 32' \
-  "$workdir/src/src/parser/src/first_pass/sendtables.rs"
+sendtables="$src/src/parser/src/first_pass/sendtables.rs"
+if ! grep -q 'field.encoder == "qangle_precise" && field.bitcount != 32' "$sendtables"; then
+  git -C "$src" apply --check "$PATCH"
+  git -C "$src" apply "$PATCH"
+fi
+grep -q 'field.encoder == "qangle_precise" && field.bitcount != 32' "$sendtables"
 
 echo "build-demoparser2: cargo build --release --locked (${rustc_version})"
 (
-  cd "$workdir/src/src/node"
+  cd "$src/src/node"
   cargo build --release --locked
 )
-strip --strip-unneeded -o "$OUT" "$workdir/src/src/node/target/release/liblaihoe_demoparser2.so"
+strip --strip-unneeded -o "$OUT" "$CARGO_TARGET_DIR/release/liblaihoe_demoparser2.so"
 chmod 755 "$OUT"
 echo "build-demoparser2: $(sha256sum "$OUT")"

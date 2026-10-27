@@ -7,5 +7,16 @@
     "curl",
     "build-essential",
     "pkg-config"
-  ]
+  ],
+  "caches": {
+    "demoparser": {
+      "directory": "/opt/demoparser-cache",
+      "type": "locked"
+    }
+  },
+  "steps": {
+    "build": {
+      "caches": ["...", "demoparser"]
+    }
+  }
 }

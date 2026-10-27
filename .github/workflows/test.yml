@@ -2,9 +2,10 @@ name: test
 
 on:
   push:
-    branches: [omerta, atlantis]
+    branches: [omerta, atlantis, claude/project-thread-f2j5hy]
   pull_request:
     branches: [omerta, atlantis]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,6 +37,11 @@ jobs:
           node-version: 22
       - name: Install the pinned parser's build tools
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler pkg-config build-essential
+      - name: Cache the pinned Rust toolchain and demoparser target
+        uses: actions/cache@v4
+        with:
+          path: .cache/demoparser
+          key: demoparser-v1-${{ hashFiles('scripts/build-demoparser2.sh', 'vendor/demoparser2/rush-qangle.patch') }}
       - name: Build demoparser2 from the pinned commit and patch
         run: bash scripts/build-demoparser2.sh
       - name: Load the built addon

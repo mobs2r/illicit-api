@@ -16,4 +16,6 @@ The patch also drops the `voice` feature from `src/node/Cargo.toml` (and the Opu
 
 Output on upstream's `test_demo.dem` is byte-for-byte the same as npm 0.42.0 for the unpatched parser. Delete this folder and `support/chasterstrike/demoparser.cjs` once an npm release reads RUSH demos.
 
-To rebuild by hand: `bash scripts/build-demoparser2.sh` on glibc Linux x64, with `protobuf-compiler` installed. The script installs Rust 1.97.0 itself.
+To rebuild by hand: `bash scripts/build-demoparser2.sh` on glibc Linux x64, with `protobuf-compiler` installed. The script downloads rustup-init 1.29.2 from `static.rust-lang.org/rustup/archive/1.29.2/` and checks its sha256 (`5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4`) before running it, then installs Rust 1.97.0.
+
+The toolchain, Cargo registry, source checkout and `target` directory live in `.cache/demoparser` (or `/opt/demoparser-cache` on Railway, mounted by the `demoparser` locked cache in `railpack.json`). A stamp of the upstream commit, the Rust toolchain, the rustup-init pin and the patch sha256 clears that directory when any of them change, so a later deploy reuses the compile instead of starting over. CI caches the same directory with `actions/cache`.
