@@ -142,7 +142,7 @@ for (const [key, routeLines] of routeKeys) {
 }
 
 // requireSignedIn is the Mushrum Cloud session check. Banned accounts still use it so they can opt out.
-const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey|CodcityKey|CodcityMatchReport|ChasterExtension(?:MainSession|Configuration)|SignedIn)\b/;
+const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|LockLinkDevice|ApiKey|CodcityKey|CodcityMatchReport|ChasterExtension(?:MainSession|Configuration)|SignedIn)\b/;
 const intentionallyPublicMutations = new Set([
   'POST /api/auth/register',
   'POST /api/auth/local',
@@ -160,7 +160,10 @@ const intentionallyPublicMutations = new Set([
   'POST /api/locked-launch/bridge/classic/events',
   'POST /api/logout',
   'POST /api/game/pachinko-score',
-  'POST /api/integrations/webfishing/steam-auth'
+  'POST /api/integrations/webfishing/steam-auth',
+  // One-time, two-minute grant created only after an authenticated Omerta
+  // browser session authorizes its active Chaster-Strike extension session.
+  'POST /api/locklink/oauth/claim'
 ]);
 
 for (const route of routes) {

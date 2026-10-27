@@ -34061,6 +34061,29 @@
       }
     }
 
+    function lockLinkAuthorizationState() {
+      const value = new URLSearchParams(window.location.search).get('locklink') || '';
+      return /^[A-Za-z0-9_-]{40,100}$/.test(value) ? value : '';
+    }
+
+    function resumeLockLinkAuthorization() {
+      const state = lockLinkAuthorizationState();
+      if (!state) return false;
+      if (!currentUser || !getSessionToken()) {
+        openAccountSettings();
+        if (sessionStorage.getItem('omerta_locklink_prompted') !== state) {
+          sessionStorage.setItem('omerta_locklink_prompted', state);
+          showToast('Sign in to Omerta to connect LockLink.', 'info');
+        }
+        return false;
+      }
+      sessionStorage.removeItem('omerta_locklink_prompted');
+      const target = new URL(`${API_BASE}/api/locklink/oauth/continue`);
+      target.searchParams.set('state', state);
+      window.location.replace(target.toString());
+      return true;
+    }
+
     function authProviderUrl(provider, options = {}) {
       const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'tumblr', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: options.returnTo || steamAuthReturnTo() });
@@ -34277,6 +34300,8 @@
       } else {
         if (localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();
+        } else if (lockLinkAuthorizationState()) {
+          await checkLoginStatus();
         }
       }
     }
@@ -34326,6 +34351,7 @@
         refreshAuthLockedTabs();
         refreshCommunityChatControls();
         if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ apiBase: API_BASE });
+        resumeLockLinkAuthorization();
         return;
       }
 
@@ -34449,6 +34475,7 @@
       }
       renderChasterIntegration();
       if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ token: getSessionToken(), apiBase: API_BASE });
+      if (currentUser) resumeLockLinkAuthorization();
     }
 
     async function logoutUser() {

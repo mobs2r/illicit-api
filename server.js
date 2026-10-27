@@ -98,6 +98,7 @@ const {
   webhookAuthorizationMatches,
   webhookEvent
 } = require('./support/chasterstrike/extension');
+const lockLinkDesktop = require('./support/locklink-desktop');
 const {
   maskCs2ShareCode,
   normalizeCs2ShareCode: normalizeCs2ShareCodeValue,
@@ -13669,6 +13670,213 @@ const strikeWorkspace = require('./support/chasterstrike/workspace').createWorks
   owner: chasterStrikeOwnerForUser, saveSession: saveChasterExtensionSession
 });
 strikeWorkspace.register(app, requireChasterExtensionMainSession);
+
+function lockLinkDigest(value) {
+  return lockLinkDesktop.digest(value, SESSION_COOKIE_SECRET);
+}
+
+async function activeLockLinkSession(accountId) {
+  const result = await pool.query(
+    `SELECT session.*, COALESCE(session.account_id, identity.account_id) AS resolved_account_id
+     FROM chasterstrike_extension_sessions session
+     LEFT JOIN auth_identities identity
+       ON identity.provider = 'chaster' AND identity.provider_user_id = session.chaster_user_id
+     WHERE session.status = 'active' AND session.deleted_at IS NULL
+       AND session.lock_id IS NOT NULL
+       AND COALESCE(session.account_id, identity.account_id) = $1
+     ORDER BY session.updated_at DESC LIMIT 1`,
+    [accountId]
+  );
+  return result.rows[0] ? strikeWorkspace.hydrate(result.rows[0]) : null;
+}
+
+async function liveLockLinkSession(sessionId) {
+  const source = await chasterExtensionApiJson(`/sessions/${encodeURIComponent(sessionId)}`);
+  if (source?.session?.slug && source.session.slug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
+    throw chasterStrikeHttpError(403, 'This session belongs to another Chaster extension.');
+  }
+  return source;
+}
+
+function lockLinkBearer(req) {
+  return String(req.headers.authorization || '').match(/^Bearer\s+([^\s]+)$/i)?.[1] || '';
+}
+
+async function lockLinkDevice(req) {
+  const token = lockLinkBearer(req);
+  if (!token || token.length > 200) return null;
+  const result = await pool.query(
+    `UPDATE locklink_devices SET last_seen_at = NOW()
+     WHERE token_hash = $1 AND revoked_at IS NULL
+     RETURNING *`,
+    [lockLinkDigest(token)]
+  );
+  return result.rows[0] || null;
+}
+
+async function requireLockLinkDevice(req, res, next) {
+  try {
+    req.lockLinkDevice = await lockLinkDevice(req);
+    if (!req.lockLinkDevice) return res.status(401).json({ error: 'This LockLink device is not authorized. Sign in with Omerta again.' });
+    return next();
+  } catch (error) {
+    return res.status(503).json({ error: 'Omerta could not verify this LockLink device.' });
+  }
+}
+
+app.get('/api/locklink/oauth/start', async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`locklink-start:${requestClientIp(req)}`, 60000, 12)) return res.status(429).send('LockLink sign-in is cooling down.');
+  try {
+    await ensureAuthSchemaReady();
+    const returnTo = lockLinkDesktop.normalizeLoopbackCallback(req.query.returnTo);
+    const desktopState = String(req.query.desktopState || '');
+    if (!/^[a-f0-9]{64}$/.test(desktopState)) throw chasterStrikeHttpError(400, 'Invalid LockLink desktop state.');
+    const state = crypto.randomBytes(32).toString('base64url');
+    await pool.query('DELETE FROM locklink_oauth_states WHERE expires_at <= NOW()');
+    await pool.query(
+      `INSERT INTO locklink_oauth_states(state_hash,return_to,desktop_state,expires_at)
+       VALUES($1,$2,$3,NOW()+INTERVAL '10 minutes')`,
+      [lockLinkDigest(state), returnTo, desktopState]
+    );
+    const target = new URL('/', API_ORIGIN);
+    target.searchParams.set('locklink', state);
+    return res.redirect(303, target.toString());
+  } catch (error) {
+    return res.status(error.statusCode || 500).type('text').send(error.statusCode ? error.message : 'Omerta could not start LockLink sign-in.');
+  }
+});
+
+app.get('/api/locklink/oauth/continue', requireUser, async (req, res) => {
+  setNoStore(res);
+  let pending = null;
+  try {
+    await ensureAuthSchemaReady();
+    const state = String(req.query.state || '');
+    const consumed = await pool.query(
+      `DELETE FROM locklink_oauth_states
+       WHERE state_hash=$1 AND expires_at>NOW()
+       RETURNING return_to,desktop_state`,
+      [lockLinkDigest(state)]
+    );
+    pending = consumed.rows[0] || null;
+    if (!pending) return res.status(400).type('text').send('This LockLink sign-in expired. Return to the app and try again.');
+    if (!await accountHasAdultAccess(req.steamId)) throw chasterStrikeHttpError(403, 'Verified 18+ Omerta access is required for LockLink.');
+    const session = await activeLockLinkSession(req.steamId);
+    if (!session) throw chasterStrikeHttpError(409, 'No active Chaster-Strike lock is connected to this Omerta account.');
+    const live = await liveLockLinkSession(session.session_id);
+    if (String(live?.session?.lock?._id || '') !== String(session.lock_id)) throw chasterStrikeHttpError(409, 'The active Chaster-Strike lock changed. Reopen its extension and try again.');
+    const grant = crypto.randomBytes(32).toString('base64url');
+    await pool.query('DELETE FROM locklink_device_grants WHERE expires_at<=NOW() OR account_id=$1', [req.steamId]);
+    await pool.query(
+      `INSERT INTO locklink_device_grants(grant_hash,account_id,session_id,lock_id,expires_at)
+       VALUES($1,$2,$3,$4,NOW()+INTERVAL '2 minutes')`,
+      [lockLinkDigest(grant), req.steamId, session.session_id, session.lock_id]
+    );
+    return res.redirect(303, lockLinkDesktop.desktopRedirect(pending, { grant }));
+  } catch (error) {
+    if (pending) return res.redirect(303, lockLinkDesktop.desktopRedirect(pending, { error: String(error.message || 'Omerta sign-in failed.').slice(0, 240) }));
+    return res.status(error.statusCode || 500).type('text').send(error.statusCode ? error.message : 'Omerta could not finish LockLink sign-in.');
+  }
+});
+
+app.post('/api/locklink/oauth/claim', async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const grant = String(req.body?.grant || '');
+    if (!grant || grant.length > 200) throw chasterStrikeHttpError(400, 'Invalid LockLink grant.');
+    const claimed = await pool.query(
+      `DELETE FROM locklink_device_grants
+       WHERE grant_hash=$1 AND expires_at>NOW()
+       RETURNING account_id,session_id,lock_id`,
+      [lockLinkDigest(grant)]
+    );
+    const row = claimed.rows[0];
+    if (!row) throw chasterStrikeHttpError(404, 'This LockLink grant expired or was already used.');
+    const deviceToken = crypto.randomBytes(32).toString('base64url');
+    await pool.query(
+      `INSERT INTO locklink_devices(id,token_hash,account_id,session_id,lock_id,device_name)
+       VALUES($1,$2,$3,$4,$5,$6)`,
+      [crypto.randomUUID(), lockLinkDigest(deviceToken), row.account_id, row.session_id, row.lock_id, String(req.body?.deviceName || 'LockLink Windows companion').slice(0, 80)]
+    );
+    const live = await liveLockLinkSession(row.session_id);
+    return res.status(201).json({
+      deviceToken,
+      liveKillDeltaSeconds: -150,
+      hud: lockLinkDesktop.hudFromExtension(publicMainSession(live))
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Omerta could not authorize this LockLink device.' });
+  }
+});
+
+app.post('/api/locklink/telemetry', requireLockLinkDevice, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const device = req.lockLinkDevice;
+    if (!rateLimit(`locklink-telemetry:${device.id}`, 60000, 12)) throw chasterStrikeHttpError(429, 'LockLink telemetry is cooling down.');
+    const telemetry = lockLinkDesktop.sanitizeTelemetry(req.body);
+    const session = await activeLockLinkSession(device.account_id);
+    if (!session || session.session_id !== device.session_id || session.lock_id !== device.lock_id) {
+      throw chasterStrikeHttpError(409, 'The paired Chaster-Strike session is no longer active. Sign in with Omerta again.');
+    }
+    await pool.query(
+      `UPDATE locklink_devices SET detected_steam_ids = CASE
+         WHEN $2=ANY(detected_steam_ids) THEN detected_steam_ids ELSE array_append(detected_steam_ids,$2) END
+       WHERE id=$1`,
+      [device.id, telemetry.playerSteamId]
+    );
+    const existing = await pool.query(
+      `SELECT * FROM chasterstrike_demo_logs
+       WHERE account_id=$1 AND demo_sha256=$2 AND player_steam_id=$3 LIMIT 1`,
+      [device.account_id, telemetry.matchId, telemetry.playerSteamId]
+    );
+    if (existing.rows[0]) {
+      const analysis = normalizeChasterStrikeLog(existing.rows[0]);
+      const plan = savedChasterStrikePlan(analysis);
+      const applied = ['applied', 'partial', 'skipped'].includes(analysis.actionStatus);
+      return res.json({ reused: true, pending: !applied, plan: applied ? plan : { ...plan, netSeconds: 0 }, proposedPlan: plan, analysis });
+    }
+    const config = normalizeExtensionConfiguration(session.config || {});
+    const plan = buildPunishmentPlan(telemetry.stats, config.preset, config);
+    telemetry.stats.judgement = plan;
+    const inserted = await pool.query(
+      `INSERT INTO chasterstrike_demo_logs(
+         id,account_id,source_type,file_name,demo_sha256,player_query,
+         player_steam_id,player_name,map_name,preset,stats,planned_actions,
+         chaster_lock_id,action_status,public_feed,public_identity)
+       VALUES($1,$2,'gsi',NULL,$3,$4,$4,$5,$6,$7,$8,$9,$10,$11,false,false)
+       ON CONFLICT(account_id,demo_sha256,player_steam_id) DO NOTHING
+       RETURNING *`,
+      [crypto.randomUUID(), device.account_id, telemetry.matchId, telemetry.playerSteamId,
+        telemetry.stats.playerName, telemetry.stats.mapName, config.preset, JSON.stringify(telemetry.stats),
+        JSON.stringify(plan.actions), session.lock_id, plan.actions.length ? 'pending' : 'skipped']
+    );
+    const row = inserted.rows[0] || (await pool.query(
+      'SELECT * FROM chasterstrike_demo_logs WHERE account_id=$1 AND demo_sha256=$2 AND player_steam_id=$3 LIMIT 1',
+      [device.account_id, telemetry.matchId, telemetry.playerSteamId]
+    )).rows[0];
+    let analysis = normalizeChasterStrikeLog(row);
+    const application = inserted.rows[0]
+      ? await maybeAutoApplyChasterStrikeAnalysis(device.account_id, analysis, plan, session)
+      : null;
+    if (application?.analysis) analysis = application.analysis;
+    const applied = !plan.actions.length || ['applied', 'partial', 'skipped'].includes(application?.status || analysis.actionStatus);
+    return res.status(applied ? 201 : 202).json({
+      reused: !inserted.rows[0],
+      pending: !applied,
+      plan: applied ? plan : { ...plan, netSeconds: 0 },
+      proposedPlan: plan,
+      analysis,
+      application: application || null
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Omerta could not settle this LockLink match.' });
+  }
+});
+
 const { createNotifications, resolverTransport } = require('./support/chasterstrike/notifications');
 const strikeCards = require('./support/chasterstrike/card-links').createCardLinks({ pool, rateLimit, steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson });
 strikeCards.register(app);

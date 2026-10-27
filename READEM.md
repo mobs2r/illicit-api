@@ -157,6 +157,15 @@ Use a private test lock and harmless values for end-to-end validation. A healthy
 
 Never commit real OAuth secrets, Steam authentication codes, sharing codes, tokens, or device credentials.
 
+## LockLink desktop handoff
+
+LockLink is an optional Windows companion. Chaster-Strike continues to work without it through the normal extension, saved match history, share codes, and demo analysis. Installing LockLink adds live CS2 actions, a draggable timer HUD, automatic active-SteamID64 detection, and separate match attribution for main and alternate accounts. The extension links to the versioned installer release; it does not silently install or require the desktop app.
+
+- `GET /api/locklink/oauth/start` validates a temporary `127.0.0.1` callback and opens Omerta sign-in.
+- `GET /api/locklink/oauth/continue` binds the signed-in adult account to its active Chaster-Strike extension session and issues a hashed, one-use grant.
+- `POST /api/locklink/oauth/claim` consumes that two-minute grant and returns a revocable device credential.
+- `POST /api/locklink/telemetry` accepts bounded Valve GSI match summaries, retains each detected SteamID64, and uses the active extension contract for idempotent settlement.
+
 ## Database records
 
 - `auth_identities` stores the linked Chaster identity; sensitive tokens are encrypted.
