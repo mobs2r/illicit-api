@@ -61,7 +61,7 @@ Legacy client-authoritative sale and purchase routes return `410 Gone`. Native s
 
 ## Files
 
-- `gdweave/IllicitWebfishingBridge.dll` — reviewed release DLL. It is not in git. The download archive fetches it from `WEBFISHING_BRIDGE_DLL_URL` and omits it when that URL is unset.
+- `gdweave/IllicitWebfishingBridge.dll` — reviewed release DLL. It is not in git. The download archive fetches it asynchronously from `WEBFISHING_BRIDGE_DLL_URL`, caches it, and omits it with an install note when that URL is empty. A configured URL that times out or fails returns HTTP 504 or 502 instead of a partial zip.
 - `gdweave/manifest.json` — GDWeave metadata.
 - `gdweave/config.example.json` — optional initial host configuration.
 - `gdweave/bridge/` — C# source; ignored `bin` and `obj` files are not distributed.

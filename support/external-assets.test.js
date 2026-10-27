@@ -4,7 +4,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { assetUrl, loadJsonAssetSync, projectRef } = require('./external-assets');
+const os = require('os');
+const { assetUrl, loadJsonAsset, projectRef, fetchAsset, createAssetCache } = require('./external-assets');
 
 const root = path.join(__dirname, '..');
 
@@ -33,8 +34,95 @@ test('external asset URLs stay empty until configured and reject unsafe values',
   }
 });
 
-test('an unset catalog URL does not fetch and does not throw', () => {
-  assert.equal(loadJsonAssetSync('WEBFISHING_CATALOG_URL', { env: {}, fileConfig: {} }), null);
+function assetOptions(overrides = {}) {
+  return {
+    env: {},
+    fileConfig: {},
+    cache: createAssetCache(),
+    cacheDir: fs.mkdtempSync(path.join(os.tmpdir(), 'external-assets-')),
+    timeoutMs: 2000,
+    ttlMs: 1000,
+    maxBytes: 1024,
+    now: () => 1_000,
+    fetchImpl: async () => {
+      throw new Error('fetch should not run');
+    },
+    ...overrides
+  };
+}
+
+test('an unset catalog URL does not fetch and does not throw', async () => {
+  let called = false;
+  const parsed = await loadJsonAsset('WEBFISHING_CATALOG_URL', assetOptions({
+    fetchImpl: async () => { called = true; return new Response('{}'); }
+  }));
+  assert.equal(parsed, null);
+  assert.equal(called, false);
+});
+
+test('hosted asset fetches are async, cached, and deduplicated', async () => {
+  let calls = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const options = assetOptions({
+    env: { WEBFISHING_BRIDGE_DLL_URL: 'https://cdn.example/bridge.dll' },
+    ttlMs: 500,
+    fetchImpl: async () => {
+      calls += 1;
+      await gate;
+      return new Response(Buffer.from('dll-bytes'));
+    }
+  });
+  const pending = Promise.all([
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', options),
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', options)
+  ]);
+  release();
+  const [first, second] = await pending;
+  assert.equal(calls, 1);
+  assert.equal(first.toString(), 'dll-bytes');
+  assert.equal(second, first);
+  await fetchAsset('WEBFISHING_BRIDGE_DLL_URL', options);
+  assert.equal(calls, 1);
+  const diskOnly = { ...options, cache: createAssetCache() };
+  const fromDisk = await fetchAsset('WEBFISHING_BRIDGE_DLL_URL', diskOnly);
+  assert.equal(fromDisk.toString(), 'dll-bytes');
+  assert.equal(calls, 1);
+  const expired = await fetchAsset('WEBFISHING_BRIDGE_DLL_URL', { ...diskOnly, now: () => 10_000 });
+  assert.equal(expired.toString(), 'dll-bytes');
+  assert.equal(calls, 2);
+});
+
+test('hosted asset failures keep the timeout and do not return a body', async () => {
+  await assert.rejects(
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', assetOptions({
+      env: { WEBFISHING_BRIDGE_DLL_URL: 'https://cdn.example/bridge.dll' },
+      timeoutMs: 20,
+      fetchImpl: (url, { signal }) => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          const error = new Error('aborted');
+          error.name = 'AbortError';
+          reject(error);
+        });
+      })
+    })),
+    error => error.code === 'EXTERNAL_ASSET_TIMEOUT'
+  );
+  await assert.rejects(
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', assetOptions({
+      env: { WEBFISHING_BRIDGE_DLL_URL: 'https://cdn.example/missing.dll' },
+      fetchImpl: async () => new Response('missing', { status: 404 })
+    })),
+    error => error.code === 'EXTERNAL_ASSET_UPSTREAM'
+  );
+  await assert.rejects(
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', assetOptions({
+      env: { WEBFISHING_BRIDGE_DLL_URL: 'https://cdn.example/big.dll' },
+      maxBytes: 4,
+      fetchImpl: async () => new Response(Buffer.alloc(32))
+    })),
+    error => error.code === 'EXTERNAL_ASSET_TOO_LARGE'
+  );
 });
 
 test('supabase project refs are not accepted unless they look like a project id', () => {
@@ -53,10 +141,20 @@ test('third-party library images, the bridge DLL, and the WEBFISHING catalog are
     assert.equal(fs.existsSync(path.join(root, relativePath)), false, relativePath);
   }
   const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-  assert.match(server, /loadJsonAssetSync\('WEBFISHING_CATALOG_URL'\)/);
+  assert.match(server, /loadJsonAsset\('WEBFISHING_CATALOG_URL'/);
+  assert.match(server, /await fetchAsset\(remote\.key/);
+  assert.match(server, /EXTERNAL_ASSET_TIMEOUT/);
+  assert.doesNotMatch(server, /spawnSync|fetchAssetSync/);
   assert.match(server, /LIBRARY_MINECRAFT_IMAGE_URL/);
   assert.match(server, /LIBRARY_WEBFISHING_IMAGE_URL/);
-  assert.match(server, /WEBFISHING_BRIDGE_DLL_URL/);
+  const envExample = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const downloads = fs.readFileSync(path.join(root, 'support/integration-downloads.js'), 'utf8');
+  for (const key of ['LIBRARY_MINECRAFT_IMAGE_URL', 'LIBRARY_WEBFISHING_IMAGE_URL', 'WEBFISHING_BRIDGE_DLL_URL', 'WEBFISHING_CATALOG_URL']) {
+    assert.match(envExample, new RegExp(`${key}=`));
+    assert.match(readme, new RegExp(key));
+  }
+  assert.match(downloads, /WEBFISHING_BRIDGE_DLL_URL/);
   assert.doesNotMatch(server, /webfishing_lure\/catalog\.json/);
   assert.doesNotMatch(server, /assets', 'library', 'minecraft\.jpg'/);
   const committedConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'external-assets.json'), 'utf8'));

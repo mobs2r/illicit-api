@@ -22,7 +22,7 @@ const { promisify } = require('util');
 const QRCode = require('qrcode');
 const { version: APP_VERSION } = require('./package.json');
 const createIntegrationDownloads = require('./support/integration-downloads');
-const { assetUrl, fetchAssetSync, loadJsonAssetSync } = require('./support/external-assets');
+const { assetUrl, fetchAsset, loadJsonAsset } = require('./support/external-assets');
 const rewards = require('./support/rewards');
 const { createChatModeration, ROOM_CHANNEL } = require('./support/chat-moderation');
 const kickEmotes = require('./support/kick-emotes').createKickEmotes();
@@ -3443,12 +3443,16 @@ async function ensureArcadeEconomyTables() {
     await verifyAuthSessionRoundTrip();
     arcadeEconomySchemaStatus = { state: 'ready', checkedAt: new Date().toISOString() };
     console.log('Arcade economy tables ready');
+    const catalogConfigured = Boolean(assetUrl('WEBFISHING_CATALOG_URL'));
     webfishingCatalogStatus = {
-      state: WEBFISHING_ITEMS_ENABLED ? 'ready' : 'disabled',
+      state: !catalogConfigured ? 'unconfigured' : (WEBFISHING_STATIC_CATALOG.length ? 'ready' : (webfishingCatalogStatus.state === 'unavailable' ? 'unavailable' : 'loading')),
       checkedAt: new Date().toISOString(),
       hash: WEBFISHING_CATALOG_HASH,
       build: String(WEBFISHING_NATIVE_CATALOG.game_build || ''),
-      itemCount: WEBFISHING_STATIC_CATALOG.length
+      itemCount: WEBFISHING_STATIC_CATALOG.length,
+      message: !catalogConfigured
+        ? 'WEBFISHING_CATALOG_URL is empty. Host the catalog and set that variable to enable WEBFISHING item definitions.'
+        : (WEBFISHING_STATIC_CATALOG.length ? '' : (webfishingCatalogStatus.message || 'WEBFISHING catalog is still loading.'))
     };
   } catch (err) {
     arcadeEconomySchemaStatus = {
@@ -5524,17 +5528,6 @@ function emptyWebfishingCatalog() {
     items: []
   };
 }
-function webfishingNativeCatalogFromExternal() {
-  const parsed = loadJsonAssetSync('WEBFISHING_CATALOG_URL');
-  if (!parsed || !Array.isArray(parsed.items)) {
-    if (assetUrl('WEBFISHING_CATALOG_URL')) {
-      console.warn('WEBFISHING_CATALOG_URL did not return a catalog with an items array; continuing with an empty catalog');
-    }
-    return emptyWebfishingCatalog();
-  }
-  return parsed;
-}
-const WEBFISHING_NATIVE_CATALOG = webfishingNativeCatalogFromExternal();
 const WEBFISHING_ITEMS_ENABLED = true;
 const WEBFISHING_ITEM_PREFIX = 'webfishing:';
 const WEBFISHING_ITEM_TYPES = new Set(['webfishing_cosmetic', 'webfishing_tool', 'webfishing_bait', 'webfishing_fish', 'webfishing_collectible']);
@@ -5550,44 +5543,91 @@ const WEBFISHING_STABLE_ITEM_IDS = Object.freeze({
   accessory_shades_gold: 'webfishing:cosmetic:star_glasses'
 });
 const WEBFISHING_TIER_RARITIES = Object.freeze(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythical', 'Shiny']);
-const WEBFISHING_STATIC_CATALOG = Object.freeze((WEBFISHING_NATIVE_CATALOG.items || []).map(entry => {
-  const category = WEBFISHING_NATIVE_CATEGORY_MAP[String(entry.category || '').toLowerCase()] || 'collectible';
-  const nativeId = cleanWebfishingKey(entry.native_id, 'item');
-  const rarity = WEBFISHING_TIER_RARITIES[Math.max(0, Math.min(WEBFISHING_TIER_RARITIES.length - 1, Number(entry.tier) || 0))];
-  return Object.freeze({
-    id: WEBFISHING_STABLE_ITEM_IDS[nativeId] || `${WEBFISHING_ITEM_PREFIX}${category}:${nativeId}`,
-    name: String(entry.name || nativeId).slice(0, 120),
-    type: webfishingTypeForCategory(category),
-    rarity,
-    price: Math.max(0, Number(entry.buy_price) || 0),
-    tradable: true,
-    marketable: true,
-    repairable: false,
-    webfishing: true,
-    nativeId,
-    properties: Object.freeze({
-      native_id: nativeId,
-      source_path: String(entry.source_path || '').slice(0, 240),
-      trusted: entry.trusted === true,
-      game_build: String(WEBFISHING_NATIVE_CATALOG.game_build || ''),
-      sell_value: Math.max(0, Number(entry.sell_value) || 0),
-      buy_price: entry.buy_price == null ? null : Math.max(0, Number(entry.buy_price) || 0),
-      tier: Math.max(0, Number(entry.tier) || 0),
-      loot_weight: Number(entry.loot_weight) || 1,
-      average_size: Math.max(0.01, Number(entry.average_size) || 1),
-      generate_worth: entry.generate_worth === true,
-      can_be_sold: entry.can_be_sold === true,
-      stackable: entry.stackable === true,
-      max_stacks: Math.max(1, Number(entry.max_stacks) || 1)
+let WEBFISHING_NATIVE_CATALOG = emptyWebfishingCatalog();
+let WEBFISHING_STATIC_CATALOG = Object.freeze([]);
+let WEBFISHING_TRUSTED_BY_NATIVE_ID = new Map();
+let WEBFISHING_TRUSTED_BY_ITEM_ID = new Map();
+let WEBFISHING_CATALOG_HASH = crypto.createHash('sha256').update('[]').digest('hex');
+let appliedWebfishingItemIds = [];
+function buildWebfishingStaticCatalog(nativeCatalog) {
+  return Object.freeze((nativeCatalog.items || []).map(entry => {
+    const category = WEBFISHING_NATIVE_CATEGORY_MAP[String(entry.category || '').toLowerCase()] || 'collectible';
+    const nativeId = cleanWebfishingKey(entry.native_id, 'item');
+    const rarity = WEBFISHING_TIER_RARITIES[Math.max(0, Math.min(WEBFISHING_TIER_RARITIES.length - 1, Number(entry.tier) || 0))];
+    return Object.freeze({
+      id: WEBFISHING_STABLE_ITEM_IDS[nativeId] || `${WEBFISHING_ITEM_PREFIX}${category}:${nativeId}`,
+      name: String(entry.name || nativeId).slice(0, 120),
+      type: webfishingTypeForCategory(category),
+      rarity,
+      price: Math.max(0, Number(entry.buy_price) || 0),
+      tradable: true,
+      marketable: true,
+      repairable: false,
+      webfishing: true,
+      nativeId,
+      properties: Object.freeze({
+        native_id: nativeId,
+        source_path: String(entry.source_path || '').slice(0, 240),
+        trusted: entry.trusted === true,
+        game_build: String(nativeCatalog.game_build || ''),
+        sell_value: Math.max(0, Number(entry.sell_value) || 0),
+        buy_price: entry.buy_price == null ? null : Math.max(0, Number(entry.buy_price) || 0),
+        tier: Math.max(0, Number(entry.tier) || 0),
+        loot_weight: Number(entry.loot_weight) || 1,
+        average_size: Math.max(0.01, Number(entry.average_size) || 1),
+        generate_worth: entry.generate_worth === true,
+        can_be_sold: entry.can_be_sold === true,
+        stackable: entry.stackable === true,
+        max_stacks: Math.max(1, Number(entry.max_stacks) || 1)
+      })
+    });
+  }));
+}
+function applyWebfishingCatalog(nativeCatalog, state) {
+  for (const id of appliedWebfishingItemIds) ARCADE_CATALOG_BY_ID.delete(id);
+  WEBFISHING_NATIVE_CATALOG = nativeCatalog && Array.isArray(nativeCatalog.items) ? nativeCatalog : emptyWebfishingCatalog();
+  WEBFISHING_STATIC_CATALOG = buildWebfishingStaticCatalog(WEBFISHING_NATIVE_CATALOG);
+  WEBFISHING_TRUSTED_BY_NATIVE_ID = new Map(WEBFISHING_STATIC_CATALOG.map(item => [item.nativeId, item]));
+  WEBFISHING_TRUSTED_BY_ITEM_ID = new Map(WEBFISHING_STATIC_CATALOG.map(item => [item.id, item]));
+  WEBFISHING_CATALOG_HASH = crypto.createHash('sha256')
+    .update(JSON.stringify(WEBFISHING_NATIVE_CATALOG.items || []))
+    .digest('hex');
+  appliedWebfishingItemIds = WEBFISHING_STATIC_CATALOG.map(item => item.id);
+  for (const item of WEBFISHING_STATIC_CATALOG) ARCADE_CATALOG_BY_ID.set(item.id, item);
+  webfishingDefinitionCache.clear();
+  const message = state === 'unconfigured'
+    ? 'WEBFISHING_CATALOG_URL is empty. Host the catalog and set that variable to enable WEBFISHING item definitions.'
+    : (state === 'unavailable'
+      ? 'WEBFISHING_CATALOG_URL could not be loaded. WEBFISHING item definitions stay empty until the hosted catalog responds.'
+      : (state === 'loading' ? 'WEBFISHING catalog is loading from WEBFISHING_CATALOG_URL.' : ''));
+  webfishingCatalogStatus = {
+    state,
+    checkedAt: new Date().toISOString(),
+    hash: WEBFISHING_CATALOG_HASH,
+    build: String(WEBFISHING_NATIVE_CATALOG.game_build || ''),
+    itemCount: WEBFISHING_STATIC_CATALOG.length,
+    message
+  };
+  if (state === 'unconfigured' || state === 'unavailable') console.warn(message);
+}
+function refreshWebfishingCatalog() {
+  if (!assetUrl('WEBFISHING_CATALOG_URL')) return Promise.resolve();
+  return loadJsonAsset('WEBFISHING_CATALOG_URL', { maxBytes: 8 * 1024 * 1024, timeoutMs: 20000 })
+    .then(parsed => {
+      if (!parsed || !Array.isArray(parsed.items)) {
+        console.warn('WEBFISHING_CATALOG_URL did not return a catalog with an items array. Continuing with an empty catalog.');
+        applyWebfishingCatalog(emptyWebfishingCatalog(), 'unavailable');
+        return;
+      }
+      applyWebfishingCatalog(parsed, 'ready');
     })
-  });
-}));
-for (const item of WEBFISHING_STATIC_CATALOG) ARCADE_CATALOG_BY_ID.set(item.id, item);
-const WEBFISHING_TRUSTED_BY_NATIVE_ID = new Map(WEBFISHING_STATIC_CATALOG.map(item => [item.nativeId, item]));
-const WEBFISHING_TRUSTED_BY_ITEM_ID = new Map(WEBFISHING_STATIC_CATALOG.map(item => [item.id, item]));
-const WEBFISHING_CATALOG_HASH = crypto.createHash('sha256')
-  .update(JSON.stringify(WEBFISHING_NATIVE_CATALOG.items || []))
-  .digest('hex');
+    .catch(err => {
+      console.warn(`WEBFISHING catalog could not be loaded: ${String(err.message || err).replace(/https?:\/\/\S+/g, '[url]')}. Continuing with an empty catalog.`);
+      applyWebfishingCatalog(emptyWebfishingCatalog(), 'unavailable');
+    });
+}
+applyWebfishingCatalog(emptyWebfishingCatalog(), assetUrl('WEBFISHING_CATALOG_URL') ? 'loading' : 'unconfigured');
+refreshWebfishingCatalog();
 const WEBFISHING_STARTER_ITEM_ID = 'webfishing:tool:simple_fishing_rod';
 const ECONOMY_ITEM_TYPES = new Set(['ball', 'trail', 'cue', 'cue_ball', 'felt', ...WEBFISHING_ITEM_TYPES]);
 const COIN_BOOSTER_ITEM_IDS = Object.freeze([
@@ -26123,48 +26163,69 @@ app.get('/downloads/:packageId.zip', (req, res) => {
   const packageId = String(req.params.packageId || '').replace(/[^a-z0-9_-]/gi, '').toLowerCase();
   const download = publicIntegrationDownloads.find(entry => entry.id === packageId && entry.format === 'zip');
   if (!download) return res.status(404).json({ error: 'Download not found' });
-  try {
-    const remoteEntries = [];
-    const omittedRemote = [];
-    for (const remote of download.remoteFiles || []) {
-      const archivePath = String(remote.archivePath || '').replace(/\\/g, '/');
-      if (!archivePath || archivePath.includes('..')) continue;
-      let data = null;
-      try {
-        data = fetchAssetSync(remote.key, { maxBytes: 20 * 1024 * 1024 });
-      } catch (err) {
-        console.warn(`Integration file ${archivePath} skipped:`, err.message || err);
+  buildIntegrationZip(download)
+    .then(archive => {
+      if (res.headersSent) return;
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
+      res.setHeader('Content-Length', String(archive.length));
+      return res.send(archive);
+    })
+    .catch(err => {
+      const detail = String(err.message || err).replace(/https?:\/\/\S+/g, '[url]');
+      console.error(`Integration package build failed for ${packageId}: ${err.code || 'error'}: ${detail}`);
+      if (res.headersSent) return;
+      if (err.code === 'EXTERNAL_ASSET_TIMEOUT') {
+        return res.status(504).json({ error: 'The hosted integration file timed out. Try again shortly.' });
       }
-      if (!data || !data.length) {
-        omittedRemote.push(archivePath);
-        continue;
+      if (err.code === 'EXTERNAL_ASSET_UPSTREAM' || err.code === 'EXTERNAL_ASSET_EMPTY' || err.code === 'EXTERNAL_ASSET_TOO_LARGE' || err.code === 'EXTERNAL_ASSET_UNAVAILABLE') {
+        return res.status(502).json({ error: `The hosted integration file could not be downloaded. Check ${err.assetKey || 'the external asset URL'} and try again.` });
       }
-      remoteEntries.push({ name: archivePath, data });
-    }
-    let installText = integrationInstallReadme(download);
-    if (omittedRemote.length) {
-      installText += `\n\n## External files\n\nThese files are hosted outside the repository and were omitted because their URL is unset or unreachable:\n\n${omittedRemote.map(name => `- ${name}`).join('\n')}\n\nSet WEBFISHING_BRIDGE_DLL_URL (environment or support/external-assets.json) to include the bridge DLL.\n`;
-    }
-    const entries = [{ name: 'ResupplyLocker/INSTALL.md', data: Buffer.from(installText, 'utf8') }];
-    for (const [sourcePath, archivePath] of download.files || []) {
-      const absolutePath = path.resolve(__dirname, sourcePath);
-      if (!absolutePath.startsWith(`${__dirname}${path.sep}`) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
-        throw new Error(`Package source is missing: ${sourcePath}`);
-      }
-      entries.push({ name: archivePath, data: fs.readFileSync(absolutePath) });
-    }
-    entries.push(...remoteEntries);
-    const archive = createStoredZip(entries);
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="${download.downloadFileName}"`);
-    res.setHeader('Content-Length', String(archive.length));
-    return res.send(archive);
-  } catch (err) {
-    console.error(`Integration package build failed for ${packageId}:`, err.message || err);
-    return res.status(500).json({ error: 'Could not build this integration package' });
-  }
+      return res.status(500).json({ error: 'Could not build this integration package' });
+    });
 });
+
+async function buildIntegrationZip(download) {
+  const remoteEntries = [];
+  const omittedRemote = [];
+  for (const remote of download.remoteFiles || []) {
+    const archivePath = String(remote.archivePath || '').replace(/\\/g, '/');
+    if (!archivePath || archivePath.includes('..')) continue;
+    if (!assetUrl(remote.key)) {
+      omittedRemote.push({ archivePath, key: remote.key });
+      continue;
+    }
+    let data;
+    try {
+      data = await fetchAsset(remote.key, { maxBytes: 20 * 1024 * 1024, timeoutMs: 20000 });
+    } catch (err) {
+      err.assetKey = remote.key;
+      throw err;
+    }
+    if (!data || !data.length) {
+      const error = new Error(`${remote.key} is not configured`);
+      error.code = 'EXTERNAL_ASSET_UNSET';
+      error.assetKey = remote.key;
+      throw error;
+    }
+    remoteEntries.push({ name: archivePath, data });
+  }
+  let installText = integrationInstallReadme(download);
+  if (omittedRemote.length) {
+    installText += `\n\n## External files\n\nThese hosted files were left out because their URL is empty:\n\n${omittedRemote.map(item => `- ${item.archivePath} (${item.key} is not set)`).join('\n')}\n\nHost the file and set the named variable in the environment or support/external-assets.json, then download this package again.\n`;
+  }
+  const entries = [{ name: 'ResupplyLocker/INSTALL.md', data: Buffer.from(installText, 'utf8') }];
+  for (const [sourcePath, archivePath] of download.files || []) {
+    const absolutePath = path.resolve(__dirname, sourcePath);
+    if (!absolutePath.startsWith(`${__dirname}${path.sep}`) || !fs.existsSync(absolutePath) || !fs.statSync(absolutePath).isFile()) {
+      throw new Error(`Package source is missing: ${sourcePath}`);
+    }
+    entries.push({ name: archivePath, data: fs.readFileSync(absolutePath) });
+  }
+  entries.push(...remoteEntries);
+  return createStoredZip(entries);
+}
 
 app.get('/support/distribution', (req, res) => {
   const guidePath = path.join(__dirname, 'support', 'DISTRIBUTION.md');
