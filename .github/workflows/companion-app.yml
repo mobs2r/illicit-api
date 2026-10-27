@@ -42,8 +42,31 @@ jobs:
           name: ${{ matrix.artifact }}
           path: support/chasterstrike/zeus-shock/dist/${{ matrix.artifact }}
           if-no-files-found: error
+      # Create the release first. A tag push does not create a GitHub release, and
+      # `gh release upload` fails with "release not found" until one exists.
+      # This token can publish only this repository. It cannot write to the
+      # private mobs2r/chaster-strike repo; that upload is the next step.
       - name: Upload the GitHub release asset
         if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${GITHUB_REF_NAME}" "dist/${{ matrix.artifact }}" --clobber
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes "Chaster-Strike companion ${GITHUB_REF_NAME}" || gh release view "$GITHUB_REF_NAME" >/dev/null
+          fi
+          gh release upload "$GITHUB_REF_NAME" "dist/${{ matrix.artifact }}" --clobber
+      - name: Upload to mobs2r/chaster-strike
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.CHASTER_STRIKE_RELEASE_TOKEN }}
+        run: |
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "CHASTER_STRIKE_RELEASE_TOKEN is unset. Publish with: gh release create/upload -R mobs2r/chaster-strike"
+            exit 0
+          fi
+          if ! gh release view "$GITHUB_REF_NAME" -R mobs2r/chaster-strike >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" -R mobs2r/chaster-strike --verify-tag --title "$GITHUB_REF_NAME" --notes "Chaster-Strike companion ${GITHUB_REF_NAME}" || gh release view "$GITHUB_REF_NAME" -R mobs2r/chaster-strike >/dev/null
+          fi
+          gh release upload "$GITHUB_REF_NAME" "dist/${{ matrix.artifact }}" --clobber -R mobs2r/chaster-strike

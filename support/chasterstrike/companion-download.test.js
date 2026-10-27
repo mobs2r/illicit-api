@@ -140,3 +140,189 @@ test('an external URL does not print into the page unless it is http(s)', () => 
   const html = companion.companionSection({ downloadUrl: 'javascript:alert(1)', guideUrl: 'javascript:alert(2)' });
   assert.equal(html, '');
 });
+
+const TOKEN = 'github_pat_companionReadToken';
+const SIGNED = 'https://objects.githubusercontent.com/release/signed?jwt=signed-secret-value';
+const EXE = 'windows-from-github';
+const APPIMAGE = 'linux-from-github';
+
+function githubRelease() {
+  return {
+    tag_name: 'companion-v0.1.0',
+    assets: [
+      { id: 11, name: 'Chaster-Strike.exe', size: Buffer.byteLength(EXE), updated_at: '2026-10-27T12:00:00Z' },
+      { id: 12, name: 'Chaster-Strike.AppImage', size: Buffer.byteLength(APPIMAGE), updated_at: '2026-10-27T12:00:01Z' }
+    ]
+  };
+}
+
+function githubMock({ failAsset = false } = {}) {
+  const calls = [];
+  const logs = [];
+  const fetchImpl = async (url, options = {}) => {
+    const headers = { ...(options.headers || {}) };
+    calls.push({ url: String(url), headers, redirect: options.redirect });
+    if (String(url).includes('/releases/assets/')) {
+      if (failAsset) throw new Error(`asset failed ${TOKEN} ${SIGNED}`);
+      assert.equal(headers.Authorization, `Bearer ${TOKEN}`);
+      assert.equal(headers.Accept, 'application/octet-stream');
+      assert.equal(options.redirect, 'manual');
+      return new Response(null, { status: 302, headers: { location: SIGNED } });
+    }
+    if (String(url) === SIGNED) {
+      assert.equal(headers.Authorization, undefined);
+      const asset = [...calls].reverse().find(call => call.url.includes('/releases/assets/'));
+      const body = asset.url.endsWith('/11') ? EXE : APPIMAGE;
+      return new Response(body, { status: 200, headers: { 'content-length': String(Buffer.byteLength(body)) } });
+    }
+    if (String(url).includes('/releases/latest') || String(url).includes('/releases/tags/')) {
+      assert.equal(headers.Authorization, `Bearer ${TOKEN}`);
+      assert.equal(headers.Accept, 'application/vnd.github+json');
+      return Response.json(githubRelease());
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  return { calls, logs, fetchImpl, log: message => logs.push(message) };
+}
+
+async function withServer(options, run) {
+  const app = express();
+  companion.registerCompanionRoutes(app, options);
+  const server = http.createServer(app);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    return await run(server.address().port);
+  } finally {
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+test('a configured GitHub token streams the private release without exposing the token', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zeus-proxy-'));
+  const cacheDir = path.join(dir, 'cache');
+  const mock = githubMock();
+  const cache = { metadata: new Map(), inflight: new Map() };
+  const env = {
+    CHASTERSTRIKE_COMPANION_GITHUB_TOKEN: TOKEN,
+    CHASTERSTRIKE_COMPANION_CACHE_DIR: cacheDir
+  };
+  const offer = companion.companionOffer({ env, rootDir: dir });
+  assert.equal(offer.windowsUrl, '/chasterstrike/companion/download?os=windows');
+  assert.equal(offer.linuxUrl, '/chasterstrike/companion/download?os=linux');
+  assert.equal(JSON.stringify(offer).includes(TOKEN), false);
+  await withServer({
+    rootDir: dir,
+    env,
+    fetchImpl: mock.fetchImpl,
+    now: () => 1_700_000_000_000,
+    log: mock.log,
+    cache
+  }, async port => {
+    const first = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=windows`, { redirect: 'manual' });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('content-type'), 'application/octet-stream');
+    assert.match(first.headers.get('content-disposition'), /attachment; filename="Chaster-Strike\.exe"/);
+    assert.equal(first.headers.get('content-length'), String(Buffer.byteLength(EXE)));
+    assert.equal(first.headers.get('location'), null);
+    const body = await first.text();
+    assert.equal(body, EXE);
+    assert.equal(body.includes(TOKEN), false);
+    assert.equal(body.includes('signed-secret-value'), false);
+    const callsAfterFirst = mock.calls.length;
+    assert.equal(callsAfterFirst, 3);
+    const second = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=windows`, { redirect: 'manual' });
+    assert.equal(await second.text(), EXE);
+    assert.equal(mock.calls.length, callsAfterFirst);
+    const linux = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=linux`, { redirect: 'manual' });
+    assert.equal(await linux.text(), APPIMAGE);
+    assert.match(linux.headers.get('content-disposition'), /Chaster-Strike\.AppImage/);
+    assert.equal(mock.calls.some(call => call.url === SIGNED && call.headers.Authorization === undefined), true);
+    assert.equal(mock.logs.join('\n').includes(TOKEN), false);
+    assert.equal(mock.logs.join('\n').includes('signed-secret-value'), false);
+    assert.equal([...first.headers].join('\n').includes(TOKEN), false);
+    assert.equal([...first.headers].join('\n').includes('signed-secret-value'), false);
+  });
+});
+
+test('an explicit download URL wins over the GitHub release and the local file', async () => {
+  const dir = fixture();
+  const mock = githubMock();
+  await withServer({
+    rootDir: dir,
+    env: {
+      CHASTERSTRIKE_COMPANION_GITHUB_TOKEN: TOKEN,
+      CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_WINDOWS: 'https://files.example/Chaster-Strike.exe',
+      CHASTERSTRIKE_COMPANION_CACHE_DIR: path.join(dir, 'cache')
+    },
+    fetchImpl: mock.fetchImpl,
+    log: mock.log,
+    cache: { metadata: new Map(), inflight: new Map() }
+  }, async port => {
+    const windowsFile = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=windows`, { redirect: 'manual' });
+    assert.equal(windowsFile.status, 302);
+    assert.equal(windowsFile.headers.get('location'), 'https://files.example/Chaster-Strike.exe');
+    assert.equal(mock.calls.length, 0);
+    const linuxFile = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=linux`, { redirect: 'manual' });
+    assert.equal(linuxFile.status, 200);
+    assert.equal(await linuxFile.text(), APPIMAGE);
+  });
+});
+
+test('GitHub failure falls back to a local file, and nothing configured returns 503', async () => {
+  const dir = fixture();
+  const failing = githubMock({ failAsset: true });
+  const cacheDir = path.join(dir, 'cache');
+  await withServer({
+    rootDir: dir,
+    env: { CHASTERSTRIKE_COMPANION_GITHUB_TOKEN: TOKEN, CHASTERSTRIKE_COMPANION_CACHE_DIR: cacheDir },
+    fetchImpl: failing.fetchImpl,
+    log: failing.log,
+    cache: { metadata: new Map(), inflight: new Map() }
+  }, async port => {
+    const linuxFile = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=linux`);
+    assert.equal(linuxFile.status, 200);
+    assert.equal(await linuxFile.text(), 'linux-appimage');
+    assert.equal(failing.logs.join('\n').includes(TOKEN), false);
+    assert.equal(failing.logs.join('\n').includes('signed-secret-value'), false);
+    assert.match(failing.logs.join('\n'), /\[redacted\]/);
+  });
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'zeus-none-'));
+  await withServer({ rootDir: empty, env: {}, fetchImpl: () => { throw new Error('should not fetch'); } }, async port => {
+    const missing = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=windows`);
+    assert.equal(missing.status, 503);
+    const html = await missing.text();
+    assert.match(html, /Companion download is not available yet/);
+    assert.equal(missing.headers.get('content-type').includes('text/html'), true);
+    const rejected = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=macos`);
+    assert.equal(rejected.status, 400);
+  });
+});
+
+test('download requests are rate limited per IP before GitHub is contacted', async () => {
+  const seen = [];
+  await withServer({
+    rootDir: fs.mkdtempSync(path.join(os.tmpdir(), 'zeus-rate-')),
+    env: { CHASTERSTRIKE_COMPANION_GITHUB_TOKEN: TOKEN },
+    fetchImpl: () => { throw new Error('should not fetch'); },
+    rateLimit: key => {
+      seen.push(key);
+      return !String(key).includes('chasterstrike-companion-file:');
+    }
+  }, async port => {
+    const limited = await fetch(`http://127.0.0.1:${port}/chasterstrike/companion/download?os=linux`);
+    assert.equal(limited.status, 429);
+    assert.equal(seen.some(key => key.startsWith('chasterstrike-companion-file:')), true);
+  });
+});
+
+test('the disk cache drops the oldest files once it passes the byte cap', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zeus-cache-'));
+  fs.writeFileSync(path.join(dir, 'old.bin'), '12345');
+  const older = Date.now() - 10_000;
+  fs.utimesSync(path.join(dir, 'old.bin'), older / 1000, older / 1000);
+  fs.writeFileSync(path.join(dir, 'new.bin'), 'abcde');
+  companion.pruneCacheDir(dir, 6);
+  assert.equal(fs.existsSync(path.join(dir, 'old.bin')), false);
+  assert.equal(fs.readFileSync(path.join(dir, 'new.bin'), 'utf8'), 'abcde');
+});
