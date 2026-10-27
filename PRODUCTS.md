@@ -16,7 +16,7 @@ The old `apps/atlantis/public/index.html` and server are historical references, 
 
 ## Deployment and cutover
 
-Atlantis targets `https://ill.up.railway.app`, Supabase `ojryqdfdjhkflrbjpagn`, Canada. Railway uses branch `atlantis`, root `/`, `Dockerfile.atlantis`, start command `node server.js`, healthcheck `/health`, one replica and IPv6 egress. Docker sets the product profile. Local `npm start` selects Atlantis; `npm run start:omerta` selects Omerta unless the environment overrides the profile.
+Atlantis targets `https://ill.up.railway.app` and the Supabase project in `ATLANTIS_SUPABASE_PROJECT_REF` (Canada). Do not commit the project ref. Railway uses branch `atlantis`, root `/`, `Dockerfile.atlantis`, start command `node server.js`, healthcheck `/health`, one replica and IPv6 egress. Docker sets the product profile. Local `npm start` selects Atlantis; `npm run start:omerta` selects Omerta unless the environment overrides the profile.
 
 **The release requires an administrator-applied Atlantis-only migration.** The database login `atlantis_runtime` stays restricted and cannot create tables. Startup verifies the product/schema markers rather than running Omerta's startup DDL.
 

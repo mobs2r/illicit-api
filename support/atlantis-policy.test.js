@@ -204,8 +204,17 @@ test("dedicated environment cannot silently share Omerta database or OAuth crede
   assert.throws(() =>
     configure({
       ...env,
+      OMERTA_SUPABASE_PROJECT_REF: "omertaprojectref",
       ATLANTIS_DATABASE_URL:
-        "postgres://postgres:x@db.fsaksmrgevuzdpcsfexj.supabase.co/db",
+        "postgres://postgres:x@db.omertaprojectref.supabase.co/db",
+    }),
+  );
+  assert.doesNotThrow(() =>
+    configure({
+      ...env,
+      OMERTA_SUPABASE_PROJECT_REF: "",
+      ATLANTIS_DATABASE_URL:
+        "postgres://postgres:x@db.omertaprojectref.supabase.co/db",
     }),
   );
 });

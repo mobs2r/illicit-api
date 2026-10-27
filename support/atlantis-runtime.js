@@ -32,7 +32,8 @@ function configure(env = process.env) {
     .join(",");
   embedOrigins(publicEmbedOrigins);
   const db = new URL(env.ATLANTIS_DATABASE_URL);
-  if (db.href.includes("fsaksmrgevuzdpcsfexj"))
+  const omertaProjectRef = String(env.OMERTA_SUPABASE_PROJECT_REF || "").trim();
+  if (omertaProjectRef && db.href.includes(omertaProjectRef))
     throw new Error("Atlantis must not use the Omerta database");
   for (const key of ["sslmode", "sslcert", "sslkey", "sslrootcert"])
     db.searchParams.delete(key);
