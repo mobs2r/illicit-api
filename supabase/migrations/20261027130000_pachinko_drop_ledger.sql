@@ -11,11 +11,16 @@
 -- until the owner approves. server.js checks for the table at boot and
 -- runs without the ledger (no transcript, no restart recovery) when it is
 -- missing.
+--
+-- No foreign key to players: adding one locks players (the hottest table)
+-- while it validates, and ledger history should outlive a deleted account.
+-- steam_id is indexed instead; the public transcript hides bets whose
+-- player is missing or deleted.
 
 CREATE TABLE IF NOT EXISTS pachinko_drops (
   drop_id text PRIMARY KEY,
   batch_id text NOT NULL,
-  steam_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
+  steam_id text NOT NULL,
   client_id text,
   owner_name text,
   item_id text,
@@ -31,6 +36,10 @@ CREATE TABLE IF NOT EXISTS pachinko_drops (
   item_reward_kind text,
   attempts integer NOT NULL DEFAULT 0,
   last_error text,
+  -- Heartbeat from settle retries (written outside the settle transaction).
+  -- The recovery sweep skips drops touched recently, so it cannot refund a
+  -- drop another container is still retrying.
+  last_attempt_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   settled_at timestamptz
 );

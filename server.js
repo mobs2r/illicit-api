@@ -7528,12 +7528,17 @@ function cleanClientIp(value) {
   return raw.replace(/^::ffff:/, '').replace(/^\[|\]$/g, '').slice(0, 80);
 }
 
+// Railway's public edge overwrites X-Real-IP with the client's address
+// (from CF-Connecting-IP only when the request really came from Cloudflare),
+// so a caller cannot forge it. CF-Connecting-IP and X-Forwarded-For are not
+// trusted directly: Railway passes a client-sent CF-Connecting-IP through,
+// and the first X-Forwarded-For entry is whatever the edge chain recorded.
+// req.ip (trust proxy 1) is the fallback for local runs. Traffic over the
+// private network (*.railway.internal) skips the edge and can set any header.
 function requestClientIp(req) {
   if (!req) return null;
   return cleanClientIp(
-    firstHeaderValue(req.headers?.['cf-connecting-ip'])
-    || firstHeaderValue(req.headers?.['x-real-ip'])
-    || firstHeaderValue(req.headers?.['x-forwarded-for'])
+    firstHeaderValue(req.headers?.['x-real-ip'])
     || req.ip
     || req.socket?.remoteAddress
   );
@@ -17057,15 +17062,16 @@ app.get('/api/public/pachinko-leaderboard', async (req, res) => {
 app.get('/api/public/pachinko/bets/:batchId', async (req, res) => {
   setNoStore(res);
   const batchId = String(req.params.batchId || '');
-  if (!/^pf-[a-z0-9]{4,16}-\d{1,9}$/.test(batchId)) return res.status(400).json({ error: 'Invalid bet ID' });
-  if (!rateLimit(`pachinko-transcript:${requestClientIp(req)}`, 60 * 1000, 60)) return res.status(429).json({ error: 'Too many requests. Try again shortly.' });
+  if (!PACHINKO_BATCH_ID_PATTERN.test(batchId)) return res.status(400).json({ error: 'Invalid bet ID' });
+  if (!rateLimit(`pachinko-transcript:${requestClientIp(req) || 'unknown'}`, 60 * 1000, 60)) return res.status(429).json({ error: 'Too many requests. Try again shortly.' });
   if (!dbConnected || !pachinkoLedgerReady) return res.status(503).json({ error: 'Bet history is not available yet.' });
   try {
     const result = await pool.query(
       `SELECT drop_id, owner_name, item_id, social, bet, status, slot, multiplier, payout,
               item_reward_id, item_reward_kind, created_at, settled_at
-       FROM pachinko_drops
-       WHERE batch_id = $1
+       FROM pachinko_drops d
+       WHERE d.batch_id = $1
+         AND EXISTS (SELECT 1 FROM players p WHERE p.steam_id = d.steam_id AND p.deleted_at IS NULL)
        LIMIT $2`,
       [batchId, PACHINKO_TRANSCRIPT_MAX_BALLS]
     );
@@ -22932,7 +22938,11 @@ const PACHINKO_SETTLE_RETRY_MAX_MS = 6000;
 const PACHINKO_SETTLE_CONCURRENCY = 3;
 const PACHINKO_RECOVERY_AGE_MS = 120000;
 const PACHINKO_RECOVERY_INTERVAL_MS = 30000;
+// A reserved drop whose last settle attempt (from any container) touched it
+// within this window is still owned by a live retry and is not swept.
+const PACHINKO_RECOVERY_LEASE_MS = 60000;
 const PACHINKO_TRANSCRIPT_MAX_BALLS = 50;
+const PACHINKO_BATCH_ID_PATTERN = /^pf-[a-z0-9]{4,16}-\d{1,9}-[a-f0-9]{12}$/;
 const PACHINKO_RETRYABLE_SQLSTATES = new Set(['40P01', '40001', '55P03', '57014', '57P01', '08000', '08003', '08006']);
 // True once the held pachinko_drops ledger migration has been applied. The
 // ledger adds idempotent settles keyed by drop ID, restart recovery, and the
@@ -22941,12 +22951,34 @@ let pachinkoLedgerReady = false;
 const pachinkoReservedBalls = new Map();
 const pachinkoSettlingIds = new Set();
 
+// Transient by nature. On its own this does NOT make a settle safe to retry:
+// see isSafePachinkoSettleRetry.
 function isRetryablePachinkoError(err) {
   if (!err) return false;
   if (err.pachinkoRetryable === false) return false;
   if (PACHINKO_RETRYABLE_SQLSTATES.has(String(err.code || ''))) return true;
   return /deadlock detected|could not serialize|lock timeout|canceling statement due to (?:lock|statement) timeout|timeout exceeded when trying to connect|Connection terminated|ECONNRESET|ETIMEDOUT|Database not connected/i
     .test(String(err.message || ''));
+}
+
+// Errors Postgres raises on a statement inside the transaction. The server
+// aborts the transaction, so nothing from this attempt can have committed.
+const PACHINKO_ROLLED_BACK_SQLSTATES = new Set(['40P01', '40001', '55P03']);
+
+// Can this failed settle attempt run again without risking a second payout?
+// - With the pachinko_drops ledger, every payout claims its drop ID inside
+//   the same transaction, so a retry after an ambiguous failure (the
+//   connection dropped around COMMIT) finds the drop already settled.
+// - Without the ledger, only failures that certainly happened before COMMIT
+//   was sent are retried: failing to get a connection at all, or a deadlock,
+//   serialization or lock-timeout error raised inside the transaction.
+//   Anything else (connection lost, statement timeout, an error on COMMIT
+//   itself) may have committed, so it is reported instead of retried.
+function isSafePachinkoSettleRetry(err, ledgerReady) {
+  if (!err || err.pachinkoRetryable === false) return false;
+  if (ledgerReady) return isRetryablePachinkoError(err);
+  if (err.pachinkoPhase === 'connect') return true;
+  return err.pachinkoPhase === 'transaction' && PACHINKO_ROLLED_BACK_SQLSTATES.has(String(err.code || ''));
 }
 
 function pachinkoRetryDelay(attempt) {
@@ -23394,6 +23426,66 @@ function pachinkoItemSlotReward(ball) {
   return { itemId, kind: itemId === 'repairKit' ? 'repair' : 'skin' };
 }
 
+// Moves one drop out of 'reserved' inside the caller's transaction. Returns
+// true when this transaction now owns the outcome, false when the drop was
+// already settled or refunded. A drop with no ledger row (dropped before the
+// table existed, or reserved by a container that did not know about it) is
+// inserted with its final status, so once the table exists nothing pays out
+// without going through this check.
+async function claimPachinkoDrop(client, drop, status, outcome = {}) {
+  const leaseClause = drop.leaseMs
+    ? ` AND created_at < now() - ($10::int * interval '1 millisecond')
+        AND (last_attempt_at IS NULL OR last_attempt_at < now() - ($10::int * interval '1 millisecond'))`
+    : '';
+  const params = [
+    drop.id, drop.steamId, status, outcome.boardId || null,
+    Number.isFinite(Number(outcome.slot)) ? Number(outcome.slot) : null,
+    Number.isFinite(Number(outcome.multiplier)) ? Number(outcome.multiplier) : null,
+    outcome.payout, outcome.itemRewardId || null, outcome.itemRewardId ? (outcome.itemRewardKind || 'item') : null
+  ];
+  if (drop.leaseMs) params.push(Math.max(0, Math.floor(drop.leaseMs)));
+  const claim = await client.query(
+    `UPDATE pachinko_drops
+     SET status = $3, board_id = $4, slot = $5, multiplier = $6, payout = $7,
+         item_reward_id = $8, item_reward_kind = $9, last_error = NULL, settled_at = now()
+     WHERE drop_id = $1 AND steam_id = $2 AND status = 'reserved'${leaseClause}
+     RETURNING drop_id`,
+    params
+  );
+  if (claim.rows.length) return true;
+  if (drop.leaseMs) return false;
+  const bet = normalizeCoinAmount(drop.bet, 0, GAME_MAX_BET);
+  if (!(bet > 0) || !drop.batchId) {
+    // Without the facts needed for a ledger row we cannot prove this drop is
+    // unpaid, so refuse rather than pay unchecked.
+    const existing = await client.query('SELECT 1 FROM pachinko_drops WHERE drop_id = $1', [drop.id]);
+    if (existing.rows.length) return false;
+    throw Object.assign(new Error('Pachinko drop is missing ledger details'), { pachinkoRetryable: false });
+  }
+  const inserted = await client.query(
+    `INSERT INTO pachinko_drops
+       (drop_id, batch_id, steam_id, client_id, owner_name, item_id, social, bet,
+        status, board_id, slot, multiplier, payout, item_reward_id, item_reward_kind, settled_at)
+     VALUES ($1, $10, $2, $11, $12, $13, $14, $15, $3, $4, $5, $6, $7, $8, $9, now())
+     ON CONFLICT (drop_id) DO NOTHING
+     RETURNING drop_id`,
+    [...params.slice(0, 9), drop.batchId, drop.clientId || null, String(drop.ownerName || '').slice(0, 80),
+      drop.itemId || null, drop.social !== false, bet]
+  );
+  return inserted.rows.length > 0;
+}
+
+// Heartbeat written outside the settle transaction (which may roll back) so a
+// sweep in another container can see that this drop is still being retried.
+async function touchPachinkoDropAttempt(drop, error = null) {
+  if (!pachinkoLedgerReady || !drop?.id || !dbConnected) return;
+  await pool.query(
+    `UPDATE pachinko_drops SET last_attempt_at = now(), attempts = attempts + 1, last_error = COALESCE($2, last_error)
+     WHERE drop_id = $1 AND status = 'reserved'`,
+    [drop.id, error ? String(error).slice(0, 200) : null]
+  ).catch(() => {});
+}
+
 async function lockPachinkoAccount(client, steamId) {
   await client.query("SET LOCAL lock_timeout = '4s'");
   // Same lock order everywhere: per-account advisory lock, then the players
@@ -23407,8 +23499,10 @@ async function awardPachinkoScore(steamId, score, options = {}) {
   if (!dbConnected || !steamId) return null;
   const dropId = options.id ? String(options.id) : '';
   let client = null;
+  let phase = 'connect';
   try {
     client = await pool.connect();
+    phase = 'transaction';
     await client.query('BEGIN');
     const player = await lockPachinkoAccount(client, steamId);
     if (!player.rows.length) throw Object.assign(new Error('Pachinko account not found'), { pachinkoRetryable: false });
@@ -23420,25 +23514,16 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     const rawNewBalance = currentBalance + balanceDelta;
     const newBalance = Number(rawNewBalance.toFixed(3));
     const rewardItemId = cleanItemId(options.itemRewardId);
-    if (pachinkoLedgerReady && dropId) {
-      // Idempotency: only the first settle for a reserved drop may move coins.
-      const claim = await client.query(
-        `UPDATE pachinko_drops
-         SET status = 'settled', board_id = $3, slot = $4, multiplier = $5, payout = $6,
-             item_reward_id = $7, item_reward_kind = $8, attempts = attempts + 1,
-             last_error = NULL, settled_at = now()
-         WHERE drop_id = $1 AND steam_id = $2 AND status = 'reserved'
-         RETURNING drop_id`,
-        [dropId, steamId, options.boardId || null, Number.isFinite(Number(options.slot)) ? Number(options.slot) : null,
-          Number.isFinite(Number(options.multiplier)) ? Number(options.multiplier) : null, balanceDelta,
-          rewardItemId || null, rewardItemId ? (options.itemRewardKind || 'item') : null]
-      );
-      if (!claim.rows.length) {
-        const existing = await client.query('SELECT status FROM pachinko_drops WHERE drop_id = $1', [dropId]);
-        if (existing.rows.length) {
-          await client.query('ROLLBACK');
-          return { duplicate: true, status: existing.rows[0].status };
-        }
+    if (pachinkoLedgerReady) {
+      // Idempotency: only the first settle for a drop ID may move coins.
+      if (!dropId) throw Object.assign(new Error('Pachinko settle without a drop ID'), { pachinkoRetryable: false });
+      const owned = await claimPachinkoDrop(client, { ...options, id: dropId, steamId }, 'settled', {
+        boardId: options.boardId, slot: options.slot, multiplier: options.multiplier, payout: balanceDelta,
+        itemRewardId: rewardItemId, itemRewardKind: options.itemRewardKind
+      });
+      if (!owned) {
+        await client.query('ROLLBACK');
+        return { duplicate: true };
       }
     }
     if (balanceDelta !== 0) {
@@ -23482,6 +23567,7 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     } else if (options.repairKitAwarded) {
       await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
     }
+    phase = 'commit';
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(steamId);
@@ -23489,7 +23575,7 @@ async function awardPachinkoScore(steamId, score, options = {}) {
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Pachinko score award failed:', err.message, dropId ? `(drop ${dropId})` : '');
-    if (err && typeof err === 'object' && err.pachinkoRetryable === undefined) err.pachinkoRetryable = isRetryablePachinkoError(err);
+    if (err && typeof err === 'object' && !err.pachinkoPhase) err.pachinkoPhase = phase;
     throw err;
   } finally {
     if (client) client.release();
@@ -23559,25 +23645,21 @@ async function refundPachinkoDrop(drop = {}) {
   if (!(amount > 0)) return null;
   const dropId = drop.id ? String(drop.id) : '';
   let client = null;
+  let phase = 'connect';
   try {
     client = await pool.connect();
+    phase = 'transaction';
     await client.query('BEGIN');
     const player = await lockPachinkoAccount(client, drop.steamId);
     if (!player.rows.length) throw Object.assign(new Error('Pachinko account not found'), { pachinkoRetryable: false });
-    if (pachinkoLedgerReady && dropId) {
-      const claim = await client.query(
-        `UPDATE pachinko_drops
-         SET status = 'refunded', payout = $3, last_error = $4, attempts = attempts + 1, settled_at = now()
-         WHERE drop_id = $1 AND steam_id = $2 AND status = 'reserved'
-         RETURNING drop_id`,
-        [dropId, drop.steamId, amount, String(drop.refundReason || 'expired').slice(0, 120)]
-      );
-      if (!claim.rows.length) {
-        const existing = await client.query('SELECT status FROM pachinko_drops WHERE drop_id = $1', [dropId]);
-        if (existing.rows.length || drop.requireLedger) {
-          await client.query('ROLLBACK');
-          return { duplicate: true, status: existing.rows[0]?.status || null };
-        }
+    if (pachinkoLedgerReady) {
+      if (!dropId) throw Object.assign(new Error('Pachinko refund without a drop ID'), { pachinkoRetryable: false });
+      // The recovery sweep passes leaseMs: it may only take a drop that no
+      // container has attempted to settle recently.
+      const owned = await claimPachinkoDrop(client, { ...drop, id: dropId }, 'refunded', { payout: amount });
+      if (!owned) {
+        await client.query('ROLLBACK');
+        return { duplicate: true };
       }
     } else if (drop.requireLedger) {
       await client.query('ROLLBACK');
@@ -23593,6 +23675,7 @@ async function refundPachinkoDrop(drop = {}) {
     // The stake was counted as wagered when the bet was placed; counting the
     // refund as winnings keeps season profit at zero for this ball.
     await incrementSeasonStats(client, drop.steamId, { pachinko_winnings: amount });
+    phase = 'commit';
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(drop.steamId);
@@ -23600,7 +23683,7 @@ async function refundPachinkoDrop(drop = {}) {
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Pachinko refund failed:', err.message, dropId ? `(drop ${dropId})` : '');
-    if (err && typeof err === 'object' && err.pachinkoRetryable === undefined) err.pachinkoRetryable = isRetryablePachinkoError(err);
+    if (err && typeof err === 'object' && !err.pachinkoPhase) err.pachinkoPhase = phase;
     throw err;
   } finally {
     if (client) client.release();
@@ -23809,7 +23892,8 @@ async function createPachinkoBall(ws, data) {
     const cosmetic = inventoryState(cosmeticResult.rows[0] || { wear_class: 'default', item_quality: 'default' });
     const ownerName = String(data.ownerName || steamId).slice(0, 80);
     const stamp = Date.now().toString(36);
-    const batchId = `pf-${stamp}-${pachinkoBallSeq}`;
+    // Random suffix: bet IDs cannot be enumerated from the timestamp and sequence.
+    const batchId = `pf-${stamp}-${pachinkoBallSeq}-${crypto.randomBytes(6).toString('hex')}`;
     const planned = Array.from({ length: count }, (_, i) => ({ id: `pb-${stamp}-${pachinkoBallSeq++}`, clientId: clientIds[i] || null }));
     let newBalance;
     try {
@@ -23819,7 +23903,7 @@ async function createPachinkoBall(ws, data) {
     } catch (err) {
       const message = String(err?.message || '');
       if (/Insufficient balance|Balance cannot|balance is negative|Bet /.test(message)) sendError(message, 'insufficient');
-      else if (isRetryablePachinkoError(err)) sendError('The table is busy. Your bet was not taken; try again.', 'busy', { retryable: true });
+      else if (isRetryablePachinkoError(err)) sendError('The table is busy. Check your balance, then try again.', 'busy', { retryable: true });
       else sendError('Could not place bet', 'drop_failed');
       return;
     }
@@ -24001,6 +24085,9 @@ function stepPachinkoServer() {
         boardId: board.id,
         slot,
         social: ball.social !== false,
+        bet: ball.bet,
+        ownerName: ball.ownerName,
+        itemId: ball.itemId,
         itemIds: [ball.itemId, ball.trailName],
         itemRewardId: itemReward?.itemId || null,
         itemRewardKind: itemReward?.kind || null
@@ -24018,6 +24105,8 @@ function stepPachinkoServer() {
           steamId: ball.owner,
           batchId: ball.batchId,
           bet: ball.bet,
+          ownerName: ball.ownerName,
+          itemId: ball.itemId,
           social: ball.social !== false,
           refund: true,
           refundReason: 'expired'
@@ -24052,6 +24141,7 @@ async function settlePachinkoAwards(awards) {
 async function settlePachinkoAward(award, attempt = 1) {
   let result = null;
   let failure = null;
+  if (attempt > 1) await touchPachinkoDropAttempt(award);
   try {
     result = award.refund
       ? await refundPachinkoDrop(award)
@@ -24066,8 +24156,9 @@ async function settlePachinkoAward(award, attempt = 1) {
     return 'duplicate';
   }
   if (!result) {
-    const retryable = !!failure && isRetryablePachinkoError(failure);
+    const retryable = !!failure && isSafePachinkoSettleRetry(failure, pachinkoLedgerReady);
     if (retryable && attempt < PACHINKO_SETTLE_MAX_ATTEMPTS) {
+      touchPachinkoDropAttempt(award, failure.message).catch(() => {});
       const delay = pachinkoRetryDelay(attempt);
       if (feedEntry && attempt === 1) {
         feedEntry.retrying = (Number(feedEntry.retrying) || 0) + 1;
@@ -24184,9 +24275,10 @@ async function recoverPachinkoDrops() {
     `SELECT drop_id, batch_id, steam_id, client_id, bet
      FROM pachinko_drops
      WHERE status = 'reserved' AND created_at < now() - ($1::int * interval '1 millisecond')
+       AND (last_attempt_at IS NULL OR last_attempt_at < now() - ($2::int * interval '1 millisecond'))
      ORDER BY created_at ASC
      LIMIT 100`,
-    [PACHINKO_RECOVERY_AGE_MS]
+    [PACHINKO_RECOVERY_AGE_MS, Math.max(PACHINKO_RECOVERY_AGE_MS, PACHINKO_RECOVERY_LEASE_MS)]
   );
   let refunded = 0;
   for (const row of result.rows) {
@@ -24199,7 +24291,10 @@ async function recoverPachinkoDrops() {
       bet: Number(row.bet),
       refund: true,
       refundReason: 'recovered',
-      requireLedger: true
+      requireLedger: true,
+      // Re-checked inside the refund transaction under the row lock, so a
+      // retry in another container that touched the drop in the meantime wins.
+      leaseMs: Math.max(PACHINKO_RECOVERY_AGE_MS, PACHINKO_RECOVERY_LEASE_MS)
     }).catch(() => 'failed');
     if (outcome === 'settled') refunded += 1;
   }

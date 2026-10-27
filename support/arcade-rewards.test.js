@@ -75,7 +75,8 @@ test('failed Pachinko settlement never broadcasts phantom winnings', async () =>
   const settle = helper('settlePachinkoAward', {
     awardPachinkoScore: async () => { throw Object.assign(new Error('boom'), { pachinkoRetryable: false }); },
     refundPachinkoDrop: async () => null,
-    isRetryablePachinkoError: () => false,
+    isSafePachinkoSettleRetry: () => false,
+    touchPachinkoDropAttempt: async () => {},
     pachinkoUnconfirmedMessage: id => `unconfirmed ${id}`,
     pachinkoLedgerReady: false,
     pachinkoFeed: [],

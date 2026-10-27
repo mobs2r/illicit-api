@@ -149,46 +149,164 @@ test('bet transcript is ordered, public-only, and hides private bets', () => {
   assert.equal(transcript('pf-x-1', []), null);
 });
 
-function awardHarness({ claimed = true, existing = null } = {}) {
+function awardHarness({ claimed = true, inserted = true, ledger = true, failOn = null, failError = null } = {}) {
   const queries = [];
   const client = {
     release() {},
     async query(sql, params) {
-      queries.push({ sql: sql.trim(), params });
+      const text = sql.trim();
+      queries.push({ sql: text, params });
+      if (failOn && failOn.test(text)) throw failError;
       if (/FOR UPDATE/.test(sql)) return { rows: [{ balance: '100' }] };
-      if (/^UPDATE pachinko_drops/.test(sql.trim())) return { rows: claimed ? [{ drop_id: params[0] }] : [] };
-      if (/^SELECT status FROM pachinko_drops/.test(sql.trim())) return { rows: existing ? [{ status: existing }] : [] };
+      if (/^UPDATE pachinko_drops/.test(text)) return { rows: claimed ? [{ drop_id: params[0] }] : [] };
+      if (/^INSERT INTO pachinko_drops/.test(text)) return { rows: inserted ? [{ drop_id: params[0] }] : [] };
+      if (/^SELECT 1 FROM pachinko_drops/.test(text)) return { rows: [] };
       if (/pachinko_daily_activity/.test(sql)) return { rows: [{ activity_date: '2026-10-27', drops: 1, wagered: 10, winnings: 5 }] };
       return { rows: [] };
     }
   };
-  const lockPachinkoAccount = serverFn('lockPachinkoAccount');
+  const shared = { normalizeCoinAmount: value => Number(value), GAME_MAX_BET: 5000, Number, String, Math, Object, Error };
   const award = serverFn('awardPachinkoScore', {
-    dbConnected: true, pachinkoLedgerReady: true, pool: { connect: async () => client }, lockPachinkoAccount,
-    normalizeCoinAmount: value => Number(value), getB1BonusForSteamId: async () => null, applyB1BonusAmount: value => value,
+    ...shared,
+    dbConnected: true, pachinkoLedgerReady: ledger, pool: { connect: async () => client },
+    lockPachinkoAccount: serverFn('lockPachinkoAccount'),
+    claimPachinkoDrop: serverFn('claimPachinkoDrop', shared),
+    getB1BonusForSteamId: async () => null, applyB1BonusAmount: value => value,
     cleanItemId: value => (value ? String(value) : ''), addLotteryContribution: async () => {}, incrementSeasonStats: async () => {},
     applyInventoryWear: async () => {}, getArcadeItem: () => null, grantInventoryItem: async () => [{}],
-    invalidatePublicEconomyCache() {}, clearPublicProfileCache() {}, isRetryablePachinkoError: () => false,
-    console: { error() {}, warn() {} }, Number, String, Object, Error, pachinkoDailyState: null
+    invalidatePublicEconomyCache() {}, clearPublicProfileCache() {},
+    console: { error() {}, warn() {} }, pachinkoDailyState: null
   });
   return { queries, award };
 }
 
-test('a drop ID pays out at most once: a second settle rolls back without touching the balance', async () => {
+const settleOpts = { id: 'pb-a-1', batchId: 'pf-a-1-0123456789ab', bet: 10, ownerName: 'Crab', itemId: 'clash', social: true, slot: 2, multiplier: 0.5 };
+
+test('ledger mode: a drop ID pays out at most once; a second settle rolls back without touching the balance', async () => {
   const first = awardHarness();
-  const ok = await first.award('user', 5, { id: 'pb-a-1', slot: 2, multiplier: 0.5 });
+  const ok = await first.award('user', 5, settleOpts);
   assert.equal(ok.score, 5);
   const order = first.queries.map(q => q.sql.split('\n')[0]);
   assert.ok(order.indexOf('SELECT pg_advisory_xact_lock(hashtext($1))') < order.findIndex(sql => /FOR UPDATE/.test(sql)), 'advisory lock before row lock, same as bets');
   assert.ok(first.queries.some(q => /INSERT INTO transactions/.test(q.sql) && q.params[3] === 'pb-a-1'), 'transaction row carries the drop ID');
   assert.equal(first.queries.at(-1).sql, 'COMMIT');
 
-  const replay = awardHarness({ claimed: false, existing: 'settled' });
-  const dup = await replay.award('user', 5, { id: 'pb-a-1' });
+  const replay = awardHarness({ claimed: false, inserted: false });
+  const dup = await replay.award('user', 5, settleOpts);
   assert.equal(dup.duplicate, true);
   assert.equal(replay.queries.some(q => /^UPDATE players/.test(q.sql)), false);
   assert.equal(replay.queries.some(q => /INSERT INTO transactions/.test(q.sql)), false);
   assert.equal(replay.queries.at(-1).sql, 'ROLLBACK');
+});
+
+test('ledger mode: a drop with no ledger row is recorded as settled before it can pay, and only once', async () => {
+  const fresh = awardHarness({ claimed: false, inserted: true });
+  assert.equal((await fresh.award('user', 5, settleOpts)).score, 5);
+  const insert = fresh.queries.find(q => /^INSERT INTO pachinko_drops/.test(q.sql));
+  assert.match(insert.sql, /ON CONFLICT \(drop_id\) DO NOTHING/);
+  assert.equal(insert.params[2], 'settled');
+  assert.ok(fresh.queries.indexOf(insert) < fresh.queries.findIndex(q => /^UPDATE players/.test(q.sql)), 'ledger row before balance write');
+
+  const missingDetails = awardHarness({ claimed: false });
+  await assert.rejects(missingDetails.award('user', 5, { id: 'pb-a-2' }), /missing ledger details/);
+  assert.equal(missingDetails.queries.some(q => /^UPDATE players/.test(q.sql)), false);
+  const noId = awardHarness();
+  await assert.rejects(noId.award('user', 5, {}), /without a drop ID/);
+});
+
+test('no-ledger mode: only failures that certainly rolled back are retried', async () => {
+  const safe = serverFn('isSafePachinkoSettleRetry', {
+    isRetryablePachinkoError: serverFn('isRetryablePachinkoError', consts),
+    PACHINKO_ROLLED_BACK_SQLSTATES: new Set(['40P01', '40001', '55P03']),
+    String
+  });
+  const failAt = async (pattern, error, ledger = false) => {
+    const harness = awardHarness({ ledger, failOn: pattern, failError: error });
+    return harness.award('user', 5, settleOpts).then(() => null, err => err);
+  };
+  const deadlock = await failAt(/^SELECT pg_advisory_xact_lock/, Object.assign(new Error('deadlock detected'), { code: '40P01' }));
+  assert.equal(deadlock.pachinkoPhase, 'transaction');
+  assert.equal(safe(deadlock, false), true);
+  const serialization = await failAt(/^INSERT INTO transactions/, Object.assign(new Error('could not serialize'), { code: '40001' }));
+  assert.equal(safe(serialization, false), true);
+  const lostOnCommit = await failAt(/^COMMIT$/, new Error('Connection terminated unexpectedly'));
+  assert.equal(lostOnCommit.pachinkoPhase, 'commit');
+  assert.equal(safe(lostOnCommit, false), false, 'may have committed: never retried without the ledger');
+  const reset = await failAt(/^UPDATE players/, Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }));
+  assert.equal(safe(reset, false), false);
+  const timeout = await failAt(/^UPDATE players/, Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }));
+  assert.equal(safe(timeout, false), false);
+  const deadlockOnCommit = Object.assign(new Error('deadlock detected'), { code: '40P01', pachinkoPhase: 'commit' });
+  assert.equal(safe(deadlockOnCommit, false), false);
+  const connect = Object.assign(new Error('timeout exceeded when trying to connect'), { pachinkoPhase: 'connect' });
+  assert.equal(safe(connect, false), true, 'nothing was sent before the connection was acquired');
+  // With the ledger, the drop-ID claim makes ambiguous failures safe to retry.
+  assert.equal(safe(lostOnCommit, true), true);
+  assert.equal(safe(reset, true), true);
+  assert.equal(safe(timeout, true), true);
+  assert.equal(safe(Object.assign(new Error('Pachinko account not found'), { pachinkoRetryable: false }), true), false);
+});
+
+function settleHarness({ ledger, outcomes }) {
+  const sent = [];
+  const timers = [];
+  const touched = [];
+  let calls = 0;
+  const context = {
+    awardPachinkoScore: async () => {
+      const next = outcomes[Math.min(calls, outcomes.length - 1)];
+      calls += 1;
+      if (next instanceof Error) throw next;
+      return next;
+    },
+    refundPachinkoDrop: async () => null,
+    isSafePachinkoSettleRetry: serverFn('isSafePachinkoSettleRetry', {
+      isRetryablePachinkoError: serverFn('isRetryablePachinkoError', consts),
+      PACHINKO_ROLLED_BACK_SQLSTATES: new Set(['40P01', '40001', '55P03']), String
+    }),
+    touchPachinkoDropAttempt: async (award, error) => { touched.push(error || 'attempt'); },
+    pachinkoRetryDelay: serverFn('pachinkoRetryDelay', consts),
+    PACHINKO_SETTLE_MAX_ATTEMPTS: 6,
+    pachinkoUnconfirmedMessage: id => id,
+    pachinkoLedgerReady: ledger,
+    pachinkoFeed: [{ id: 'pf-a-1', winnings: 0, settled: 0, itemRewards: [], retrying: 0 }],
+    pachinkoSettlingIds: new Set(),
+    sendPachinkoToSteamId: (_id, payload) => sent.push(payload),
+    broadcastPachinkoFeed() {},
+    pachinkoClients: new Set(),
+    coinGainBonusFields: () => ({}),
+    normalizeCoinAmount: Number,
+    nextPachinkoBalanceSeq: () => 1,
+    pachinkoPublicScorePayload: serverFn('pachinkoPublicScorePayload'),
+    sendPachinkoClient() {},
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return {}; },
+    Number, String, JSON
+  };
+  context.queuePachinkoSettle = (award, attempt) => context.settlePachinkoAward(award, attempt);
+  context.settlePachinkoAward = serverFn('settlePachinkoAward', context);
+  return { context, sent, timers, touched, calls: () => calls };
+}
+
+const settleAward = { id: 'pb-a-1', batchId: 'pf-a-1', steamId: 'user', clientId: 'c1', score: 20, social: true };
+
+test('no-ledger mode: a connection lost on COMMIT is reported, not retried (no double payout)', async () => {
+  const lost = Object.assign(new Error('Connection terminated unexpectedly'), { pachinkoPhase: 'commit' });
+  const { context, sent, timers, calls } = settleHarness({ ledger: false, outcomes: [lost, { newBalance: 140, score: 20 }] });
+  assert.equal(await context.settlePachinkoAward(settleAward, 1), 'failed');
+  assert.equal(calls(), 1);
+  assert.equal(timers.length, 0);
+  assert.equal(sent.at(-1).type, 'pachinko_unconfirmed');
+  assert.equal(sent.at(-1).recoverable, false);
+});
+
+test('ledger mode: the same ambiguous failure is retried, and the retry heartbeat is written', async () => {
+  const lost = Object.assign(new Error('Connection terminated unexpectedly'), { pachinkoPhase: 'commit' });
+  const { context, sent, timers, touched } = settleHarness({ ledger: true, outcomes: [lost, { newBalance: 120, score: 20 }] });
+  assert.equal(await context.settlePachinkoAward(settleAward, 1), 'retrying');
+  assert.equal(timers.length, 1);
+  assert.equal(await context.settlePachinkoAward(settleAward, 2), 'settled');
+  assert.ok(touched.length >= 2, 'heartbeat on failure and before the retry');
+  assert.equal(sent.at(-1).type, 'pachinko_score');
 });
 
 test('a deadlocked settle is retried privately and then confirmed, with no failure toast', async () => {
@@ -198,15 +316,19 @@ test('a deadlocked settle is retried privately and then confirmed, with no failu
   const context = {
     awardPachinkoScore: async () => {
       calls += 1;
-      if (calls === 1) throw Object.assign(new Error('deadlock detected'), { code: '40P01' });
+      if (calls === 1) throw Object.assign(new Error('deadlock detected'), { code: '40P01', pachinkoPhase: 'transaction' });
       return { newBalance: 120, score: 20, itemReward: null };
     },
     refundPachinkoDrop: async () => null,
-    isRetryablePachinkoError: serverFn('isRetryablePachinkoError', consts),
+    isSafePachinkoSettleRetry: serverFn('isSafePachinkoSettleRetry', {
+      isRetryablePachinkoError: serverFn('isRetryablePachinkoError', consts),
+      PACHINKO_ROLLED_BACK_SQLSTATES: new Set(['40P01', '40001', '55P03']), String
+    }),
+    touchPachinkoDropAttempt: async () => {},
     pachinkoRetryDelay: serverFn('pachinkoRetryDelay', consts),
     PACHINKO_SETTLE_MAX_ATTEMPTS: 6,
     pachinkoUnconfirmedMessage: id => id,
-    pachinkoLedgerReady: true,
+    pachinkoLedgerReady: false,
     pachinkoFeed: [{ id: 'pf-a-1', winnings: 0, settled: 0, itemRewards: [], retrying: 0 }],
     pachinkoSettlingIds: new Set(),
     sendPachinkoToSteamId: (_id, payload) => sent.push(payload),
@@ -239,7 +361,8 @@ test('expired balls are refunded instead of silently deleted', () => {
   const step = source.slice(source.indexOf('function stepPachinkoServer('), source.indexOf('\n}\n', source.indexOf('function stepPachinkoServer(')));
   assert.match(step, /refund: true,\s*refundReason: 'expired'/);
   const refund = source.slice(source.indexOf('async function refundPachinkoDrop('), source.indexOf('\n}\n', source.indexOf('async function refundPachinkoDrop(')));
-  assert.match(refund, /status = 'refunded'[\s\S]*WHERE drop_id = \$1 AND steam_id = \$2 AND status = 'reserved'/);
+  assert.match(refund, /claimPachinkoDrop\(client, \{ \.\.\.drop, id: dropId \}, 'refunded'/);
+  assert.match(source, /SET status = \$3[\s\S]*WHERE drop_id = \$1 AND steam_id = \$2 AND status = 'reserved'/);
   assert.match(refund, /'pachinko_refund'/);
   assert.match(source, /reason IN \('pachinko_win', 'pachinko_loss', 'pachinko_refund'\)/);
 });
@@ -299,10 +422,16 @@ test('client waits for socket auth and never plays a local fallback wager', () =
 
 test('transcript route validates IDs, rate limits, and reads only the ledger', () => {
   const route = source.slice(source.indexOf("app.get('/api/public/pachinko/bets/:batchId'"), source.indexOf("app.get('/api/public/profile/username/:username'"));
-  assert.match(route, /\^pf-\[a-z0-9\]\{4,16\}-\\d\{1,9\}\$/);
-  assert.match(route, /rateLimit\(`pachinko-transcript:/);
-  assert.match(route, /FROM pachinko_drops/);
-  assert.doesNotMatch(route, /players|steam_id/);
+  assert.match(route, /PACHINKO_BATCH_ID_PATTERN\.test\(batchId\)/);
+  assert.match(route, /rateLimit\(`pachinko-transcript:\$\{requestClientIp\(req\)/);
+  assert.match(route, /FROM pachinko_drops d/);
+  assert.match(route, /p\.deleted_at IS NULL/, 'deleted players are hidden now that the ledger keeps their history');
+  assert.doesNotMatch(route.slice(route.indexOf('SELECT'), route.indexOf('FROM pachinko_drops')), /steam_id/, 'steam IDs are never selected');
+  const pattern = new RegExp(/^const PACHINKO_BATCH_ID_PATTERN = \/(.+)\/;$/m.exec(source)[1]);
+  assert.equal(pattern.test('pf-mvqnvmrp-78-0123456789ab'), true);
+  assert.equal(pattern.test('pf-mvqnvmrp-78'), false, 'old guessable IDs are rejected');
+  assert.match(source, /const batchId = `pf-\$\{stamp\}-\$\{pachinkoBallSeq\}-\$\{crypto\.randomBytes\(6\)\.toString\('hex'\)\}`/);
+  assert.match(index, /\^pf-\[a-z0-9\]\{4,16\}-\\d\{1,9\}-\[a-f0-9\]\{12\}\$/);
 });
 
 test('ledger migration is held (written, not auto-applied)', () => {
@@ -314,10 +443,58 @@ test('ledger migration is held (written, not auto-applied)', () => {
   const sql = fs.readFileSync(path.join(root, 'supabase/migrations', file), 'utf8');
   assert.match(sql, /CREATE TABLE IF NOT EXISTS pachinko_drops/i);
   assert.match(sql, /ENABLE ROW LEVEL SECURITY/i);
+  assert.doesNotMatch(sql, /REFERENCES\s+players/i, 'no FK: no players lock, history survives deletion');
+  assert.match(sql, /ON pachinko_drops \(steam_id, created_at DESC\)/);
+  assert.match(sql, /last_attempt_at timestamptz/);
 });
 
 test('deploy migrations no longer lock transactions when nothing changed', () => {
   const startup = fs.readFileSync(path.join(root, 'support/start-up.sql'), 'utf8');
   assert.doesNotMatch(startup, /^DROP TRIGGER IF EXISTS transactions_capture_balance/m);
   assert.match(startup, /IF NOT EXISTS \(\s*SELECT 1 FROM pg_trigger\s*WHERE tgname = 'transactions_capture_balance'/);
+});
+
+test('recovery sweep cannot refund a drop another container is still retrying', async () => {
+  const recover = source.slice(source.indexOf('async function recoverPachinkoDrops('), source.indexOf('\n}\n', source.indexOf('async function recoverPachinkoDrops(')));
+  assert.match(recover, /last_attempt_at IS NULL OR last_attempt_at < now\(\)/);
+  assert.match(recover, /leaseMs:/);
+  // The lease is re-checked inside the refund's conditional UPDATE, and a
+  // leased claim never falls back to inserting a row.
+  const queries = [];
+  const claim = serverFn('claimPachinkoDrop', { normalizeCoinAmount: Number, GAME_MAX_BET: 5000, Number, Math, String, Object, Error });
+  const client = { async query(sql, params) { queries.push({ sql, params }); return { rows: [] }; } };
+  assert.equal(await claim(client, { id: 'pb-a-1', steamId: 'u', bet: 10, batchId: 'pf-a-1-0123456789ab', leaseMs: 120000 }, 'refunded', { payout: 10 }), false);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0].sql, /status = 'reserved'\s+AND created_at < now\(\)[\s\S]*last_attempt_at IS NULL OR last_attempt_at < now\(\)/);
+  assert.equal(queries[0].params[9], 120000);
+  const touch = source.slice(source.indexOf('async function touchPachinkoDropAttempt('), source.indexOf('\n}\n', source.indexOf('async function touchPachinkoDropAttempt(')));
+  assert.match(touch, /await pool\.query/, 'heartbeat is its own statement, not part of the settle transaction');
+});
+
+test('client IP for rate limits comes from the edge-set X-Real-IP, not client-supplied headers', () => {
+  const ip = serverFn('requestClientIp', {
+    cleanClientIp: serverFn('cleanClientIp', { String }),
+    firstHeaderValue: serverFn('firstHeaderValue', { Array, String })
+  });
+  const spoofed = { headers: { 'cf-connecting-ip': '6.6.6.6', 'x-forwarded-for': '7.7.7.7, 10.0.0.1', 'x-real-ip': '203.0.113.9' }, ip: '10.0.0.1' };
+  assert.equal(ip(spoofed), '203.0.113.9');
+  assert.equal(ip({ headers: { 'cf-connecting-ip': '6.6.6.6', 'x-forwarded-for': '7.7.7.7' }, ip: '198.51.100.4' }), '198.51.100.4');
+  assert.equal(ip({ headers: {}, socket: { remoteAddress: '::ffff:192.0.2.1' } }), '192.0.2.1');
+  assert.match(source, /^app\.set\('trust proxy', 1\);$/m);
+});
+
+test('migrate session sets and verifies lock and statement timeouts', async () => {
+  const { applyMigrateSessionTimeouts } = require('./migrate.js');
+  const seen = [];
+  const settings = await applyMigrateSessionTimeouts({ async query(sql) {
+    seen.push(sql);
+    if (/current_setting/.test(sql)) return { rows: [{ lock_timeout: '5s', statement_timeout: '1min' }] };
+    return { rows: [] };
+  } });
+  assert.deepEqual(seen.slice(0, 2), ["SET lock_timeout = '5000ms'", "SET statement_timeout = '60000ms'"]);
+  assert.equal(settings.lock_timeout, '5s');
+  await assert.rejects(applyMigrateSessionTimeouts({ async query(sql) {
+    return /current_setting/.test(sql) ? { rows: [{ lock_timeout: '0', statement_timeout: '0' }] } : { rows: [] };
+  } }), /not applied/);
+  assert.match(fs.readFileSync(path.join(__dirname, 'migrate.js'), 'utf8'), /await applyMigrateSessionTimeouts\(client\);\s*const searchPath/);
 });
