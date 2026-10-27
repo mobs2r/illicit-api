@@ -17006,6 +17006,66 @@ function b1LeaderboardPayload(rows, profileState = {}, options = {}) {
   };
 }
 
+// Chaster-Strike membership for one inventory SteamID64. Principal ids
+// (`chaster:<user>` or players.steam_id) and Chaster user ids are never
+// compared to a SteamID64. SteamID64s match steam_id columns; principal ids
+// match principals.id; account ids match players.steam_id / auth_identities.
+// inventorySteamIdSql is a column reference, not a value.
+function b1ChasterstrikeMemberExists(inventorySteamIdSql) {
+  return `EXISTS (
+    SELECT 1 FROM chasterstrike_principals cp
+    WHERE cp.omerta_account_id = p.steam_id
+    UNION ALL
+    SELECT 1 FROM chasterstrike_steam_connections sc
+    WHERE sc.steam_id = ${inventorySteamIdSql}
+       OR sc.account_id IN (
+         SELECT linked.id
+         FROM chasterstrike_principals linked
+         WHERE linked.omerta_account_id = p.steam_id
+            OR linked.chaster_user_id IN (
+              SELECT ident.chaster_user_id
+              FROM chasterstrike_steam_identities ident
+              WHERE ident.steam_id = ${inventorySteamIdSql}
+            )
+       )
+    UNION ALL
+    SELECT 1 FROM chasterstrike_extension_sessions es
+    WHERE es.deleted_at IS NULL
+      AND (
+        es.chaster_user_id IN (
+          SELECT ident.chaster_user_id
+          FROM chasterstrike_steam_identities ident
+          WHERE ident.steam_id = ${inventorySteamIdSql}
+        )
+        OR es.account_id IN (
+          SELECT linked.id
+          FROM chasterstrike_principals linked
+          WHERE linked.omerta_account_id = p.steam_id
+             OR linked.chaster_user_id IN (
+               SELECT ident.chaster_user_id
+               FROM chasterstrike_steam_identities ident
+               WHERE ident.steam_id = ${inventorySteamIdSql}
+             )
+        )
+        OR es.account_id IN (
+          SELECT ai.account_id
+          FROM auth_identities ai
+          WHERE ai.provider = 'steam'
+            AND ai.provider_user_id = ${inventorySteamIdSql}
+        )
+      )
+    UNION ALL
+    SELECT 1 FROM chasterstrike_steam_identities si
+    WHERE si.steam_id = ${inventorySteamIdSql}
+       OR si.steam_id IN (
+         SELECT ai.provider_user_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam'
+           AND ai.account_id = p.steam_id
+       )
+  )`;
+}
+
 // Read-only index of every verified Steam inventory count outside the curated
 // registry: b1_inventory_cache rows plus synced players.b1_count, newest wins
 // per SteamID64 (same newest-sync rule as b1CollectorPublicRow). Deleted and
@@ -17057,17 +17117,7 @@ async function loadB1IndexedOwnerRows() {
             p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
             COALESCE(p.hide_from_leaderboard, false) AS hide_from_leaderboard,
             COALESCE(us.settings->>'b1LeaderboardVisible', 'false') = 'true' AS b1_leaderboard_opt_in,
-            EXISTS (
-              SELECT 1 FROM chasterstrike_principals cp WHERE cp.omerta_account_id = p.steam_id
-              UNION ALL
-              SELECT 1 FROM chasterstrike_steam_connections sc WHERE sc.account_id = p.steam_id
-              UNION ALL
-              SELECT 1 FROM chasterstrike_extension_sessions es
-                WHERE es.account_id = p.steam_id AND es.deleted_at IS NULL
-              UNION ALL
-              SELECT 1 FROM chasterstrike_steam_identities si
-                WHERE si.steam_id = latest.steam_inventory_id OR si.steam_id = p.steam_id
-            ) AS chasterstrike_member,
+            ${b1ChasterstrikeMemberExists('latest.steam_inventory_id')} AS chasterstrike_member,
             us.settings->>'profileNameColor' AS profile_name_color,
             us.settings->>'profileNameFont' AS profile_name_font
      FROM latest
@@ -17337,17 +17387,7 @@ async function buildB1LeaderboardSnapshot() {
               us.settings->>'profileNameFont' AS profile_name_font,
               COALESCE(p.hide_from_leaderboard, false) AS hide_from_leaderboard,
               COALESCE(us.settings->>'b1LeaderboardVisible', 'false') = 'true' AS b1_leaderboard_opt_in,
-              EXISTS (
-                SELECT 1 FROM chasterstrike_principals cp WHERE cp.omerta_account_id = p.steam_id
-                UNION ALL
-                SELECT 1 FROM chasterstrike_steam_connections sc WHERE sc.account_id = p.steam_id
-                UNION ALL
-                SELECT 1 FROM chasterstrike_extension_sessions es
-                  WHERE es.account_id = p.steam_id AND es.deleted_at IS NULL
-                UNION ALL
-                SELECT 1 FROM chasterstrike_steam_identities si
-                  WHERE si.steam_id = collector_ids.steam_inventory_id OR si.steam_id = p.steam_id
-              ) AS chasterstrike_member,
+              ${b1ChasterstrikeMemberExists('collector_ids.steam_inventory_id')} AS chasterstrike_member,
               p.b1_count, p.b1_last_synced, p.b1_sync_status
        FROM players p
        LEFT JOIN user_settings us ON us.steam_id = p.steam_id
