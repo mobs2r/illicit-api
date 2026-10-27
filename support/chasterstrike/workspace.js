@@ -17,7 +17,9 @@ function participants(source) {
 
 function editableConfiguration(source, previous, input) {
   const who = participants(source);
-  const next = normalizeExtensionConfiguration(input);
+  let next;
+  try { next = normalizeExtensionConfiguration(input); }
+  catch (error) { throw /^Invalid /.test(error.message) ? fail(400, error.message.replace(/^Invalid contract amount: /, '')) : error; }
   if (who.role === 'wearer' && !who.selfLock) {
     if (JSON.stringify(next.dailyTasks) !== JSON.stringify(previous.dailyTasks)) throw fail(403, 'Only your keyholder can change daily tasks.');
     if (!contractIsTighter(next, previous) || previous.manualApproval && !next.manualApproval

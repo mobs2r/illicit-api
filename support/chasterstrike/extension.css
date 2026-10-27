@@ -325,6 +325,13 @@ select option, select optgroup { color: var(--ink); background: #211825; }
 .task-target {display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
 .task-target input[type=range] {flex:1;min-width:70px;accent-color:var(--accent)}
 .task-target output {min-width:18px;text-align:right;color:var(--ink);font-weight:600}
+.settings-amounts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.amount-field {display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;padding:12px;border:1px solid var(--line-soft);border-radius:9px;background:rgba(255,255,255,.02)}
+.amount-field span {display:grid;gap:2px;min-width:0}
+.amount-field small {color:var(--muted);font-size:12px;line-height:1.4;letter-spacing:0;text-transform:none}
+.amount-field input {width:100%;min-width:0;padding:7px 8px;border:1px solid var(--line-soft);border-radius:7px;background:rgba(0,0,0,.25);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums;text-align:right}
+.amount-field input:focus {outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:420px){.settings-amounts{grid-template-columns:1fr}}
 .select-field {display:grid;gap:8px;max-width:520px;color:var(--ink);font-size:14px}
 .select-field select {width:100%;padding:11px 34px 11px 12px;color:var(--ink);font:inherit}
 .select-field small {color:var(--muted);font-size:12px;line-height:1.5}
