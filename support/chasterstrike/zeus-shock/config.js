@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveInstall } = require('./platform');
 
 const MODES = Object.freeze(['shock', 'vibrate', 'beep']);
 const ABSOLUTE_MAX_INTENSITY = 100;
@@ -37,6 +38,10 @@ const ENV_KEYS = Object.freeze({
   CHASTERSTRIKE_AUDIO_LEVEL_MIN: 'audioLevelMin',
   CHASTERSTRIKE_AUDIO_LEVEL_MAX: 'audioLevelMax',
   CHASTERSTRIKE_AUDIO_FULL_RMS: 'audioFullLevelRms',
+  CHASTERSTRIKE_AUDIO_BACKEND: 'audioBackend',
+  CHASTERSTRIKE_CS2_DIR: 'cs2Dir',
+  CHASTERSTRIKE_API_BASE_URL: 'apiBaseUrl',
+  CHASTERSTRIKE_LOCK_ID: 'lockId',
   CHASTERSTRIKE_REFERENCE_DIR: 'referenceDir'
 });
 
@@ -178,6 +183,15 @@ function normalizeConfig(raw) {
     else audioFullLevelRms = rms;
   }
   const referenceDir = String(input.referenceDir || 'references').trim() || 'references';
+  let audioBackend = String(input.audioBackend == null ? 'auto' : input.audioBackend).trim().toLowerCase();
+  if (!audioBackend) audioBackend = 'auto';
+  if (!['auto', 'wasapi', 'pipewire', 'pulse'].includes(audioBackend)) {
+    warnings.push('audioBackend must be auto, wasapi, pipewire, or pulse');
+    audioBackend = 'auto';
+  }
+  const cs2Dir = String(input.cs2Dir || '').trim();
+  const apiBaseUrl = String(input.apiBaseUrl || '').trim().replace(/\/+$/, '');
+  const lockId = String(input.lockId || '').trim();
   const gsiPort = capInt(input.gsiPort, {
     fallback: 3199, min: 1, max: 65535, name: 'gsiPort', errors, warnings
   });
@@ -208,6 +222,10 @@ function normalizeConfig(raw) {
     audioLevelMin,
     audioLevelMax,
     audioFullLevelRms,
+    audioBackend,
+    cs2Dir,
+    apiBaseUrl,
+    lockId,
     referenceDir,
     gsiPort,
     gsiToken,
@@ -239,7 +257,13 @@ function publicConfig(config) {
     audioLevelMin: config.audioLevelMin,
     audioLevelMax: config.audioLevelMax,
     audioFullLevelSet: Boolean(config.audioFullLevelRms),
+    audioBackend: config.audioBackend || 'auto',
     referenceDir: config.referenceDir,
+    platform: config.platform || '',
+    cs2Dir: config.cs2Dir || null,
+    gsiCfgPath: config.gsiCfgPath || null,
+    apiBaseUrl: config.apiBaseUrl || null,
+    lockIdSet: Boolean(config.lockId),
     gsiHost: '127.0.0.1',
     gsiPort: config.gsiPort,
     gsiTokenSet: Boolean(config.gsiToken),
@@ -259,7 +283,19 @@ function secretsFrom(config) {
   };
 }
 
-function loadConfigFiles(dir, env = process.env) {
+function applyInstallDefaults(config, install, warnings) {
+  config.platform = install.platform || '';
+  config.gsiCfgPath = install.gsiCfgPath || '';
+  if (!config.cs2Dir && install.cs2Dir) config.cs2Dir = install.cs2Dir;
+  if (!config.consoleLogPath && install.consoleLogPath) config.consoleLogPath = install.consoleLogPath;
+  if (config.cs2Dir && !install.found) warnings.push('cs2Dir does not exist');
+  else if (!install.found && install.platform) {
+    warnings.push('CS2 install was not found. Set cs2Dir to the Counter-Strike Global Offensive folder. Linux looks in ~/.steam/steam, ~/.local/share/Steam, and the Steam Flatpak folder. A Proton prefix is not searched.');
+  }
+  return config;
+}
+
+function loadConfigFiles(dir, env = process.env, deps = {}) {
   const configPath = env.CHASTERSTRIKE_CONFIG || path.join(dir, 'config.json');
   const errors = [];
   let fileConfig = {};
@@ -284,8 +320,18 @@ function loadConfigFiles(dir, env = process.env) {
   applyKnownEnv(merged, envFile);
   applyKnownEnv(merged, env);
   const normalized = normalizeConfig(merged);
+  const install = resolveInstall({
+    platform: deps.platform || process.platform,
+    env,
+    home: deps.home != null ? deps.home : (env.HOME || env.USERPROFILE || ''),
+    cs2Dir: normalized.config.cs2Dir,
+    existsSync: deps.existsSync || fs.existsSync,
+    readFileSync: deps.readFileSync || fs.readFileSync
+  });
+  applyInstallDefaults(normalized.config, install, normalized.warnings);
   normalized.errors = errors.concat(normalized.errors);
   normalized.configPath = configPath;
+  normalized.install = install;
   return normalized;
 }
 

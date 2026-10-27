@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createMonitor, formatDecision, loadReferenceDir, saveCalibration } = require('./audio');
-const { startSystemLoopback } = require('./capture');
+const { startPlaybackCapture } = require('./capture');
 const { loadConfigFiles, publicConfig } = require('./config');
 const { parseConsoleLine } = require('./detect');
 const { createGsiServer } = require('./gsi');
@@ -187,10 +187,12 @@ async function main(argv) {
       }
     });
     try {
-      capture = startSystemLoopback({
+      capture = startPlaybackCapture({
+        platform: process.platform,
+        backend: config.audioBackend,
         onChunk: (chunk) => monitor.pushS16le(chunk, Date.now())
       });
-      log.write('info', 'listening to the default playback device (WASAPI loopback on Windows, PipeWire sink on Linux)');
+      log.write('info', capture.label);
     } catch (error) {
       log.write('error', error && error.message ? error.message : 'loopback capture failed');
       if (calibrating) {

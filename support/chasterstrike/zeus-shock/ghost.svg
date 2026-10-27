@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pink ghost">
+  <path fill="#ff8fc8" d="M32 6c-13.2 0-24 10.2-24 24.2V58l8.2-6.4L24 58l8-7.2L40 58l7.8-6.4L56 58V30.2C56 16.2 45.2 6 32 6z"/>
+  <ellipse cx="24.5" cy="32" rx="4.2" ry="5.2" fill="#3b2444"/>
+  <ellipse cx="39.5" cy="32" rx="4.2" ry="5.2" fill="#3b2444"/>
+  <ellipse cx="25.8" cy="30.4" rx="1.5" ry="1.7" fill="#fff"/>
+  <ellipse cx="40.8" cy="30.4" rx="1.5" ry="1.7" fill="#fff"/>
+  <path d="M27.5 42.5c2.2 2.6 6.8 2.6 9 0" fill="none" stroke="#3b2444" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="16.5" cy="38" rx="3.2" ry="2" fill="#ffd4ea"/>
+  <ellipse cx="47.5" cy="38" rx="3.2" ry="2" fill="#ffd4ea"/>
+</svg>

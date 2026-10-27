@@ -5,13 +5,17 @@ const path = require('path');
 
 const DOWNLOAD_PATH = '/chasterstrike/companion/download';
 const GUIDE_PATH = '/chasterstrike/companion/guide';
-const ZIP_NAME = 'chaster-strike-zeus-shock.zip';
+const ZIP_NAMES = Object.freeze({
+  '': 'chaster-strike-zeus-shock.zip',
+  windows: 'chaster-strike-zeus-shock-windows.zip',
+  linux: 'chaster-strike-zeus-shock-linux.zip'
+});
 const MARKER = '<!-- COMPANION -->';
 const SKIP_DIRS = new Set(['node_modules', 'logs', 'references']);
 const SKIP_EXT = new Set(['.wav', '.mp3', '.vsnd', '.vsnd_c', '.log']);
 
-function externalDownloadUrl(env = process.env) {
-  const raw = String(env.CHASTERSTRIKE_COMPANION_DOWNLOAD_URL || '').trim();
+function externalDownloadUrl(env = process.env, key = 'CHASTERSTRIKE_COMPANION_DOWNLOAD_URL') {
+  const raw = String((env && env[key]) || '').trim();
   if (!raw) return '';
   let url;
   try { url = new URL(raw); } catch { return ''; }
@@ -28,13 +32,23 @@ function companionReady(rootDir) {
   }
 }
 
+function localDownloadHref(osName) {
+  return osName ? `${DOWNLOAD_PATH}?os=${osName}` : DOWNLOAD_PATH;
+}
+
 function companionOffer({ env = process.env, rootDir } = {}) {
-  const external = externalDownloadUrl(env);
-  const local = rootDir && companionReady(rootDir);
-  if (!external && !local) return null;
+  const local = Boolean(rootDir && companionReady(rootDir));
   const guide = local && fs.existsSync(path.join(rootDir, 'README.md'));
+  const windowsUrl = externalDownloadUrl(env, 'CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_WINDOWS')
+    || externalDownloadUrl(env)
+    || (local ? localDownloadHref('windows') : '');
+  const linuxUrl = externalDownloadUrl(env, 'CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_LINUX')
+    || externalDownloadUrl(env)
+    || (local ? localDownloadHref('linux') : '');
+  if (!windowsUrl && !linuxUrl) return null;
   return {
-    downloadUrl: external || DOWNLOAD_PATH,
+    windowsUrl,
+    linuxUrl,
     guideUrl: guide ? GUIDE_PATH : ''
   };
 }
@@ -44,18 +58,28 @@ function escapeHtml(value) {
 }
 
 function safeHref(url) {
-  if (url === DOWNLOAD_PATH || url === GUIDE_PATH) return url;
+  if (url === DOWNLOAD_PATH || url === GUIDE_PATH || url === localDownloadHref('windows') || url === localDownloadHref('linux')) return url;
   return externalDownloadUrl({ CHASTERSTRIKE_COMPANION_DOWNLOAD_URL: url });
 }
 
+function ghostMarkup() {
+  const file = path.join(__dirname, 'zeus-shock', 'ghost.svg');
+  if (!fs.existsSync(file)) return '';
+  return fs.readFileSync(file, 'utf8').replace(/<\?xml[^>]*>/, '').replace('<svg ', '<svg class="companion-ghost" ');
+}
+
 function companionSection(offer) {
-  if (!offer || !safeHref(offer.downloadUrl)) return '';
+  if (!offer) return '';
+  const windows = safeHref(offer.windowsUrl);
+  const linux = safeHref(offer.linuxUrl);
+  if (!windows && !linux) return '';
   const guide = safeHref(offer.guideUrl);
-  return `<section class="companion-download" id="companionDownload" aria-label="Download companion">
-        <h2>Download companion</h2>
-        <p>Shocks your PiShock when you die to a Zeus in CS2. 18+. Starts in test mode. Needs your own PiShock credentials. Windows.</p>
+  return `<section class="companion-download" id="companionDownload" aria-label="Companion App">
+        <h2>${ghostMarkup()}Companion App</h2>
+        <p>The official companion app will allow you to add actions to the lock live, rather than relying on the demo resolver. It runs on your PC, rather than sending your demo files back to our server for resolving, making it slightly better for discreet users as well. Furthermore, live access to in-game actions allows for even more fun integrations. For example: shock connections for live shocks when dying to the Zeus-x27.</p>
         <div class="actions">
-          <a class="button" id="companionDownloadLink" href="${escapeHtml(safeHref(offer.downloadUrl))}">Download companion</a>
+          ${windows ? `<a class="button" id="companionDownloadWindows" href="${escapeHtml(windows)}">Download for Windows</a>` : ''}
+          ${linux ? `<a class="button" id="companionDownloadLinux" href="${escapeHtml(linux)}">Download for Linux</a>` : ''}
           ${guide ? `<a class="button secondary" id="companionGuideLink" href="${escapeHtml(guide)}">Setup guide</a>` : ''}
         </div>
       </section>`;
@@ -81,7 +105,7 @@ function skippedFile(name) {
   return SKIP_EXT.has(path.extname(name).toLowerCase());
 }
 
-function collectFiles(rootDir) {
+function collectFiles(rootDir, osName = '') {
   const root = fs.realpathSync(rootDir);
   const files = [];
   const walk = current => {
@@ -96,10 +120,15 @@ function collectFiles(rootDir) {
         continue;
       }
       if (!entry.isFile() || skippedFile(entry.name)) continue;
+      if (osName === 'windows' && entry.name === 'start.sh') continue;
+      if (osName === 'linux' && entry.name === 'start.bat') continue;
       const real = fs.realpathSync(full);
       if (real !== root && !real.startsWith(root + path.sep)) continue;
       const relative = path.relative(root, real).split(path.sep).join('/');
-      files.push({ name: `zeus-shock/${relative}`, body: fs.readFileSync(real) });
+      const stat = fs.statSync(real);
+      const name = `zeus-shock/${relative}`;
+      const mode = name.endsWith('/start.sh') ? 0o755 : ((stat.mode & 0o777) || 0o644);
+      files.push({ name, body: fs.readFileSync(real), mode });
     }
   };
   walk(root);
@@ -122,9 +151,9 @@ function dosTime(date) {
   return { time, day };
 }
 
-function buildCompanionZip(rootDir, now = new Date()) {
+function buildCompanionZip(rootDir, now = new Date(), osName = '') {
   if (!rootDir || !companionReady(rootDir)) return null;
-  const files = collectFiles(rootDir);
+  const files = collectFiles(rootDir, osName);
   if (!files.length) return null;
   const stamp = dosTime(now);
   const locals = [];
@@ -147,7 +176,7 @@ function buildCompanionZip(rootDir, now = new Date()) {
     name.copy(local, 30);
     const central = Buffer.alloc(46 + name.length);
     central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE((3 << 8) | 20, 4);
     central.writeUInt16LE(20, 6);
     central.writeUInt16LE(0x0800, 8);
     central.writeUInt16LE(0, 10);
@@ -157,6 +186,7 @@ function buildCompanionZip(rootDir, now = new Date()) {
     central.writeUInt32LE(file.body.length, 20);
     central.writeUInt32LE(file.body.length, 24);
     central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE((file.mode & 0xffff) << 16, 38);
     central.writeUInt32LE(offset, 42);
     name.copy(central, 46);
     locals.push(local, file.body);
@@ -176,29 +206,58 @@ function buildCompanionZip(rootDir, now = new Date()) {
   };
 }
 
-function zipNames(buffer) {
+function zipEntries(buffer) {
   const names = [];
+  const modes = {};
   let offset = 0;
-  while (offset + 30 <= buffer.length) {
-    if (buffer.readUInt32LE(offset) !== 0x04034b50) break;
+  while (offset + 30 <= buffer.length && buffer.readUInt32LE(offset) === 0x04034b50) {
     const size = buffer.readUInt32LE(offset + 18);
     const nameLength = buffer.readUInt16LE(offset + 26);
     const extra = buffer.readUInt16LE(offset + 28);
     names.push(buffer.toString('utf8', offset + 30, offset + 30 + nameLength));
     offset += 30 + nameLength + extra + size;
   }
-  return names;
+  while (offset + 46 <= buffer.length && buffer.readUInt32LE(offset) === 0x02014b50) {
+    const nameLength = buffer.readUInt16LE(offset + 28);
+    const extra = buffer.readUInt16LE(offset + 30);
+    const comment = buffer.readUInt16LE(offset + 32);
+    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength);
+    modes[name] = (buffer.readUInt32LE(offset + 38) >>> 16) & 0xffff;
+    offset += 46 + nameLength + extra + comment;
+  }
+  return { names, modes };
+}
+
+function zipNames(buffer) {
+  return zipEntries(buffer).names;
+}
+
+function zipModes(buffer) {
+  return zipEntries(buffer).modes;
+}
+
+function normalizeOs(value) {
+  const text = String(value || '').trim().toLowerCase();
+  if (!text) return '';
+  if (text === 'windows' || text === 'win' || text === 'win32') return 'windows';
+  if (text === 'linux') return 'linux';
+  return null;
 }
 
 function sendCompanionDownload(req, res, { rootDir } = {}) {
-  const zip = buildCompanionZip(rootDir);
+  const osName = normalizeOs(req.query && req.query.os);
+  if (osName == null) {
+    res.status(400).type('text/plain').send('os must be windows or linux.');
+    return;
+  }
+  const zip = buildCompanionZip(rootDir, new Date(), osName);
   if (!zip) {
     res.status(404).type('text/plain').send('Companion download is not available.');
     return;
   }
   res.status(200);
   res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', `attachment; filename="${ZIP_NAME}"`);
+  res.setHeader('Content-Disposition', `attachment; filename="${ZIP_NAMES[osName]}"`);
   res.setHeader('Cache-Control', 'no-store');
   res.send(zip.buffer);
 }
@@ -262,9 +321,11 @@ module.exports = {
   companionSection,
   externalDownloadUrl,
   guidePage,
+  normalizeOs,
   registerCompanionRoutes,
   renderExtensionPage,
   sendCompanionDownload,
   sendCompanionGuide,
+  zipModes,
   zipNames
 };

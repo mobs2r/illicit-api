@@ -13111,7 +13111,17 @@ app.get('/auth/google/callback', completeAuth('google'));
 app.get('/auth/discord', beginAuth('discord'));
 app.get('/auth/discord/callback', completeAuth('discord'));
 app.get('/auth/chaster', (req, res) => beginDirectOAuth(req, res, 'chaster'));
-app.get('/auth/chaster/callback', (req, res) => completeDirectOAuth(req, res, 'chaster'));
+const chasterCompanionOauth = require('./support/chasterstrike/companion-oauth').createCompanionOauth({
+  env: process.env,
+  scope: CHASTER_EFFECTIVE_SCOPE
+});
+app.get('/auth/chaster/callback', async (req, res) => {
+  if (!chasterCompanionOauth.owns(req)) return completeDirectOAuth(req, res, 'chaster');
+  const result = await chasterCompanionOauth.finish(req);
+  res.clearCookie(require('./support/chasterstrike/companion-oauth').COOKIE, { path: '/auth/chaster' });
+  if (!result) return completeDirectOAuth(req, res, 'chaster');
+  return res.redirect(result.location);
+});
 app.get('/auth/reddit', (req, res) => beginDirectOAuth(req, res, 'reddit'));
 app.get('/auth/reddit/callback', (req, res) => completeDirectOAuth(req, res, 'reddit'));
 app.get('/auth/twitch', (req, res) => beginDirectOAuth(req, res, 'twitch'));
@@ -28889,6 +28899,39 @@ for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles))
 chasterStrikeCompanion.registerCompanionRoutes(app, {
   rootDir: chasterStrikeCompanionRoot,
   rateLimit
+});
+chasterCompanionOauth.register(app, {
+  rateLimit,
+  reportEvent: body => require('./support/chasterstrike/companion-live').reportZeusDeath({
+    ...body,
+    apiOrigin: CHASTER_API_ORIGIN,
+    lookupSession: async lockId => {
+      try {
+        const { rows } = await pool.query(
+          `SELECT s.session_id, s.config AS session_config, p.config AS preference_config
+           FROM chasterstrike_extension_sessions s
+           LEFT JOIN chasterstrike_extension_preferences p ON p.session_id = s.session_id
+           WHERE s.lock_id = $1 AND s.status = 'active' AND s.deleted_at IS NULL
+           ORDER BY s.updated_at DESC NULLS LAST
+           LIMIT 1`,
+          [lockId]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        const sessionConfig = row.session_config && typeof row.session_config === 'object' ? row.session_config : {};
+        const preferenceConfig = row.preference_config && typeof row.preference_config === 'object' ? row.preference_config : {};
+        return { sessionId: row.session_id, config: { ...sessionConfig, ...preferenceConfig } };
+      } catch (error) {
+        console.error('companion lock lookup skipped:', error.message);
+        return null;
+      }
+    },
+    applyAction: async ({ sessionId, seconds }) => chasterExtensionApiJson(`/sessions/${encodeURIComponent(sessionId)}/action`, {
+      method: 'POST',
+      responseType: 'empty',
+      body: { action: { name: 'add_time', params: seconds } }
+    })
+  })
 });
 
 app.get('/manifest.webmanifest', (req, res) => {
