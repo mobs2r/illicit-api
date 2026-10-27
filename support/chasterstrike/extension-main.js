@@ -371,11 +371,19 @@ function notificationSettings(data) {
   const status=`${deliveryStatus} ${cardMode}`;
   const bot=n.bot||{};
   const holderCard=keyholderCardMarkup(data);
+  const botCards={
+    steam:`<section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section>`,
+    x:`<section class="bot-setting profile-setting" aria-label="X bot">${xBotMarkup(n.xBot)}</section>`,
+    discord:`<section class="bot-setting profile-setting" aria-label="Discord bot">${discordBotMarkup(n.discordBot)}</section>`,
+    omerta:`<section class="bot-setting profile-setting" aria-label="Omerta bot">${omertaBotMarkup(n.omertaBot)}</section>`
+  };
+  const visibleBots=StrikeExperience.configuredBots(n);
+  const botRow=visibleBots.length?`<div class="bot-status-row">${visibleBots.map(id=>botCards[id]).join('')}</div>`:'';
   return `<form id="notificationsForm" class="contract-form">
-    <div class="settings-profiles${holderCard?' has-holder':''}"><div class="bot-status-row"><section class="bot-setting profile-setting" aria-label="Steam bot">${botProfileMarkup(bot)}<p class="field-help">The BOT has limited slots, which means when they are filled, we are at capacity.</p></section><section class="bot-setting profile-setting" aria-label="X bot">${xBotMarkup(n.xBot)}</section><section class="bot-setting profile-setting" aria-label="Discord bot">${discordBotMarkup(n.discordBot)}</section><section class="bot-setting profile-setting" aria-label="Omerta bot">${omertaBotMarkup(n.omertaBot)}</section></div>${connectedProfileMarkup(data)}${holderCard}</div>
+    <div class="settings-profiles${holderCard?' has-holder':''}">${botRow}${connectedProfileMarkup(data)}${holderCard}</div>
     <div class="notification-toggles">${toggle('enabled','Cards',data.role==='keyholder'?'Receive your wearer’s match cards on Steam.':'Receive a card after each match.')}${toggle('discreet','Private','Hide the wearer, keyholder and rank on Steam, X, and Discord DMs. Public X posts stay full when separately enabled.')}
     ${toggle('shareConnection','Share connection','Show my Chaster connection on match leaderboards. Off by default; Private also hides it.')}${toggle('publicFeed','Public feed','Share this lock’s public match cards with the Chaster-Strike community. Names and ranks stay hidden while Private is on.')}</div>
-    <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>${xReportSettings(data)}`;
+    <div class="actions"><button type="submit" class="button" ${!n.enabled&&(!n.available||!data.auth?.signedIn)?'disabled':''}>Save</button><span class="field-help" id="notificationStatus" role="status">${esc(n.available?status:'Messaging unavailable.')}</span></div></form>${n.xBot?.configured===true?xReportSettings(data):''}`;
 }
 function matchSetupMarkup(identity, compact = false){
   const paste=(field,label)=>`<button type="button" class="clipboard-button" data-clipboard-paste="${field}" aria-label="Paste ${label}" title="Paste ${label}"><span aria-hidden="true">▣</span></button>`;
@@ -442,6 +450,11 @@ async function loadDailyTasks(){
     target.querySelector('button').onclick=loadDailyTasks;
   }finally{if(target.isConnected)target.removeAttribute('aria-busy');}
 }
+function legacyStatusLabel(data){
+  const readiness=data.readiness||{},linked=data.auth?.signedIn===true,connected=readiness.matchHistoryConnected===true;
+  const ready=connected&&readiness.resolverOnline&&readiness.automationEnabled;
+  return !linked?'Connect':!connected?(StrikeExperience.historyConfigured(data)?'Attention':'Setup'):ready?'Online':'Pending';
+}
 function render(data) {
   stopReplay();
   const readiness=data.readiness||{}, config=data.session?.config||{}, rows=data.analyses||[], identity=data.identity||{};
@@ -455,8 +468,8 @@ function render(data) {
   const username=(data.role==='keyholder'?data.lock?.keyholder:data.lock?.wearer)?.username;
   const season=data.recap?.locktoberYear;
   if(insightsPeriod==='locktober'&&!season)insightsPeriod='lock';
-  app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${username?`Welcome, ${esc(username)}!`:'Welcome!'}</h2></div><div class="hero-actions"><span class="badge ${ready?'ready':'attention'}"><span class="status-dot"></span>${!linked?'Connect':!connected?(StrikeExperience.historyConfigured(data)?'Attention':'Setup'):ready?'Online':'Pending'}</span>${data.lock?.isTestLock===true?'<span class="session-role lock-type test-lock">Test Lock</span>':''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
-    <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><small>Relief</small><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
+  app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${username?`Welcome, ${esc(username)}!`:'Welcome!'}</h2></div><div class="hero-actions">${typeof StrikeExperience.statusBadge==='function'?StrikeExperience.statusBadge(data):`<span class="badge" role="status">${esc(legacyStatusLabel(data))}</span>`}${typeof StrikeExperience.lockPills==='function'?StrikeExperience.lockPills(data):''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
+    <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div class="relief-card" title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><span class="metric-label"><small>Relief</small><button type="button" class="copy-inline" id="copyRelief" aria-label="Copy relief amount" title="Copy relief amount"><svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="7" width="11" height="13" rx="2"/><path d="M8 11H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v2"/></svg></button></span><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${notificationSettings(data)}${StrikeExperience.optionsMarkup(data)}
@@ -501,6 +514,22 @@ function render(data) {
   loadDailyTasks();
   for(const id of open) {const el=document.getElementById(id);if(el&&id!=='leaderboardSection')el.open=true;}
   document.getElementById('refreshSession').onclick=()=>refresh();
+  async function copyText(value){
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);return true;}}catch{}
+    const area=document.createElement('textarea');
+    area.value=value;area.setAttribute('readonly','');area.style.position='fixed';area.style.left='-9999px';
+    document.body.appendChild(area);area.select();
+    let ok=false;try{ok=document.execCommand('copy');}catch{}
+    area.remove();return ok;
+  }
+  document.getElementById('copyRelief')?.addEventListener('click',async()=>{
+    const button=document.getElementById('copyRelief'),value=document.getElementById('netTime')?.textContent?.trim();
+    if(!button||!value||value==='—')return;
+    if(await copyText(value)){
+      button.classList.add('is-copied');button.setAttribute('aria-label','Relief amount copied');
+      setTimeout(()=>{if(!button.isConnected)return;button.classList.remove('is-copied');button.setAttribute('aria-label','Copy relief amount');},1600);
+    }else{const status=document.getElementById('refreshState');if(status)status.textContent='Could not copy. Select the relief amount instead.';}
+  });
   const login=document.getElementById('steamLogin'); if(login) login.onclick=loginSteam;
   const discordLogin=document.getElementById('discordLink'); if(discordLogin) discordLogin.onclick=linkDiscord;
   document.getElementById('matchSetup')?.addEventListener('submit',saveMatches);
@@ -576,10 +605,10 @@ async function refresh() {
   if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}
   try {const data=await api('session');lastSnapshot=data;snapshotAt=performance.now();timerAvailable=true;if(!setupDirty&&!replayTimer)render(data);else updateClock();}
   catch(e) {timerAvailable=false;updateClock();if(lastSnapshot){document.getElementById('refreshState').textContent=e.status===401||e.status===403?'Reopen Chaster-Strike from your lock.':'Connection interrupted. Use ↻ to try again.';}
-    else {app.innerHTML=`<div class="loading"><h2>Unavailable</h2><p class="error">${esc(e.message)}</p><button class="button" id="retry">Retry</button></div>`;document.getElementById('retry').onclick=refresh;}}
+    else {app.innerHTML=`<div class="loading" role="alert"><h2>Unavailable</h2><p class="error">${esc(e.message)}</p><button class="button" id="retry">Retry</button></div>`;document.getElementById('retry').onclick=refresh;}}
   finally{refreshing=false;if(refreshButton?.isConnected){refreshButton.disabled=false;refreshButton.removeAttribute('aria-busy');}}
 }
 sessionToken=hashToken('mainToken');
 history.replaceState(null, '', location.pathname);
 if(sessionToken){refresh();setInterval(updateClock,1000);}
-else app.innerHTML='<div class="loading"><h2>Chaster-Strike</h2><p>Open this extension from your Chaster lock.</p></div>';
+else app.innerHTML='<div class="loading"><span class="chaster-lock-mark" aria-hidden="true"><svg viewBox="0 0 448 512" focusable="false"><path fill="currentColor" d="M400 224h-24v-72C376 68.2 307.8 0 224 0S72 68.2 72 152v72H48c-26.5 0-48 21.5-48 48v192c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V272c0-26.5-21.5-48-48-48zm-104 0H152v-72c0-39.7 32.3-72 72-72s72 32.3 72 72v72z"/></svg></span><h2>Chaster-Strike</h2><p>Open this extension from your Chaster lock.</p></div>';

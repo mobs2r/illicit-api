@@ -182,11 +182,11 @@ test('transport never follows redirects, never exposes credentials and fails clo
 test('bot health is cached, reflects actual connectivity, and fails to Unknown',async()=>{
   const h=harness();let calls=0;h.deps.transport=async route=>{calls++;assert.equal(route,'/messages/health');return {online:true,autoAccept:true,level:12,friendCount:27,friends:{secret:3}};};
   const results=await Promise.all([h.service.preference(source),h.service.preference(source)]);
-  assert.equal(calls,1);assert.deepEqual(results[0].bot,{online:true,autoAccept:true,avatarUrl:null,level:13,friendCount:27,friendCapacity:315});
+  assert.equal(calls,1);assert.deepEqual(results[0].bot,{online:true,autoAccept:true,avatarUrl:null,level:13,friendCount:27,friendCapacity:315,configured:true});
   assert.equal(results[0].identityOnly,true,'New preference UI uses identity-only privacy');
   await h.service.preference(source);assert.equal(calls,1);
   const failed=harness();failed.deps.transport=async()=>{throw Error('private upstream detail');};
-  assert.deepEqual((await failed.service.preference(source)).bot,{online:null,autoAccept:false});
+  assert.deepEqual((await failed.service.preference(source)).bot,{configured:true,online:null,autoAccept:false});
 });
 test('Check forwards a live profile refresh and returns only aggregate bot data',async()=>{
   const routes=new Map(),calls=[];
