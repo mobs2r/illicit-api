@@ -93,3 +93,7 @@ The dashboard inbox shows saved pending judgements and their original MATCH/ROUN
 TF2 is intentionally separate. Valve has no CS2-style TF2 share-code replay endpoint. `support/tf2/demos-tf.js` provides safe public SourceTV discovery for community matches, while `support/tf2/illicit-auto-record.cfg` enables TF2's built-in demo recording for official matches. See `support/tf2/README.md` for the parser and paired local-companion boundary; TF2 is not advertised as fully automatic until that upload and parser path is complete.
 
 Saved JSON contracts default to balanced. Keyholder snapshots prevent loosening any reward/tax/limit; selecting a preset cannot bypass that check. A pending judgement that predates a tighter protected contract cannot apply. Daily relief is reserved atomically per account at Apply (midnight UTC reset), before contacting Chaster. Failed, partial, or uncertain attempts keep their reservation. Concurrent requests cannot spend the same daily allowance. Processing results are also non-retryable; remote calls never run inside a database transaction.
+
+## Zeus shock companion
+
+`support/chasterstrike/zeus-shock/` is a local Node program the wearer runs on their own PC. It watches for a Zeus x27 kill of that player and can fire their PiShock. It does not talk to Omerta, Chaster, or Atlantis Chat, and it does not use the database. Dry-run stays on until the wearer turns it off. The folder README describes the signal and the cases where a live match cannot identify the weapon.

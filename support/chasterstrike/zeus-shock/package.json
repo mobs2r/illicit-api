@@ -1,0 +1,14 @@
+{
+  "name": "chasterstrike-zeus-shock",
+  "private": true,
+  "description": "Local 18+ companion: shock a PiShock when the CS2 player dies to a Zeus x27. Does not connect to Omerta or Atlantis Chat.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node cli.js",
+    "check": "node cli.js --check",
+    "test-beep": "node cli.js --test-beep",
+    "test": "node --test *.test.js"
+  }
+}

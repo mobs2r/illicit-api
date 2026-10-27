@@ -1,0 +1,181 @@
+[
+  {
+    "name": "zeus kill of the local player",
+    "line": "L 10/27/2026 - 04:08:01: \"Enemy<8><[U:1:222]><TERRORIST>\" [0 0 0] killed \"Wearer<3><[U:1:111]><CT>\" [1 1 64] with \"taser\"",
+    "type": "kill",
+    "zeus": true,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "attackerAccount": "222",
+    "weapon": "taser"
+  },
+  {
+    "name": "weapon_taser kill with a millisecond timestamp",
+    "line": "10/27/2026 - 04:08:01.159: \"Enemy<8><[U:1:222]><TERRORIST>\" killed \"Wearer<3><[U:1:111]><CT>\" with \"weapon_taser\"",
+    "type": "kill",
+    "zeus": true,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "attackerAccount": "222",
+    "weapon": "weapon_taser"
+  },
+  {
+    "name": "display-name zeus alias",
+    "line": "\"Enemy<8><[U:1:222]><TERRORIST>\" killed \"Wearer<3><[U:1:111]><CT>\" with \"zeus x27\"",
+    "type": "kill",
+    "zeus": true,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "zeus x27"
+  },
+  {
+    "name": "ak47 headshot of the local player",
+    "line": "L 10/27/2026 - 04:08:02: \"Enemy<8><[U:1:222]><TERRORIST>\" killed \"Wearer<3><[U:1:111]><CT>\" with \"ak47\" (headshot)",
+    "type": "kill",
+    "zeus": false,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "ak47"
+  },
+  {
+    "name": "local player kills someone else with a zeus",
+    "line": "L 10/27/2026 - 04:08:03: \"Wearer<3><[U:1:111]><CT>\" killed \"Enemy<8><[U:1:222]><TERRORIST>\" with \"taser\"",
+    "type": "kill",
+    "zeus": true,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Enemy",
+    "victimAccount": "222",
+    "attackerAccount": "111",
+    "weapon": "taser"
+  },
+  {
+    "name": "chat that mentions a taser kill",
+    "line": "L 10/27/2026 - 04:08:04: \"Wearer<3><[U:1:111]><CT>\" say \"I got killed with a taser\"",
+    "type": "ignore"
+  },
+  {
+    "name": "purchase of a taser",
+    "line": "L 10/27/2026 - 04:08:05: \"Wearer<3><[U:1:111]><CT>\" purchased \"taser\"",
+    "type": "ignore"
+  },
+  {
+    "name": "non-lethal zeus hit",
+    "line": "L 10/27/2026 - 04:08:06: \"Enemy<8><[U:1:222]><TERRORIST>\" attacked \"Wearer<3><[U:1:111]><CT>\" with \"taser\" (damage \"50\") (damage_armor \"0\") (health \"50\") (armor \"100\") (hitgroup \"chest\")",
+    "type": "attack",
+    "zeus": true,
+    "fatal": false,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "taser"
+  },
+  {
+    "name": "zeus attack with no health field",
+    "line": "\"Enemy<8><[U:1:222]><TERRORIST>\" attacked \"Wearer<3><[U:1:111]><CT>\" with \"taser\"",
+    "type": "attack",
+    "zeus": true,
+    "fatal": false,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "taser"
+  },
+  {
+    "name": "fatal zeus attack",
+    "line": "L 10/27/2026 - 04:08:07: \"Enemy<8><[U:1:222]><TERRORIST>\" [12 12 12] attacked \"Wearer<3><[U:1:111]><CT>\" [13 13 13] with \"taser\" (damage \"100\") (damage_armor \"0\") (health \"0\") (armor \"0\") (hitgroup \"chest\")",
+    "type": "attack",
+    "zeus": true,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "attackerAccount": "222",
+    "weapon": "taser"
+  },
+  {
+    "name": "fatal zeus attack with an unquoted health zero",
+    "line": "\"Enemy<8><[U:1:222]><TERRORIST>\" attacked \"Wearer<3><[U:1:111]><CT>\" with \"taser\" (damage \"100\") (health 0)",
+    "type": "attack",
+    "zeus": true,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "taser"
+  },
+  {
+    "name": "fatal rifle attack",
+    "line": "\"Enemy<8><[U:1:222]><TERRORIST>\" attacked \"Wearer<3><[U:1:111]><CT>\" with \"ak47\" (damage \"100\") (health \"0\")",
+    "type": "attack",
+    "zeus": false,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "ak47"
+  },
+  {
+    "name": "self zeus line",
+    "line": "L 10/27/2026 - 04:08:08: \"Wearer<3><[U:1:111]><CT>\" killed \"Wearer<3><[U:1:111]><CT>\" with \"taser\"",
+    "type": "kill",
+    "zeus": true,
+    "fatal": true,
+    "suicide": true,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "taser"
+  },
+  {
+    "name": "assist with a taser is not a kill line",
+    "line": "L 10/27/2026 - 04:08:09: \"Enemy<8><[U:1:222]><TERRORIST>\" assisted killing \"Wearer<3><[U:1:111]><CT>\" with \"taser\"",
+    "type": "ignore"
+  },
+  {
+    "name": "blank line",
+    "line": "   ",
+    "type": "ignore"
+  },
+  {
+    "name": "knife kill",
+    "line": "L 10/27/2026 - 04:08:10: \"Enemy<8><[U:1:222]><TERRORIST>\" killed \"Wearer<3><[U:1:111]><CT>\" with \"knife\"",
+    "type": "kill",
+    "zeus": false,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "knife"
+  },
+  {
+    "name": "steam2 ids for the same accounts",
+    "line": "L 10/27/2026 - 04:08:11: \"Enemy<8><STEAM_1:0:111><TERRORIST>\" killed \"Wearer<3><STEAM_1:1:55><CT>\" with \"taser\"",
+    "type": "kill",
+    "zeus": true,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "attackerAccount": "222",
+    "weapon": "taser"
+  },
+  {
+    "name": "world kill",
+    "line": "L 10/27/2026 - 04:08:12: \"world<0><><>\" killed \"Wearer<3><[U:1:111]><CT>\" with \"world\"",
+    "type": "kill",
+    "zeus": false,
+    "fatal": true,
+    "suicide": false,
+    "victimName": "Wearer",
+    "victimAccount": "111",
+    "weapon": "world"
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "_comment": "Copy to config.json. 18+ only. dryRun stays true until you set it to false. Do not commit config.json.",
+  "dryRun": true,
+  "mode": "shock",
+  "intensity": 10,
+  "duration": 1,
+  "maxIntensity": 25,
+  "maxDuration": 2,
+  "cooldownSeconds": 10,
+  "correlationWindowMs": 5000,
+  "gsiPort": 3199,
+  "gsiToken": "",
+  "consoleLogPath": "",
+  "localPlayerName": "",
+  "localSteamId": "",
+  "username": "",
+  "apiKey": "",
+  "code": ""
+}
