@@ -3,20 +3,20 @@
 
 :root {
   /* Match the embedding canvas scheme so Chromium preserves transparency.
-     A dark-only document paints black over Chaster's normal-scheme canvas. */
+     A dark-only document paints black over Chaster's normal-scheme canvas.
+     Colors are chaster.app's own theme: body #272533, cards #343241,
+     ink white, caption #a4a7b7, indigo #a7b1ee, primary #6d7dd1. */
   color-scheme: only light;
-  --page: #2a2144;
-  --ink: #f8f4ff;
-  --muted: #d4cbe8;
-  --panel: #2a2148;
-  --line: rgba(214, 198, 255, .38);
-  --line-soft: rgba(255, 255, 255, .12);
-  --red: #d4c4ff;
-  --gold: #f6c6e4;
-  --green: #9ae7d2;
-  --ice: #d7e8ff;
-  --blush: #f7c1dd;
-  --lilac: #e4d8ff;
+  --page: #272533;
+  --ink: #ffffff;
+  --muted: #a4a7b7;
+  --panel: #343241;
+  --line: #454154;
+  --line-soft: rgba(255, 255, 255, .08);
+  --red: #a7b1ee;
+  --gold: #f2c14e;
+  --green: #67dcc0;
+  --primary: #6d7dd1;
 }
 
 * { box-sizing: border-box; }
@@ -833,127 +833,128 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
   .main-extension .match > summary { margin-inline: -3px; padding-inline: 5px; }
 }
 
-/* Icy glass pass. Stays in Chaster's lilac family: frosted cards, blush and ice accents. */
+/* Quiet sheen on chaster.app's own colors. No extra lilac or ice washes. */
 .button {
-  background: linear-gradient(180deg, #fbf8ff 0%, #e4d6ff 46%, #cbb8f8 100%);
-  border: 1px solid rgba(255, 255, 255, .78);
-  border-radius: 999px;
-  color: #2a1844;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 8px 18px rgba(74, 42, 120, .22);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .16), transparent 46%),
+    var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 30px;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
 }
-.button:hover { filter: brightness(1.04); }
+.button:hover { filter: brightness(1.06); }
 .button.secondary {
-  background: rgba(255, 255, 255, .05);
+  background: transparent;
   color: var(--ink);
-  border-color: rgba(215, 232, 255, .4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
+  border-color: var(--line);
+  box-shadow: none;
 }
 .lock-heading h2, .section-heading h2, .main-extension h2 {
   font-family: Nunito, Questrial, system-ui, sans-serif;
 }
-.main-extension .shell, .config-extension .shell {
-  background:
-    radial-gradient(circle at 0% 0%, rgba(215, 232, 255, .16), transparent 36%),
-    radial-gradient(circle at 100% 8%, rgba(247, 193, 221, .14), transparent 32%),
-    radial-gradient(circle at 70% 100%, rgba(196, 176, 255, .12), transparent 40%);
-}
 .main-extension .panel, .config-extension .panel {
-  position: relative;
-  border-radius: 26px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04) 18%, transparent 34%),
-    linear-gradient(155deg, rgba(62, 48, 98, .9), rgba(36, 28, 64, .88));
-  border-color: rgba(230, 220, 255, .34);
-  box-shadow: 0 22px 48px rgba(24, 12, 48, .28), inset 0 1px 0 rgba(255, 255, 255, .42);
-  backdrop-filter: blur(16px) saturate(1.25);
+    linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 18%),
+    var(--panel);
+  border-color: rgba(255, 255, 255, .08);
+  box-shadow: 0 4px 8px #0003, inset 0 1px 0 rgba(255, 255, 255, .12);
 }
 .main-extension #app { flex: 1 1 auto; min-height: 0; }
-.main-extension .site-footer, .config-extension .site-footer { flex: 0 0 auto; }
 .main-extension .hero-actions .badge,
 .main-extension .hero-actions .lock-pill {
   min-height: 32px;
   padding: 5px 11px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05));
-  border-color: rgba(215, 232, 255, .38);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38);
+  background: rgba(255, 255, 255, .04);
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
 }
 .pill-icon { width: 14px; height: 14px; flex: 0 0 14px; display: block; }
-.attention-pill { color: #ffd6ec; border-color: rgba(247, 193, 221, .62) !important; }
 .main-extension .lock-pill.self-lock {
-  color: #ffd0ea;
-  background: linear-gradient(180deg, rgba(247, 193, 221, .28), rgba(160, 110, 170, .16));
-  border-color: rgba(247, 193, 221, .5);
+  color: var(--red);
+  background: rgba(109, 125, 209, .16);
+  border-color: rgba(109, 125, 209, .42);
 }
 .main-extension .lock-pill.test-lock {
-  color: #e7f2ff;
-  background: linear-gradient(180deg, rgba(183, 216, 255, .28), rgba(110, 150, 210, .16));
-  border-color: rgba(183, 216, 255, .55);
+  color: var(--gold);
+  background: rgba(242, 193, 78, .1);
+  border-color: rgba(242, 193, 78, .34);
   text-transform: none;
 }
 .metric-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .copy-inline {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; padding: 0; border-radius: 999px;
-  border: 1px solid rgba(215, 232, 255, .4); background: rgba(255, 255, 255, .06);
-  color: var(--ice); cursor: pointer;
+  width: 26px; height: 26px; padding: 0; border-radius: 30px;
+  border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .04);
+  color: var(--red); cursor: pointer;
 }
-.copy-inline.is-copied { color: var(--green); border-color: rgba(154, 231, 210, .7); }
+.copy-inline.is-copied { color: var(--green); border-color: rgba(103, 220, 192, .7); }
 .main-extension .overview > div {
-  border-radius: 18px;
+  border-radius: 12px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 28%),
-    linear-gradient(160deg, rgba(74, 58, 112, .72), rgba(40, 32, 68, .72));
-  border-color: rgba(230, 220, 255, .24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 10px 24px rgba(20, 10, 40, .16);
+    linear-gradient(180deg, rgba(255, 255, 255, .07), transparent 28%),
+    #3b394a;
+  border-color: rgba(255, 255, 255, .08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 4px 8px #0003;
 }
-.main-extension .overview > div::before { height: 1px; opacity: .9; }
+.main-extension .overview > div::before { height: 1px; opacity: .7; }
+.main-extension .overview .timer-card::before { background: linear-gradient(90deg, var(--primary), transparent 72%); }
+.main-extension .overview .keyholder-card::before { background: linear-gradient(90deg, var(--gold), transparent 72%); }
+.main-extension .overview > div:nth-child(4)::before { background: linear-gradient(90deg, var(--green), transparent 72%); }
 .main-extension .profile-setting, .main-extension .match-body, .main-extension .community-match {
-  border-radius: 18px;
+  border-radius: 12px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, .1), transparent 30%),
-    linear-gradient(145deg, rgba(58, 46, 92, .78), rgba(34, 28, 58, .78));
-  border-color: rgba(230, 220, 255, .22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+    linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 24%),
+    var(--panel);
+  border-color: rgba(255, 255, 255, .08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
 }
 .loading { gap: 14px; }
 .loading-orb {
   width: 28px; height: 28px; border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, .25); border-top-color: var(--blush);
+  border: 2px solid rgba(255, 255, 255, .22); border-top-color: var(--primary);
   animation: strike-spin .8s linear infinite;
 }
-.loading .chaster-lock-mark { width: 28px; height: 32px; color: var(--lilac); }
+.loading .chaster-lock-mark { width: 28px; height: 32px; color: var(--red); }
 .loading .chaster-lock-mark svg { width: 24px; height: 28px; }
-.site-footer {
-  border-radius: 22px;
-  margin-top: 12px;
-  padding: 16px 18px 14px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03) 28%, rgba(36, 26, 62, .4));
-  border: 1px solid rgba(230, 220, 255, .24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34);
-  backdrop-filter: blur(14px);
+.main-extension .site-footer, .config-extension .site-footer {
+  --if-ink: #ffffff;
+  --if-dim: #a4a7b7;
+  --if-soft: #a4a7b7;
+  --if-line: rgba(255, 255, 255, .12);
+  flex: 0 0 auto;
+  opacity: 1;
+  width: auto;
+  align-items: flex-start;
+  margin: 12px -12px 0;
+  padding: 12px 12px 2px;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid rgba(255, 255, 255, .12);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
-.footer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.footer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 18px; width: 100%; }
 .footer-omerta {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 14px; border-radius: 999px;
-  background: linear-gradient(180deg, #fff 0%, #f3e4ff 42%, #ddc8ff 100%);
-  color: #2a1844 !important; font-weight: 700; text-decoration: none !important;
-  border: 1px solid rgba(255, 255, 255, .8);
-  box-shadow: inset 0 1px 0 #fff, 0 8px 16px rgba(70, 36, 110, .22);
+  padding: 4px 12px; border-radius: 30px;
+  background: var(--primary);
+  color: #fff !important; font-size: 13px; font-weight: 650; text-decoration: none !important;
+  border: 1px solid var(--primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
 }
-.footer-omerta:hover, .footer-omerta:focus-visible { filter: brightness(1.04); text-decoration: none !important; }
-.footer-age { width: 100%; margin: 0; color: var(--ice); font-size: 12px; letter-spacing: .04em; }
+.footer-omerta:hover, .footer-omerta:focus-visible { filter: brightness(1.06); text-decoration: none !important; }
+.footer-age { width: 100%; margin: 0; color: var(--muted); font-size: 12px; letter-spacing: 0; }
 .main-extension :is(a, button, input, select, textarea, summary):focus-visible,
 .config-extension :is(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #ffd0ea; outline-offset: 3px;
+  outline: 2px solid var(--primary); outline-offset: 3px;
 }
-@media (max-width: 560px) {
-  .site-footer { padding: 14px 12px; }
-  .footer-actions { width: 100%; justify-content: space-between; }
+@media (max-width: 420px) {
+  .main-extension .site-footer { margin-inline: -8px; padding-inline: 8px; }
   .main-extension .hero-actions { justify-content: flex-start; }
   .main-extension .hero-actions .badge { margin-right: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loading-orb { animation: none; border-top-color: var(--blush); }
+  .loading-orb { animation: none; border-top-color: var(--primary); }
 }
