@@ -10,7 +10,7 @@ const packagePath = path.join(root, 'package.json');
 const server = fs.readFileSync(serverPath, 'utf8');
 const index = fs.readFileSync(indexPath, 'utf8');
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-const restrictedReadme = readme;
+const restrictedReadme = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
 const distributionGuide = fs.readFileSync(path.join(root, 'support', 'DISTRIBUTION.md'), 'utf8');
 const embedLayerGuide = fs.readFileSync(path.join(root, 'support', 'EMBED-LAYERS.md'), 'utf8');
 const integrationReadme = fs.readFileSync(path.join(root, 'support', 'integrations', 'README.md'), 'utf8');
@@ -1426,8 +1426,9 @@ for (const [name, source] of [['server', server], ['front end', index], ['README
   if (/\btournaments?\b/i.test(source)) fail(`Removed tournament feature is still advertised or initialized in the ${name}`);
 }
 
-if (!readme.includes('# Illicit Restricted Features')) {
-  fail('README.md is missing the restricted-features guide previously stored in READEM.md');
+const restrictedReadmeTerms = /18\+|NSFW|adult-session|Chaster|Lovense|PiShock|e621|keyholder|wearer|Locked Launch|chasterstrike/i;
+if (restrictedReadmeTerms.test(readme)) {
+  fail('The public README contains restricted integration details that belong in READEM.md');
 }
 for (const marker of [
   '/api/me/adult-session',
@@ -1440,7 +1441,7 @@ for (const marker of [
   'chasterstrike_demo_logs',
   'Apply Consequence'
 ]) {
-  if (!restrictedReadme.includes(marker)) fail(`README.md is missing restricted integration documentation: ${marker}`);
+  if (!restrictedReadme.includes(marker)) fail(`READEM.md is missing restricted integration documentation: ${marker}`);
 }
 
 const loggedCatchCount = Math.max(0, (server.match(/logEndpointError\(req,/g) || []).length - 1);

@@ -2,10 +2,11 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { assetUrl, loadJsonAsset, projectRef, fetchAsset, createAssetCache } = require('./external-assets');
+const { assetUrl, loadJsonAsset, projectRef, fetchAsset, createAssetCache, createCatalogRefresher } = require('./external-assets');
 
 const root = path.join(__dirname, '..');
 
@@ -125,6 +126,123 @@ test('hosted asset failures keep the timeout and do not return a body', async ()
   );
 });
 
+test('a bridge DLL pin is verified before caching and a mismatch is never served', async () => {
+  const body = Buffer.from('dll-bytes');
+  const digest = crypto.createHash('sha256').update(body).digest('hex');
+  let calls = 0;
+  const matching = assetOptions({
+    env: {
+      WEBFISHING_BRIDGE_DLL_URL: 'https://cdn.example/bridge.dll',
+      WEBFISHING_BRIDGE_DLL_SHA256: digest.toUpperCase()
+    },
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response(body);
+    }
+  });
+  assert.equal((await fetchAsset('WEBFISHING_BRIDGE_DLL_URL', matching)).toString(), 'dll-bytes');
+  await fetchAsset('WEBFISHING_BRIDGE_DLL_URL', matching);
+  const fromDisk = await fetchAsset('WEBFISHING_BRIDGE_DLL_URL', { ...matching, cache: createAssetCache() });
+  assert.equal(fromDisk.toString(), 'dll-bytes');
+  assert.equal(calls, 1);
+
+  let mismatchedCalls = 0;
+  const mismatched = assetOptions({
+    env: {
+      WEBFISHING_BRIDGE_DLL_URL: 'https://cdn.example/other.dll',
+      WEBFISHING_BRIDGE_DLL_SHA256: digest
+    },
+    fetchImpl: async () => {
+      mismatchedCalls += 1;
+      return new Response(Buffer.from('other-bytes'));
+    }
+  });
+  await assert.rejects(
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', mismatched),
+    error => error.code === 'EXTERNAL_ASSET_INTEGRITY'
+  );
+  await assert.rejects(
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', mismatched),
+    error => error.code === 'EXTERNAL_ASSET_INTEGRITY'
+  );
+  assert.equal(mismatchedCalls, 2);
+  await assert.rejects(
+    fetchAsset('WEBFISHING_BRIDGE_DLL_URL', assetOptions({
+      env: {
+        WEBFISHING_BRIDGE_DLL_URL: 'https://cdn.example/bridge.dll',
+        WEBFISHING_BRIDGE_DLL_SHA256: 'not-a-digest'
+      },
+      fetchImpl: async () => { throw new Error('malformed pin must not fetch'); }
+    })),
+    error => error.code === 'EXTERNAL_ASSET_INTEGRITY'
+  );
+});
+
+test('catalog refresh retries with backoff and reports a final failure', async () => {
+  const delays = [];
+  let calls = 0;
+  const refresher = createCatalogRefresher({
+    retryDelaysMs: [0, 5, 10],
+    delayImpl: async ms => { delays.push(ms); },
+    load: async () => {
+      calls += 1;
+      if (calls < 3) throw new Error('down');
+      return { items: [{ id: 'rod' }] };
+    },
+    onSuccess: async () => {},
+    onFailure: async () => { throw new Error('should have succeeded'); }
+  });
+  assert.deepEqual(await refresher.refresh(), { items: [{ id: 'rod' }] });
+  assert.deepEqual(delays, [5, 10]);
+  assert.equal(calls, 3);
+
+  let failures = 0;
+  const failing = createCatalogRefresher({
+    retryDelaysMs: [0, 1],
+    delayImpl: async () => {},
+    load: async () => { throw new Error('still down'); },
+    onSuccess: async () => { throw new Error('should have failed'); },
+    onFailure: async () => { failures += 1; }
+  });
+  assert.equal(await failing.refresh(), null);
+  assert.equal(failures, 1);
+
+  let started = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const shared = createCatalogRefresher({
+    retryDelaysMs: [0],
+    load: async () => {
+      started += 1;
+      await gate;
+      return 'ok';
+    },
+    onSuccess: async () => {},
+    onFailure: async () => {}
+  });
+  const pending = Promise.all([shared.refresh(), shared.refresh()]);
+  release();
+  const [first, second] = await pending;
+  assert.equal(started, 1);
+  assert.equal(first, 'ok');
+  assert.equal(second, 'ok');
+});
+
+test('a cached asset can be forced to refetch', async () => {
+  let calls = 0;
+  const options = assetOptions({
+    env: { WEBFISHING_CATALOG_URL: 'https://cdn.example/catalog.json' },
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response(Buffer.from('{"items":[]}'));
+    }
+  });
+  await fetchAsset('WEBFISHING_CATALOG_URL', options);
+  await fetchAsset('WEBFISHING_CATALOG_URL', options);
+  await fetchAsset('WEBFISHING_CATALOG_URL', { ...options, bypassCache: true });
+  assert.equal(calls, 2);
+});
+
 test('supabase project refs are not accepted unless they look like a project id', () => {
   assert.equal(projectRef('OMERTA_SUPABASE_PROJECT_REF', {}, {}), '');
   assert.equal(projectRef('OMERTA_SUPABASE_PROJECT_REF', { OMERTA_SUPABASE_PROJECT_REF: 'https://db.example.supabase.co' }, {}), '');
@@ -144,15 +262,25 @@ test('third-party library images, the bridge DLL, and the WEBFISHING catalog are
   assert.match(server, /loadJsonAsset\('WEBFISHING_CATALOG_URL'/);
   assert.match(server, /await fetchAsset\(remote\.key/);
   assert.match(server, /EXTERNAL_ASSET_TIMEOUT/);
+  assert.match(server, /EXTERNAL_ASSET_INTEGRITY/);
+  assert.match(server, /createCatalogRefresher/);
+  assert.match(server, /Keeping the last good catalog/);
+  assert.match(server, /bypassCache: true/);
   assert.doesNotMatch(server, /spawnSync|fetchAssetSync/);
   assert.match(server, /LIBRARY_MINECRAFT_IMAGE_URL/);
   assert.match(server, /LIBRARY_WEBFISHING_IMAGE_URL/);
   const envExample = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   const downloads = fs.readFileSync(path.join(root, 'support/integration-downloads.js'), 'utf8');
-  for (const key of ['LIBRARY_MINECRAFT_IMAGE_URL', 'LIBRARY_WEBFISHING_IMAGE_URL', 'WEBFISHING_BRIDGE_DLL_URL', 'WEBFISHING_CATALOG_URL']) {
+  for (const key of ['LIBRARY_MINECRAFT_IMAGE_URL', 'LIBRARY_WEBFISHING_IMAGE_URL', 'WEBFISHING_BRIDGE_DLL_URL', 'WEBFISHING_BRIDGE_DLL_SHA256', 'WEBFISHING_CATALOG_URL']) {
     assert.match(envExample, new RegExp(`${key}=`));
     assert.match(readme, new RegExp(key));
+  }
+  const terms = /18\+|NSFW|adult-session|Chaster|Lovense|PiShock|e621|keyholder|wearer|Locked Launch|chasterstrike/i;
+  assert.doesNotMatch(readme, terms);
+  const restricted = fs.readFileSync(path.join(root, 'READEM.md'), 'utf8');
+  for (const marker of ['/api/me/adult-session', 'CHASTER_CLIENT_ID', 'DIDIT_AGE_API_KEY', 'Apply Consequence']) {
+    assert.ok(restricted.includes(marker), marker);
   }
   assert.match(downloads, /WEBFISHING_BRIDGE_DLL_URL/);
   assert.doesNotMatch(server, /webfishing_lure\/catalog\.json/);
