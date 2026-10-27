@@ -186,7 +186,7 @@ test("dedicated environment cannot silently share Omerta database or OAuth crede
     NODE_ENV: "production",
     ATLANTIS_PUBLIC_RELEASE: "true",
     ATLANTIS_DATABASE_URL:
-      "postgres://postgres:fixture@db.example.test/db?sslmode=no-verify",
+      "postgres://postgres:fixture@db.atlantisfixture00001.supabase.co/db?sslmode=no-verify",
     ATLANTIS_SESSION_SECRET: "a".repeat(40),
     ATLANTIS_ORIGIN: "https://atlantis.example.test",
     ATLANTIS_STEAM_API_KEY: "own-key",
@@ -201,22 +201,89 @@ test("dedicated environment cannot silently share Omerta database or OAuth crede
   assert.equal(env.API_BASE_URL, env.ATLANTIS_ORIGIN);
   assert.notEqual(env.API_SECRET, env.SESSION_SECRET);
   assert.doesNotMatch(env.DATABASE_URL, /sslmode/);
-  assert.throws(() =>
-    configure({
-      ...env,
-      OMERTA_SUPABASE_PROJECT_REF: "omertaprojectref",
-      ATLANTIS_DATABASE_URL:
-        "postgres://postgres:x@db.omertaprojectref.supabase.co/db",
-    }),
+  assert.throws(
+    () =>
+      configure({
+        ...env,
+        OMERTA_SUPABASE_PROJECT_REF: "omertafixture0000001",
+        ATLANTIS_DATABASE_URL:
+          "postgres://postgres:x@db.omertafixture0000001.supabase.co/db",
+      }),
+    /must not use the Omerta database/,
   );
-  assert.doesNotThrow(() =>
-    configure({
-      ...env,
-      OMERTA_SUPABASE_PROJECT_REF: "",
-      ATLANTIS_DATABASE_URL:
-        "postgres://postgres:x@db.omertaprojectref.supabase.co/db",
-    }),
+});
+test("Omerta database guard fails closed", () => {
+  const {
+    assertNotOmertaDatabase,
+    supabaseProjectRef,
+    deniedDigests,
+    BUILT_IN_DENIED_REF_DIGESTS,
+  } = require("./atlantis-db-guard");
+  const omerta = "omertafixture0000001";
+  const atlantis = "atlantisfixture00001";
+  const direct = (ref) => `postgres://postgres:secretpw@db.${ref}.supabase.co:5432/postgres`;
+  const pooler = (ref) =>
+    `postgresql://postgres.${ref}:secretpw@aws-0-ca-central-1.pooler.supabase.com:6543/postgres`;
+  const prod = { NODE_ENV: "production" };
+
+  // Ref parsing for direct, pooler and API URLs.
+  assert.equal(supabaseProjectRef(direct(atlantis)), atlantis);
+  assert.equal(supabaseProjectRef(pooler(atlantis)), atlantis);
+  assert.equal(supabaseProjectRef(`https://${atlantis}.supabase.co`), atlantis);
+  assert.equal(supabaseProjectRef("postgres://u:p@db.example.test/db"), null);
+  assert.equal(supabaseProjectRef("not a url"), null);
+
+  // Missing or blank OMERTA_SUPABASE_PROJECT_REF keeps the built-in denylist.
+  assert.ok(BUILT_IN_DENIED_REF_DIGESTS.length >= 1);
+  for (const value of [undefined, "", "   "]) {
+    const env = { ...prod, OMERTA_SUPABASE_PROJECT_REF: value };
+    for (const d of BUILT_IN_DENIED_REF_DIGESTS) assert.ok(deniedDigests(env).has(d));
+    assert.equal(assertNotOmertaDatabase(direct(atlantis), env), atlantis);
+  }
+
+  // A matching ref is refused for direct and pooler URLs; the env var adds to the list.
+  const withOmerta = { ...prod, OMERTA_SUPABASE_PROJECT_REF: ` ${omerta} ` };
+  for (const url of [direct(omerta), pooler(omerta), `${direct(atlantis)}?options=${omerta}`])
+    assert.throws(() => assertNotOmertaDatabase(url, withOmerta), /must not use the Omerta database/);
+  assert.throws(
+    () => assertNotOmertaDatabase(direct(omerta), { ...prod, OMERTA_SUPABASE_PROJECT_REF: `other000000000000000,${omerta}` }),
+    /Omerta/,
   );
+
+  // A non-matching ref is allowed, and ATLANTIS_SUPABASE_PROJECT_REF must match when set.
+  assert.equal(assertNotOmertaDatabase(pooler(atlantis), withOmerta), atlantis);
+  assert.equal(assertNotOmertaDatabase(direct(atlantis), { ...withOmerta, ATLANTIS_SUPABASE_PROJECT_REF: atlantis }), atlantis);
+  assert.throws(
+    () => assertNotOmertaDatabase(direct("someotherproject0001"), { ...withOmerta, ATLANTIS_SUPABASE_PROJECT_REF: atlantis }),
+    /not ATLANTIS_SUPABASE_PROJECT_REF/,
+  );
+
+  // Unparseable or non-Supabase URLs are refused in production, and errors never echo the password.
+  for (const url of ["", "not a url", "postgres://postgres:secretpw@db.example.test/db", "postgres://postgres:secretpw@localhost/db"]) {
+    assert.throws(() => assertNotOmertaDatabase(url, prod), (error) => {
+      assert.match(error.message, /refuses to start/);
+      assert.doesNotMatch(error.message, /secretpw/);
+      return true;
+    });
+  }
+  // Loopback databases are allowed only outside production, for local development.
+  assert.equal(assertNotOmertaDatabase("postgres://postgres:pw@localhost:5432/db", { NODE_ENV: "development" }), null);
+
+  // configure() refuses to start in each failing case, even with the variable missing.
+  const base = {
+    PRODUCT_PROFILE: "atlantis",
+    NODE_ENV: "production",
+    ATLANTIS_PUBLIC_RELEASE: "true",
+    ATLANTIS_SESSION_SECRET: "a".repeat(40),
+    ATLANTIS_ORIGIN: "https://atlantis.example.test",
+  };
+  assert.throws(() => configure({ ...base, ATLANTIS_DATABASE_URL: "postgres://postgres:x@db.example.test/db" }), /refuses to start/);
+  assert.throws(() => configure({ ...base, OMERTA_SUPABASE_PROJECT_REF: omerta, ATLANTIS_DATABASE_URL: pooler(omerta) }), /Omerta/);
+  const ok = { ...base, ATLANTIS_DATABASE_URL: pooler(atlantis), SUPABASE_DB_URL: direct(omerta), POSTGRES_URL: direct(omerta) };
+  configure(ok);
+  assert.equal(supabaseProjectRef(ok.DATABASE_URL), atlantis);
+  assert.equal(ok.SUPABASE_DB_URL, "");
+  assert.equal(ok.POSTGRES_URL, "");
 });
 test("reward rotation and achievements never ask Atlantis players to wager", () => {
   const rewards = require("./rewards");
