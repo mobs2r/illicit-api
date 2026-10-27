@@ -8,6 +8,8 @@ const { loadConfigFiles, publicConfig } = require('./config');
 const { parseConsoleLine } = require('./detect');
 const { createGsiServer } = require('./gsi');
 const { createLogger } = require('./log');
+const { createKeychain } = require('./keychain');
+const { parseChasterSession, parsePiShock } = require('./app/session');
 const { createCore } = require('./runtime');
 const { createTailer } = require('./tail');
 
@@ -88,12 +90,20 @@ async function main(argv) {
   const referenceDir = path.resolve(ROOT, config.referenceDir || 'references');
   const references = loadReferenceDir(referenceDir);
   if (!config.audioFullLevelRms && references.fullLevelRms) config.audioFullLevelRms = references.fullLevelRms;
+  const keychain = createKeychain();
+  let signedIn = false;
+  let storedShock = null;
+  try { signedIn = parseChasterSession(await keychain.load('chaster')); } catch { signedIn = false; }
+  try { storedShock = parsePiShock(await keychain.load('pishock')); } catch { storedShock = null; }
+  const username = (storedShock && storedShock.username) || config.username;
+  const apiKey = (storedShock && storedShock.apiKey) || config.apiKey;
+  const code = (storedShock && storedShock.code) || config.code;
   const secrets = {
-    username: config.username,
-    apiKey: config.apiKey,
-    code: config.code,
+    username,
+    apiKey,
+    code,
     gsiToken: config.gsiToken,
-    complete: Boolean(config.username && config.apiKey && config.code)
+    complete: Boolean(username && apiKey && code)
   };
   const log = createLogger({
     filePath: args.includes('--check') ? '' : path.join(ROOT, 'logs', 'triggers.log'),
@@ -112,6 +122,7 @@ async function main(argv) {
   const core = createCore({
     settings: config,
     secrets,
+    signedIn,
     log,
     onZeusDeath: calibrating
       ? (death) => {
@@ -147,6 +158,7 @@ async function main(argv) {
   if (config.audioEnabled && references.arming.length && !config.audioFullLevelRms) {
     log.write('warn', 'taser full level is not calibrated; audio will not shock. Run node cli.js --calibrate and play the hit sound');
   }
+  if (!signedIn) log.write('info', 'signed out of Chaster; PiShock will not fire');
   if (config.dryRun) log.write('info', 'dry-run is on; Zeus triggers are logged and are not sent to PiShock');
 
   const gsi = createGsiServer({

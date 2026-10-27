@@ -1,13 +1,21 @@
 'use strict';
 
-function trayMenu({ status = 'Chaster-Strike', dryRun = true } = {}) {
+function trayMenu({ signedIn = false, dryRun = true } = {}) {
+  if (!signedIn) {
+    return [
+      { id: 'open', label: 'Open' },
+      { id: 'signIn', label: 'Sign in with Chaster' },
+      { id: 'quit', label: 'Quit' }
+    ];
+  }
   return [
-    { id: 'status', label: status, enabled: false },
+    { id: 'status', label: dryRun !== false ? 'Test mode' : 'Live', enabled: false },
     { type: 'separator' },
     { id: 'open', label: 'Open' },
     { id: 'beep', label: 'Test beep' },
     { id: 'calibrate', label: 'Calibrate' },
     { id: 'testMode', label: 'Test mode', type: 'checkbox', checked: dryRun !== false },
+    { id: 'signOut', label: 'Sign out' },
     { type: 'separator' },
     { id: 'quit', label: 'Quit' }
   ];

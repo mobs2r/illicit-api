@@ -4,7 +4,10 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('events');
 const test = require('node:test');
 const { keychainCommand, createKeychain } = require('./keychain');
+const fs = require('fs');
+const path = require('path');
 const { trayMenu, wireTrayMenu } = require('./app/menu');
+const { CHASTER_SIGN_IN, accountsRemovedOnSignOut, companionView, parseChasterSession, parsePiShock } = require('./app/session');
 const { signInWithChaster } = require('./chaster-auth');
 
 test('linux keychain uses secret-tool and windows uses Credential Manager without the secret in argv', () => {
@@ -36,21 +39,45 @@ test('the keychain store writes the secret on stdin', async () => {
   assert.match(seen, /super-secret-token/);
 });
 
-test('the tray menu exposes status, open, beep, calibrate, test mode, and quit', () => {
+test('the tray stays at Open, Sign in with Chaster, and Quit until the wearer is signed in', () => {
+  const signedOut = companionView({ signedIn: false });
+  assert.equal(signedOut.showPiShock, false);
+  assert.equal(signedOut.showSignIn, true);
+  assert.equal(signedOut.status, 'Signed out');
+  assert.deepEqual(signedOut.tray.map(item => item.label), ['Open', 'Sign in with Chaster', 'Quit']);
   const clicks = [];
-  const wired = wireTrayMenu(trayMenu({ status: 'Test mode', dryRun: true }), {
+  const wired = wireTrayMenu(signedOut.tray, {
     open: () => clicks.push('open'),
-    beep: () => clicks.push('beep'),
-    calibrate: () => clicks.push('calibrate'),
-    testMode: () => clicks.push('testMode'),
+    signIn: () => clicks.push('signIn'),
     quit: () => clicks.push('quit')
   });
-  assert.deepEqual(wired.map(item => item.label).filter(Boolean), ['Test mode', 'Open', 'Test beep', 'Calibrate', 'Test mode', 'Quit']);
-  const testMode = wired.find(item => item.id === 'testMode');
-  assert.equal(testMode.checked, true);
-  testMode.click();
-  wired.find(item => item.id === 'quit').click();
-  assert.deepEqual(clicks, ['testMode', 'quit']);
+  wired.find(item => item.id === 'signIn').click();
+  assert.deepEqual(clicks, ['signIn']);
+  const signedIn = companionView({ signedIn: true, dryRun: true });
+  assert.equal(signedIn.showPiShock, true);
+  assert.deepEqual(signedIn.tray.map(item => item.label).filter(Boolean), ['Test mode', 'Open', 'Test beep', 'Calibrate', 'Test mode', 'Sign out', 'Quit']);
+  assert.equal(signedIn.tray.find(item => item.id === 'testMode').checked, true);
+  assert.equal(accountsRemovedOnSignOut().includes('pishock'), false);
+  assert.deepEqual(accountsRemovedOnSignOut(), ['chaster']);
+});
+
+test('the sign-in button matches Chaster’s login control and the shock form starts hidden', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'app', 'index.html'), 'utf8');
+  const button = html.slice(html.indexOf('id="signIn"'), html.indexOf('</button>', html.indexOf('id="signIn"')));
+  assert.match(button, new RegExp(CHASTER_SIGN_IN.label));
+  assert.match(html, new RegExp(`background: ${CHASTER_SIGN_IN.background}`));
+  assert.match(html, new RegExp(`border-radius: ${CHASTER_SIGN_IN.radius}`));
+  assert.match(html, /font-family: Nunito, system-ui, sans-serif/);
+  assert.match(html, /font-weight: 600/);
+  assert.match(html, /font-size: 16px/);
+  assert.match(html, /padding: 8px 16px/);
+  assert.match(button, /chaster-sign-in-mark/);
+  assert.equal(button.includes('ghost'), false);
+  assert.match(html, /data-signed-in="no"/);
+  assert.match(html, /body\[data-signed-in="yes"\] form \{ display: grid; \}/);
+  assert.equal(parseChasterSession('{"accessToken":"abc"}'), true);
+  assert.equal(parseChasterSession('{}'), false);
+  assert.equal(parsePiShock('{"username":"a","apiKey":"b","code":"c"}').apiKey, 'b');
 });
 
 test('sign-in opens our API and redeems the loopback code', async () => {

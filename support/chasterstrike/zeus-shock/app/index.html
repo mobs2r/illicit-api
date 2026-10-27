@@ -5,33 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chaster-Strike</title>
   <style>
-    :root { color-scheme: dark; --page: #2e2c3b; --panel: #1f1d2b; --ink: #f7f7fb; --muted: #b9b7c8; --line: #444152; --pink: #ff8fc8; }
+    @font-face {
+      font-family: Nunito;
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("nunito-600.ttf") format("truetype");
+    }
+    :root { color-scheme: dark; --page: #2e2c3b; --panel: #1f1d2b; --ink: #f7f7fb; --muted: #b9b7c8; --line: #444152; }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
-    main { padding: 18px; display: grid; gap: 14px; }
+    main { padding: 22px 18px; display: grid; gap: 16px; }
     h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; }
     h1 img { width: 36px; height: 36px; }
     p { margin: 0; color: var(--muted); }
-    form, section { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); padding: 14px; }
+    form { display: none; gap: 8px; background: var(--panel); border: 1px solid var(--line); padding: 14px; }
+    body[data-signed-in="yes"] form { display: grid; }
+    body[data-signed-in="yes"] #signIn,
+    body[data-signed-in="yes"] #blurb { display: none; }
     label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
     input, select { background: #171522; color: var(--ink); border: 1px solid var(--line); padding: 8px; font: inherit; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    button { background: #6d7dd1; color: white; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 700; cursor: pointer; }
-    button.ghost-sign { display: inline-flex; align-items: center; gap: 8px; background: var(--pink); color: #3b2444; }
-    button.ghost-sign img { width: 18px; height: 18px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button.save { background: #6d7dd1; color: white; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+    button.text { background: transparent; color: var(--muted); border: 0; padding: 8px 0; font: inherit; cursor: pointer; }
+    .chaster-sign-in {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      border: 0;
+      border-radius: 24px;
+      background: #8291d7;
+      color: #fff;
+      padding: 8px 16px;
+      font-family: Nunito, system-ui, sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.5;
+      cursor: pointer;
+    }
+    .chaster-sign-in:hover { background: #7382cd; }
+    .chaster-sign-in:disabled { opacity: 0.7; cursor: wait; }
+    .chaster-sign-in-mark { width: 16px; height: 16px; flex: 0 0 auto; }
     #status { font-weight: 700; color: var(--ink); }
   </style>
 </head>
-<body>
+<body data-signed-in="no">
   <main>
     <h1><img src="../ghost.svg" alt="">Chaster-Strike</h1>
     <p id="status">Signed out</p>
-    <section>
-      <div class="actions">
-        <button class="ghost-sign" id="signIn" type="button"><img src="../ghost.svg" alt="">Sign in with Chaster</button>
-      </div>
-      <p>Sign-in uses this Omerta site. The app does not keep a Chaster client secret.</p>
-    </section>
+    <p id="blurb">Sign in to connect this PC to your lock.</p>
+    <button class="chaster-sign-in" id="signIn" type="button">
+      <svg class="chaster-sign-in-mark" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      </svg>
+      Sign in with Chaster
+    </button>
     <form id="settings">
       <label>PiShock username <input name="username" autocomplete="off"></label>
       <label>API key <input name="apiKey" type="password" autocomplete="off"></label>
@@ -45,7 +75,11 @@
       <label>Duration cap <input name="maxDuration" inputmode="numeric" value="2"></label>
       <label>Cooldown (seconds) <input name="cooldownSeconds" inputmode="numeric" value="10"></label>
       <label>Lock id <input name="lockId" autocomplete="off"></label>
-      <div class="actions"><button type="submit">Save settings</button></div>
+      <div class="actions">
+        <button class="save" type="submit">Save settings</button>
+        <button class="text" id="signOut" type="button">Sign out</button>
+        <button class="text" id="clearShock" type="button">Clear PiShock credentials</button>
+      </div>
     </form>
   </main>
   <script src="renderer.js"></script>

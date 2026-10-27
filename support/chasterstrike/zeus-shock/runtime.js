@@ -5,7 +5,7 @@ const { createCorrelator } = require('./correlate');
 const { createLogger } = require('./log');
 const { createDispatcher } = require('./safety');
 
-function createCore({ settings, secrets, fetchImpl, log, now, onZeusDeath }) {
+function createCore({ settings, secrets, fetchImpl, log, now, onZeusDeath, signedIn }) {
   const normalized = normalizeConfig(settings);
   const config = normalized.config;
   const secretBag = secrets || secretsFrom(config);
@@ -15,7 +15,8 @@ function createCore({ settings, secrets, fetchImpl, log, now, onZeusDeath }) {
     secrets: secretBag,
     fetchImpl,
     log: logger,
-    now
+    now,
+    signedIn
   });
   const correlator = createCorrelator({
     identity: { name: config.localPlayerName, steamId: config.localSteamId },

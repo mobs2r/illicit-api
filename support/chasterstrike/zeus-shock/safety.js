@@ -37,7 +37,7 @@ function outputFor(config, kind) {
   };
 }
 
-function createDispatcher({ settings, secrets, fetchImpl, log, now }) {
+function createDispatcher({ settings, secrets, fetchImpl, log, now, signedIn }) {
   const normalized = normalizeConfig(settings);
   const config = normalized.config;
   const secretBag = secrets || secretsFrom(config);
@@ -81,6 +81,16 @@ function createDispatcher({ settings, secrets, fetchImpl, log, now }) {
     errors: normalized.errors,
     warnings: normalized.warnings,
     async trigger(death) {
+      if (signedIn === false) {
+        gate.attempt(death && death.deathId);
+        logger.write('info', 'trigger suppressed', {
+          reason: 'signed-out',
+          deathId: death && death.deathId,
+          source: death && death.source,
+          weapon: death && death.weapon
+        });
+        return { ok: true, sent: false, reason: 'signed-out' };
+      }
       if (!config.mode) {
         logger.write('error', 'trigger refused', { reason: 'invalid-mode', deathId: death && death.deathId });
         return { ok: false, sent: false, reason: 'invalid-mode' };
@@ -124,6 +134,10 @@ function createDispatcher({ settings, secrets, fetchImpl, log, now }) {
       return send(output, fields);
     },
     async testBeep() {
+      if (signedIn === false) {
+        logger.write('info', 'test beep suppressed', { reason: 'signed-out' });
+        return { ok: false, sent: false, reason: 'signed-out' };
+      }
       const output = outputFor(config, 'test-beep');
       if (!secretBag.complete) {
         logger.write('error', 'test beep needs PiShock username, api key, and share code');

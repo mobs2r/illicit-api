@@ -196,7 +196,7 @@ npm run build:app
 
 `npm run build:app` builds the installer for the OS you are on: a Windows NSIS installer and zip, or a Linux AppImage and `.tar.gz`. Building both from one machine is `npx electron-builder --win nsis zip --linux AppImage tar.gz`. The extension page still offers the source zips (`start.bat` / `start.sh`) when those installers are not published. `CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_WINDOWS` and `CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_LINUX` can point the buttons at published files. `CHASTERSTRIKE_COMPANION_DOWNLOAD_URL` is the fallback for an OS that has no URL of its own.
 
-The window has the PiShock settings and a Sign in with Chaster button. The tray menu is status, Open, Test beep, Calibrate, Test mode, and Quit. Test mode is the dry-run switch and starts on.
+Until you are signed in, the window shows the ghost, one line, and Sign in with Chaster. PiShock settings stay hidden, and the tray is Open, Sign in with Chaster, and Quit. After sign-in the window shows the PiShock settings, and the tray adds Test beep, Calibrate, and Test mode. Test mode is the dry-run switch and starts on. Signing out hides the settings again. PiShock username, API key, and share code stay in the OS keychain until you clear them. A Zeus death does not call PiShock while you are signed out.
 
 ### Sign in with Chaster
 
