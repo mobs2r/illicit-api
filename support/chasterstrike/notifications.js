@@ -46,11 +46,11 @@ function createNotifications(deps) {
   let running = false;
   let botCache,botCheckedAt=0,botRequest;
   async function botHealth(force = false) {
-    if(!deps.enabled())return {online:false,autoAccept:false};
+    if(!deps.enabled())return {configured:false,online:false,autoAccept:false};
     if(!force&&botCache&&Date.now()-botCheckedAt<10000)return botCache;
     if(!botRequest)botRequest=(async()=>{
-      try{const result=await deps.transport('/messages/health',{refresh:force});botCache=publicBotProfile(result);}
-      catch{botCache={online:null,autoAccept:false};}
+      try{const result=await deps.transport('/messages/health',{refresh:force});botCache=publicBotProfile({...result,configured:true});}
+      catch{botCache={configured:true,online:null,autoAccept:false};}
       botCheckedAt=Date.now();return botCache;
     })().finally(()=>{botRequest=null;});
     return botRequest;
