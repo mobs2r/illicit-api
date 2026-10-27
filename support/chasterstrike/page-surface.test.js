@@ -95,16 +95,23 @@ test('the attention pill is the only status badge that uses an icon', () => {
   assert.doesNotMatch(online, /<svg /);
 });
 
-test('the footer keeps a single Omerta Chat button and an 18+ notice', () => {
+test('the footer is a plain link row on every Chaster-Strike page', () => {
   for (const file of ['extension-main.html', 'extension-config.html']) {
     const page = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    assert.equal((page.match(/omerta\.chat/g) || []).length, 1, file);
-    assert.equal((page.match(/class="footer-omerta"/g) || []).length, 1, file);
-    assert.match(page, /18\+ only/);
-    assert.match(page, /class="footer-brands[ "]/);
-    assert.doesNotMatch(page, /atlantis/i);
-    const omerta = page.match(/<a class="footer-omerta"[^>]*>[\s\S]*?<\/a>/)[0];
-    assert.match(omerta, /href="https:\/\/omerta\.chat\/"/);
-    assert.match(omerta, /Omerta Chat/);
+    const footer = page.slice(page.indexOf('<footer'), page.indexOf('</footer>'));
+    assert.equal((footer.match(/omerta\.chat/g) || []).length, 1, file);
+    assert.match(footer, /class="footer-brands[ "]/);
+    assert.doesNotMatch(footer, /atlantis/i);
+    assert.doesNotMatch(footer, /18\+ only|Built with|footer-age|footer-credit|footer-omerta|chaster\.app\/user\/mobs2r/);
+    assert.doesNotMatch(footer, /[→↗›]/);
+    const nav = footer.match(/<nav class="illicit-links"[\s\S]*?<\/nav>/)[0];
+    assert.equal((nav.match(/<a /g) || []).length, 3, file);
+    assert.match(nav, />Platform<\/a>/);
+    assert.match(nav, /href="https:\/\/omerta\.chat\/"[^>]*>Omerta Chat<\/a>/);
+    assert.match(nav, />Chaster<\/a>/);
+    assert.doesNotMatch(nav, /<a [^>]*class=/);
   }
+  const css = fs.readFileSync(path.join(__dirname, 'extension.css'), 'utf8');
+  assert.doesNotMatch(css, /\.footer-omerta\b/);
+  assert.match(css, /\.main-extension \.site-footer, \.config-extension \.site-footer \{[^}]*border-top:\s*1px solid/);
 });

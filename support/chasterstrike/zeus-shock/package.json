@@ -1,17 +1,48 @@
 {
   "name": "chasterstrike-zeus-shock",
+  "version": "1.0.0",
   "private": true,
-  "description": "Local 18+ companion: shock a PiShock when the CS2 player dies to a Zeus x27. Does not connect to Omerta or Atlantis Chat.",
+  "description": "Local companion: shock a PiShock when the CS2 player dies to a Zeus x27. Chaster sign-in goes through Omerta and does not put a client secret in the app.",
+  "main": "app/main.js",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "start": "node cli.js",
+    "app": "electron app/main.js",
+    "build:app": "electron-builder",
     "check": "node cli.js --check",
     "test-beep": "node cli.js --test-beep",
     "calibrate": "node cli.js --calibrate",
     "extract-sounds": "node extract-sounds.js",
     "test": "node --test *.test.js"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "app.chaster.strike.companion",
+    "productName": "Chaster-Strike",
+    "files": [
+      "app/**/*",
+      "*.js",
+      "ghost.svg",
+      "ghost-*.png",
+      "ghost.ico",
+      "gamestate_integration_chasterstrike.cfg",
+      "node_modules/loopback-capture/**/*",
+      "!**/*.test.js",
+      "!config.json",
+      "!.env",
+      "!.env.*",
+      "!logs/**",
+      "!references/**",
+      "!**/*.{wav,mp3,vsnd,vsnd_c,log}"
+    ],
+    "asarUnpack": ["**/node_modules/loopback-capture/**"],
+    "win": { "icon": "ghost.ico", "target": ["portable"], "artifactName": "Chaster-Strike.${ext}" },
+    "linux": { "icon": "ghost-256.png", "category": "Utility", "target": ["AppImage"], "artifactName": "Chaster-Strike.${ext}" }
   },
   "optionalDependencies": {
     "loopback-capture": "3.0.2"

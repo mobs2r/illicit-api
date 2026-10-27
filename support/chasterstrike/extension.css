@@ -929,6 +929,7 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
   --if-soft: #a4a7b7;
   --if-line: rgba(255, 255, 255, .12);
   flex: 0 0 auto;
+  flex-direction: column;
   opacity: 1;
   width: auto;
   align-items: flex-start;
@@ -941,17 +942,6 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
   box-shadow: none;
   backdrop-filter: none;
 }
-.footer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 4px 18px; width: 100%; }
-.footer-omerta {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 12px; border-radius: 30px;
-  background: var(--primary);
-  color: #fff !important; font-size: 13px; font-weight: 650; text-decoration: none !important;
-  border: 1px solid var(--primary);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
-}
-.footer-omerta:hover, .footer-omerta:focus-visible { filter: brightness(1.06); text-decoration: none !important; }
-.footer-age { width: 100%; margin: 0; color: var(--muted); font-size: 12px; letter-spacing: 0; }
 .main-extension :is(a, button, input, select, textarea, summary):focus-visible,
 .config-extension :is(a, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--primary); outline-offset: 3px;
@@ -964,24 +954,9 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
 @media (prefers-reduced-motion: reduce) {
   .loading-orb { animation: none; border-top-color: var(--primary); }
 }
-.companion-download {
-  display: grid;
-  gap: 8px;
-  margin: 16px -12px 0;
-  padding: 14px 12px;
-  background: var(--panel);
-  color: var(--ink);
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  box-shadow: none;
-}
-.companion-download h2 { margin: 0; font-size: 16px; color: var(--ink); }
-.companion-download p { margin: 0; color: var(--muted); }
-.companion-download .actions { margin: 0; }
+.config-extension .companion-download { display: grid; gap: 8px; margin-top: 16px; padding: 14px; background: rgba(255, 255, 255, .018); color: var(--ink); border: 1px solid rgba(190, 184, 230, .12); border-radius: 12px; }
+.config-extension .companion-download h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; color: var(--ink); }
+.companion-ghost { width: 28px; height: 28px; flex: 0 0 auto; }
+.config-extension .companion-download p { margin: 0; color: var(--muted); }
 body.companion-guide-page { background: var(--page); }
 .companion-guide { white-space: pre-wrap; color: var(--ink); font: inherit; margin: 12px 0 0; }
-@media (max-width: 420px) {
-  .main-extension .companion-download { margin-inline: -8px; padding-inline: 8px; }
-}

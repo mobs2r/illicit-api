@@ -5,13 +5,10 @@ const path = require('path');
 
 const DOWNLOAD_PATH = '/chasterstrike/companion/download';
 const GUIDE_PATH = '/chasterstrike/companion/guide';
-const ZIP_NAME = 'chaster-strike-zeus-shock.zip';
 const MARKER = '<!-- COMPANION -->';
-const SKIP_DIRS = new Set(['node_modules', 'logs', 'references']);
-const SKIP_EXT = new Set(['.wav', '.mp3', '.vsnd', '.vsnd_c', '.log']);
 
-function externalDownloadUrl(env = process.env) {
-  const raw = String(env.CHASTERSTRIKE_COMPANION_DOWNLOAD_URL || '').trim();
+function externalDownloadUrl(env = process.env, key = 'CHASTERSTRIKE_COMPANION_DOWNLOAD_URL') {
+  const raw = String((env && env[key]) || '').trim();
   if (!raw) return '';
   let url;
   try { url = new URL(raw); } catch { return ''; }
@@ -20,21 +17,45 @@ function externalDownloadUrl(env = process.env) {
   return url.toString();
 }
 
-function companionReady(rootDir) {
+const FILE_NAMES = Object.freeze({
+  windows: 'Chaster-Strike.exe',
+  linux: 'Chaster-Strike.AppImage'
+});
+const FILE_TYPES = Object.freeze({
+  windows: 'application/vnd.microsoft.portable-executable',
+  linux: 'application/octet-stream'
+});
+
+function localDownloadHref(osName) {
+  return osName ? `${DOWNLOAD_PATH}?os=${osName}` : DOWNLOAD_PATH;
+}
+
+function artifactPath(rootDir, osName) {
+  if (!rootDir || !FILE_NAMES[osName]) return '';
+  const dist = path.resolve(rootDir, 'dist');
+  const file = path.resolve(dist, FILE_NAMES[osName]);
+  if (file !== dist && !file.startsWith(dist + path.sep)) return '';
   try {
-    return fs.existsSync(path.join(rootDir, 'cli.js')) && fs.existsSync(path.join(rootDir, 'package.json'));
-  } catch {
-    return false;
-  }
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) return file;
+  } catch { return ''; }
+  return '';
+}
+
+function overrideUrl(env, osName) {
+  const specific = osName === 'windows'
+    ? 'CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_WINDOWS'
+    : 'CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_LINUX';
+  return externalDownloadUrl(env, specific) || externalDownloadUrl(env);
 }
 
 function companionOffer({ env = process.env, rootDir } = {}) {
-  const external = externalDownloadUrl(env);
-  const local = rootDir && companionReady(rootDir);
-  if (!external && !local) return null;
-  const guide = local && fs.existsSync(path.join(rootDir, 'README.md'));
+  const guide = Boolean(rootDir && fs.existsSync(path.join(rootDir, 'README.md')));
+  const windowsUrl = overrideUrl(env, 'windows') || (artifactPath(rootDir, 'windows') ? localDownloadHref('windows') : '');
+  const linuxUrl = overrideUrl(env, 'linux') || (artifactPath(rootDir, 'linux') ? localDownloadHref('linux') : '');
+  if (!windowsUrl && !linuxUrl) return null;
   return {
-    downloadUrl: external || DOWNLOAD_PATH,
+    windowsUrl,
+    linuxUrl,
     guideUrl: guide ? GUIDE_PATH : ''
   };
 }
@@ -44,18 +65,28 @@ function escapeHtml(value) {
 }
 
 function safeHref(url) {
-  if (url === DOWNLOAD_PATH || url === GUIDE_PATH) return url;
+  if (url === DOWNLOAD_PATH || url === GUIDE_PATH || url === localDownloadHref('windows') || url === localDownloadHref('linux')) return url;
   return externalDownloadUrl({ CHASTERSTRIKE_COMPANION_DOWNLOAD_URL: url });
 }
 
+function ghostMarkup() {
+  const file = path.join(__dirname, 'zeus-shock', 'ghost.svg');
+  if (!fs.existsSync(file)) return '';
+  return fs.readFileSync(file, 'utf8').replace(/<\?xml[^>]*>/, '').replace('<svg ', '<svg class="companion-ghost" ');
+}
+
 function companionSection(offer) {
-  if (!offer || !safeHref(offer.downloadUrl)) return '';
+  if (!offer) return '';
+  const windows = safeHref(offer.windowsUrl);
+  const linux = safeHref(offer.linuxUrl);
+  if (!windows && !linux) return '';
   const guide = safeHref(offer.guideUrl);
-  return `<section class="companion-download" id="companionDownload" aria-label="Download companion">
-        <h2>Download companion</h2>
-        <p>Shocks your PiShock when you die to a Zeus in CS2. 18+. Starts in test mode. Needs your own PiShock credentials. Windows.</p>
+  return `<section class="companion-download" id="companionDownload" aria-label="Companion App">
+        <div class="section-heading"><h2>${ghostMarkup()}Companion App</h2></div>
+        <p>The official companion app will allow you to add actions to the lock live, rather than relying on the demo resolver. It runs on your PC, rather than sending your demo files back to our server for resolving, making it slightly better for discreet users as well. Furthermore, live access to in-game actions allows for even more fun integrations. For example: shock connections for live shocks when dying to the Zeus-x27.</p>
         <div class="actions">
-          <a class="button" id="companionDownloadLink" href="${escapeHtml(safeHref(offer.downloadUrl))}">Download companion</a>
+          ${windows ? `<a class="button" id="companionDownloadWindows" href="${escapeHtml(windows)}">Download for Windows</a>` : ''}
+          ${linux ? `<a class="button" id="companionDownloadLinux" href="${escapeHtml(linux)}">Download for Linux</a>` : ''}
           ${guide ? `<a class="button secondary" id="companionGuideLink" href="${escapeHtml(guide)}">Setup guide</a>` : ''}
         </div>
       </section>`;
@@ -67,140 +98,35 @@ function renderExtensionPage(offer, templatePath) {
   return template.replace(MARKER, companionSection(offer));
 }
 
-function isSecretName(name) {
-  if (name === 'config.json') return true;
-  if (name === '.env') return true;
-  if (name.startsWith('.env.') && name !== '.env.example') return true;
-  return false;
+function normalizeOs(value) {
+  const text = String(value || '').trim().toLowerCase();
+  if (!text) return '';
+  if (text === 'windows' || text === 'win' || text === 'win32') return 'windows';
+  if (text === 'linux') return 'linux';
+  return null;
 }
 
-function skippedFile(name) {
-  if (isSecretName(name)) return true;
-  if (name === '.gitignore' || name === '.env.example') return false;
-  if (name.startsWith('.')) return true;
-  return SKIP_EXT.has(path.extname(name).toLowerCase());
-}
-
-function collectFiles(rootDir) {
-  const root = fs.realpathSync(rootDir);
-  const files = [];
-  const walk = current => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) continue;
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        if (SKIP_DIRS.has(entry.name) || entry.name.startsWith('.')) continue;
-        const real = fs.realpathSync(full);
-        if (real !== root && !real.startsWith(root + path.sep)) continue;
-        walk(full);
-        continue;
-      }
-      if (!entry.isFile() || skippedFile(entry.name)) continue;
-      const real = fs.realpathSync(full);
-      if (real !== root && !real.startsWith(root + path.sep)) continue;
-      const relative = path.relative(root, real).split(path.sep).join('/');
-      files.push({ name: `zeus-shock/${relative}`, body: fs.readFileSync(real) });
-    }
-  };
-  walk(root);
-  files.sort((a, b) => a.name.localeCompare(b.name));
-  return files;
-}
-
-function crc32(buffer) {
-  let crc = ~0;
-  for (let index = 0; index < buffer.length; index += 1) {
-    crc ^= buffer[index];
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+function sendCompanionDownload(req, res, { rootDir, env = process.env } = {}) {
+  const osName = normalizeOs(req.query && req.query.os);
+  if (!osName) {
+    res.status(400).type('text/plain').send('os must be windows or linux.');
+    return;
   }
-  return ~crc >>> 0;
-}
-
-function dosTime(date) {
-  const time = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
-  const day = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
-  return { time, day };
-}
-
-function buildCompanionZip(rootDir, now = new Date()) {
-  if (!rootDir || !companionReady(rootDir)) return null;
-  const files = collectFiles(rootDir);
-  if (!files.length) return null;
-  const stamp = dosTime(now);
-  const locals = [];
-  const centrals = [];
-  let offset = 0;
-  for (const file of files) {
-    const name = Buffer.from(file.name);
-    const crc = crc32(file.body);
-    const local = Buffer.alloc(30 + name.length);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0x0800, 6);
-    local.writeUInt16LE(0, 8);
-    local.writeUInt16LE(stamp.time, 10);
-    local.writeUInt16LE(stamp.day, 12);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(file.body.length, 18);
-    local.writeUInt32LE(file.body.length, 22);
-    local.writeUInt16LE(name.length, 26);
-    name.copy(local, 30);
-    const central = Buffer.alloc(46 + name.length);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt16LE(0x0800, 8);
-    central.writeUInt16LE(0, 10);
-    central.writeUInt16LE(stamp.time, 12);
-    central.writeUInt16LE(stamp.day, 14);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(file.body.length, 20);
-    central.writeUInt32LE(file.body.length, 24);
-    central.writeUInt16LE(name.length, 28);
-    central.writeUInt32LE(offset, 42);
-    name.copy(central, 46);
-    locals.push(local, file.body);
-    centrals.push(central);
-    offset += local.length + file.body.length;
+  const override = overrideUrl(env, osName);
+  if (override) {
+    res.redirect(302, override);
+    return;
   }
-  const central = Buffer.concat(centrals);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(files.length, 8);
-  end.writeUInt16LE(files.length, 10);
-  end.writeUInt32LE(central.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return {
-    names: files.map(file => file.name),
-    buffer: Buffer.concat([...locals, central, end])
-  };
-}
-
-function zipNames(buffer) {
-  const names = [];
-  let offset = 0;
-  while (offset + 30 <= buffer.length) {
-    if (buffer.readUInt32LE(offset) !== 0x04034b50) break;
-    const size = buffer.readUInt32LE(offset + 18);
-    const nameLength = buffer.readUInt16LE(offset + 26);
-    const extra = buffer.readUInt16LE(offset + 28);
-    names.push(buffer.toString('utf8', offset + 30, offset + 30 + nameLength));
-    offset += 30 + nameLength + extra + size;
-  }
-  return names;
-}
-
-function sendCompanionDownload(req, res, { rootDir } = {}) {
-  const zip = buildCompanionZip(rootDir);
-  if (!zip) {
+  const file = artifactPath(rootDir, osName);
+  if (!file) {
     res.status(404).type('text/plain').send('Companion download is not available.');
     return;
   }
   res.status(200);
-  res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', `attachment; filename="${ZIP_NAME}"`);
+  res.setHeader('Content-Type', FILE_TYPES[osName]);
+  res.setHeader('Content-Disposition', `attachment; filename="${FILE_NAMES[osName]}"`);
   res.setHeader('Cache-Control', 'no-store');
-  res.send(zip.buffer);
+  res.sendFile(file);
 }
 
 function guidePage(markdown) {
@@ -235,7 +161,7 @@ function sendCompanionGuide(req, res, { rootDir } = {}) {
   res.send(guidePage(fs.readFileSync(readme, 'utf8')));
 }
 
-function registerCompanionRoutes(app, { rootDir, rateLimit } = {}) {
+function registerCompanionRoutes(app, { rootDir, rateLimit, env = process.env } = {}) {
   const limit = (req, res) => {
     if (typeof rateLimit === 'function' && !rateLimit(`chasterstrike-companion:${req.ip}`, 60000, 30)) {
       res.status(429).type('text/plain').send('Too many requests.');
@@ -245,7 +171,7 @@ function registerCompanionRoutes(app, { rootDir, rateLimit } = {}) {
   };
   app.get(DOWNLOAD_PATH, (req, res) => {
     if (!limit(req, res)) return undefined;
-    return sendCompanionDownload(req, res, { rootDir });
+    return sendCompanionDownload(req, res, { rootDir, env });
   });
   app.get(GUIDE_PATH, (req, res) => {
     if (!limit(req, res)) return undefined;
@@ -256,15 +182,16 @@ function registerCompanionRoutes(app, { rootDir, rateLimit } = {}) {
 module.exports = {
   DOWNLOAD_PATH,
   GUIDE_PATH,
+  FILE_NAMES,
   MARKER,
-  buildCompanionZip,
+  artifactPath,
   companionOffer,
   companionSection,
   externalDownloadUrl,
   guidePage,
+  normalizeOs,
   registerCompanionRoutes,
   renderExtensionPage,
   sendCompanionDownload,
-  sendCompanionGuide,
-  zipNames
+  sendCompanionGuide
 };
