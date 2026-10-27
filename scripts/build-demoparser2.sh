@@ -75,8 +75,7 @@ fi
 
 export RUSTUP_HOME="$CACHE_ROOT/rustup"
 export CARGO_HOME="$CACHE_ROOT/cargo"
-export CARGO_TARGET_DIR="$CACHE_ROOT/target"
-mkdir -p "$RUSTUP_HOME" "$CARGO_HOME" "$CARGO_TARGET_DIR"
+mkdir -p "$RUSTUP_HOME" "$CARGO_HOME"
 
 if [[ ! -x "$CARGO_HOME/bin/rustc" ]] || ! "$CARGO_HOME/bin/rustc" --version 2>/dev/null | grep -q "^rustc ${RUST_TOOLCHAIN} "; then
   installer_dir="$(mktemp -d)"
@@ -132,6 +131,6 @@ echo "build-demoparser2: cargo build --release --locked (${rustc_version})"
   cd "$src/src/node"
   cargo build --release --locked
 )
-strip --strip-unneeded -o "$OUT" "$CARGO_TARGET_DIR/release/liblaihoe_demoparser2.so"
+strip --strip-unneeded -o "$OUT" "$src/src/node/target/release/liblaihoe_demoparser2.so"
 chmod 755 "$OUT"
 echo "build-demoparser2: $(sha256sum "$OUT")"
