@@ -832,7 +832,6 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
   .main-extension .overview > div { border-radius: 10px; }
   .main-extension .match > summary { margin-inline: -3px; padding-inline: 5px; }
 }
-
 /* Quiet sheen on chaster.app's own colors. No extra lilac or ice washes. */
 .button {
   background:
@@ -957,4 +956,25 @@ button.state-notice:hover,.state-notice summary:hover {background:color-mix(in s
 }
 @media (prefers-reduced-motion: reduce) {
   .loading-orb { animation: none; border-top-color: var(--primary); }
+}
+.companion-download {
+  display: grid;
+  gap: 8px;
+  margin: 16px -12px 0;
+  padding: 14px 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.companion-download h2 { margin: 0; font-size: 16px; color: var(--ink); }
+.companion-download p { margin: 0; color: var(--muted); }
+.companion-download .actions { margin: 0; }
+body.companion-guide-page { background: var(--page); }
+.companion-guide { white-space: pre-wrap; color: var(--ink); font: inherit; margin: 12px 0 0; }
+@media (max-width: 420px) {
+  .main-extension .companion-download { margin-inline: -8px; padding-inline: 8px; }
 }

@@ -28871,12 +28871,25 @@ const chasterStrikeExtensionFiles = Object.freeze({
   '/chaster-strike/extension/assets/config.js': ['extension-config.js', 'application/javascript; charset=utf-8']
 });
 
+const chasterStrikeCompanion = require('./support/chasterstrike/companion-download');
+const chasterStrikeCompanionRoot = path.join(__dirname, 'support', 'chasterstrike', 'zeus-shock');
+
 for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles)) {
   app.get(route, (req, res) => {
     res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-store' : 'public, max-age=300');
+    if (file === 'extension-main.html') {
+      const offer = chasterStrikeCompanion.companionOffer({ env: process.env, rootDir: chasterStrikeCompanionRoot });
+      const html = chasterStrikeCompanion.renderExtensionPage(offer, path.join(__dirname, 'support', 'chasterstrike', file));
+      return res.type(type).send(html);
+    }
     return res.type(type).sendFile(path.join(__dirname, 'support', 'chasterstrike', file));
   });
 }
+
+chasterStrikeCompanion.registerCompanionRoutes(app, {
+  rootDir: chasterStrikeCompanionRoot,
+  rateLimit
+});
 
 app.get('/manifest.webmanifest', (req, res) => {
   if (!fs.existsSync(manifestPath)) return res.status(404).json({ error: 'Manifest not found' });

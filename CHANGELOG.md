@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Compressed request bodies reject trailing bytes, closing a denial-of-service path. body-parser is 1.20.9 (GHSA-27r3-jxmh-p828).
+
 - Operators can run a read-only, redacted credential-decryption audit before rotating encryption-linked secrets; the audit never overwrites an unreadable saved credential.
 
 - Outbound HTTP redirects strip credential headers across origins. follow-redirects is 1.16.1 (GHSA-q3jh-wrc6-jgq8, GHSA-8r9p-f939-6h3c).
