@@ -31,6 +31,11 @@ function collectors(connected) {
     },
     loadB1CollectorSteamProfiles: async () => ({ profiles: new Map([[registry[1].steamId, { username: 'Unclaimed Steam User' }]]), stale: false }),
     queueB1CollectorRegistryRefresh() {},
+    B1_LEADERBOARD_MIN_LISTED: 2, B1_LEADERBOARD_GOLD_ABOVE: 100, B1_LEADERBOARD_DIAMOND_ABOVE: 1000,
+    B1_LEADERBOARD_PAGE_DEFAULT: 100, B1_LEADERBOARD_PAGE_MAX: 250,
+    loadB1IndexedOwnerRows: async () => [],
+    loadB1IndexedSteamProfiles: async () => new Map(),
+    console,
     pool: { query: async (sql, args) => {
       queries.push({ sql, args });
       return { rows: [{ steam_inventory_id: registry[0].steamId, account_id: 'claimed-account', username: 'Club Name', avatar: 'https://illicit.example/avatar.jpg', sort_order: 1,
@@ -38,7 +43,7 @@ function collectors(connected) {
         { steam_inventory_id: registry[1].steamId, sort_order: 2, cache_b1_count: 7, cache_b1_last_synced: new Date().toISOString() }] };
     } }
   });
-  vm.runInContext(['b1CollectorPublicRow', 'b1CollectorsPublicSummary', 'loadB1CollectorsPublicPayload'].map(name => extract(server, name)).join('\n'), context);
+  vm.runInContext(['b1CollectorPublicRow', 'b1CollectorsPublicSummary', 'b1LeaderboardTier', 'buildB1LeaderboardPage', 'b1LeaderboardPayload', 'b1IndexedCollectorRow', 'loadB1CollectorsPublicPayload'].map(name => extract(server, name)).join('\n'), context);
   return { load: () => context.loadB1CollectorsPublicPayload(), queries };
 }
 
@@ -46,18 +51,21 @@ test('collector payload includes unclaimed Steam profiles and cached counts with
   const h = collectors(true);
   const data = await h.load();
   assert.equal(data.collectors.length, 2);
-  assert.equal(data.collectors[0].claimed, true);
-  assert.equal(data.collectors[0].avatar, null);
-  assert.equal(Object.hasOwn(data.collectors[0], 'illicit_avatar'), false);
-  assert.equal(data.collectors[0].profile_name_color, '#AA00FF');
-  assert.equal(data.collectors[0].profile_name_font, 'Pixelify Sans');
-  assert.equal(data.collectors[1].claimed, false);
-  assert.equal(data.collectors[1].profile_name_color, '');
-  assert.equal(data.collectors[1].profile_name_font, '');
-  assert.equal(data.collectors[1].account_id, null);
-  assert.equal(data.collectors[1].username, 'Unclaimed Steam User');
-  assert.equal(data.collectors[1].b1_count, 7);
-  assert.equal(data.collectors[1].steam_profile_url, 'https://steamcommunity.com/profiles/76561198000000002');
+  const byId = id => data.collectors.find(row => row.steam_id === id);
+  const first = byId('76561198000000001');
+  const second = byId('76561198000000002');
+  assert.equal(first.claimed, true);
+  assert.equal(first.avatar, null);
+  assert.equal(Object.hasOwn(first, 'illicit_avatar'), false);
+  assert.equal(first.profile_name_color, '#AA00FF');
+  assert.equal(first.profile_name_font, 'Pixelify Sans');
+  assert.equal(second.claimed, false);
+  assert.equal(second.profile_name_color, '');
+  assert.equal(second.profile_name_font, '');
+  assert.equal(second.account_id, null);
+  assert.equal(second.username, 'Unclaimed Steam User');
+  assert.equal(second.b1_count, 7);
+  assert.equal(second.steam_profile_url, 'https://steamcommunity.com/profiles/76561198000000002');
   assert.equal(data.summary.claimed, 1);
   assert.equal(h.queries.length, 1);
   assert.ok(h.queries[0].sql.includes('LEFT JOIN LATERAL'));

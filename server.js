@@ -3356,6 +3356,16 @@ let b1CollectorProfileCache = { profiles: new Map(), fetchedAt: null, expiresAt:
 let b1CollectorProfileRequest = null;
 let b1CollectorRegistryRefresh = null;
 let b1CollectorRegistryRefreshAllowedAt = 0;
+// The ?b1 board indexes every Steam inventory with a verified count of 2+.
+// Tiers are strictly-greater-than thresholds; exactly-one owners are only
+// counted in the closing "singles" line.
+const B1_LEADERBOARD_MIN_LISTED = 2;
+const B1_LEADERBOARD_GOLD_ABOVE = 100;
+const B1_LEADERBOARD_DIAMOND_ABOVE = 1000;
+const B1_LEADERBOARD_PAGE_DEFAULT = 100;
+const B1_LEADERBOARD_PAGE_MAX = 250;
+const B1_INDEXED_PROFILE_CACHE_MS = 10 * 60 * 1000;
+const b1IndexedProfileCache = new Map();
 const PROFILE_NAME_FONTS = [
   'Arial', 'EB Garamond', 'Lora', 'Lato', 'Roboto Mono', 'Times New Roman',
   'Anton', 'Della Respira', 'Balsamiq Sans', 'Calistoga', 'Creepster', 'Dancing Script', 'Finger Paint',
@@ -16910,13 +16920,206 @@ function b1CollectorsPublicSummary(collectors, profileState = {}) {
   };
 }
 
+function b1LeaderboardTier(count) {
+  if (count === null || count === undefined || count === '') return null;
+  const value = Number(count);
+  if (!Number.isFinite(value)) return null;
+  if (value > B1_LEADERBOARD_DIAMOND_ABOVE) return 'diamond';
+  if (value > B1_LEADERBOARD_GOLD_ABOVE) return 'gold';
+  return 'standard';
+}
+
+// Pure ranking step shared by the live and fallback payloads. Rows with an
+// unknown count (first scan pending) stay listed so curated collectors do not
+// vanish before their first scan; known counts of 0 are dropped and known
+// counts of exactly 1 are folded into the singles total.
+function buildB1LeaderboardPage(rows = [], options = {}) {
+  const limit = Math.max(1, Math.min(B1_LEADERBOARD_PAGE_MAX, Number.parseInt(options.limit, 10) || B1_LEADERBOARD_PAGE_DEFAULT));
+  const offset = Math.max(0, Number.parseInt(options.offset, 10) || 0);
+  const known = row => row && row.b1_count !== null && row.b1_count !== undefined && Number.isFinite(Number(row.b1_count));
+  let singles = 0;
+  const listed = [];
+  for (const row of rows) {
+    if (!known(row)) {
+      listed.push({ ...row, b1_tier: null });
+      continue;
+    }
+    const count = Math.max(0, Number(row.b1_count) || 0);
+    if (count === 1) singles += 1;
+    if (count < B1_LEADERBOARD_MIN_LISTED) continue;
+    listed.push({ ...row, b1_count: count, b1_tier: b1LeaderboardTier(count) });
+  }
+  listed.sort((a, b) => {
+    const aKnown = known(a);
+    const bKnown = known(b);
+    if (aKnown !== bKnown) return aKnown ? -1 : 1;
+    const delta = aKnown ? Number(b.b1_count) - Number(a.b1_count) : 0;
+    if (delta) return delta;
+    const orderDelta = (Number(a.registry_order) || 0) - (Number(b.registry_order) || 0);
+    return orderDelta || String(a.steam_id).localeCompare(String(b.steam_id));
+  });
+  listed.forEach((row, index) => { row.rank = index + 1; });
+  const pageRows = listed.slice(offset, offset + limit);
+  const nextOffset = offset + pageRows.length;
+  return {
+    listed,
+    collectors: pageRows,
+    singles,
+    tiers: {
+      gold: listed.filter(row => row.b1_tier === 'gold').length,
+      diamond: listed.filter(row => row.b1_tier === 'diamond').length
+    },
+    page: {
+      offset,
+      limit,
+      total: listed.length,
+      has_more: nextOffset < listed.length,
+      next_offset: nextOffset < listed.length ? nextOffset : null
+    }
+  };
+}
+
+function b1LeaderboardPayload(rows, profileState = {}, options = {}) {
+  const board = buildB1LeaderboardPage(rows, options);
+  const base = b1CollectorsPublicSummary(board.listed, profileState);
+  return {
+    collectors: board.collectors,
+    summary: {
+      ...base,
+      indexed: board.listed.length + board.singles,
+      singles: board.singles,
+      gold: board.tiers.gold,
+      diamond: board.tiers.diamond,
+      total_b1: base.total_b1 + board.singles,
+      thresholds: { listed_min: B1_LEADERBOARD_MIN_LISTED, gold_above: B1_LEADERBOARD_GOLD_ABOVE, diamond_above: B1_LEADERBOARD_DIAMOND_ABOVE }
+    },
+    singles: board.singles,
+    page: board.page
+  };
+}
+
+// Read-only index of every verified Steam inventory count outside the curated
+// registry: b1_inventory_cache rows plus synced players.b1_count, newest wins
+// per SteamID64 (same newest-sync rule as b1CollectorPublicRow). Claimed
+// accounts that are deleted or hidden from leaderboards are left out entirely.
+async function loadB1IndexedOwnerRows() {
+  const result = await pool.query(
+    `WITH cache_rows AS (
+       SELECT c.steam_inventory_id,
+              COALESCE(c.account_id, linked.account_id) AS account_id,
+              c.b1_count, c.synced_at AS b1_last_synced, c.sync_status AS b1_sync_status
+       FROM b1_inventory_cache c
+       LEFT JOIN LATERAL (
+         SELECT ai.account_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam' AND ai.provider_user_id = c.steam_inventory_id
+         LIMIT 1
+       ) linked ON true
+       WHERE c.synced_at IS NOT NULL
+     ),
+     account_rows AS (
+       SELECT COALESCE(steam_link.provider_user_id, p.steam_id) AS steam_inventory_id,
+              p.steam_id AS account_id,
+              p.b1_count, p.b1_last_synced, p.b1_sync_status
+       FROM players p
+       LEFT JOIN LATERAL (
+         SELECT ai.provider_user_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam' AND ai.account_id = p.steam_id
+         ORDER BY (ai.provider_user_id = p.steam_id) DESC
+         LIMIT 1
+       ) steam_link ON true
+       WHERE p.b1_last_synced IS NOT NULL
+     ),
+     latest AS (
+       SELECT DISTINCT ON (owner_rows.steam_inventory_id) owner_rows.*
+       FROM (SELECT * FROM cache_rows UNION ALL SELECT * FROM account_rows) owner_rows
+       WHERE owner_rows.steam_inventory_id ~ '^7656119[0-9]{10}$'
+         AND NOT (owner_rows.steam_inventory_id = ANY($1::text[]))
+       ORDER BY owner_rows.steam_inventory_id, owner_rows.b1_last_synced DESC NULLS LAST, owner_rows.b1_count DESC
+     )
+     SELECT latest.steam_inventory_id,
+            latest.b1_count AS indexed_b1_count,
+            latest.b1_last_synced AS indexed_b1_last_synced,
+            latest.b1_sync_status AS indexed_b1_sync_status,
+            p.steam_id AS account_id,
+            p.uid, p.username, p.login_username, p.vanity_slug,
+            us.settings->>'profileNameColor' AS profile_name_color,
+            us.settings->>'profileNameFont' AS profile_name_font
+     FROM latest
+     LEFT JOIN players p ON p.steam_id = latest.account_id AND p.deleted_at IS NULL
+     LEFT JOIN user_settings us ON us.steam_id = p.steam_id
+     WHERE latest.b1_count >= 1
+       AND (latest.account_id IS NULL OR p.steam_id IS NOT NULL)
+       AND COALESCE(p.hide_from_leaderboard, false) = false
+     ORDER BY latest.b1_count DESC, latest.steam_inventory_id`,
+    [B1_COLLECTOR_STEAM_IDS]
+  );
+  return result.rows;
+}
+
+function b1IndexedCollectorRow(row, steamProfile = null) {
+  return {
+    ...b1CollectorPublicRow(
+      { steamId: row.steam_inventory_id, name: null, avatar: null },
+      {
+        account_id: row.account_id || null,
+        uid: row.uid,
+        username: row.username,
+        login_username: row.login_username,
+        vanity_slug: row.vanity_slug,
+        profile_name_color: row.profile_name_color,
+        profile_name_font: row.profile_name_font,
+        cache_b1_count: row.indexed_b1_count,
+        cache_b1_last_synced: row.indexed_b1_last_synced,
+        cache_b1_sync_status: row.indexed_b1_sync_status,
+        sort_order: B1_COLLECTOR_STEAM_IDS.length + 1
+      },
+      steamProfile
+    ),
+    registry_order: B1_COLLECTOR_STEAM_IDS.length,
+    b1_source: 'index'
+  };
+}
+
+async function loadB1IndexedSteamProfiles(steamIds = []) {
+  const now = Date.now();
+  const profiles = new Map();
+  const missing = [];
+  for (const steamId of steamIds) {
+    const cached = b1IndexedProfileCache.get(steamId);
+    if (cached && cached.expiresAt > now) {
+      if (cached.profile) profiles.set(steamId, cached.profile);
+    } else {
+      missing.push(steamId);
+    }
+  }
+  if (missing.length) {
+    try {
+      const fetched = await fetchSteamProfileSummaries(missing);
+      for (const steamId of missing) {
+        const profile = fetched.get(steamId) || null;
+        b1IndexedProfileCache.set(steamId, { profile, expiresAt: now + B1_INDEXED_PROFILE_CACHE_MS });
+        if (profile) profiles.set(steamId, profile);
+      }
+    } catch (err) {
+      console.warn('Could not load indexed B1 Steam profiles:', err.message || err);
+    }
+  }
+  if (b1IndexedProfileCache.size > 5000) {
+    for (const [steamId, entry] of b1IndexedProfileCache) {
+      if (entry.expiresAt <= now) b1IndexedProfileCache.delete(steamId);
+    }
+  }
+  return profiles;
+}
+
 async function loadB1CollectorsPublicPayload(options = {}) {
   const profileState = await loadB1CollectorSteamProfiles({ force: options.forceProfiles === true });
   const profiles = profileState.profiles || new Map();
   const fallbackRows = () => B1_COLLECTORS.map((registry, index) => b1CollectorPublicRow(registry, { sort_order: index + 1 }, profiles.get(registry.steamId)));
   if (!dbConnected) {
-    const collectors = fallbackRows();
-    return { collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false };
+    return { ...b1LeaderboardPayload(fallbackRows(), profileState, options), stale: true, refreshing: false };
   }
 
   const result = await pool.query(
@@ -16974,18 +17177,46 @@ async function loadB1CollectorsPublicPayload(options = {}) {
   ));
   const shouldRefreshCounts = collectors.some(collector => collector.b1_count_stale);
   if (shouldRefreshCounts) queueB1CollectorRegistryRefresh();
+  let indexedRows = [];
+  let indexStale = false;
+  try {
+    indexedRows = await loadB1IndexedOwnerRows();
+  } catch (err) {
+    indexStale = true;
+    console.warn('Indexed B1 owners unavailable; showing the curated registry only:', err.message || err);
+  }
+  const rawIndexed = new Map(indexedRows.map(row => [row.steam_inventory_id, row]));
+  const allRows = collectors
+    .map(collector => ({ ...collector, b1_source: 'registry' }))
+    .concat(indexedRows.map(row => b1IndexedCollectorRow(row)));
+  const payload = b1LeaderboardPayload(allRows, profileState, options);
+  const pageIndexedIds = payload.collectors.filter(row => row.b1_source === 'index').map(row => row.steam_id);
+  if (pageIndexedIds.length) {
+    const indexedProfiles = await loadB1IndexedSteamProfiles(pageIndexedIds);
+    payload.collectors = payload.collectors.map(row => {
+      if (row.b1_source !== 'index' || !indexedProfiles.has(row.steam_id)) return row;
+      const refreshed = b1IndexedCollectorRow(rawIndexed.get(row.steam_id), indexedProfiles.get(row.steam_id));
+      return { ...refreshed, b1_count: row.b1_count, b1_tier: row.b1_tier, rank: row.rank };
+    });
+  }
   return {
-    collectors,
-    summary: b1CollectorsPublicSummary(collectors, profileState),
-    stale: profileState.stale === true,
+    ...payload,
+    stale: profileState.stale === true || indexStale,
     refreshing: Boolean(b1CollectorRegistryRefresh)
+  };
+}
+
+function b1LeaderboardPageOptions(query = {}) {
+  return {
+    limit: parseLimit(query.limit, B1_LEADERBOARD_PAGE_DEFAULT, B1_LEADERBOARD_PAGE_MAX),
+    offset: Math.max(0, Number.parseInt(query.offset, 10) || 0)
   };
 }
 
 app.get('/api/public/b1-collectors', async (req, res) => {
   setNoStore(res);
   try {
-    return res.json(await loadB1CollectorsPublicPayload());
+    return res.json(await loadB1CollectorsPublicPayload(b1LeaderboardPageOptions(req.query)));
   } catch (err) {
     logEndpointError(req, err, 'B1 collector leaderboard failed');
     const profileState = await loadB1CollectorSteamProfiles().catch(() => ({ profiles: new Map(), stale: true }));
@@ -16994,7 +17225,7 @@ app.get('/api/public/b1-collectors', async (req, res) => {
       { sort_order: index + 1 },
       profileState.profiles?.get(registry.steamId)
     ));
-    return res.json({ collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false });
+    return res.json({ ...b1LeaderboardPayload(collectors, profileState, b1LeaderboardPageOptions(req.query)), stale: true, refreshing: false });
   }
 });
 
@@ -17008,7 +17239,7 @@ app.post('/api/public/b1-collectors/refresh', requireUser, async (req, res) => {
   try {
     const refreshed = await (queueB1CollectorRegistryRefresh({ force: true }) || refreshB1CollectorBatch(2));
     await loadB1CollectorSteamProfiles({ force: true });
-    const payload = await loadB1CollectorsPublicPayload();
+    const payload = await loadB1CollectorsPublicPayload(b1LeaderboardPageOptions(req.query));
     return res.json({
       counts: refreshed.counts,
       errors: refreshed.errors,

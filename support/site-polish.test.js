@@ -490,6 +490,8 @@ test('B1 rows retain Steam avatars while limiting visible badges and metadata to
     b1CollectorFilteredRows: () => rows,
     b1CollectorHasCount: collector => Number.isFinite(Number(collector.b1_count)) && collector.b1_count !== null,
     b1CollectorNameLinkHtml: collector => `<a class="b1-collector-name">${collector.claimed ? collector.illicit_username : collector.steam_username}</a>`,
+    b1CollectorFooterHtml: () => '',
+    b1CollectorBindFooter() {},
     escapeHtml: value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;'),
     B1_COLLECTOR_AVATAR_FALLBACK: 'fallback.jpg'
   };
