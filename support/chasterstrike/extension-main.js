@@ -8,7 +8,7 @@ let insightsOpen=false,insightsPeriod='lock',insightsRequest=0,insightsOrigin='o
 let historyPage=0;
 let reliefOnly=false;
 const matchesPerPage=5;
-const lockLinkDownload='https://github.com/mobs2r/locklink/releases/download/v0.1.0/LockLink-0.1.0-Setup-x64.exe';
+const lockLinkDownload='https://github.com/mobs2r/locklink-releases/releases/download/v0.1.0/LockLink-0.1.0-Setup-x64.exe';
 const cardPreviews=new Map();
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
