@@ -3,7 +3,8 @@
 // Chaster sign-in for the desktop companion. The app never sees the client
 // secret. The browser is sent to Chaster with the already-registered
 // CHASTER_CALLBACK_URL, this server exchanges the code, then the app redeems
-// a short-lived sealed handoff over its own loopback.
+// a short-lived sealed handoff over its own loopback. This path does not
+// create an Omerta account. The website login is a different callback branch.
 
 const crypto = require('crypto');
 
@@ -76,7 +77,10 @@ function publicTokens(tokenSet, scope) {
     refreshToken: String(tokenSet.refresh_token || ''),
     expiresIn: Number(tokenSet.expires_in) || 0,
     tokenType: String(tokenSet.token_type || 'Bearer'),
-    scope: String(tokenSet.scope || scope || '')
+    scope: String(tokenSet.scope || scope || ''),
+    provider: 'chaster',
+    // Companion Chaster login never creates or returns an Omerta account.
+    companionOnly: true
   };
 }
 

@@ -19,13 +19,36 @@ const CHASTER_SIGN_IN = Object.freeze({
   mark: 'neutral-circle'
 });
 
-function companionView({ signedIn = false, dryRun = true } = {}) {
-  const inSession = Boolean(signedIn);
+function providersFrom({ signedIn = false, providers } = {}) {
+  if (providers && typeof providers === 'object') {
+    return {
+      chaster: Boolean(providers.chaster),
+      steam: Boolean(providers.steam),
+      omerta: Boolean(providers.omerta)
+    };
+  }
+  return { chaster: Boolean(signedIn), steam: false, omerta: false };
+}
+
+function statusFor(flags, signedIn) {
+  const names = [];
+  if (flags.chaster) names.push('Chaster');
+  if (flags.steam) names.push('Steam');
+  if (flags.omerta) names.push('Omerta');
+  if (!names.length) return signedIn ? 'Signed in' : 'Signed out';
+  if (names.length === 1) return `Signed in with ${names[0]}`;
+  return `Signed in with ${names.join(' and ')}`;
+}
+
+function companionView({ signedIn = false, dryRun = true, providers } = {}) {
+  const flags = providersFrom({ signedIn, providers });
+  const inSession = Boolean(signedIn) || flags.chaster || flags.steam || flags.omerta;
   return {
     signedIn: inSession,
     showSignIn: !inSession,
     showPiShock: inSession,
-    status: inSession ? 'Signed in with Chaster' : 'Signed out',
+    providers: flags,
+    status: statusFor(flags, inSession),
     tray: trayMenu({ signedIn: inSession, dryRun })
   };
 }
@@ -53,8 +76,33 @@ function parsePiShock(raw) {
   }
 }
 
+function parseSteamSession(raw) {
+  try {
+    const parsed = JSON.parse(String(raw || ''));
+    return Boolean(parsed
+      && parsed.provider === 'steam'
+      && parsed.companionOnly === true
+      && /^7656119\d{10}$/.test(String(parsed.steamId || ''))
+      && String(parsed.sessionToken || '').trim());
+  } catch {
+    return false;
+  }
+}
+
+function parseOmertaSession(raw) {
+  try {
+    const parsed = JSON.parse(String(raw || ''));
+    return Boolean(parsed
+      && parsed.provider === 'omerta'
+      && parsed.companionOnly === false
+      && String(parsed.deviceToken || '').trim());
+  } catch {
+    return false;
+  }
+}
+
 function accountsRemovedOnSignOut() {
-  return ['chaster'];
+  return ['chaster', 'steam', 'omerta'];
 }
 
 module.exports = {
@@ -62,5 +110,7 @@ module.exports = {
   accountsRemovedOnSignOut,
   companionView,
   parseChasterSession,
-  parsePiShock
+  parseOmertaSession,
+  parsePiShock,
+  parseSteamSession
 };

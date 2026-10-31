@@ -2,7 +2,7 @@
   "name": "chasterstrike-zeus-shock",
   "version": "1.0.0",
   "private": true,
-  "description": "Local companion: shock a PiShock when the CS2 player dies to a Zeus x27. Chaster sign-in goes through Omerta and does not put a client secret in the app.",
+  "description": "LockLink desktop companion. Sign-in goes through Omerta. The app does not hold a client secret or API key.",
   "main": "app/main.js",
   "engines": {
     "node": ">=18"

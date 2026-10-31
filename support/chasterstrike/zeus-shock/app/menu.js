@@ -4,7 +4,9 @@ function trayMenu({ signedIn = false, dryRun = true } = {}) {
   if (!signedIn) {
     return [
       { id: 'open', label: 'Open' },
+      { id: 'signInSteam', label: 'Sign in with Steam' },
       { id: 'signIn', label: 'Sign in with Chaster' },
+      { id: 'signInOmerta', label: 'Sign in with Omerta' },
       { id: 'quit', label: 'Quit' }
     ];
   }
