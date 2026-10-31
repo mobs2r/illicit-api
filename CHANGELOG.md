@@ -4,6 +4,7 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Cross-realm sensitive header lists stay intact on redirects (follow-redirects 1.16.2). Sharp and the Node engine are unchanged.
 - Compressed request bodies reject trailing bytes (body-parser 1.20.9). Sharp and the Node engine are unchanged.
 - Redirects drop credential headers across origins (follow-redirects 1.16.1). Sharp and the Node engine are unchanged.
 
