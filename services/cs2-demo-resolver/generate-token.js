@@ -13,7 +13,8 @@ session.on('authenticated', () => {
   fs.mkdirSync(path.dirname(output), { recursive: true });
   fs.writeFileSync(output, `${session.refreshToken}\n`, { mode: 0o600 });
   console.log(`Authenticated as SteamID ${session.steamID}. Token written to ${output}.`);
-  console.log('Move this file to a private persistent volume or copy its value into Railway, then remove the local file.');
+  console.log('Move this file to the resolver volume or copy its value into STEAM_REFRESH_TOKEN, then remove the local file.');
+  console.log('On Railway, mount a 1 GB volume at /data and set STEAM_REFRESH_TOKEN_FILE=/data/steam-refresh-token.');
   process.exit(0);
 });
 session.on('error', error => {
