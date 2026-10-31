@@ -3,8 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chaster-Strike</title>
+  <title>LockLink</title>
   <style>
+    @font-face {
+      font-family: Questrial;
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("questrial-regular.ttf") format("truetype");
+    }
     @font-face {
       font-family: Nunito;
       font-style: normal;
@@ -12,23 +19,96 @@
       font-display: swap;
       src: url("nunito-600.ttf") format("truetype");
     }
-    :root { color-scheme: dark; --page: #2e2c3b; --panel: #1f1d2b; --ink: #f7f7fb; --muted: #b9b7c8; --line: #444152; }
+    :root {
+      color-scheme: light;
+      --ice: #f4f6ff;
+      --ink: #2c2942;
+      --muted: #6e6a86;
+      --line: rgba(167, 177, 238, .55);
+      --indigo: #6d7dd1;
+      --accent: #8291d7;
+      --glass: rgba(255, 255, 255, .62);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
-    main { padding: 22px 18px; display: grid; gap: 16px; }
-    h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; }
-    h1 img { width: 36px; height: 36px; }
-    p { margin: 0; color: var(--muted); }
-    form { display: none; gap: 8px; background: var(--panel); border: 1px solid var(--line); padding: 14px; }
-    body[data-signed-in="yes"] form { display: grid; }
-    body[data-signed-in="yes"] #signIn,
-    body[data-signed-in="yes"] #blurb { display: none; }
-    label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
-    input, select { background: #171522; color: var(--ink); border: 1px solid var(--line); padding: 8px; font: inherit; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    button.save { background: #6d7dd1; color: white; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 700; cursor: pointer; }
-    button.text { background: transparent; color: var(--muted); border: 0; padding: 8px 0; font: inherit; cursor: pointer; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font: 15px/1.45 Questrial, system-ui, sans-serif;
+      background:
+        radial-gradient(900px 420px at 8% -10%, rgba(255, 255, 255, .95), transparent 55%),
+        radial-gradient(720px 380px at 110% 0%, rgba(255, 143, 200, .16), transparent 48%),
+        linear-gradient(165deg, #f7f8ff 0%, #e7ecfb 48%, #f6eef6 100%);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: rgba(255, 255, 255, .46);
+      border-bottom: 1px solid rgba(255, 255, 255, .72);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85);
+      backdrop-filter: blur(18px) saturate(1.35);
+    }
+    h1 {
+      margin: 0;
+      font-family: Nunito, Questrial, system-ui, sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+    }
+    .ghost {
+      width: 38px;
+      height: 38px;
+      filter: drop-shadow(0 8px 10px rgba(255, 143, 200, .35));
+      animation: float 3.4s ease-in-out infinite;
+    }
+    .status-pill {
+      margin: 0 0 0 auto;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .7);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    main { display: grid; gap: 16px; padding: 18px; }
+    .glass {
+      background: linear-gradient(180deg, rgba(255, 255, 255, .78), var(--glass));
+      border: 1px solid rgba(255, 255, 255, .85);
+      border-radius: 24px;
+      box-shadow: 0 16px 40px rgba(109, 125, 209, .12), inset 0 1px 0 #fff;
+      backdrop-filter: blur(14px) saturate(1.2);
+    }
+    .sign-panel { display: grid; gap: 12px; padding: 16px; }
+    #blurb, .fine, .game-note, .hint { margin: 0; color: var(--muted); }
+    .fine, .hint, .game-note { font-size: 13px; }
+    .sign-in-stack { display: grid; gap: 8px; }
+    .provider-sign-in, .chaster-sign-in, button.save, button.text {
+      font: inherit;
+      cursor: pointer;
+    }
+    .provider-sign-in {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, .9);
+      background: linear-gradient(180deg, rgba(255, 255, 255, .88), rgba(255, 255, 255, .5));
+      color: var(--ink);
+      padding: 8px 16px;
+      font-size: 16px;
+      box-shadow: inset 0 1px 0 #fff, 0 8px 18px rgba(109, 125, 209, .12);
+    }
+    .provider-sign-in:hover { background: rgba(255, 255, 255, .95); }
+    #signInOmerta { border-color: rgba(109, 125, 209, .55); color: #44508f; }
     .chaster-sign-in {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -43,38 +123,176 @@
       font-size: 16px;
       font-weight: 600;
       line-height: 1.5;
-      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 22px rgba(109, 125, 209, .28);
+    }
+    .chaster-sign-in::after, .tile::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .55) 48%, transparent 64%);
+      transform: translateX(-130%);
+      animation: sheen 4.8s ease-in-out infinite;
+      pointer-events: none;
     }
     .chaster-sign-in:hover { background: #7382cd; }
-    .chaster-sign-in:disabled { opacity: 0.7; cursor: wait; }
+    .chaster-sign-in:disabled, .provider-sign-in:disabled { opacity: .7; cursor: wait; }
     .chaster-sign-in-mark { width: 16px; height: 16px; flex: 0 0 auto; }
-    #status { font-weight: 700; color: var(--ink); }
+    .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    h2 { margin: 0; font-size: 18px; font-weight: 400; }
+    .game-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .tile {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      gap: 6px;
+      justify-items: start;
+      min-height: 132px;
+      padding: 14px;
+      text-align: left;
+      color: inherit;
+      background: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .46));
+      border: 1px solid rgba(255, 255, 255, .88);
+      border-radius: 22px;
+      box-shadow: 0 12px 28px rgba(109, 125, 209, .1), inset 0 1px 0 #fff;
+      backdrop-filter: blur(12px);
+      cursor: pointer;
+      animation: rise .7s cubic-bezier(.2, .8, .2, 1) both;
+      animation-delay: calc(var(--i) * 70ms);
+    }
+    .tile:hover { transform: translateY(-3px); }
+    .tile[aria-pressed="true"] { outline: 2px solid rgba(255, 143, 200, .85); outline-offset: 2px; }
+    .tile::after { animation-delay: calc(var(--i) * .35s); }
+    .icon-bubble {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 14px;
+      color: #5c6bb8;
+      background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(167, 177, 238, .35));
+      box-shadow: inset 0 1px 0 #fff;
+    }
+    .game-icon { width: 20px; height: 20px; }
+    .tile-name { font-size: 15px; }
+    .tile-status {
+      border-radius: 999px;
+      padding: 2px 8px;
+      background: rgba(255, 255, 255, .7);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .tile[data-status="working"] .tile-status { color: #2d6d78; background: rgba(103, 220, 192, .28); }
+    .tile[data-status="beta"] .tile-status { color: #8a6230; background: rgba(242, 193, 78, .32); }
+    .tile[data-status="coming-soon"] .tile-status { color: #4d568f; background: rgba(167, 177, 238, .35); }
+    .tile-summary { color: var(--muted); font-size: 13px; }
+    .game-note { padding: 2px 2px 0; }
+    #sessionLine { display: none; gap: 8px; flex-wrap: wrap; }
+    body[data-signed-in="yes"] #sessionLine { display: flex; }
+    .chip {
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, .72);
+      border: 1px solid var(--line);
+      font-size: 13px;
+    }
+    form { display: none; gap: 12px; padding: 16px; }
+    body[data-signed-in="yes"] #signInStack { display: none; }
+    body[data-signed-in="yes"] form { display: grid; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    .fields label:nth-child(-n+3), .fields label:nth-child(4) { grid-column: 1 / -1; }
+    label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+    input, select {
+      background: rgba(255, 255, 255, .74);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font: inherit;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+    button.save {
+      background: #6d7dd1;
+      color: white;
+      border: 0;
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
+    }
+    button.text { background: transparent; color: var(--muted); border: 0; padding: 8px 0; }
+    button:focus-visible, .tile:focus-visible { outline: 2px solid #6d7dd1; outline-offset: 3px; }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes sheen {
+      0%, 62% { transform: translateX(-130%); }
+      100% { transform: translateX(130%); }
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .tile:hover { transform: none; }
+    }
+    @media (max-width: 720px) {
+      .game-grid { grid-template-columns: 1fr 1fr; }
+      .fields { grid-template-columns: 1fr; }
+      .fields label { grid-column: auto; }
+    }
   </style>
 </head>
 <body data-signed-in="no">
+  <header class="topbar">
+    <img class="ghost" src="../ghost.svg" alt="">
+    <h1>LockLink</h1>
+    <p id="status" class="status-pill">Signed out</p>
+  </header>
   <main>
-    <h1><img src="../ghost.svg" alt="">Chaster-Strike</h1>
-    <p id="status">Signed out</p>
-    <p id="blurb">Sign in to connect this PC to your lock.</p>
-    <button class="chaster-sign-in" id="signIn" type="button">
-      <svg class="chaster-sign-in-mark" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
-      </svg>
-      Sign in with Chaster
-    </button>
-    <form id="settings">
-      <label>PiShock username <input name="username" autocomplete="off"></label>
-      <label>API key <input name="apiKey" type="password" autocomplete="off"></label>
-      <label>Share code <input name="code" type="password" autocomplete="off"></label>
-      <label>Mode
-        <select name="mode"><option>shock</option><option>vibrate</option><option>beep</option></select>
-      </label>
-      <label>Intensity <input name="intensity" inputmode="numeric" value="10"></label>
-      <label>Duration (seconds) <input name="duration" inputmode="numeric" value="1"></label>
-      <label>Intensity cap <input name="maxIntensity" inputmode="numeric" value="25"></label>
-      <label>Duration cap <input name="maxDuration" inputmode="numeric" value="2"></label>
-      <label>Cooldown (seconds) <input name="cooldownSeconds" inputmode="numeric" value="10"></label>
-      <label>Lock id <input name="lockId" autocomplete="off"></label>
+    <section id="signInStack" class="glass sign-panel" aria-label="Sign in">
+      <p id="blurb">Sign in to connect this PC.</p>
+      <div class="sign-in-stack">
+        <button class="provider-sign-in" id="signInSteam" type="button">Sign in with Steam</button>
+        <button class="chaster-sign-in" id="signIn" type="button">
+          <svg class="chaster-sign-in-mark" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+          Sign in with Chaster
+        </button>
+        <button class="provider-sign-in" id="signInOmerta" type="button">Sign in with Omerta</button>
+      </div>
+      <p class="fine">Chaster uses this server’s Chaster login and keeps a companion session only. It does not create an Omerta account. Omerta links an account you already have. Steam uses Steam OpenID on this server.</p>
+    </section>
+    <div id="sessionLine" aria-label="Signed-in accounts"></div>
+    <section aria-labelledby="gamesHeading">
+      <div class="section-head">
+        <h2 id="gamesHeading">Games</h2>
+      </div>
+      <div id="gameGrid" class="game-grid"></div>
+      <p id="gameNote" class="game-note" hidden></p>
+    </section>
+    <form id="settings" class="glass">
+      <h2>PiShock</h2>
+      <p class="hint">Saved on this PC after you sign in. The app does not ship an API key.</p>
+      <div class="fields">
+        <label>PiShock username <input name="username" autocomplete="off"></label>
+        <label>API key <input name="apiKey" type="password" autocomplete="off"></label>
+        <label>Share code <input name="code" type="password" autocomplete="off"></label>
+        <label>Mode
+          <select name="mode"><option>shock</option><option>vibrate</option><option>beep</option></select>
+        </label>
+        <label>Intensity <input name="intensity" inputmode="numeric" value="10"></label>
+        <label>Duration (seconds) <input name="duration" inputmode="numeric" value="1"></label>
+        <label>Intensity cap <input name="maxIntensity" inputmode="numeric" value="25"></label>
+        <label>Duration cap <input name="maxDuration" inputmode="numeric" value="2"></label>
+        <label>Cooldown (seconds) <input name="cooldownSeconds" inputmode="numeric" value="10"></label>
+        <label>Lock id <input name="lockId" autocomplete="off"></label>
+      </div>
       <div class="actions">
         <button class="save" type="submit">Save settings</button>
         <button class="text" id="signOut" type="button">Sign out</button>
@@ -82,6 +300,7 @@
       </div>
     </form>
   </main>
+  <script src="games.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

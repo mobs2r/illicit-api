@@ -13134,6 +13134,10 @@ const chasterCompanionOauth = require('./support/chasterstrike/companion-oauth')
   env: process.env,
   scope: CHASTER_EFFECTIVE_SCOPE
 });
+const lockLinkCompanionSteam = require('./support/chasterstrike/companion-steam').createCompanionSteam({
+  secret: SESSION_COOKIE_SECRET,
+  realm: STEAM_REALM
+});
 app.get('/auth/chaster/callback', async (req, res) => {
   if (!chasterCompanionOauth.owns(req)) return completeDirectOAuth(req, res, 'chaster');
   const result = await chasterCompanionOauth.finish(req);
@@ -29605,6 +29609,7 @@ chasterStrikeCompanion.registerCompanionRoutes(app, {
   rootDir: chasterStrikeCompanionRoot,
   rateLimit
 });
+lockLinkCompanionSteam.register(app, { rateLimit });
 chasterCompanionOauth.register(app, {
   rateLimit,
   reportEvent: body => require('./support/chasterstrike/companion-live').reportZeusDeath({

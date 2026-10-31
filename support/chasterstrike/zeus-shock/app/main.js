@@ -6,8 +6,16 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, shell } = require('electron');
 const { loadConfigFiles, normalizeConfig } = require('../config');
 const { createKeychain } = require('../keychain');
 const { signInWithChaster } = require('../chaster-auth');
+const { signInWithOmerta, signInWithSteam } = require('../desktop-auth');
 const { trayMenu, wireTrayMenu } = require('./menu');
-const { accountsRemovedOnSignOut, parseChasterSession, parsePiShock } = require('./session');
+const {
+  accountsRemovedOnSignOut,
+  companionView,
+  parseChasterSession,
+  parseOmertaSession,
+  parsePiShock,
+  parseSteamSession
+} = require('./session');
 const fs = require('fs');
 
 const ROOT = path.join(__dirname, '..');
@@ -15,6 +23,7 @@ let windowRef = null;
 let tray = null;
 let dryRun = true;
 let signedIn = false;
+let providers = { chaster: false, steam: false, omerta: false };
 
 function iconPath() {
   const png = path.join(ROOT, 'ghost-32.png');
@@ -24,8 +33,12 @@ function iconPath() {
 function createWindow() {
   if (windowRef) return windowRef.show();
   windowRef = new BrowserWindow({
-    width: 420,
-    height: 760,
+    width: 960,
+    height: 780,
+    minWidth: 420,
+    minHeight: 560,
+    title: 'LockLink',
+    backgroundColor: '#eef1fb',
     icon: iconPath(),
     autoHideMenuBar: true,
     webPreferences: {
@@ -59,7 +72,9 @@ function runCli(args) {
 function rebuildTray() {
   const template = wireTrayMenu(trayMenu({ signedIn, dryRun }), {
     open: () => createWindow(),
-    signIn: () => { signIn().catch(() => {}); },
+    signIn: () => { signIn('chaster').catch(() => {}); },
+    signInSteam: () => { signIn('steam').catch(() => {}); },
+    signInOmerta: () => { signIn('omerta').catch(() => {}); },
     beep: () => { if (signedIn) runCli(['--test-beep']); },
     calibrate: () => { if (signedIn) runCli(['--calibrate']); },
     testMode: () => { if (!signedIn) return; dryRun = !dryRun; rebuildTray(); },
@@ -75,10 +90,33 @@ function rebuildTray() {
   })).filter(item => item.type !== 'separator' || true)));
 }
 
+async function loadAccount(account) {
+  try { return await createKeychain().load(account); } catch { return ''; }
+}
+
 async function readSession() {
-  const keychain = createKeychain();
-  try { signedIn = parseChasterSession(await keychain.load('chaster')); } catch { signedIn = false; }
+  const [chaster, steam, omerta] = await Promise.all([
+    loadAccount('chaster'),
+    loadAccount('steam'),
+    loadAccount('omerta')
+  ]);
+  providers = {
+    chaster: parseChasterSession(chaster),
+    steam: parseSteamSession(steam),
+    omerta: parseOmertaSession(omerta)
+  };
+  signedIn = providers.chaster || providers.steam || providers.omerta;
   return signedIn;
+}
+
+function viewPayload(config, shock) {
+  const view = companionView({ signedIn, dryRun, providers });
+  return {
+    signedIn: view.signedIn,
+    status: view.status,
+    providers: view.providers,
+    settings: view.signedIn ? settingsFrom(config, shock) : {}
+  };
 }
 
 async function readPiShock() {
@@ -100,21 +138,41 @@ function settingsFrom(config, shock) {
   };
 }
 
-async function signIn() {
+async function signIn(provider = 'chaster') {
   const loaded = loadConfigFiles(appDataDir(), process.env);
-  const tokens = await signInWithChaster({
-    apiBase: loaded.config.apiBaseUrl,
-    open: url => shell.openExternal(url)
-  });
-  await createKeychain().save('chaster', JSON.stringify({
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    expiresIn: tokens.expiresIn
-  }));
-  signedIn = true;
+  const open = url => shell.openExternal(url);
+  const apiBase = loaded.config.apiBaseUrl;
+  if (provider === 'steam') {
+    const session = await signInWithSteam({ apiBase, open });
+    await createKeychain().save('steam', JSON.stringify({
+      provider: 'steam',
+      steamId: session.steamId,
+      sessionToken: session.sessionToken,
+      companionOnly: true
+    }));
+  } else if (provider === 'omerta') {
+    const session = await signInWithOmerta({ apiBase, open });
+    await createKeychain().save('omerta', JSON.stringify({
+      provider: 'omerta',
+      deviceToken: session.deviceToken,
+      companionOnly: false
+    }));
+  } else if (provider === 'chaster') {
+    const tokens = await signInWithChaster({ apiBase, open });
+    await createKeychain().save('chaster', JSON.stringify({
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresIn: tokens.expiresIn,
+      provider: 'chaster',
+      companionOnly: true
+    }));
+  } else {
+    throw new Error('Unknown sign-in.');
+  }
+  await readSession();
   rebuildTray();
   if (windowRef) windowRef.webContents.reload();
-  return { signedIn: true, settings: settingsFrom(loaded.config, await readPiShock()) };
+  return viewPayload(loaded.config, await readPiShock());
 }
 
 async function signOut() {
@@ -123,6 +181,7 @@ async function signOut() {
     try { await keychain.delete(account); } catch { /* already absent */ }
   }
   signedIn = false;
+  providers = { chaster: false, steam: false, omerta: false };
   rebuildTray();
   if (windowRef) windowRef.webContents.reload();
   return { signedIn: false };
@@ -133,7 +192,7 @@ app.whenReady().then(async () => {
   dryRun = loaded.config.dryRun !== false;
   await readSession();
   tray = new Tray(iconPath());
-  tray.setToolTip('Chaster-Strike');
+  tray.setToolTip('LockLink');
   rebuildTray();
   tray.on('click', () => createWindow());
   createWindow();
@@ -145,7 +204,7 @@ ipcMain.handle('load', async () => {
   await readSession();
   rebuildTray();
   const shock = signedIn ? await readPiShock() : null;
-  return { signedIn, settings: signedIn ? settingsFrom(loaded.config, shock) : {} };
+  return viewPayload(loaded.config, shock);
 });
 
 ipcMain.handle('save-settings', async (_event, values) => {
@@ -177,7 +236,7 @@ ipcMain.handle('save-settings', async (_event, values) => {
   return { ok: true };
 });
 
-ipcMain.handle('sign-in', () => signIn());
+ipcMain.handle('sign-in', (_event, provider) => signIn(provider || 'chaster'));
 ipcMain.handle('sign-out', () => signOut());
 ipcMain.handle('clear-pishock', async () => {
   if (!signedIn) return { ok: false, reason: 'signed-out' };

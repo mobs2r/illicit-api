@@ -42,7 +42,7 @@ test('the callback exchanges the code on the server and the app redeems a one-ti
     env,
     fetchImpl: async (url, options) => {
       calls.push({ url, body: options.body.toString() });
-      return { ok: true, json: async () => ({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 300, client_secret: 'nope' }) };
+      return { ok: true, json: async () => ({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 300, client_secret: 'nope', account_id: 'do-not-create' }) };
     }
   });
   const started = flow.begin('http://127.0.0.1:4312/callback');
@@ -63,7 +63,11 @@ test('the callback exchanges the code on the server and the app redeems a one-ti
   assert.equal(redeemed.status, 200);
   assert.equal(redeemed.body.accessToken, 'access-1');
   assert.equal(redeemed.body.refreshToken, 'refresh-1');
+  assert.equal(redeemed.body.provider, 'chaster');
+  assert.equal(redeemed.body.companionOnly, true);
   assert.equal(Object.hasOwn(redeemed.body, 'client_secret'), false);
+  assert.equal(Object.hasOwn(redeemed.body, 'account_id'), false);
+  assert.equal(Object.hasOwn(redeemed.body, 'accountId'), false);
   assert.equal(flow.redeem(back.searchParams.get('code')).status, 400);
 });
 
