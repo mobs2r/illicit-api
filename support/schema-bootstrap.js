@@ -147,7 +147,7 @@ async function ensureSessionTable() {
   console.log('Session table ready');
 }
 
-async function applyMigrationFiles(files) {
+async function applyMigrationFiles(files, db = pool) {
   const held = new Set(HELD_MIGRATIONS);
   for (const file of files) {
     if (held.has(path.basename(file))) {
@@ -158,13 +158,18 @@ async function applyMigrationFiles(files) {
       throw new Error(`Missing supabase/migrations/${file}`);
     }
     // One transaction so SET LOCAL lock_timeout in the psql -1 migrations actually applies.
-    await pool.query('BEGIN');
+    // BEGIN, the file and COMMIT must share one connection, so a pool lends a client first.
+    const ownClient = typeof db.release !== 'function' && typeof db.connect === 'function';
+    const client = ownClient ? await db.connect() : db;
     try {
-      await pool.query(fs.readFileSync(full, 'utf8'));
-      await pool.query('COMMIT');
+      await client.query('BEGIN');
+      await client.query(fs.readFileSync(full, 'utf8'));
+      await client.query('COMMIT');
     } catch (err) {
-      await pool.query('ROLLBACK').catch(() => {});
+      await client.query('ROLLBACK').catch(() => {});
       throw err;
+    } finally {
+      if (ownClient) client.release();
     }
   }
 }
@@ -2427,6 +2432,7 @@ module.exports = {
   STARTUP_STATEMENT_TIMEOUT,
   TAIL_MIGRATION_FILES,
   applyBootDdl,
+  applyMigrationFiles,
   migrationFilesToRun,
   sqlFilesToRun,
   startupSqlWithTimeouts

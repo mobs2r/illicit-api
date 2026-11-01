@@ -3,6 +3,7 @@
 const { assertPublicHttps } = require('./bot-ssrf');
 const { pinnedFetch, MAX_BYTES, TIMEOUT_MS } = require('./bot-http');
 const { redact } = require('./bot-crypto');
+const { deepseekAllowed, sendsToDeepseek, REGION_MESSAGE } = require('./ai-region');
 
 const PROVIDERS = {
   openai: { style: 'openai', url: 'https://api.openai.com/v1/chat/completions', env: ['OPENAI_API_KEY'], model: 'gpt-4o-mini' },
@@ -81,11 +82,15 @@ function isZeroUsageProviderError(provider, error) {
   return ZERO_USAGE_STATUS.has(Number(error?.providerStatus || 0));
 }
 
-async function completeModel({ provider, model, baseUrl, apiKey, system, prompt, temperature, maxTokens, requestImpl, lookup, signal, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES, onRequestSent }) {
+async function completeModel({ provider, model, baseUrl, region, apiKey, system, prompt, temperature, maxTokens, requestImpl, lookup, signal, timeoutMs = TIMEOUT_MS, maxBytes = MAX_BYTES, onRequestSent }) {
   if (!apiKey) throw fail(400, 'Attach your own model key.');
   const spec = PROVIDERS[provider];
   if (!spec) throw fail(400, 'Choose a model provider.');
   const chosenModel = String(model || spec.model).slice(0, 80);
+  const outside = deepseekAllowed(region);
+  if (!outside && sendsToDeepseek({ provider, model: chosenModel, baseUrl })) {
+    throw Object.assign(fail(451, REGION_MESSAGE), { code: 'REGION_BLOCKED' });
+  }
   const heat = clamp(temperature, 0.7, 0, 2);
   const tokens = Math.round(clamp(maxTokens, 300, 1, 1000));
   const target = endpointFor(provider, chosenModel, baseUrl);
@@ -113,6 +118,7 @@ async function completeModel({ provider, model, baseUrl, apiKey, system, prompt,
         { role: 'user', content: String(prompt || '').slice(0, 2000) }
       ]
     };
+    if (provider === 'openrouter' && !outside) body.provider = { ignore: ['deepseek'] };
   }
   let response;
   try {

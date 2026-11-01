@@ -164,3 +164,52 @@ test('start-up.sql transactions get lock and statement timeouts', () => {
   const wearReset = startup.slice(startup.indexOf('randomized-wear vendor'), startup.indexOf('DO $$', startup.indexOf('randomized-wear vendor')));
   assert.match(wearReset, /acquired_at IS NULL OR acquired_at < TIMESTAMPTZ '2026-08-23 12:49:42-06'/);
 });
+
+function fakeDb({ failOn } = {}) {
+  const log = [];
+  let n = 0;
+  const makeClient = id => ({
+    query: async sql => {
+      log.push({ on: id, sql: /^(BEGIN|COMMIT|ROLLBACK)$/.test(sql) ? sql : 'FILE' });
+      if (failOn && sql !== 'ROLLBACK' && sql.includes(failOn)) throw new Error('boom');
+    },
+    release: () => log.push({ on: id, sql: 'release' })
+  });
+  return {
+    log,
+    // Each query straight on the pool would land on a new connection.
+    query: async sql => { n += 1; log.push({ on: `pool-${n}`, sql }); },
+    connect: async () => { n += 1; return makeClient(`client-${n}`); }
+  };
+}
+
+test('migrate runs BEGIN, the file and COMMIT on one borrowed client, then releases it', async () => {
+  const { applyMigrationFiles } = require('./schema-bootstrap');
+  const file = TAIL_MIGRATION_FILES[0];
+  const db = fakeDb();
+  await applyMigrationFiles([file], db);
+  assert.deepEqual(db.log.map(entry => entry.sql), ['BEGIN', 'FILE', 'COMMIT', 'release']);
+  assert.equal(new Set(db.log.map(entry => entry.on)).size, 1);
+  assert.match(db.log[0].on, /^client-/);
+});
+
+test('a failing migration rolls back on the same client and still releases it', async () => {
+  const { applyMigrationFiles } = require('./schema-bootstrap');
+  const file = TAIL_MIGRATION_FILES[0];
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations', file), 'utf8');
+  const db = fakeDb({ failOn: sql.slice(0, 40) });
+  await assert.rejects(applyMigrationFiles([file], db), /boom/);
+  assert.deepEqual(db.log.map(entry => entry.sql), ['BEGIN', 'FILE', 'ROLLBACK', 'release']);
+  assert.equal(new Set(db.log.map(entry => entry.on)).size, 1);
+});
+
+test('migrate uses a client it was handed as is and does not release it', async () => {
+  const { applyMigrationFiles } = require('./schema-bootstrap');
+  const db = fakeDb();
+  const client = await db.connect();
+  db.log.length = 0;
+  let released = false;
+  await applyMigrationFiles([TAIL_MIGRATION_FILES[0]], { query: client.query, release: () => { released = true; } });
+  assert.deepEqual(db.log.map(entry => entry.sql), ['BEGIN', 'FILE', 'COMMIT']);
+  assert.equal(released, false);
+});
