@@ -24,6 +24,10 @@ Friends is the default because comments are written by other people about the ow
 - Rate limits: 3 a minute, 50 a day, 3 on one profile every 10 minutes. Reports share the `chat-report:` limit (10 an hour).
 - Report writes to `chat_user_reports` with `channel = 'profile'`, a copy of the comment text as evidence and `profile_comment_id`. It shows up in the existing moderator queue.
 - One report per reporter and comment. The migration swaps the old table-wide `UNIQUE (reporter_id, target_id)` for two partial unique indexes: `chat_user_reports_chat_once` (reporter, target) where `channel <> 'profile'`, and `chat_user_reports_profile_once` (reporter, comment) where `channel = 'profile'`. A profile report and a chat report about the same person no longer block each other. Chat reports now name `ON CONFLICT (reporter_id,target_id) WHERE channel <> 'profile'`, which matches both the old key and the new index. Ship the code first, then run the migration.
+
+**No rollback past this PR once the migration has run.** After the old `UNIQUE (reporter_id, target_id)` key is gone, code older than this PR fails every chat report: its `ON CONFLICT (reporter_id,target_id)` has no matching constraint (error 42P10). Rolling back to a deploy older than this PR would need the key added back first.
+
+Apply by hand only as one transaction: `psql -1 -v ON_ERROR_STOP=1 -f supabase/migrations/20261101140000_profile_comments.sql`. The file has no BEGIN/COMMIT of its own because the migrate runner wraps it.
 - Authors are shown by name, UID and avatar only. Steam IDs are never returned, and Discord CDN avatars (which carry the Discord ID) are left out.
 
 ## Deleting

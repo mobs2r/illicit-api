@@ -1,9 +1,9 @@
--- Profile comments. Idempotent and add-only. Apply with the postgres owner.
+-- Profile comments. Idempotent. Adds tables and indexes, and swaps one unique key
+-- on chat_user_reports for a looser pair (see below). Apply with the postgres owner.
 -- Held in support/schema-bootstrap.js until the owner approves and a fresh backup exists.
--- Held files are applied by hand, so this one carries its own transaction and
--- SET LOCAL takes effect. Under the migrate runner (which also opens one) the
--- inner BEGIN and the runner's COMMIT only log a warning.
-BEGIN;
+-- There is no BEGIN/COMMIT here: the migrate runner wraps the file in its own
+-- transaction. By hand, run it as one transaction so SET LOCAL applies and a
+-- failure rolls everything back:  psql -1 -v ON_ERROR_STOP=1 -f <this file>
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
@@ -79,4 +79,4 @@ BEGIN
 END
 $$;
 
-COMMIT;
+-- End of file. No COMMIT: the runner or psql -1 commits.

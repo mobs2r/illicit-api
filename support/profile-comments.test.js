@@ -221,8 +221,8 @@ test('server wiring keeps comments out of Atlantis and in the deletion path', ()
   const safety = fs.readFileSync(path.join(__dirname, 'chat-safety.js'), 'utf8');
   assert.match(safety, /ON CONFLICT \(reporter_id,target_id\) WHERE channel <> 'profile' DO NOTHING/);
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261101140000_profile_comments.sql'), 'utf8');
-  assert.match(sql, /^BEGIN;$/m);
-  assert.match(sql, /^COMMIT;\s*$/m);
+  assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/mi, 'the runner owns the transaction');
+  assert.match(sql, /psql -1/);
   assert.match(sql, /CREATE INDEX IF NOT EXISTS chat_user_reports_profile_comment ON chat_user_reports\(profile_comment_id\)/);
   assert.match(sql, /chat_user_reports_chat_once\s+ON chat_user_reports\(reporter_id, target_id\) WHERE channel <> 'profile'/);
   assert.match(sql, /chat_user_reports_profile_once\s+ON chat_user_reports\(reporter_id, profile_comment_id\) WHERE channel = 'profile'/);
