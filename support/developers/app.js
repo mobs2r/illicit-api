@@ -134,6 +134,7 @@ function renderDetail(bot) {
           ${['openai', 'anthropic', 'xai', 'deepseek', 'gemini', 'openrouter', 'compatible'].map(name => `<option ${bot.aiProvider === name ? 'selected' : ''}>${name}</option>`).join('')}
         </select>
       </label>
+      <div class="muted">DeepSeek models get no messages from people in the EU, EEA, or UK, or from anyone whose region we cannot confirm.</div>
       <label>Key <input name="apiKey" type="password" autocomplete="off" placeholder="${bot.keyLast4 ? 'saved ····' + escapeHtml(bot.keyLast4) : 'shown once, stored sealed'}"></label>
       <label>Base URL <input name="baseUrl" placeholder="https://example.test/v1" value="${escapeHtml(bot.aiBaseUrl || '')}"></label>
       <label>Model <input name="model" value="${escapeHtml(bot.aiModel || '')}"></label>

@@ -4,7 +4,10 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Bots never send a message to DeepSeek (directly, through OpenRouter, or through a compatible URL on DeepSeek's host) for people in the EU, EEA, UK, Switzerland, Monaco, San Marino, Vatican City or Andorra, or for anyone whose region the server cannot confirm. A DM bot says why it cannot answer (the same text whether the region is confirmed or unknown), a room bot tells only the sender with a private notice at most once every ten minutes (the notice log drops expired and then oldest entries past 5,000), the desk test returns 451, and OpenRouter calls from those people skip DeepSeek-hosted routes. The region comes from a trusted geo header named in `AI_COUNTRY_HEADER` (unset by default), a European Railway edge always counts as Europe, and `AI_REGION_FROM_EDGE=1` lets a non-European edge count as outside.
+
 - `npm run migrate` now runs each migration file's BEGIN, SQL and COMMIT (or ROLLBACK) on one connection. When given a pool it borrows a client and releases it afterwards, so a transaction can no longer be split across pooled connections.
+
 - Chaster-Strike now offers the versioned LockLink Windows installer as an explicitly optional enhancement. Chaster-Strike still works without it; LockLink adds Omerta sign-in, live CS2 actions, a draggable timer HUD, automatic SteamID64 detection, and separate match attribution for main and alternate accounts without asking for a server URL or pairing secret.
 
 - Chaster-Strike reads RUSH demos. The Railway build compiles a patched demo parser from a pinned demoparser commit, which fixes the MalformedMessage error on rush_001. The rustup installer is checked by sha256 and the compile is cached between deploys. RUSH is detected from the server's game mode, and RUSH is a selectable mode that is on by default for new contracts. The native addon is not committed.

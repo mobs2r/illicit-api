@@ -306,6 +306,7 @@ function harness(options = {}) {
     listenBackoffMs: options.listenBackoffMs,
     limiter: options.limiter,
     sendLimits: options.sendLimits,
+    notify: options.notify,
     insertMessage: async (accountId, body, message) => ({ id: 7, channel: message.channel, body, steamId: accountId, user: { isBot: true } }),
     updateMessage: async (accountId, id, body) => {
       options.mutations = options.mutations || { edits: 0, deletes: 0 };
@@ -346,7 +347,7 @@ function harness(options = {}) {
     requireUser(req, res, next) { next?.(); },
     rateLimit: options.rateLimit
   });
-  async function call(method, route, { authorization = '', body = {}, params = {}, query = {}, rawBody = '', steamId = 'member' } = {}) {
+  async function call(method, route, { authorization = '', headers = {}, body = {}, params = {}, query = {}, rawBody = '', steamId = 'member' } = {}) {
     const res = {
       statusCode: 200,
       headers: {},
@@ -354,7 +355,7 @@ function harness(options = {}) {
       status(code) { this.statusCode = code; return this; },
       json(data) { this.body = data; return this; }
     };
-    await routes[`${method} ${route}`]({ steamId, headers: { authorization }, body, params, query, rawBody }, res);
+    await routes[`${method} ${route}`]({ steamId, headers: { ...headers, authorization }, body, params, query, rawBody }, res);
     return res;
   }
   return { dev, pool, call, sent, fetches };
@@ -631,7 +632,10 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   assert.doesNotMatch(server, /20261018140000_bot_developer\.sql/);
   assert.doesNotMatch(server, /20261018200000_bot_admin_disable_and_ai_claims\.sql/);
   assert.match(server, /\/api\/bots\/gateway/);
-  assert.match(server, /scheduleAfterCommit\(\(\) => deliverChatBotMessage\(loaded\)\)/);
+  assert.match(server, /scheduleAfterCommit\(\(\) => deliverChatBotMessage\(loaded, \{ aiRegion: options.aiRegion \|\| null \}\)\)/);
+  assert.match(server, /aiRegion: aiRegion.regionFor\(req\)/);
+  assert.match(server, /ws.aiRegion = aiRegion.regionFor\(req\)/);
+  assert.match(server, /if \(client.steamId === accountId\) sendChatClient\(client, \{ type: 'chat_notice', \.\.\.notice \}\)/);
   assert.doesNotMatch(server, /await deliverChatBotMessage/);
   const page = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert.match(page, /chat-bot-badge/);
@@ -1958,4 +1962,85 @@ test('failed model calls refund only the unsent or first-party rejection', async
   assert.equal(dropped.statusCode, 502);
   assert.equal(compatible.claims[1].status, 'refunded');
   assert.equal(compatible.counts.get(`${BOT_ID}|*|ai_spend|day`), 1);
+});
+
+test('DeepSeek is refused unless the region is known and outside the EU, EEA, and UK', async () => {
+  const owner = { ...OWNER, ai_provider: 'deepseek', ai_model: 'deepseek-chat' };
+  const unknown = harness({ owner });
+  await unknown.call('PUT', '/api/developers/bots/:id/ai', { params: { id: BOT_ID }, body: { provider: 'deepseek', apiKey: USER_KEY } });
+  const before = unknown.fetches.length;
+  const refused = await unknown.call('POST', '/api/developers/bots/:id/ai/test', { params: { id: BOT_ID }, body: { prompt: 'ready' } });
+  assert.equal(refused.statusCode, 451);
+  assert.match(refused.body.error, /DeepSeek is not available/);
+  assert.equal(unknown.fetches.length, before);
+
+  const europe = harness({ owner: { ...owner }, env: { AI_COUNTRY_HEADER: 'cf-ipcountry' } });
+  await europe.call('PUT', '/api/developers/bots/:id/ai', { params: { id: BOT_ID }, body: { provider: 'deepseek', apiKey: USER_KEY } });
+  for (const headers of [{ 'cf-ipcountry': 'DE' }, { 'cf-ipcountry': 'GB' }, { 'cf-ipcountry': 'XX' }, { 'cf-ipcountry': 'US', 'x-railway-edge': 'ams1' }]) {
+    const blocked = await europe.call('POST', '/api/developers/bots/:id/ai/test', { headers, params: { id: BOT_ID }, body: { prompt: 'ready' } });
+    assert.equal(blocked.statusCode, 451, JSON.stringify(headers));
+  }
+  assert.equal(europe.fetches.length, 0);
+  const allowed = await europe.call('POST', '/api/developers/bots/:id/ai/test', { headers: { 'cf-ipcountry': 'US' }, params: { id: BOT_ID }, body: { prompt: 'ready' } });
+  assert.equal(allowed.statusCode, 200);
+  assert.equal(europe.fetches.length, 1);
+  assert.equal(europe.fetches[0].servername, 'api.deepseek.com');
+});
+
+test('a DeepSeek DM bot tells a person outside a confirmed region why it cannot answer', async () => {
+  const owner = { ...OWNER, ai_provider: 'deepseek', ai_model: 'deepseek-chat', template_key: 'assistant', account_id: 'chatbot:night-clerk' };
+  const desk = harness({ owner });
+  await desk.call('PUT', '/api/developers/bots/:id/ai', { params: { id: BOT_ID }, body: { provider: 'deepseek', apiKey: USER_KEY } });
+  await desk.dev.onChatMessage({ id: 31, steamId: 'guest-04', recipientSteamId: 'chatbot:night-clerk', body: 'hello', user: { isBot: false } }, { aiRegion: null });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(desk.fetches.length, 0);
+  assert.equal(desk.sent.some(item => /DeepSeek is not available/.test(item.body || '')), true);
+});
+
+test('a DeepSeek room bot tells only the blocked sender, once, and stays quiet in the room', async () => {
+  const owner = { ...OWNER, ai_provider: 'deepseek', ai_model: 'deepseek-chat', template_key: 'assistant', account_id: 'chatbot:night-clerk' };
+  const notices = [];
+  const room = harness({ owner, installs: [install(['send_messages', 'read_messages'])], notify: (accountId, notice) => notices.push({ accountId, notice }) });
+  await room.call('PUT', '/api/developers/bots/:id/ai', { params: { id: BOT_ID }, body: { provider: 'deepseek', apiKey: USER_KEY } });
+  for (const id of [41, 42]) {
+    await room.dev.onChatMessage({ id, steamId: 'guest-04', channel: 'general', body: `@${owner.slug} hello`, user: { isBot: false } }, { aiRegion: 'DE' });
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(room.fetches.length, 0);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].accountId, 'guest-04');
+  assert.equal(notices[0].notice.channel, 'general');
+  assert.match(notices[0].notice.message, /DeepSeek is not available/);
+  assert.equal(room.sent.length, 0);
+  assert.equal(room.pool.queries.some(query => /INSERT INTO chat_messages/.test(query.text)), false);
+});
+
+test('room region notices repeat after ten minutes and the map trims oldest first', async () => {
+  const owner = { ...OWNER, ai_provider: 'deepseek', ai_model: 'deepseek-chat', template_key: 'assistant', account_id: 'chatbot:night-clerk' };
+  const notices = [];
+  let clock = Date.parse('2026-11-01T12:00:00Z');
+  const room = harness({ owner, now: () => clock, installs: [install(['send_messages', 'read_messages'])], notify: (accountId) => notices.push(accountId) });
+  await room.call('PUT', '/api/developers/bots/:id/ai', { params: { id: BOT_ID }, body: { provider: 'deepseek', apiKey: USER_KEY } });
+  let id = 100;
+  const say = async steamId => {
+    await room.dev.onChatMessage({ id: id++, steamId, channel: 'general', body: `@${owner.slug} hi`, user: { isBot: false } }, { aiRegion: 'DE' });
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+  await say('guest-04'); await settle();
+  clock += 5 * 60_000;
+  await say('guest-04'); await settle();
+  assert.deepEqual(notices, ['guest-04']);
+  clock += 6 * 60_000;
+  await say('guest-04'); await settle();
+  assert.deepEqual(notices, ['guest-04', 'guest-04']);
+
+  // Fill to the cap with fresh entries; guest-04 is the oldest and goes first.
+  notices.length = 0;
+  for (let n = 0; n < 5000; n += 1) await say(`fill-${n}`);
+  await settle();
+  assert.equal(notices.length, 5000);
+  await say('fill-4999'); await settle();
+  assert.equal(notices.length, 5000, 'a recent entry survives the trim');
+  await say('guest-04'); await settle();
+  assert.equal(notices.at(-1), 'guest-04', 'the oldest entry was evicted, so it is notified again');
 });

@@ -40317,6 +40317,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         if (data.type === 'chat_safety_changed') window.communityQol?.refresh();
         if (data.type === 'presence_update' && data.presence?.music !== undefined) renderMusicDock(data.presence.music);
         if (data.type === 'chat_error') showToast(data.error || 'Chat error.', 'warning');
+        if (data.type === 'chat_notice' && data.message) showToast(String(data.message), 'warning');
       });
       socket.addEventListener('close', () => {
         if (socket !== communityChatSocket) return;
