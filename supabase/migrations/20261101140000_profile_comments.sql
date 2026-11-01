@@ -1,11 +1,15 @@
 -- Profile comments. Idempotent and add-only. Apply with the postgres owner.
 -- Held in support/schema-bootstrap.js until the owner approves and a fresh backup exists.
--- There is no separate BEGIN/COMMIT because the migration runner wraps this file.
+-- Held files are applied by hand, so this one carries its own transaction and
+-- SET LOCAL takes effect. Under the migrate runner (which also opens one) the
+-- inner BEGIN and the runner's COMMIT only log a warning.
+BEGIN;
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
--- Deleting a comment removes the row, so its text does not linger.
--- Rows go with either account when a player row is removed.
+-- Deleting a comment removes its row at once. A report on it keeps a copy of
+-- the text as evidence in chat_user_reports. Rows go with either account when
+-- a player row is removed.
 CREATE TABLE IF NOT EXISTS profile_comments (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   profile_id text NOT NULL REFERENCES players(steam_id) ON DELETE CASCADE,
@@ -20,6 +24,35 @@ CREATE INDEX IF NOT EXISTS profile_comments_author ON profile_comments(author_id
 -- Reports on a comment use the existing chat report queue.
 ALTER TABLE chat_user_reports ADD COLUMN IF NOT EXISTS profile_comment_id bigint
   REFERENCES profile_comments(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS chat_user_reports_profile_comment ON chat_user_reports(profile_comment_id);
+
+-- Chat reports stay one per (reporter, target). Profile reports are one per
+-- (reporter, comment), so a profile report never blocks a chat report or the
+-- other way round. The old table-wide (reporter, target) key is swapped for
+-- the chat-only one. That widens the rule and touches no rows. Code that
+-- names ON CONFLICT (reporter_id,target_id) WHERE channel <> 'profile' works
+-- with both the old key and the new index, so it must ship before this runs.
+CREATE UNIQUE INDEX IF NOT EXISTS chat_user_reports_chat_once
+  ON chat_user_reports(reporter_id, target_id) WHERE channel <> 'profile';
+CREATE UNIQUE INDEX IF NOT EXISTS chat_user_reports_profile_once
+  ON chat_user_reports(reporter_id, profile_comment_id) WHERE channel = 'profile';
+DO $$
+DECLARE
+  old_key text;
+BEGIN
+  SELECT c.conname INTO old_key
+  FROM pg_constraint c
+  WHERE c.conrelid = to_regclass('chat_user_reports')
+    AND c.contype = 'u'
+    AND (SELECT array_agg(a.attname::text ORDER BY a.attname)
+         FROM unnest(c.conkey) AS k(attnum)
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum) = ARRAY['reporter_id', 'target_id']
+  LIMIT 1;
+  IF old_key IS NOT NULL AND to_regclass('chat_user_reports_chat_once') IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE chat_user_reports DROP CONSTRAINT %I', old_key);
+  END IF;
+END
+$$;
 
 ALTER TABLE profile_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE profile_comments FORCE ROW LEVEL SECURITY;
@@ -45,3 +78,5 @@ BEGIN
   END IF;
 END
 $$;
+
+COMMIT;

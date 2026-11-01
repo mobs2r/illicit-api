@@ -26,11 +26,16 @@ function missingTable(error) {
   return error?.code === '42P01' || error?.code === '42703';
 }
 
+// A raw ceiling stops huge bodies before the filter runs. The real limit is
+// checked on the filtered text, which is what gets stored.
+const RAW_CEILING = 2000;
+
 function createProfileComments(deps) {
   const { pool, rateLimit, safety, moderateBody, assertCanPost, isModerator } = deps;
   const guard = work => async (...args) => {
     try { return await work(...args); } catch (error) {
       if (missingTable(error)) throw fail(503, UNAVAILABLE);
+      if (error?.code === '23514') throw fail(400, `Keep comments under ${MAX_BODY} characters.`);
       throw error;
     }
   };
@@ -49,15 +54,26 @@ function createProfileComments(deps) {
       AND ((steam_id = $1 AND friend_steam_id = $2) OR (steam_id = $2 AND friend_steam_id = $1)) LIMIT 1`, [a, b]);
     return result.rows.length > 0;
   }
+  async function blockedBetween(a, b) {
+    if (!a || !b) return false;
+    const result = await pool.query(`SELECT 1 FROM chat_user_blocks WHERE
+      (account_id = $1 AND target_id = $2) OR (account_id = $2 AND target_id = $1) LIMIT 1`, [a, b]);
+    return result.rows.length > 0;
+  }
+  // A banned owner keeps their old comments visible to the same people but takes no new ones.
   async function access(viewerId, profile) {
     const mode = commentMode(profile.settings);
+    const open = !profile.banned_at;
     const isOwner = Boolean(viewerId) && viewerId === profile.steam_id;
-    if (isOwner) return { mode, isOwner, canRead: true, canPost: mode !== 'off' };
-    if (mode === 'off') return { mode, isOwner, canRead: false, canPost: false };
+    if (isOwner) return { mode, isOwner, canRead: true, canPost: open && mode !== 'off' };
+    const closed = { mode, isOwner, canRead: false, canPost: false };
+    if (mode === 'off') return closed;
+    // A block in either direction shuts the viewer out in every mode.
+    if (await blockedBetween(viewerId, profile.steam_id)) return closed;
     const friend = await friends(viewerId, profile.steam_id);
-    if (mode === 'friends') return { mode, isOwner, canRead: friend, canPost: friend };
+    if (mode === 'friends') return { mode, isOwner, canRead: friend, canPost: open && friend };
     const canRead = friend || profile.settings?.publicProfile !== false;
-    return { mode, isOwner, canRead, canPost: Boolean(viewerId) && canRead };
+    return { mode, isOwner, canRead, canPost: open && Boolean(viewerId) && canRead };
   }
   async function assertAuthorAllowed(viewerId) {
     const row = (await pool.query('SELECT banned_at, deleted_at FROM players WHERE steam_id = $1 LIMIT 1', [viewerId])).rows[0];
@@ -98,12 +114,16 @@ function createProfileComments(deps) {
     if (!rateLimit(`profile-comment:${viewerId}:${profile.steam_id}`, 600_000, 3)) throw fail(429, 'Give this profile a break.');
     await assertAuthorAllowed(viewerId);
     const rights = await access(viewerId, profile);
-    if (!rights.canPost) throw fail(403, rights.mode === 'off' ? 'Comments are off on this profile.' : 'Only friends can comment here.');
     if (!rights.isOwner) await safety.assertContact(viewerId, profile.steam_id);
+    if (!rights.canPost) {
+      if (profile.banned_at) throw fail(403, 'This profile is not taking comments.');
+      throw fail(403, rights.mode === 'off' ? 'Comments are off on this profile.' : 'Only friends can comment here.');
+    }
     const raw = String(body || '');
-    if (raw.trim().length > MAX_BODY) throw fail(400, `Keep comments under ${MAX_BODY} characters.`);
-    const text = (await moderateBody(viewerId, raw)).body;
+    if (raw.length > RAW_CEILING) throw fail(400, `Keep comments under ${MAX_BODY} characters.`);
+    const text = String((await moderateBody(viewerId, raw))?.body || '').trim();
     if (!text) throw fail(400, 'Comment is empty.');
+    if ([...text].length > MAX_BODY) throw fail(400, `Keep comments under ${MAX_BODY} characters.`);
     const repeat = await pool.query(`SELECT 1 FROM profile_comments WHERE author_id = $1 AND body = $2
       AND created_at > NOW() - INTERVAL '10 minutes' LIMIT 1`, [viewerId, text]);
     if (repeat.rows.length) throw fail(429, 'You just posted that.');
@@ -121,7 +141,8 @@ function createProfileComments(deps) {
     return row;
   }
 
-  // Deleting removes the row, so the text is gone at once rather than after a purge window.
+  // Deleting removes the comment row at once. A report on it keeps its own copy
+  // of the text as evidence in chat_user_reports, which this does not remove.
   const remove = guard(async ({ viewerId, id }) => {
     if (!rateLimit(`profile-comment-delete:${viewerId}`, 60_000, 30)) throw fail(429, 'Slow down a little.');
     const row = await commentRow(id);
@@ -140,12 +161,36 @@ function createProfileComments(deps) {
     const reason = String(category || '');
     const text = String(details || '').replace(/[\u0000-\u001f<>]/g, ' ').trim();
     if (!CATEGORIES.has(reason) || text.length < 5 || text.length > 1500) throw fail(400, 'Choose a reason and include 5–1500 characters of detail.');
-    const result = await pool.query(`INSERT INTO chat_user_reports (reporter_id, target_id, category, details, evidence, channel, profile_comment_id)
-      VALUES ($1, $2, $3, $4, $5, 'profile', $6) ON CONFLICT (reporter_id, target_id) DO NOTHING RETURNING id`,
-    [viewerId, row.author_id, reason, text, String(row.body || '').slice(0, 1500), row.id]);
-    if (!result.rows.length) throw fail(409, 'You have already reported this account. Your original report is kept for review.');
+    // One report per reporter and comment. Chat reports keep their own
+    // (reporter, target) key, so the two never block each other.
+    let result;
+    try {
+      result = await pool.query(`INSERT INTO chat_user_reports (reporter_id, target_id, category, details, evidence, channel, profile_comment_id)
+        VALUES ($1, $2, $3, $4, $5, 'profile', $6) ON CONFLICT (reporter_id, profile_comment_id) WHERE channel = 'profile' DO NOTHING RETURNING id`,
+      [viewerId, row.author_id, reason, text, String(row.body || '').slice(0, 1500), row.id]);
+    } catch (error) {
+      if (error?.code === '42P10') throw fail(503, UNAVAILABLE);
+      if (error?.code === '23505') throw fail(409, 'You have already reported this player. Your original report is kept for review.');
+      throw error;
+    }
+    if (!result.rows.length) throw fail(409, 'You have already reported this comment. Your original report is kept for review.');
     return { submitted: true };
   });
+
+  // True once the held migration has run. Cached so profile pages stay cheap.
+  let enabledCache = { value: false, at: 0 };
+  async function enabled() {
+    if (Date.now() - enabledCache.at < 60_000) return enabledCache.value;
+    let value = false;
+    try {
+      const row = (await pool.query(`SELECT to_regclass('profile_comments') IS NOT NULL AS has_table,
+        EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+          AND table_name = 'chat_user_reports' AND column_name = 'profile_comment_id') AS has_reports`)).rows[0];
+      value = Boolean(row?.has_table && row?.has_reports);
+    } catch { value = false; }
+    enabledCache = { value, at: Date.now() };
+    return value;
+  }
 
   function register(app, { requireUser, viewerOf }) {
     const handle = work => async (req, res) => {
@@ -153,13 +198,17 @@ function createProfileComments(deps) {
       try { res.json(await work(req)); }
       catch (error) { res.status(error.statusCode || 503).json({ error: error.statusCode ? error.message : 'Profile comments are temporarily unavailable.' }); }
     };
+    app.get('/api/profile-comments-status', async (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ enabled: await enabled() });
+    });
     app.get('/api/profile-comments/:uid', handle(async req => list({ viewerId: await viewerOf(req), uid: req.params.uid, before: req.query?.before })));
     app.post('/api/profile-comments/:uid', requireUser, handle(req => post({ viewerId: req.steamId, uid: req.params.uid, body: req.body?.body })));
     app.delete('/api/profile-comments/comment/:id', requireUser, handle(req => remove({ viewerId: req.steamId, id: req.params.id })));
     app.post('/api/profile-comments/comment/:id/report', requireUser, handle(req => report({ viewerId: req.steamId, id: req.params.id, category: req.body?.category, details: req.body?.details })));
   }
 
-  return { list, post, remove, report, register, access };
+  return { list, post, remove, report, register, access, enabled };
 }
 
 module.exports = { createProfileComments, commentMode, commentAvatar, MODES, DEFAULT_MODE, MAX_BODY };

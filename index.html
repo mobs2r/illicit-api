@@ -24199,7 +24199,7 @@
               <input type="checkbox" id="publicProfile" class="setting-checkbox" checked>
             </div>
           </div>
-          <div class="setting-row" id="profileCommentsRow">
+          <div class="setting-row" id="profileCommentsRow" hidden>
             <div>
               <div class="setting-label">Profile comments</div>
               <div class="setting-description">Who can leave and read comments on your profile. You can delete any comment there.</div>
@@ -27958,7 +27958,7 @@
       const profileCommentsInput = document.getElementById('profileComments');
       if (profileCommentsInput) profileCommentsInput.value = profileCommentMode();
       const profileCommentsRow = document.getElementById('profileCommentsRow');
-      if (profileCommentsRow) profileCommentsRow.hidden = IS_ATLANTIS;
+      if (profileCommentsRow) profileCommentsAvailable().then(on => { profileCommentsRow.hidden = !on; });
       if (gravatarInput) gravatarInput.value = userSettings.gravatarEmail || '';
       const checkboxValues = {
         hideFromLeaderboard: !!userSettings.hideFromLeaderboard,
@@ -37356,6 +37356,21 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       panel.focus({ preventScroll: true });
     }
 
+    // The tab and the setting stay hidden until the server reports that the
+    // comments table exists. A "no" is rechecked after a minute.
+    let profileCommentsStatus = null;
+    function profileCommentsAvailable() {
+      if (IS_ATLANTIS) return Promise.resolve(false);
+      if (profileCommentsStatus && (profileCommentsStatus.on || Date.now() - profileCommentsStatus.at < 60000)) return profileCommentsStatus.promise;
+      const entry = { at: Date.now(), on: false };
+      entry.promise = fetch(`${API_BASE}/api/profile-comments-status`)
+        .then(res => res.ok ? res.json() : {})
+        .then(data => { entry.on = data?.enabled === true; return entry.on; })
+        .catch(() => false);
+      profileCommentsStatus = entry;
+      return entry.promise;
+    }
+
     function profileCommentMode() {
       return ['off', 'friends', 'everyone'].includes(userSettings.profileComments) ? userSettings.profileComments : 'friends';
     }
@@ -37461,9 +37476,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       restoreScroll();
       let profileData = null;
       try {
-        profileData = player.steam_id
-          ? await fetchPublicProfileData(player.steam_id)
-          : await fetchPublicProfileByAnyIdentifier(player.uid || player.profile_username || player.username);
+        [profileData] = await Promise.all([
+          player.steam_id
+            ? fetchPublicProfileData(player.steam_id)
+            : fetchPublicProfileByAnyIdentifier(player.uid || player.profile_username || player.username),
+          profileCommentsAvailable()
+        ]);
       } catch (err) {
         if (chaoticRenderSequence !== chaoticProfileRenderSequence) return;
         panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
@@ -37473,6 +37491,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         return;
       }
       const profilePlayer = { ...player, ...(profileData.player || {}) };
+      const profileCommentsOn = await profileCommentsAvailable();
       if (chaoticRenderSequence !== chaoticProfileRenderSequence) return;
       if (profilePlayer.account_deleted || profilePlayer.deleted_at) {
         const uid = Number(profilePlayer.uid) || null;
@@ -37530,12 +37549,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         <div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="${escapeHtml(profilePlayer.username || 'Player')} avatar">
           <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
           <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
-        <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],...(profileData.codcity ? [['codcity','Cod.City']] : []),['connections','Connections'],...(!IS_ATLANTIS && Number(profilePlayer.uid) ? [['comments','Comments']] : []),...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
+        <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],...(profileData.codcity ? [['codcity','Cod.City']] : []),['connections','Connections'],...(profileCommentsOn && Number(profilePlayer.uid) ? [['comments','Comments']] : []),...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
         <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Total arcade bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0} (+${Number(profilePlayer.sar_bonus_percent || 0).toFixed(2)}% SAR)${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${cryptoProfileHtml}${loadoutSectionHtml}</section>
         <section data-profile-section="stats" hidden>${statsHtml}</section><section data-profile-section="collection" hidden>${privateInventory ? '<div class="community-empty">This collection is private.</div>' : inventorySectionHtml}</section>
         ${profileData.codcity ? `<section data-profile-section="codcity" hidden>${codcityProfileHtml(profileData.codcity)}</section>` : ''}
         <section data-profile-section="connections" hidden>${linkedIdentityHtml ? '<div class="profile-connection-grid">' + linkedIdentityHtml + '</div>' : ''}${externalConnectionsHtml}${chaoticWidgetsHtml}${!linkedIdentityHtml && !externalConnectionsHtml && !chaoticWidgetsHtml ? '<div class="community-empty">No public connections shared yet.</div>' : ''}</section>
-        ${!IS_ATLANTIS && Number(profilePlayer.uid) ? `<section data-profile-section="comments" data-profile-comments="${Number(profilePlayer.uid)}" hidden></section>` : ''}
+        ${profileCommentsOn && Number(profilePlayer.uid) ? `<section data-profile-section="comments" data-profile-comments="${Number(profilePlayer.uid)}" hidden></section>` : ''}
         ${isSelf ? '<section data-profile-section="appearance" hidden></section>' : ''}
       </article>`;
       bindProfilePage(panel, profilePlayer, isSelf);

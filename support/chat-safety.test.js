@@ -29,7 +29,7 @@ test('reports are one per pair and do not leak another DM or inaccessible adult 
   const db = {query: async(sql,p) => {
     if (sql.startsWith('SELECT steam_id')) return {rows:[{}]};
     if (sql.startsWith('SELECT id,')) return {rows:[message]};
-    assert.match(sql,/ON CONFLICT \(reporter_id,target_id\) DO NOTHING/);
+    assert.match(sql,/ON CONFLICT \(reporter_id,target_id\) WHERE channel <> 'profile' DO NOTHING/);
     const key = p.slice(0,2).join(':');
     if (saved.has(key)) return {rows:[]};
     saved.add(key); assert.equal(p[5],'Evidence'); return {rows:[{id:1}]};

@@ -11,7 +11,7 @@ const FRIEND = '76561190000000002';
 const STRANGER = '76561190000000003';
 const MOD = '76561190000000004';
 
-function harness({ mode, publicProfile = true, banned = [], blocked = [], tableMissing = false } = {}) {
+function harness({ mode, publicProfile = true, banned = [], blocked = [], tableMissing = false, ownerBanned = false, filter } = {}) {
   const settings = mode ? { profileComments: mode, publicProfile } : { publicProfile };
   const comments = [];
   const reports = [];
@@ -21,7 +21,9 @@ function harness({ mode, publicProfile = true, banned = [], blocked = [], tableM
     async query(sql, params = []) {
       calls.push(sql);
       if (tableMissing && /profile_comments/.test(sql)) throw Object.assign(new Error('missing'), { code: '42P01' });
-      if (/FROM players p LEFT JOIN user_settings/.test(sql)) return { rows: params[0] === '7' ? [{ steam_id: OWNER, uid: 7, settings }] : [] };
+      if (/FROM players p LEFT JOIN user_settings/.test(sql)) return { rows: params[0] === '7' ? [{ steam_id: OWNER, uid: 7, settings, banned_at: ownerBanned ? new Date() : null }] : [] };
+      if (/^SELECT 1 FROM chat_user_blocks WHERE/.test(sql)) return { rows: params.includes(OWNER) && params.some(id => blocked.includes(id)) ? [{}] : [] };
+      if (/to_regclass\('profile_comments'\)/.test(sql)) return { rows: [{ has_table: !tableMissing, has_reports: !tableMissing }] };
       if (/FROM friends/.test(sql)) return { rows: [params[0], params[1]].includes(FRIEND) && [params[0], params[1]].includes(OWNER) ? [{}] : [] };
       if (/SELECT banned_at, deleted_at FROM players/.test(sql)) return { rows: [{ banned_at: banned.includes(params[0]) ? new Date() : null, deleted_at: null }] };
       if (/SELECT 1 FROM profile_comments WHERE author_id/.test(sql)) return { rows: comments.filter(c => c.author_id === params[0] && c.body === params[1]) };
@@ -44,7 +46,8 @@ function harness({ mode, publicProfile = true, banned = [], blocked = [], tableM
         return { rows: [] };
       }
       if (/INSERT INTO chat_user_reports/.test(sql)) {
-        if (reports.some(r => r[0] === params[0] && r[1] === params[1])) return { rows: [] };
+        assert.match(sql, /ON CONFLICT \(reporter_id, profile_comment_id\) WHERE channel = 'profile' DO NOTHING/);
+        if (reports.some(r => r[0] === params[0] && r[5] === params[5])) return { rows: [] };
         reports.push(params);
         return { rows: [{ id: reports.length }] };
       }
@@ -62,7 +65,7 @@ function harness({ mode, publicProfile = true, banned = [], blocked = [], tableM
     pool, rateLimit, safety,
     moderateBody: async (_id, body) => {
       if (/https?:/.test(body)) throw Object.assign(new Error('External links are not allowed in chat.'), { statusCode: 400 });
-      return { body: body.trim() };
+      return { body: filter ? filter(body) : body.trim() };
     },
     assertCanPost: async id => { if (id === 'muted') throw Object.assign(new Error('Muted'), { statusCode: 403 }); },
     isModerator: async id => id === MOD
@@ -130,6 +133,37 @@ test('banned, muted, and blocked players cannot comment', async () => {
   assert.equal(blocked.comments.length, 0);
 });
 
+test('a block in either direction hides comments in everyone mode', async () => {
+  const { api, comments } = harness({ mode: 'everyone', blocked: [STRANGER] });
+  comments.push({ id: 1, profile_id: OWNER, author_id: FRIEND, body: 'public one', created_at: new Date() });
+  const view = await api.list({ viewerId: STRANGER, uid: '7' });
+  assert.equal(view.canRead, false);
+  assert.deepEqual(view.comments, []);
+  assert.equal((await api.list({ viewerId: null, uid: '7' })).comments.length, 1, 'signed-out readers still follow the public switch');
+  await rejects(api.report({ viewerId: STRANGER, id: '1', category: 'spam', details: 'looking anyway' }), 404);
+});
+
+test('a banned owner keeps old comments but takes no new ones', async () => {
+  const { api, comments } = harness({ mode: 'everyone', ownerBanned: true });
+  comments.push({ id: 1, profile_id: OWNER, author_id: FRIEND, body: 'before the ban', created_at: new Date() });
+  const view = await api.list({ viewerId: STRANGER, uid: '7' });
+  assert.equal(view.canPost, false);
+  assert.equal(view.comments.length, 1);
+  await rejects(api.post({ viewerId: FRIEND, uid: '7', body: 'hello' }), 403);
+  await rejects(api.post({ viewerId: OWNER, uid: '7', body: 'hello' }), 403);
+  assert.equal(comments.length, 1);
+});
+
+test('the length limit is checked on the filtered text', async () => {
+  const grows = harness({ mode: 'everyone', filter: body => body.replace(/:x:/g, 'xxxxxxxxxx') });
+  await rejects(grows.api.post({ viewerId: STRANGER, uid: '7', body: ':x:'.repeat(100) }), 400);
+  assert.equal(grows.comments.length, 0);
+  const shrinks = harness({ mode: 'everyone', filter: body => body.replace(/\s+/g, ' ').trim() });
+  const posted = await shrinks.api.post({ viewerId: STRANGER, uid: '7', body: `ok${' '.repeat(600)}fine` });
+  assert.equal(posted.body, 'ok fine');
+  await rejects(shrinks.api.post({ viewerId: STRANGER, uid: '7', body: 'y'.repeat(2001) }), 400);
+});
+
 test('existing spam guard and rate limits apply', async () => {
   const { api } = harness({ mode: 'everyone' });
   await rejects(api.post({ viewerId: STRANGER, uid: '7', body: 'visit https://spam.example' }), 400);
@@ -162,6 +196,14 @@ test('reports go to the existing chat report queue', async () => {
   await api.report({ viewerId: OWNER, id: posted.id, category: 'harassment', details: 'this is rude' });
   assert.deepEqual(reports[0], [OWNER, STRANGER, 'harassment', 'this is rude', 'rude words', 1]);
   await rejects(api.report({ viewerId: OWNER, id: posted.id, category: 'harassment', details: 'this is rude' }), 409);
+  const second = await api.post({ viewerId: STRANGER, uid: '7', body: 'more rude words' });
+  await api.report({ viewerId: OWNER, id: second.id, category: 'harassment', details: 'again rude' });
+  assert.equal(reports.length, 2, 'a second comment by the same author can be reported');
+});
+
+test('status reports whether the held migration has run', async () => {
+  assert.equal(await harness().api.enabled(), true);
+  assert.equal(await harness({ tableMissing: true }).api.enabled(), false);
 });
 
 test('a missing table answers 503 instead of crashing', async () => {
@@ -176,6 +218,17 @@ test('server wiring keeps comments out of Atlantis and in the deletion path', ()
   assert.match(server, /\['profile_comments', 'profile_id'\],\s+\['profile_comments', 'author_id'\]/);
   assert.match(server, /raw, 'profileComments'\)\) settings\.profileComments = \['off', 'friends', 'everyone'\]/);
   const boot = fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8');
+  const safety = fs.readFileSync(path.join(__dirname, 'chat-safety.js'), 'utf8');
+  assert.match(safety, /ON CONFLICT \(reporter_id,target_id\) WHERE channel <> 'profile' DO NOTHING/);
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261101140000_profile_comments.sql'), 'utf8');
+  assert.match(sql, /^BEGIN;$/m);
+  assert.match(sql, /^COMMIT;\s*$/m);
+  assert.match(sql, /CREATE INDEX IF NOT EXISTS chat_user_reports_profile_comment ON chat_user_reports\(profile_comment_id\)/);
+  assert.match(sql, /chat_user_reports_chat_once\s+ON chat_user_reports\(reporter_id, target_id\) WHERE channel <> 'profile'/);
+  assert.match(sql, /chat_user_reports_profile_once\s+ON chat_user_reports\(reporter_id, profile_comment_id\) WHERE channel = 'profile'/);
+  const page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(page, /id="profileCommentsRow" hidden/);
+  assert.match(page, /profileCommentsOn && Number\(profilePlayer\.uid\) \? \[\['comments','Comments'\]\]/);
   const held = boot.slice(boot.indexOf('const HELD_MIGRATIONS'));
   assert.ok(held.slice(0, held.indexOf(']);')).includes('20261101140000_profile_comments.sql'));
 });
