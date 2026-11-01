@@ -18,7 +18,7 @@ test('region is unknown unless a configured geo header or opted-in edge says oth
 });
 
 test('DeepSeek is allowed only for a known region outside the EU, EEA, and UK', () => {
-  for (const code of ['DE', 'FR', 'IE', 'NO', 'IS', 'LI', 'GB', 'UK', 'JE', 'GI', 'RE', 'EU']) assert.equal(deepseekAllowed(code), false, code);
+  for (const code of ['DE', 'FR', 'IE', 'NO', 'IS', 'LI', 'GB', 'UK', 'JE', 'GI', 'RE', 'EU', 'CH', 'MC', 'SM', 'VA', 'AD']) assert.equal(deepseekAllowed(code), false, code);
   for (const value of [null, undefined, '', 'XX', 'T1', 'usa', 'edge:ams']) assert.equal(deepseekAllowed(value), false, String(value));
   for (const code of ['US', 'CA', 'BR', 'JP', 'edge:lax']) assert.equal(deepseekAllowed(code), true, code);
 });

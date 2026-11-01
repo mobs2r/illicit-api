@@ -14021,6 +14021,9 @@ if (chatBots) {
     deleteMessage: (accountId, messageId, options) => deleteChatMessage(accountId, messageId, pool, options),
     broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
     broadcastDelete: message => broadcastChatDelete(message),
+    notify: (accountId, notice) => chatClients.forEach(client => {
+      if (client.steamId === accountId) sendChatClient(client, { type: 'chat_notice', ...notice });
+    }),
     moderation: chatModeration,
     adult: accountHasAdultAccess,
     sendLimits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY },

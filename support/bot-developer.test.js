@@ -306,6 +306,7 @@ function harness(options = {}) {
     listenBackoffMs: options.listenBackoffMs,
     limiter: options.limiter,
     sendLimits: options.sendLimits,
+    notify: options.notify,
     insertMessage: async (accountId, body, message) => ({ id: 7, channel: message.channel, body, steamId: accountId, user: { isBot: true } }),
     updateMessage: async (accountId, id, body) => {
       options.mutations = options.mutations || { edits: 0, deletes: 0 };
@@ -634,6 +635,7 @@ test('the developer migration stays unqualified and the portal is wired', () => 
   assert.match(server, /scheduleAfterCommit\(\(\) => deliverChatBotMessage\(loaded, \{ aiRegion: options.aiRegion \|\| null \}\)\)/);
   assert.match(server, /aiRegion: aiRegion.regionFor\(req\)/);
   assert.match(server, /ws.aiRegion = aiRegion.regionFor\(req\)/);
+  assert.match(server, /if \(client.steamId === accountId\) sendChatClient\(client, \{ type: 'chat_notice', \.\.\.notice \}\)/);
   assert.doesNotMatch(server, /await deliverChatBotMessage/);
   const page = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert.match(page, /chat-bot-badge/);
@@ -1993,4 +1995,22 @@ test('a DeepSeek DM bot tells a person outside a confirmed region why it cannot 
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(desk.fetches.length, 0);
   assert.equal(desk.sent.some(item => /DeepSeek is not available/.test(item.body || '')), true);
+});
+
+test('a DeepSeek room bot tells only the blocked sender, once, and stays quiet in the room', async () => {
+  const owner = { ...OWNER, ai_provider: 'deepseek', ai_model: 'deepseek-chat', template_key: 'assistant', account_id: 'chatbot:night-clerk' };
+  const notices = [];
+  const room = harness({ owner, installs: [install(['send_messages', 'read_messages'])], notify: (accountId, notice) => notices.push({ accountId, notice }) });
+  await room.call('PUT', '/api/developers/bots/:id/ai', { params: { id: BOT_ID }, body: { provider: 'deepseek', apiKey: USER_KEY } });
+  for (const id of [41, 42]) {
+    await room.dev.onChatMessage({ id, steamId: 'guest-04', channel: 'general', body: `@${owner.slug} hello`, user: { isBot: false } }, { aiRegion: 'DE' });
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(room.fetches.length, 0);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].accountId, 'guest-04');
+  assert.equal(notices[0].notice.channel, 'general');
+  assert.match(notices[0].notice.message, /DeepSeek is not available/);
+  assert.equal(room.sent.length, 0);
+  assert.equal(room.pool.queries.some(query => /INSERT INTO chat_messages/.test(query.text)), false);
 });

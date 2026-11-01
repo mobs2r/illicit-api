@@ -1197,7 +1197,14 @@ function createBotDeveloper(deps) {
               [bot.id, channel, plan.body, plan.delayMs]);
             await replyAs(bot, channel, 'Noted.');
           } else if (plan.type === 'ai') {
-            const result = await runModel(bot, plan.prompt, signal, region);
+            let result;
+            try {
+              result = await runModel(bot, plan.prompt, signal, region);
+            } catch (error) {
+              // Tell only the sender. A room reply would show everyone where they are.
+              if (error.code === 'REGION_BLOCKED') regionNotice(bot, sender, channel);
+              return;
+            }
             if (signal?.aborted || silenced.has(bot.id) || !result.reply) return;
             await replyAs(bot, channel, result.reply);
           }
@@ -1206,6 +1213,17 @@ function createBotDeveloper(deps) {
         }
       });
     }
+  }
+  // One notice per bot, person and room every 10 minutes.
+  const regionNoticeAt = new Map();
+  function regionNotice(bot, accountId, channel) {
+    if (typeof deps.notify !== 'function' || !accountId) return;
+    const key = `${bot.id}:${accountId}:${channel}`;
+    const now = Date.now();
+    if (regionNoticeAt.get(key) > now - 600_000) return;
+    if (regionNoticeAt.size > 5000) regionNoticeAt.clear();
+    regionNoticeAt.set(key, now);
+    deps.notify(accountId, { channel, bot: bot.slug, message: `${bot.display_name || bot.slug || 'This bot'}: ${REGION_MESSAGE}` });
   }
   async function onMember(accountId, channel) {
     if (blocked() || !accountId || !CHANNEL.test(String(channel || '')) || String(accountId).startsWith('chatbot:')) return;
