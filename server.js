@@ -12,6 +12,7 @@ const DiscordStrategy = require('passport-discord').Strategy;
 const crypto = require('crypto');
 const { noteCoreIdentity } = require('./support/core-identity');
 const { createMushrumEvents } = require('./support/mushrum-events');
+const aiRegion = require('./support/ai-region');
 const mushrum = createMushrumEvents(process.env);
 const http = require('http');
 const WebSocket = require('ws');
@@ -8381,7 +8382,7 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
     });
   }
   const loaded = await loadSingleChatMessage(result.rows[0].id, accountId, client);
-  if (loaded) scheduleAfterCommit(() => deliverChatBotMessage(loaded));
+  if (loaded) scheduleAfterCommit(() => deliverChatBotMessage(loaded, { aiRegion: options.aiRegion || null }));
   return loaded;
 }
 
@@ -14027,9 +14028,9 @@ if (chatBots) {
   });
   botConsent.check = (botAccountId, userAccountId) => botDeveloper.dmAllowed(botAccountId, userAccountId);
   const observeBots = deliverChatBotMessage;
-  deliverChatBotMessage = async message => {
+  deliverChatBotMessage = async (message, context) => {
     await observeBots(message);
-    await botDeveloper.onChatMessage(message).catch(() => {});
+    await botDeveloper.onChatMessage(message, context).catch(() => {});
   };
   botDeveloper.register(app, { requireUser, rateLimit });
 }
@@ -18888,7 +18889,8 @@ app.post('/api/chat/message', requireUser, async (req, res) => {
       channel: req.body?.channel,
       recipientSteamId: req.body?.recipientSteamId || req.body?.recipient_steam_id,
       gifUrl: req.body?.gifUrl || req.body?.gif_url,
-      adultAccess
+      adultAccess,
+      aiRegion: aiRegion.regionFor(req)
     });
     broadcastChatForMessage('chat_message', message);
     mushrum.track({
@@ -24549,7 +24551,8 @@ async function handleChatMessage(ws, data) {
       ...thread,
       gifUrl: data.gifUrl,
       messageKind: data.messageKind,
-      adultAccess
+      adultAccess,
+      aiRegion: ws.aiRegion
     });
     broadcastChatForMessage('chat_message', message);
   } catch (err) {
@@ -24622,6 +24625,7 @@ wss.on('connection', (ws, req) => {
     return;
   }
   ws.isAlive = true;
+  ws.aiRegion = aiRegion.regionFor(req);
   ws.failedAuthAttempts = 0;
   ws.on('pong', () => {
     ws.isAlive = true;
