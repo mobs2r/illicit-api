@@ -73,6 +73,7 @@ const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
 const { scheduleAfterCommit } = require('./support/bot-queue');
 const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
+const { createProfileComments } = require('./support/profile-comments');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { registerSupportDeskRoutes } = require('./support/support-desk');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -1343,7 +1344,9 @@ const ACCOUNT_ID_COLUMNS = [
   ['codcity_match_awards', 'account_id'],
   ['codcity_bans', 'target_account_id'],
   ['rhythm_charts', 'owner_id'],
-  ['rhythm_scores', 'steam_id']
+  ['rhythm_scores', 'steam_id'],
+  ['profile_comments', 'profile_id'],
+  ['profile_comments', 'author_id']
 ];
 
 function sqlStringLiteral(value) {
@@ -4326,6 +4329,7 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'profileCover')) settings.profileCover = ['aurora', 'grid', 'dusk', 'plain'].includes(raw.profileCover) ? raw.profileCover : 'aurora';
   if (Object.prototype.hasOwnProperty.call(raw, 'profileLayout')) settings.profileLayout = ['balanced', 'showcase', 'stats'].includes(raw.profileLayout) ? raw.profileLayout : 'balanced';
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileComments')) settings.profileComments = ['off', 'friends', 'everyone'].includes(raw.profileComments) ? raw.profileComments : 'friends';
   if (Object.prototype.hasOwnProperty.call(raw, 'profileTagline')) settings.profileTagline = String(raw.profileTagline || '').replace(/[<>\r\n]/g, '').trim().slice(0, 100);
   if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
@@ -18607,6 +18611,15 @@ registerChatSafetyRoutes(app, {
     });
   }
 });
+
+if (process.env.PRODUCT_PROFILE !== 'atlantis') {
+  createProfileComments({
+    pool, rateLimit, safety: chatSafety,
+    moderateBody: (accountId, body) => moderateChatBody(accountId, body, {}, pool),
+    assertCanPost: accountId => ensureChatCanPost(accountId, pool, 'dm'),
+    isModerator: accountId => isChatModerator(accountId, 'can_moderate').catch(() => false)
+  }).register(app, { requireUser, viewerOf: req => getUserFromToken(getBearerToken(req)).catch(() => null) });
+}
 
 registerChatAdminRoutes(app, {
   pool, requireUser, moderation: chatModeration, rateLimit, isValidPlayerId,

@@ -88,11 +88,13 @@ const TAIL_MIGRATION_FILES = Object.freeze([
 
 // On disk, and deliberately not applied. Mushrum Cloud and trust-checker are
 // not deployed, and 20261018171000 creates a trust_desk login that needs a
-// password first. A migration moves out of HELD only with owner approval.
+// password first. Profile comments wait for owner approval and a fresh backup.
+// A migration moves out of HELD only with owner approval.
 const HELD_MIGRATIONS = Object.freeze([
   '20261018160000_mushrum_cloud.sql',
   '20261018170000_trust_enable_reads.sql',
-  '20261018171000_trust_cases.sql'
+  '20261018171000_trust_cases.sql',
+  '20261101140000_profile_comments.sql'
 ]);
 
 function sqlFilesToRun() {

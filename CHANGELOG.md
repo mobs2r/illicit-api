@@ -4,6 +4,8 @@ Player- and operator-visible changes to Omerta Chat and the Illicit API. Newest 
 
 ## Unreleased
 
+- Profiles can take comments. Each player picks Off, Friends (the default) or Everyone in Settings or on their profile's Comments tab. The profile owner can delete any comment there and authors can delete their own; deleting removes the text at once. Banned, chat-banned and blocked players cannot comment, the chat link and word filters and rate limits apply, and Report sends a comment to the existing moderator report queue. Not in Atlantis. The `20261101140000_profile_comments.sql` migration is held until the owner approves it, and the routes answer 503 until it is applied.
+
 - Chaster-Strike now offers the versioned LockLink Windows installer as an explicitly optional enhancement. Chaster-Strike still works without it; LockLink adds Omerta sign-in, live CS2 actions, a draggable timer HUD, automatic SteamID64 detection, and separate match attribution for main and alternate accounts without asking for a server URL or pairing secret.
 
 - Chaster-Strike reads RUSH demos. The Railway build compiles a patched demo parser from a pinned demoparser commit, which fixes the MalformedMessage error on rush_001. The rustup installer is checked by sha256 and the compile is cached between deploys. RUSH is detected from the server's game mode, and RUSH is a selectable mode that is on by default for new contracts. The native addon is not committed.
