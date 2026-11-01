@@ -72,6 +72,7 @@ function sendsToDeepseek({ provider, model, baseUrl } = {}) {
   return false;
 }
 
-const REGION_MESSAGE = 'DeepSeek is not available in your region, and we could not confirm where you are. Ask the bot owner to pick another model.';
+// Covers both a confirmed restricted region and an unknown one without saying which.
+const REGION_MESSAGE = 'DeepSeek is not available here. It is off for people in the EU, EEA, UK and Switzerland, and whenever we cannot confirm where you are. Ask the bot owner to pick another model.';
 
 module.exports = { RESTRICTED, EUROPE_EDGES, regionFor, deepseekAllowed, sendsToDeepseek, REGION_MESSAGE };

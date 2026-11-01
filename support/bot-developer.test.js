@@ -2014,3 +2014,33 @@ test('a DeepSeek room bot tells only the blocked sender, once, and stays quiet i
   assert.equal(room.sent.length, 0);
   assert.equal(room.pool.queries.some(query => /INSERT INTO chat_messages/.test(query.text)), false);
 });
+
+test('room region notices repeat after ten minutes and the map trims oldest first', async () => {
+  const owner = { ...OWNER, ai_provider: 'deepseek', ai_model: 'deepseek-chat', template_key: 'assistant', account_id: 'chatbot:night-clerk' };
+  const notices = [];
+  let clock = Date.parse('2026-11-01T12:00:00Z');
+  const room = harness({ owner, now: () => clock, installs: [install(['send_messages', 'read_messages'])], notify: (accountId) => notices.push(accountId) });
+  await room.call('PUT', '/api/developers/bots/:id/ai', { params: { id: BOT_ID }, body: { provider: 'deepseek', apiKey: USER_KEY } });
+  let id = 100;
+  const say = async steamId => {
+    await room.dev.onChatMessage({ id: id++, steamId, channel: 'general', body: `@${owner.slug} hi`, user: { isBot: false } }, { aiRegion: 'DE' });
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+  await say('guest-04'); await settle();
+  clock += 5 * 60_000;
+  await say('guest-04'); await settle();
+  assert.deepEqual(notices, ['guest-04']);
+  clock += 6 * 60_000;
+  await say('guest-04'); await settle();
+  assert.deepEqual(notices, ['guest-04', 'guest-04']);
+
+  // Fill to the cap with fresh entries; guest-04 is the oldest and goes first.
+  notices.length = 0;
+  for (let n = 0; n < 5000; n += 1) await say(`fill-${n}`);
+  await settle();
+  assert.equal(notices.length, 5000);
+  await say('fill-4999'); await settle();
+  assert.equal(notices.length, 5000, 'a recent entry survives the trim');
+  await say('guest-04'); await settle();
+  assert.equal(notices.at(-1), 'guest-04', 'the oldest entry was evicted, so it is notified again');
+});

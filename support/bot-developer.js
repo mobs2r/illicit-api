@@ -1214,15 +1214,25 @@ function createBotDeveloper(deps) {
       });
     }
   }
-  // One notice per bot, person and room every 10 minutes.
+  // One notice per bot, person and room every 10 minutes. The map keeps
+  // insertion order, so the oldest entries come first when it is trimmed.
   const regionNoticeAt = new Map();
+  const REGION_NOTICE_MS = 600_000;
+  const REGION_NOTICE_MAX = 5000;
+  function trimRegionNotices(at) {
+    for (const [key, seen] of regionNoticeAt) {
+      if (seen > at - REGION_NOTICE_MS && regionNoticeAt.size < REGION_NOTICE_MAX) break;
+      regionNoticeAt.delete(key);
+    }
+  }
   function regionNotice(bot, accountId, channel) {
     if (typeof deps.notify !== 'function' || !accountId) return;
     const key = `${bot.id}:${accountId}:${channel}`;
-    const now = Date.now();
-    if (regionNoticeAt.get(key) > now - 600_000) return;
-    if (regionNoticeAt.size > 5000) regionNoticeAt.clear();
-    regionNoticeAt.set(key, now);
+    const at = now();
+    if (regionNoticeAt.get(key) > at - REGION_NOTICE_MS) return;
+    regionNoticeAt.delete(key);
+    trimRegionNotices(at);
+    regionNoticeAt.set(key, at);
     deps.notify(accountId, { channel, bot: bot.slug, message: `${bot.display_name || bot.slug || 'This bot'}: ${REGION_MESSAGE}` });
   }
   async function onMember(accountId, channel) {
