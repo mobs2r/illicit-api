@@ -1022,6 +1022,38 @@ BEGIN
 END
 $x_provider_check$;
 
+-- DeviantArt and Fanvue linking. Widen a legacy provider check only.
+-- Weasyl is intentionally absent: its OAuth routes were removed upstream.
+DO $creator_oauth_provider_check$
+DECLARE
+  existing_check text;
+  provider_name text;
+  accepts boolean;
+BEGIN
+  FOREACH provider_name IN ARRAY ARRAY['deviantart', 'fanvue']
+  LOOP
+    SELECT pg_get_expr(conbin, conrelid) INTO existing_check
+    FROM pg_constraint
+    WHERE conrelid = 'auth_identities'::regclass
+      AND conname = 'auth_identities_provider_check' AND contype = 'c';
+    IF existing_check IS NULL THEN
+      EXIT;
+    END IF;
+    EXECUTE format(
+      'SELECT (%s) FROM (VALUES (%L::text)) AS candidate(provider)',
+      existing_check, provider_name
+    ) INTO accepts;
+    IF accepts IS DISTINCT FROM true THEN
+      ALTER TABLE auth_identities DROP CONSTRAINT auth_identities_provider_check;
+      EXECUTE format(
+        'ALTER TABLE auth_identities ADD CONSTRAINT auth_identities_provider_check CHECK ((%s) OR provider = %L)',
+        existing_check, provider_name
+      );
+    END IF;
+  END LOOP;
+END
+$creator_oauth_provider_check$;
+
 ALTER TABLE auth_identities
   ADD COLUMN IF NOT EXISTS username text,
   ADD COLUMN IF NOT EXISTS avatar text,

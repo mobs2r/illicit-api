@@ -4334,6 +4334,8 @@
     .auth-login-btn.box { background: linear-gradient(145deg, #0061D5, #003F8C); border-color: #80B8FF; color: #FFF; }
     .auth-login-btn.dropbox { background: linear-gradient(145deg, #0061FF, #003C9F); border-color: #8AB6FF; color: #FFF; }
     .auth-login-btn.etsy { background: linear-gradient(145deg, #F1641E, #9D3500); border-color: #FFAD83; color: #FFF; }
+    .auth-login-btn.deviantart { background: linear-gradient(145deg, #05CC47, #037A2A); border-color: #8CFFB4; color: #04150A; }
+    .auth-login-btn.fanvue { background: linear-gradient(145deg, #418326, #1B3A10); border-color: #ADFF8C; color: #F4EFEA; }
 
     .auth-login-btn:disabled,
     .auth-login-btn:disabled:hover {
@@ -24925,6 +24927,8 @@
         box: { enabled: false },
         dropbox: { enabled: false, linkOnly: true },
         etsy: { enabled: false, linkOnly: true },
+        deviantart: { enabled: false },
+        fanvue: { enabled: false, linkOnly: true, adultOnly: true },
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
       },
@@ -25192,6 +25196,8 @@
       box: { name: 'Box', domain: 'box.com', className: 'box' },
       dropbox: { name: 'Dropbox', domain: 'dropbox.com', className: 'dropbox' },
       etsy: { name: 'Etsy', domain: 'etsy.com', className: 'etsy' },
+      deviantart: { name: 'DeviantArt', domain: 'deviantart.com', className: 'deviantart' },
+      fanvue: { name: 'Fanvue', domain: 'fanvue.com', className: 'fanvue', adult: true },
       youtube: { name: 'YouTube', domain: 'youtube.com', className: '' },
       googleplay: { name: 'Google Play Games', domain: 'play.google.com', className: '' },
       applemusic: { name: 'Apple Music', domain: 'music.apple.com', className: '' },
@@ -25215,7 +25221,7 @@
       'strava', 'patreon', 'eve', 'bungie', 'huggingface', 'netlify', 'school42'
     ];
     const AUTH_PROVIDER_POPULARITY_INDEX = new Map(AUTH_PROVIDER_POPULARITY.map((id, index) => [id, index]));
-    const CONNECTION_ONLY_PROVIDERS = new Set(['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy']);
+    const CONNECTION_ONLY_PROVIDERS = new Set(['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy', 'fanvue']);
 
     function sortAuthProvidersByPopularity(providers) {
       return [...new Set(providers)].sort((a, b) =>
@@ -25279,6 +25285,8 @@
       if (provider === 'strava' && id) return `https://www.strava.com/athletes/${encodeURIComponent(id)}`;
       if (provider === 'bitbucket') return 'https://bitbucket.org/account/settings/';
       if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
+      if (provider === 'deviantart') return 'https://www.deviantart.com/';
+      if (provider === 'fanvue') return 'https://www.fanvue.com/';
       if (provider === 'tiktok') return 'https://www.tiktok.com/';
       if (provider === 'riot') return 'https://account.riotgames.com/';
       if (provider === 'gitlab' && id) return `https://gitlab.com/${encodeURIComponent(id)}`;
@@ -26764,7 +26772,8 @@
     function authProviderButton(provider, attributes, label, options = {}) {
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
-      const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
+      const scopeWarning = String(authConfig?.providers?.[provider]?.scopeWarning || adultAuthConfig?.providers?.[provider]?.scopeWarning || '');
+      const title = options.title || [!configured ? authProviderDisabledReason(provider) : '', scopeWarning].filter(Boolean).join(' ');
       return `<button type="button" class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider), true)}<span>${escapeHtml(label)}</span></button>`;
     }
 
@@ -26804,7 +26813,7 @@
         vk_not_configured: 'VK sign-in is unavailable.',
         chaster_not_configured: 'Chaster is unavailable.',
         chaster_link_requires_account: 'Sign in to Illicit first, then link Chaster from the 18+ integration panel.',
-        adult_verification_required: 'Verify that you are 18+ in Settings before linking Chaster.',
+        adult_verification_required: 'Verify that you are 18+ in Settings before linking this connection.',
         reddit_not_configured: 'Reddit sign-in is unavailable.',
         twitch_not_configured: 'Twitch sign-in is unavailable.',
         kick_not_configured: 'Kick sign-in is unavailable.',
@@ -33067,12 +33076,12 @@
 
     const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'riot', 'psn', 'roblox', 'gog', 'battlenet', 'osu', 'bungie', 'eve'];
     const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'tiktok', 'pinterest', 'line', 'wechat', 'naver', 'kakao', 'apple', 'bsky', 'wallet'];
-    const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon', 'etsy'];
+    const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon', 'etsy', 'deviantart'];
     const DEVELOPER_CONNECTION_PROVIDERS = ['github', 'gitlab', 'bitbucket', 'digitalocean', 'heroku', 'huggingface', 'netlify', 'linear', 'school42'];
     const ENTERPRISE_CONNECTION_PROVIDERS = ['linkedin', 'entra', 'slack', 'atlassian', 'salesforce', 'notion', 'box', 'dropbox'];
     const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', 'coinbase'];
     const MUSIC_CONNECTION_PROVIDERS = ['spotify', 'soundcloud'];
-    const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster'];
+    const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster', 'fanvue'];
     let apiConnectionCatalog = [];
     let apiConnections = [];
 
@@ -34104,7 +34113,7 @@
     }
 
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'tumblr', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'tumblr', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'deviantart', 'fanvue', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: options.returnTo || steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -34166,15 +34175,15 @@
     }
 
     async function beginAuthProvider(provider, options = {}) {
-      if (provider === 'chaster' && (!currentUser || !getSessionToken() || !canViewAdultContent())) {
-        showToast('Sign in and verify 18+ access before linking Chaster.', 'warning');
+      if (isAdultAuthProvider(provider) && (!currentUser || !getSessionToken() || !canViewAdultContent())) {
+        showToast(`Sign in and verify 18+ access before linking ${providerName(provider)}.`, 'warning');
         return;
       }
       if (!authProviderEnabled(provider)) {
         showToast(authProviderDisabledReason(provider), 'warning');
         return;
       }
-      const linkRequested = options.link === true || provider === 'chaster' || Boolean(currentUser);
+      const linkRequested = options.link === true || isAdultAuthProvider(provider) || Boolean(currentUser);
       let linkTicket = '';
       if (linkRequested) {
         try {
