@@ -21,6 +21,12 @@ class SteamGcResolver {
     this.retryAttempts = 0;
     this.closing = false;
     this.suppressDisconnectRetry = false;
+    this.logOnInFlight = false;
+    this.playingBlocked = false;
+    this.reclaimingSession = false;
+    this.gcTimer = null;
+    this.gcRetries = 0;
+    this.gcConnectTimeoutMs = Math.max(5000, Number(options.gcConnectTimeoutMs) || 20000);
     this.logOnResults = null;
     this.schedule = options.setTimeout || setTimeout;
     this.cancel = options.clearTimeout || clearTimeout;
@@ -97,10 +103,19 @@ class SteamGcResolver {
     if (this.refreshTokenFile) steamOptions.renewRefreshTokens = true;
     this.steam = new SteamUser(steamOptions);
     require('./card-message').attachCardSession(this.steam);
+    // globaloffensive emits disconnectedFromGC from its own Steam disconnect
+    // listener. Mark the CM down first so that echo does not relaunch CS2 on
+    // a socket that is already gone.
+    this.steam.on('disconnected', () => {
+      this.steamOnline = false;
+      this.ready = false;
+      this.logOnInFlight = false;
+    });
     this.gc = new GlobalOffensive(this.steam);
     this.loginStarted = true;
     this.steam.on('loggedOn', () => {
       if (this.closing) return;
+      this.logOnInFlight = false;
       this.clearLoginWatchdog();
       this.cancel(this.retryTimer);
       this.retryTimer = null;
@@ -112,7 +127,16 @@ class SteamGcResolver {
       try { this.persistToken(this.refreshToken); }
       catch (error) { this.lastError = `Could not persist Steam token: ${error.message}`; }
       this.steam.setPersona(SteamUser.EPersonaState.Online);
-      this.steam.gamesPlayed(730);
+      // globaloffensive only sends ClientHello after appLaunched(730).
+      // gamesPlayed emits that locally; a blocked playing session never reaches the GC.
+      this.launchCs2(false);
+    });
+    this.steam.on('playingState', blocked => {
+      this.playingBlocked = blocked === true;
+      if (!this.playingBlocked || !this.steamOnline || this.closing || this.reclaimingSession) return;
+      this.reclaimingSession = true;
+      this.lastError = 'Another Steam session is playing a game; reclaiming CS2.';
+      this.launchCs2(true);
     });
     this.steam.on('refreshToken', nextToken => {
       const token = String(nextToken || '').trim();
@@ -128,7 +152,9 @@ class SteamGcResolver {
       this.refreshToken = token;
     });
     this.steam.on('error', error => {
+      this.logOnInFlight = false;
       this.clearLoginWatchdog();
+      this.clearGcWatchdog();
       this.steamOnline = false;
       this.ready = false;
       this.lastError = error.message;
@@ -137,36 +163,103 @@ class SteamGcResolver {
       this.scheduleLoginRetry(error, SteamUser.EResult);
     });
     this.steam.on('disconnected', () => {
-      this.clearLoginWatchdog();
+      this.logOnInFlight = false;
+      this.clearGcWatchdog();
       this.ready = false;
       this.steamOnline = false;
-      // Steam can close the socket without emitting an error (for example
-      // after a mobile-auth/session rotation). Keep the worker recoverable
-      // instead of leaving health stuck at starting forever.
+      // steam-user reconnects on its own after a non-fatal disconnect, and a
+      // second logOn while _connecting is still true throws asynchronously
+      // ("Already attempting to log on") from inside process.nextTick, which
+      // a try/catch around logOn cannot see and which crashes the process.
+      // Wait for that reconnect. If it stalls, the login watchdog logs off
+      // and starts one new attempt.
       if (!this.closing && !this.suppressDisconnectRetry) {
         this.lastError = 'Steam connection closed; reconnecting.';
-        this.scheduleLoginRetry(new Error('NoConnection'), SteamUser.EResult);
+        this.armLoginWatchdog();
       }
     });
     this.gc.on('connectedToGC', () => {
       this.ready = true;
+      this.gcRetries = 0;
+      this.reclaimingSession = false;
+      this.clearGcWatchdog();
       // A failed token write is not cleared by the Game Coordinator connecting.
       // Health should keep reporting it until a later write succeeds.
       if (!String(this.lastError || '').startsWith('Could not persist')) this.lastError = null;
     });
-    this.gc.on('disconnectedFromGC', () => { this.ready = false; });
+    this.gc.on('disconnectedFromGC', () => {
+      this.ready = false;
+      if (this.steamOnline && !this.closing) {
+        this.lastError = 'CS2 Game Coordinator disconnected; relaunching.';
+        this.launchCs2(this.playingBlocked);
+      }
+    });
     this.gc.on('error', error => { this.ready = false; this.lastError = error.message; });
     this.attemptLogOn();
   }
 
   attemptLogOn() {
+    if (this.closing || this.steamOnline || this.logOnInFlight) return;
+    // steam-user sets _connecting inside the next tick and throws
+    // "Already attempting to log on, cannot log on again" from that tick if
+    // logOn runs again. The Error is constructed at this call site, so the
+    // crash stack points here even though try/catch has already returned.
+    if (this.steam?.steamID || this.steam?._connecting) {
+      this.armLoginWatchdog();
+      return;
+    }
+    this.logOnInFlight = true;
     this.armLoginWatchdog();
     try { this.steam.logOn({ refreshToken: this.refreshToken }); }
     catch (error) {
+      this.logOnInFlight = false;
       this.clearLoginWatchdog();
       this.lastError = error.message;
       this.scheduleLoginRetry(error, this.logOnResults);
     }
+  }
+
+  launchCs2(force) {
+    if (!this.steam || this.closing || !this.steamOnline) return;
+    try {
+      // Drop the app first so steam-user emits appLaunched again. A second
+      // gamesPlayed(730) while 730 is already in _playingAppIds does not emit
+      // appLaunched, and globaloffensive then never sends ClientHello.
+      this.steam.gamesPlayed([]);
+      if (force) this.steam.gamesPlayed(730, true);
+      else this.steam.gamesPlayed(730);
+    } catch (error) {
+      this.lastError = `Could not start CS2: ${String(error.message || 'gamesPlayed failed').slice(0, 120)}`;
+    }
+    this.armGcWatchdog();
+  }
+
+  armGcWatchdog() {
+    this.clearGcWatchdog();
+    this.gcTimer = this.schedule(() => {
+      this.gcTimer = null;
+      if (this.closing || !this.steamOnline || this.ready) return;
+      this.gcRetries += 1;
+      if (this.gcRetries > 8) {
+        this.lastError = 'CS2 Game Coordinator did not connect.';
+        this.gcTimer = this.schedule(() => {
+          this.gcTimer = null;
+          if (this.closing || !this.steamOnline || this.ready) return;
+          this.gcRetries = 0;
+          this.launchCs2(this.playingBlocked);
+        }, 120000);
+        this.gcTimer.unref?.();
+        return;
+      }
+      this.lastError = 'CS2 Game Coordinator has not connected; relaunching.';
+      this.launchCs2(this.playingBlocked);
+    }, this.gcConnectTimeoutMs);
+    this.gcTimer.unref?.();
+  }
+
+  clearGcWatchdog() {
+    this.cancel(this.gcTimer);
+    this.gcTimer = null;
   }
 
   armLoginWatchdog() {
@@ -178,6 +271,7 @@ class SteamGcResolver {
       // next logOn is accepted, then use the same backoff as other recoverable
       // login failures. Health otherwise stays steamOnline false with no retry.
       this.lastError = 'Steam login timed out; retrying.';
+      this.logOnInFlight = false;
       this.suppressDisconnectRetry = true;
       try { this.steam?.logOff(); } catch (_) {}
       this.suppressDisconnectRetry = false;
@@ -257,6 +351,8 @@ class SteamGcResolver {
     this.cancel(this.retryTimer);
     this.cancel(this.stableTimer);
     this.clearLoginWatchdog();
+    this.clearGcWatchdog();
+    this.logOnInFlight = false;
     this.retryTimer = this.stableTimer = null;
     try { this.steam?.gamesPlayed([]); } catch (_) {}
     try { this.steam?.logOff(); } catch (_) {}

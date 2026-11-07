@@ -15,6 +15,8 @@ Deploy this directory as its own Railway service and set the variables in `.env.
 - Renewal is enabled only when the file is set. steam-user emits a new token only if `renewRefreshTokens` is on, and the previous token stops working. Each renewed token is written to the file before the process uses it for a later login.
 - When the file is unset, renewal stays off, matching the previous login behavior, and the process logs a warning that a renewal cannot be kept. Leaving renewal on would invalidate `STEAM_REFRESH_TOKEN` with nowhere to store the replacement.
 - A login attempt that produces neither `loggedOn` nor an error is logged off and retried with the same backoff as other recoverable Steam disconnects, so `/health` does not sit at `steamOnline: false` with no retry scheduled.
+- `logOn` is not called again while a login is already in flight. steam-user throws "Already attempting to log on" from a later tick, which crashes the process if a retry overlaps Steam's own reconnect.
+- After `loggedOn`, the process clears any playing session and calls `gamesPlayed(730)` so CS2 emits `appLaunched` and the Game Coordinator client hello can start. A blocked playing session is reclaimed. If `connectedToGC` does not arrive, CS2 is relaunched and `/health` reports that stall in `lastError`.
 
 Run `pnpm generate-token -- C:\\secure\\steam-refresh-token.txt` on a trusted machine to display a Steam QR code and write a SteamClient refresh token without printing the token. Use a dedicated account that owns CS2. Put that token in `STEAM_REFRESH_TOKEN` for the first boot, or copy the file to the volume path below, then delete the workstation copy.
 
