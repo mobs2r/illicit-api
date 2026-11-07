@@ -48931,6 +48931,10 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           renderChasterStrikeDashboard(data.dashboard);
         }
         if (!res.ok) throw new Error(data.error || 'Could not sync Steam match history.');
+        if (data.skipped) {
+          showToast('Steam match history is already syncing.', 'success');
+          return;
+        }
         showToast(`${Number(data.discovered) || 0} new CS2 match token(s) queued.`, 'success');
       } catch (error) {
         if (!restrictedCurrent()) return;
