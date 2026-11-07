@@ -114,6 +114,13 @@ const {
   positiveInteger,
   retryableAutomationError, resolverFailureStatus
 } = require('./support/chasterstrike/automation');
+const {
+  IDLE_IN_TRANSACTION_MS: CHASTER_STRIKE_SYNC_IDLE_MS,
+  LOCK_TIMEOUT_MS: CHASTER_STRIKE_SYNC_LOCK_TIMEOUT_MS,
+  STATEMENT_TIMEOUT_MS: CHASTER_STRIKE_SYNC_STATEMENT_TIMEOUT_MS,
+  chasterStrikeSyncLockKey,
+  withChasterStrikeSyncLock
+} = require('./support/chasterstrike/steam-sync-lock');
 const execFileAsync = promisify(execFile);
 let rateLimitMiddlewareFactory = null;
 let body = null;
@@ -9203,7 +9210,18 @@ async function saveExtensionSteamConnection({ ownerId, steamId, gameAuthCode, sh
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`chasterstrike-sync:${ownerId}`]);
+    await client.query(
+      `SELECT set_config('idle_in_transaction_session_timeout', $1, true),
+              set_config('statement_timeout', $2, true),
+              set_config('lock_timeout', $3, true)`,
+      [String(CHASTER_STRIKE_SYNC_IDLE_MS), String(CHASTER_STRIKE_SYNC_STATEMENT_TIMEOUT_MS), String(CHASTER_STRIKE_SYNC_LOCK_TIMEOUT_MS)]
+    );
+    try {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [chasterStrikeSyncLockKey(ownerId)]);
+    } catch (error) {
+      if (error.code === '55P03') throw chasterStrikeHttpError(409, 'Steam match history is busy. Try again shortly.');
+      throw error;
+    }
     const previous = await client.query('SELECT steam_id FROM chasterstrike_steam_connections WHERE account_id = $1 FOR UPDATE', [ownerId]);
     if (previous.rows[0] && previous.rows[0].steam_id !== steamId) throw chasterStrikeHttpError(409, 'The Steam account cannot be changed through this active extension.');
     const currentCode = nextCode || shareCode;
@@ -9597,27 +9615,21 @@ async function fetchNextSteamMatchSharingCode(steamId, gameAuthCode, knownCode) 
   return { nextCode, caughtUp: false };
 }
 
-async function updateChasterStrikeConnectionFailure(accountId, error, db = pool) {
+async function updateChasterStrikeConnectionFailure(accountId, error, db = pool, startedAt = null) {
+  if (!startedAt) return;
   const status = error.connectionStatus || 'needs_attention';
   const retryAt = error.retryAfterMs ? new Date(Date.now() + error.retryAfterMs) : null;
   await db.query(
     `UPDATE chasterstrike_steam_connections
      SET connection_status = $1, next_sync_at = $2, last_error = $3, updated_at = NOW()
-     WHERE account_id = $4`,
-    [status, retryAt, String(error.message || 'Steam match-history sync failed.').slice(0, 240), accountId]
+     WHERE account_id = $4
+       AND (last_sync_at IS NULL OR last_sync_at <= $5::timestamptz)`,
+    [status, retryAt, String(error.message || 'Steam match-history sync failed.').slice(0, 240), accountId, startedAt]
   );
 }
 
 async function syncChasterStrikeSteamHistory(accountId, options = {}) {
-  const client = await pool.connect();
-  let advisoryLockHeld = false;
-  try {
-    const claimed = await client.query(
-      'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS claimed',
-      [`chasterstrike-sync:${accountId}`]
-    );
-    advisoryLockHeld = claimed.rows[0]?.claimed === true;
-    if (!advisoryLockHeld) throw chasterStrikeHttpError(409, 'A Steam match-history sync is already running for this account.');
+  return withChasterStrikeSyncLock(pool, accountId, async client => {
     const loaded = await client.query(
       `SELECT * FROM chasterstrike_steam_connections
        WHERE account_id = $1
@@ -9668,18 +9680,12 @@ async function syncChasterStrikeSteamHistory(accountId, options = {}) {
       ]
     );
     return { discovered, hasMore: discovered.length === limit };
-  } catch (error) {
-    const localCooldown = Number(error.statusCode) === 429 && /cooling down/i.test(error.message);
-    if (![404, 409].includes(Number(error.statusCode)) && !localCooldown) {
-      await updateChasterStrikeConnectionFailure(accountId, error, client).catch(() => {});
+  }, async (client, error, startedAt) => {
+    const localCooldown = Number(error.statusCode) === 429 && /cooling down/i.test(error.message || '');
+    if (Number(error.statusCode) !== 404 && !localCooldown) {
+      await updateChasterStrikeConnectionFailure(accountId, error, client, startedAt);
     }
-    throw error;
-  } finally {
-    if (advisoryLockHeld) {
-      await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [`chasterstrike-sync:${accountId}`]).catch(() => {});
-    }
-    client.release();
-  }
+  });
 }
 
 function normalizeChasterStrikeConnection(row) {
@@ -15080,6 +15086,10 @@ async function runChasterStrikeAutomation() {
       try {
         await syncChasterStrikeSteamHistory(accountId, { limit: CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE });
       } catch (error) {
+        // Overlap is a normal soft-skip (skipped: true, no throw). A 409 from a
+        // lock timeout is the same condition and must not be logged: console.warn
+        // is stderr, which the host records as an error.
+        if (Number(error.statusCode) === 409) continue;
         if (![429, 503].includes(Number(error.statusCode))) console.warn(`Chaster-Strike automatic Steam sync failed for ${accountId}:`, error.message);
       }
       while (processed < CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE) {
