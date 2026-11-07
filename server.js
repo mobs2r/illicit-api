@@ -9615,14 +9615,16 @@ async function fetchNextSteamMatchSharingCode(steamId, gameAuthCode, knownCode) 
   return { nextCode, caughtUp: false };
 }
 
-async function updateChasterStrikeConnectionFailure(accountId, error, db = pool) {
+async function updateChasterStrikeConnectionFailure(accountId, error, db = pool, startedAt = null) {
+  if (!startedAt) return;
   const status = error.connectionStatus || 'needs_attention';
   const retryAt = error.retryAfterMs ? new Date(Date.now() + error.retryAfterMs) : null;
   await db.query(
     `UPDATE chasterstrike_steam_connections
      SET connection_status = $1, next_sync_at = $2, last_error = $3, updated_at = NOW()
-     WHERE account_id = $4`,
-    [status, retryAt, String(error.message || 'Steam match-history sync failed.').slice(0, 240), accountId]
+     WHERE account_id = $4
+       AND (last_sync_at IS NULL OR last_sync_at <= $5::timestamptz)`,
+    [status, retryAt, String(error.message || 'Steam match-history sync failed.').slice(0, 240), accountId, startedAt]
   );
 }
 
@@ -9678,10 +9680,10 @@ async function syncChasterStrikeSteamHistory(accountId, options = {}) {
       ]
     );
     return { discovered, hasMore: discovered.length === limit };
-  }, async (client, error) => {
+  }, async (client, error, startedAt) => {
     const localCooldown = Number(error.statusCode) === 429 && /cooling down/i.test(error.message || '');
     if (Number(error.statusCode) !== 404 && !localCooldown) {
-      await updateChasterStrikeConnectionFailure(accountId, error, client);
+      await updateChasterStrikeConnectionFailure(accountId, error, client, startedAt);
     }
   });
 }

@@ -19,6 +19,7 @@ function fakePool(claimed) {
     async query(sql, params) {
       this.queries.push({ sql, params });
       if (String(sql).includes('pg_try_advisory_xact_lock')) return { rows: [{ claimed }] };
+      if (String(sql).includes('clock_timestamp')) return { rows: [{ started_at: '2026-11-07T00:00:00.000Z' }] };
       return { rows: [] };
     },
     release() { this.released = true; }
@@ -49,7 +50,7 @@ test('an overlapping sync skips without a session lock or an error', async () =>
   ]);
 });
 
-test('the lock is transaction scoped and a failure rolls back before the error hook', async () => {
+test('a failed sync records bookkeeping inside the lock, before a newer success can commit', async () => {
   const pool = fakePool(true);
   const seen = [];
   await assert.rejects(
@@ -57,18 +58,19 @@ test('the lock is transaction scoped and a failure rolls back before the error h
       seen.push('work');
       await client.query('SELECT steam');
       throw Object.assign(new Error('Steam cooled down'), { statusCode: 429 });
-    }, async (client, error) => {
-      seen.push(`hook:${error.statusCode}:${client.released === true}`);
+    }, async (client, error, startedAt) => {
+      seen.push(`hook:${error.statusCode}:${client.released === true}:${startedAt}`);
       await client.query('UPDATE failure');
     }),
     error => error.statusCode === 429
   );
-  assert.deepEqual(seen, ['work', 'hook:429:false']);
+  assert.deepEqual(seen, ['work', 'hook:429:false:2026-11-07T00:00:00.000Z']);
   const sql = pool.client.queries.map(query => query.sql);
-  const rollbackAt = sql.findIndex(entry => entry === 'ROLLBACK');
+  const restoreAt = sql.findIndex(entry => entry === 'ROLLBACK TO SAVEPOINT chasterstrike_sync');
   const updateAt = sql.findIndex(entry => entry === 'UPDATE failure');
-  assert.ok(rollbackAt > -1 && updateAt > rollbackAt);
-  assert.equal(sql.includes('COMMIT'), false);
+  const commitAt = sql.findIndex(entry => entry === 'COMMIT');
+  assert.ok(restoreAt > -1 && updateAt > restoreAt && commitAt > updateAt);
+  assert.equal(sql.includes('ROLLBACK'), false);
   assert.equal(pool.client.released, true);
   assert.equal(chasterStrikeSyncLockKey('acct'), 'chasterstrike-sync-v2:acct');
 });
@@ -89,5 +91,6 @@ test('Omerta no longer takes a session advisory lock for Chaster-Strike sync', (
   assert.match(server, /withChasterStrikeSyncLock/);
   assert.match(server, /chasterStrikeSyncLockKey/);
   assert.equal(server.includes('already running for this account'), false);
+  assert.match(server, /last_sync_at IS NULL OR last_sync_at <= \$5::timestamptz/);
   assert.match(html, /data\.skipped/);
 });

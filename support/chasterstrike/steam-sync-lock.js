@@ -22,7 +22,6 @@ function skippedSteamSync() {
 async function withChasterStrikeSyncLock(pool, accountId, work, onLockedError) {
   const client = await pool.connect();
   let open = false;
-  let locked = false;
   try {
     await client.query('BEGIN');
     open = true;
@@ -41,17 +40,40 @@ async function withChasterStrikeSyncLock(pool, accountId, work, onLockedError) {
       open = false;
       return skippedSteamSync();
     }
-    locked = true;
-    const result = await work(client);
-    await client.query('COMMIT');
-    open = false;
-    return result;
+    const started = await client.query('SELECT clock_timestamp() AS started_at');
+    const startedAt = started.rows[0]?.started_at ?? null;
+    await client.query('SAVEPOINT chasterstrike_sync');
+    try {
+      const result = await work(client);
+      await client.query('RELEASE SAVEPOINT chasterstrike_sync');
+      await client.query('COMMIT');
+      open = false;
+      return result;
+    } catch (error) {
+      // Keep the transaction, and therefore the xact lock, until the failure
+      // row is written. A full ROLLBACK here would let a newer success commit
+      // and then be overwritten by this attempt's bookkeeping.
+      const restored = await client.query('ROLLBACK TO SAVEPOINT chasterstrike_sync').then(() => true).catch(() => false);
+      if (!restored) {
+        await client.query('ROLLBACK').catch(() => {});
+        open = false;
+        throw error;
+      }
+      try {
+        if (onLockedError) await onLockedError(client, error, startedAt);
+        await client.query('COMMIT');
+        open = false;
+      } catch (writeError) {
+        await client.query('ROLLBACK').catch(() => {});
+        open = false;
+      }
+      throw error;
+    }
   } catch (error) {
     if (open) {
       await client.query('ROLLBACK').catch(() => {});
       open = false;
     }
-    if (locked && onLockedError) await onLockedError(client, error).catch(() => {});
     throw error;
   } finally {
     if (open) await client.query('ROLLBACK').catch(() => {});

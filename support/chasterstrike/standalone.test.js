@@ -5,6 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { extensionWearer, connectExtensionSteam } = require('./standalone');
+const {
+  IDLE_IN_TRANSACTION_MS,
+  STATEMENT_TIMEOUT_MS,
+  LOCK_TIMEOUT_MS,
+  chasterStrikeSyncLockKey
+} = require('./steam-sync-lock');
 
 const source = { role: 'wearer', userId: 'wearer-1', session: { sessionId: 'session-1', slug: 'chaster-strike', lock: { _id: 'lock-1', user: { _id: 'wearer-1' } } } };
 const input = { steamId: '76561199041513241', gameAuthCode: 'private-auth-code', latestShareCode: 'private-share-code' };
@@ -86,6 +92,10 @@ test('real connection save encrypts and fingerprints codes before committing the
   const share = require('./share-codes');
   const context = vm.createContext({ crypto: require('node:crypto'), Buffer, SESSION_COOKIE_SECRET: 'test-only-session-secret',
     pool: { connect: async () => client }, ...share,
+    CHASTER_STRIKE_SYNC_IDLE_MS: IDLE_IN_TRANSACTION_MS,
+    CHASTER_STRIKE_SYNC_STATEMENT_TIMEOUT_MS: STATEMENT_TIMEOUT_MS,
+    CHASTER_STRIKE_SYNC_LOCK_TIMEOUT_MS: LOCK_TIMEOUT_MS,
+    chasterStrikeSyncLockKey,
     chasterStrikeHttpError: (statusCode, message) => Object.assign(new Error(message), { statusCode }) });
   vm.runInContext([
     section('function sensitiveValueKey(', 'function encryptTotpSecret('),
