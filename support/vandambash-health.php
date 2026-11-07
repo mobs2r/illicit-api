@@ -262,14 +262,26 @@ function vandambash_health_result(string $root, ?callable $ping = null): array
         $databaseOk = $probe($databaseUrl, $root) === true;
         $database = $databaseOk ? 'connected' : 'unreachable';
     }
-    $ready = $indexOk && $databaseOk && $sessionConfigured;
+    $failed = [];
+    if (!$indexOk) {
+        $failed[] = 'index';
+    }
+    if (!$databaseOk) {
+        $failed[] = 'database';
+    }
+    if (!$sessionConfigured) {
+        $failed[] = 'session_secret';
+    }
+    // Railway polls /health. The process is up whenever this runs. A dependency
+    // miss stays in the JSON body; only a missing shell is broken enough for 503.
     return [
-        'code' => $ready ? 200 : 503,
+        'code' => $indexOk ? 200 : 503,
+        'failed' => $failed,
         'payload' => [
-            'status' => $ready ? 'ok' : 'degraded',
+            'status' => $failed === [] ? 'ok' : 'degraded',
             'product' => 'vandambash',
             'liveness' => 'ok',
-            'readiness' => $ready ? 'ready' : 'degraded',
+            'readiness' => $failed === [] ? 'ready' : 'degraded',
             'index' => $indexOk ? 'readable' : 'missing',
             'database' => $database,
             'session_secret_configured' => $sessionConfigured,
@@ -277,9 +289,20 @@ function vandambash_health_result(string $root, ?callable $ping = null): array
     ];
 }
 
+function vandambash_log_failed_checks(array $failed): void
+{
+    foreach ($failed as $name) {
+        if ($name !== 'index' && $name !== 'database' && $name !== 'session_secret') {
+            continue;
+        }
+        error_log('vandambash health check failed: ' . $name);
+    }
+}
+
 function vandambash_emit_health(string $root, ?callable $ping = null): void
 {
     $result = vandambash_health_result($root, $ping);
+    vandambash_log_failed_checks($result['failed']);
     $body = json_encode($result['payload'], JSON_UNESCAPED_SLASHES);
     if (!is_string($body)) {
         $body = '{"status":"degraded","product":"vandambash","readiness":"degraded"}';
