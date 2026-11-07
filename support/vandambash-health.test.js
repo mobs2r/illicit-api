@@ -60,12 +60,20 @@ test('the PHP front controller answers /health with JSON before the SPA', () => 
   assert.equal(home.status, 0, home.stderr);
   assert.match(home.stdout.slice(0, 40), /<!DOCTYPE html/i);
 
-  const code = runPhp(['-r', "require 'support/vandambash-health.php'; echo vandambash_health_result(getcwd())['code'];"], {
+  const code = runPhp(['-r', `
+    require 'support/vandambash-health.php';
+    $result = vandambash_health_result(getcwd());
+    vandambash_log_failed_checks($result['failed']);
+    echo $result['code'];
+  `], {
     SESSION_SECRET: '',
     DATABASE_URL: '',
     VANDAMBASH_HEALTH_PING: 'fail',
   });
-  assert.equal(code.stdout, '503');
+  assert.equal(code.stdout, '200');
+  assert.match(code.stderr, /vandambash health check failed: database/);
+  assert.match(code.stderr, /vandambash health check failed: session_secret/);
+  assert.doesNotMatch(code.stderr, /postgres:|SESSION_SECRET|index\.html/);
 });
 
 test('a database password is not part of the node probe command', () => {
@@ -74,7 +82,8 @@ test('a database password is not part of the node probe command', () => {
   assert.match(source, /connect_timeout/);
   assert.match(source, /statement_timeout/);
   assert.match(source, /SELECT 1/);
-  assert.doesNotMatch(source, /echo .*DATABASE_URL|var_dump|error_log/);
+  assert.match(source, /error_log\('vandambash health check failed: ' \. \$name\)/);
+  assert.doesNotMatch(source, /echo .*DATABASE_URL|var_dump|error_log\(\$.*getenv|error_log\(\$.*DATABASE/);
 });
 
 function assertClosedHealth(result, secret) {
@@ -93,7 +102,7 @@ function assertClosedHealth(result, secret) {
   return body;
 }
 
-test('a down database, a slow database, and a missing session secret fail closed', async () => {
+test('a down database, a slow database, and a missing session secret stay live and name the check', async () => {
   const net = require('node:net');
   const secret = 'probe-secret-value';
   const down = runPhp(['index.php'], {
@@ -112,7 +121,9 @@ test('a down database, a slow database, and a missing session secret fail closed
     DATABASE_SSL: 'false',
     VANDAMBASH_HEALTH_PING: '',
   });
-  assert.equal(downCode.stdout, '503');
+  assert.equal(downCode.stdout, '200');
+  assert.match(down.stderr, /vandambash health check failed: database/);
+  assert.doesNotMatch(down.stderr, new RegExp(secret));
 
   const server = net.createServer(socket => { socket.pause(); });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -150,5 +161,30 @@ test('a down database, a slow database, and a missing session secret fail closed
     DATABASE_SSL: 'false',
     VANDAMBASH_HEALTH_PING: 'ok',
   }, ['SESSION_SECRET']);
-  assert.equal(missingCode.stdout, '503');
+  assert.equal(missingCode.stdout, '200');
+  assert.match(missing.stderr, /vandambash health check failed: session_secret/);
+  assert.doesNotMatch(missing.stderr, /vandambash health check failed: database/);
+  assert.doesNotMatch(missing.stderr, new RegExp(secret));
+});
+
+test('a missing application shell is the only /health failure that is not live', () => {
+  const secret = 'probe-secret-value';
+  const broken = runPhp(['-r', `
+    require 'support/vandambash-health.php';
+    $dir = sys_get_temp_dir() . '/vandambash-health-' . getmypid();
+    mkdir($dir);
+    $result = vandambash_health_result($dir, function () { return false; });
+    vandambash_log_failed_checks($result['failed']);
+    echo $result['code'];
+  `], {
+    SESSION_SECRET: 'configured',
+    DATABASE_URL: `postgres://tester:${secret}@127.0.0.1:1/vandambash`,
+    VANDAMBASH_HEALTH_PING: 'fail',
+  });
+  assert.equal(broken.status, 0, broken.stderr);
+  assert.equal(broken.stdout, '503');
+  assert.match(broken.stderr, /vandambash health check failed: index/);
+  assert.match(broken.stderr, /vandambash health check failed: database/);
+  assert.doesNotMatch(broken.stdout + broken.stderr, new RegExp(secret));
+  assert.doesNotMatch(broken.stderr, /index\.html|postgres:\/\//);
 });
