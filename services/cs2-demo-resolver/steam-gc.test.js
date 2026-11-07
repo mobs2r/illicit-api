@@ -4,9 +4,25 @@ const {SteamGcResolver}=require('./steam-gc');
 function fixture(extra={}){
   const timers=new Set(),calls=[];
   class Steam extends EventEmitter {
-    constructor(options){super();this.options=options;}
-    static EPersonaState={Online:1};static EResult={LoggedInElsewhere:6,LogonSessionReplaced:34,InvalidPassword:5};
-    logOn(value){calls.push(value);}setPersona(){}gamesPlayed(...args){calls.push({games:args});}logOff(){calls.push('off');}
+    constructor(options){super();this.options=options;this._connecting=false;this.steamID=null;}
+    static EPersonaState={Online:1};static EResult={LoggedInElsewhere:6,LogonSessionReplaced:34,InvalidPassword:5,NoConnection:3};
+    logOn(value){
+      if(this._connecting||this.steamID){
+        const error=new Error('Already attempting to log on, cannot log on again');
+        process.nextTick(()=>Promise.reject(error));
+        return;
+      }
+      this._connecting=true;
+      calls.push(value);
+    }
+    setPersona(){}
+    gamesPlayed(...args){calls.push({games:args});}
+    logOff(){calls.push('off');this._connecting=false;this.steamID=null;}
+    emit(event,...args){
+      if(event==='loggedOn'){this._connecting=false;this.steamID='76561198000000000';}
+      if(event==='error'||event==='disconnected'){this._connecting=false;this.steamID=null;}
+      return super.emit(event,...args);
+    }
   }
   const resolver=new SteamGcResolver({refreshToken:'fixture-token',...extra,SteamUser:Steam,GlobalOffensive:EventEmitter,
     setTimeout:(fn,ms)=>{const t={fn,ms,unref(){}};timers.add(t);return t;},clearTimeout:t=>timers.delete(t)});
@@ -16,7 +32,7 @@ function fixture(extra={}){
 test('Steam fatal session conflicts recover on the same client with a delayed current-token login',()=>{
   const f=fixture(),client=f.resolver.steam;client.emit('loggedOn');client.emit('refreshToken','rotated-token');
   client.emit('error',Object.assign(Error('LoggedInElsewhere'),{eresult:6}));
-  assert.equal(f.resolver.ready,false);assert.equal(f.resolver.steamOnline,false);assert.equal(f.calls.length,2);
+  assert.equal(f.resolver.ready,false);assert.equal(f.resolver.steamOnline,false);assert.equal(f.calls.length,3);
   client.emit('error',Object.assign(Error('LoggedInElsewhere'),{eresult:6}));assert.equal(f.resolver.retryAttempts,1);
   f.fire(30000);assert.deepEqual(f.calls.at(-1),{refreshToken:'rotated-token'});assert.equal(f.resolver.steam,client);
   client.emit('loggedOn');f.resolver.gc.emit('connectedToGC');assert.equal(f.resolver.ready,true);assert.equal(f.resolver.retryAttempts,1);
@@ -27,7 +43,8 @@ test('persistent conflicts stop after three retries; invalid credentials do not 
   for(const ms of [30000,90000,180000]){f.resolver.steam.emit('error',Error('LoggedInElsewhere'));f.fire(ms);}
   f.resolver.steam.emit('error',Error('LoggedInElsewhere'));assert.equal(f.timers.size,0);assert.equal(f.calls.length,4);
   const x=fixture();x.resolver.steam.emit('error',Object.assign(Error('InvalidPassword'),{eresult:5}));assert.equal(x.timers.size,0);
-  x.resolver.steam.emit('disconnected');assert.equal(x.timers.size,1);x.fire(30000);assert.deepEqual(x.calls.at(-1),{refreshToken:'fixture-token'});
+  x.resolver.steam.emit('disconnected');assert.equal(x.resolver.logOnInFlight,false);assert.equal(x.calls.filter(call=>call&&call.refreshToken).length,1);
+  x.fire(x.resolver.loginTimeoutMs);x.fire(30000);assert.deepEqual(x.calls.at(-1),{refreshToken:'fixture-token'});
 });
 test('shutdown cancels recovery, and a stale callback cannot bring a stopped process online',()=>{
   const f=fixture();f.resolver.steam.emit('error',Error('LogonSessionReplaced'));const callback=[...f.timers][0].fn;
@@ -129,4 +146,49 @@ test('a hung Steam login retries with backoff instead of staying offline',()=>{
   assert.equal([...recovered.timers].some(timer=>timer.ms===recovered.resolver.loginTimeoutMs),false);
   assert.equal(recovered.resolver.retryTimer,null);
   f.resolver.close();recovered.resolver.close();
+});
+test('a second logOn while Steam is still connecting is ignored',()=>{
+  const f=fixture();
+  const logons=()=>f.calls.filter(call=>call&&call.refreshToken).length;
+  assert.equal(logons(),1);
+  f.resolver.attemptLogOn();
+  assert.equal(logons(),1);
+  f.resolver.logOnInFlight=false;
+  f.resolver.steam._connecting=true;
+  f.resolver.attemptLogOn();
+  assert.equal(logons(),1);
+  assert.equal([...f.timers].some(timer=>timer.ms===f.resolver.loginTimeoutMs),true);
+  f.resolver.steam._connecting=false;
+  f.resolver.steam.steamID=null;
+  f.resolver.logOnInFlight=false;
+  f.resolver.attemptLogOn();
+  assert.equal(logons(),2);
+  f.resolver.close();
+});
+test('loggedOn starts CS2 and relaunches until the Game Coordinator connects',()=>{
+  const f=fixture();
+  f.resolver.steam.emit('loggedOn');
+  const played=()=>f.calls.filter(call=>call.games);
+  assert.deepEqual(played()[0],{games:[[]]});
+  assert.deepEqual(played()[1],{games:[730]});
+  assert.equal(f.resolver.ready,false);
+  assert.equal(f.resolver.lastError,null);
+  f.fire(f.resolver.gcConnectTimeoutMs);
+  assert.match(f.resolver.lastError,/has not connected/);
+  assert.equal(played().length,4);
+  assert.deepEqual(played().at(-1),{games:[730]});
+  f.resolver.gc.emit('connectedToGC');
+  assert.equal(f.resolver.ready,true);
+  assert.equal(f.resolver.lastError,null);
+  assert.equal([...f.timers].some(timer=>timer.ms===f.resolver.gcConnectTimeoutMs),false);
+  f.resolver.gc.emit('disconnectedFromGC');
+  assert.equal(f.resolver.ready,false);
+  assert.match(f.resolver.lastError,/disconnected/);
+  assert.equal(played().at(-1).games[0],730);
+  f.resolver.steam.emit('playingState',true,730);
+  assert.equal(f.resolver.playingBlocked,true);
+  assert.deepEqual(played().at(-1),{games:[730,true]});
+  f.resolver.steam.emit('playingState',true,730);
+  assert.equal(played().filter(call=>call.games[1]===true).length,1);
+  f.resolver.close();
 });
