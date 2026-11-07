@@ -50,6 +50,12 @@ function omerta_render_index(string $root): string
 }
 
 $root = __DIR__;
+require_once __DIR__ . '/support/vandambash-health.php';
+if (vandambash_is_health_request()) {
+    vandambash_emit_health($root);
+    exit;
+}
+
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('X-Content-Type-Options: nosniff');
