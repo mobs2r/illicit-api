@@ -8,11 +8,13 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 
-function runPhp(args, env) {
+function runPhp(args, env, unset = []) {
+  const merged = { ...process.env, ...env };
+  for (const key of unset) delete merged[key];
   return spawnSync('php', ['-d', 'display_errors=0', ...args], {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: merged,
     maxBuffer: 6 * 1024 * 1024,
   });
 }
@@ -69,6 +71,84 @@ test('the PHP front controller answers /health with JSON before the SPA', () => 
 test('a database password is not part of the node probe command', () => {
   const source = fs.readFileSync(path.join(root, 'support/vandambash-health.php'), 'utf8');
   assert.match(source, /proc_open\(\[\$node, '-'\]/);
+  assert.match(source, /connect_timeout/);
+  assert.match(source, /statement_timeout/);
   assert.match(source, /SELECT 1/);
   assert.doesNotMatch(source, /echo .*DATABASE_URL|var_dump|error_log/);
+});
+
+function assertClosedHealth(result, secret) {
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.includes(secret), false);
+  assert.equal(result.stdout.includes('<'), false);
+  assert.equal(/SQLSTATE|password|index\.html|DATABASE_URL|SESSION_SECRET=/.test(result.stdout), false);
+  assert.equal(/SQLSTATE|password/.test(result.stderr || ''), false);
+  const body = JSON.parse(result.stdout);
+  assert.deepEqual(Object.keys(body).sort(), [
+    'database', 'index', 'liveness', 'product', 'readiness', 'session_secret_configured', 'status'
+  ]);
+  assert.equal(body.product, 'vandambash');
+  assert.equal(body.status, 'degraded');
+  assert.equal(body.readiness, 'degraded');
+  return body;
+}
+
+test('a down database, a slow database, and a missing session secret fail closed', async () => {
+  const net = require('node:net');
+  const secret = 'probe-secret-value';
+  const down = runPhp(['index.php'], {
+    REQUEST_URI: '/health',
+    SESSION_SECRET: 'configured',
+    DATABASE_URL: `postgres://tester:${secret}@127.0.0.1:1/vandambash`,
+    DATABASE_SSL: 'false',
+    VANDAMBASH_HEALTH_PING: '',
+  });
+  const downBody = assertClosedHealth(down, secret);
+  assert.equal(downBody.database, 'unreachable');
+  assert.equal(downBody.session_secret_configured, true);
+  const downCode = runPhp(['-r', "require 'support/vandambash-health.php'; echo vandambash_health_result(getcwd())['code'];"], {
+    SESSION_SECRET: 'configured',
+    DATABASE_URL: `postgres://tester:${secret}@127.0.0.1:1/vandambash`,
+    DATABASE_SSL: 'false',
+    VANDAMBASH_HEALTH_PING: '',
+  });
+  assert.equal(downCode.stdout, '503');
+
+  const server = net.createServer(socket => { socket.pause(); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const started = Date.now();
+  let slow;
+  try {
+    slow = runPhp(['index.php'], {
+      REQUEST_URI: '/health',
+      SESSION_SECRET: 'configured',
+      DATABASE_URL: `postgres://tester:${secret}@127.0.0.1:${port}/vandambash`,
+      DATABASE_SSL: 'false',
+      VANDAMBASH_HEALTH_PING: '',
+    });
+  } finally {
+    server.close();
+  }
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed < 6000, `slow probe took ${elapsed}ms`);
+  const slowBody = assertClosedHealth(slow, secret);
+  assert.equal(slowBody.database, 'unreachable');
+  assert.equal(slowBody.session_secret_configured, true);
+
+  const missing = runPhp(['index.php'], {
+    REQUEST_URI: '/health',
+    DATABASE_URL: `postgres://tester:${secret}@127.0.0.1:1/vandambash`,
+    DATABASE_SSL: 'false',
+    VANDAMBASH_HEALTH_PING: 'ok',
+  }, ['SESSION_SECRET']);
+  const missingBody = assertClosedHealth(missing, secret);
+  assert.equal(missingBody.session_secret_configured, false);
+  assert.equal(missingBody.database, 'connected');
+  const missingCode = runPhp(['-r', "require 'support/vandambash-health.php'; echo vandambash_health_result(getcwd())['code'];"], {
+    DATABASE_URL: `postgres://tester:${secret}@127.0.0.1:1/vandambash`,
+    DATABASE_SSL: 'false',
+    VANDAMBASH_HEALTH_PING: 'ok',
+  }, ['SESSION_SECRET']);
+  assert.equal(missingCode.stdout, '503');
 });

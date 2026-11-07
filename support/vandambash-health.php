@@ -54,24 +54,37 @@ function vandambash_node_binary(): ?string
     return null;
 }
 
-function vandambash_ping_pdo(string $url): bool
+function vandambash_health_budget_seconds(): float
+{
+    return 3.0;
+}
+
+function vandambash_probe_budget(float $deadline): ?array
+{
+    $remaining = $deadline - microtime(true);
+    if ($remaining < 0.4) {
+        return null;
+    }
+    $connectSeconds = (int) max(1, min(2, (int) ceil($remaining)));
+    $statementMs = (int) max(200, min(2000, (int) floor($remaining * 1000)));
+    return ['connect_seconds' => $connectSeconds, 'statement_ms' => $statementMs];
+}
+
+function vandambash_postgres_endpoint(string $url): ?array
 {
     $parts = parse_url($url);
     if (!is_array($parts)) {
-        return false;
+        return null;
     }
     $scheme = strtolower((string) ($parts['scheme'] ?? ''));
     if ($scheme !== 'postgres' && $scheme !== 'postgresql') {
-        return false;
+        return null;
     }
     $host = (string) ($parts['host'] ?? '');
     $database = ltrim((string) ($parts['path'] ?? ''), '/');
     if ($host === '' || $database === '') {
-        return false;
+        return null;
     }
-    $port = isset($parts['port']) ? (int) $parts['port'] : 5432;
-    $user = rawurldecode((string) ($parts['user'] ?? ''));
-    $password = rawurldecode((string) ($parts['pass'] ?? ''));
     $query = [];
     if (isset($parts['query'])) {
         parse_str((string) $parts['query'], $query);
@@ -80,12 +93,36 @@ function vandambash_ping_pdo(string $url): bool
     if (!in_array($sslmode, ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'], true)) {
         $sslmode = 'require';
     }
-    $dsn = 'pgsql:host=' . $host . ';port=' . $port . ';dbname=' . $database . ';sslmode=' . $sslmode . ';connect_timeout=4';
+    return [
+        'host' => $host,
+        'port' => isset($parts['port']) ? (int) $parts['port'] : 5432,
+        'database' => $database,
+        'user' => rawurldecode((string) ($parts['user'] ?? '')),
+        'password' => rawurldecode((string) ($parts['pass'] ?? '')),
+        'sslmode' => $sslmode,
+    ];
+}
+
+function vandambash_ping_pdo(string $url, float $deadline): bool
+{
+    $budget = vandambash_probe_budget($deadline);
+    $endpoint = vandambash_postgres_endpoint($url);
+    if ($budget === null || $endpoint === null) {
+        return false;
+    }
+    $statementMs = $budget['statement_ms'];
+    $dsn = 'pgsql:host=' . $endpoint['host']
+        . ';port=' . $endpoint['port']
+        . ';dbname=' . $endpoint['database']
+        . ';sslmode=' . $endpoint['sslmode']
+        . ';connect_timeout=' . $budget['connect_seconds']
+        . ';options=-cstatement_timeout=' . $statementMs;
     try {
-        $pdo = new PDO($dsn, $user, $password, [
+        $pdo = new PDO($dsn, $endpoint['user'], $endpoint['password'], [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_TIMEOUT => 4,
+            PDO::ATTR_TIMEOUT => $budget['connect_seconds'],
         ]);
+        $pdo->query('SET statement_timeout = ' . $statementMs);
         $pdo->query('SELECT 1');
         return true;
     } catch (Throwable $error) {
@@ -93,21 +130,56 @@ function vandambash_ping_pdo(string $url): bool
     }
 }
 
-function vandambash_ping_node(string $root): bool
+function vandambash_ping_pg(string $url, float $deadline): bool
 {
-    $node = vandambash_node_binary();
-    if ($node === null) {
+    if (!function_exists('pg_connect')) {
         return false;
     }
-    $script = <<<'NODE'
+    $budget = vandambash_probe_budget($deadline);
+    $endpoint = vandambash_postgres_endpoint($url);
+    if ($budget === null || $endpoint === null) {
+        return false;
+    }
+    $statementMs = $budget['statement_ms'];
+    $connectionString = 'postgresql://'
+        . rawurlencode($endpoint['user']) . ':' . rawurlencode($endpoint['password'])
+        . '@' . $endpoint['host'] . ':' . $endpoint['port'] . '/' . rawurlencode($endpoint['database'])
+        . '?connect_timeout=' . $budget['connect_seconds']
+        . '&sslmode=' . rawurlencode($endpoint['sslmode'])
+        . '&options=' . rawurlencode('-cstatement_timeout=' . $statementMs . ' -clock_timeout=' . $statementMs);
+    $connection = @pg_connect($connectionString);
+    if ($connection === false) {
+        return false;
+    }
+    $configured = @pg_query($connection, 'SET statement_timeout = ' . $statementMs);
+    $result = $configured === false ? false : @pg_query($connection, 'SELECT 1');
+    @pg_close($connection);
+    return $result !== false;
+}
+
+function vandambash_ping_node(string $root, float $deadline): bool
+{
+    $budget = vandambash_probe_budget($deadline);
+    $node = vandambash_node_binary();
+    if ($budget === null || $node === null) {
+        return false;
+    }
+    $connectMs = (int) min($budget['statement_ms'], $budget['connect_seconds'] * 1000);
+    $statementMs = (int) $budget['statement_ms'];
+    $script = <<<NODE
+const connectMs = {$connectMs};
+const statementMs = {$statementMs};
 const { Client } = require('pg');
 const ssl = process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false };
 const client = new Client({
   connectionString: process.env.DATABASE_URL,
-  connectionTimeoutMillis: 4000,
-  statement_timeout: 4000,
+  connectionTimeoutMillis: connectMs,
+  statement_timeout: statementMs,
+  query_timeout: statementMs,
   ssl
 });
+const timer = setTimeout(() => process.exit(1), statementMs + connectMs);
+timer.unref?.();
 client.connect()
   .then(() => client.query('SELECT 1'))
   .then(() => client.end())
@@ -130,7 +202,7 @@ NODE;
     fclose($pipes[0]);
     stream_set_blocking($pipes[1], false);
     stream_set_blocking($pipes[2], false);
-    $deadline = microtime(true) + 5;
+    $deadline = microtime(true) + min(vandambash_health_budget_seconds(), max(0.4, $deadline - microtime(true)));
     $status = proc_get_status($process);
     while ($status['running'] && microtime(true) < $deadline) {
         stream_get_contents($pipes[1]);
@@ -149,7 +221,7 @@ NODE;
     return $exit === 0;
 }
 
-function vandambash_ping_database(string $url, string $root): bool
+function vandambash_ping_database(string $url, string $root, ?float $deadline = null): bool
 {
     if (PHP_SAPI === 'cli') {
         $override = getenv('VANDAMBASH_HEALTH_PING');
@@ -163,20 +235,17 @@ function vandambash_ping_database(string $url, string $root): bool
     if ($url === '') {
         return false;
     }
-    if (extension_loaded('pdo_pgsql') && vandambash_ping_pdo($url)) {
+    $deadline = $deadline ?? (microtime(true) + vandambash_health_budget_seconds());
+    if (extension_loaded('pdo_pgsql') && vandambash_ping_pdo($url, $deadline)) {
         return true;
     }
-    if (function_exists('pg_connect')) {
-        $connection = @pg_connect($url);
-        if ($connection !== false) {
-            $result = @pg_query($connection, 'SELECT 1');
-            @pg_close($connection);
-            if ($result !== false) {
-                return true;
-            }
-        }
+    if (microtime(true) < $deadline && vandambash_ping_pg($url, $deadline)) {
+        return true;
     }
-    return vandambash_ping_node($root);
+    if (microtime(true) >= $deadline) {
+        return false;
+    }
+    return vandambash_ping_node($root, $deadline);
 }
 
 function vandambash_health_result(string $root, ?callable $ping = null): array
