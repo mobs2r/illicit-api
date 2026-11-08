@@ -328,6 +328,30 @@ if (!server.includes("authorizationClientIdParam: 'client_key'")
     || !server.includes("tokenClientIdParam: 'client_key'")) {
   fail('TikTok OAuth must use client_key for both authorization and token exchange');
 }
+for (const marker of [
+  "authorizationUrl: 'https://www.deviantart.com/oauth2/authorize'",
+  "userInfoUrl: 'https://www.deviantart.com/api/v1/oauth2/user/whoami'",
+  "scope: 'basic user'",
+  "authorizationUrl: 'https://auth.fanvue.com/oauth2/auth'",
+  "userInfoUrl: 'https://api.fanvue.com/v1/users/me'",
+  "scope: 'read:self'",
+  "'X-Fanvue-API-Version': '2025-06-26'",
+  'persistRefreshToken: false',
+  "ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster', 'fanvue'])",
+  'clearProviderTokensWhenUnlinked',
+  "readOnly: false",
+  'Stripe Connect scope read_write is a merchant write grant'
+]) {
+  if (!server.includes(marker)) fail(`Creator OAuth marker is missing: ${marker}`);
+}
+if (/weasyl/i.test(server)) fail('Weasyl OAuth must stay out of this server');
+const fanvueOauth = contentBlock(server, '  fanvue: {', '};', 'Fanvue direct OAuth config');
+if (!fanvueOauth.includes("scope: 'read:self'") || /offline_access|read:chat|read:media|write:/.test(fanvueOauth)) {
+  fail('Fanvue OAuth must stay on read:self without refresh, chat, media, or write scopes');
+}
+if (!index.includes("'deviantart'") || !index.includes("'fanvue'") || !index.includes("ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster', 'fanvue']")) {
+  fail('DeviantArt and Fanvue are not registered in the browser account linker');
+}
 
 const recipientSearchBlock = sourceBlock("app.get('/api/public/players/search'", "app.get('/api/public/leaderboard'");
 for (const marker of [

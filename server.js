@@ -376,6 +376,12 @@ const {
   PATREON_CLIENT_ID,
   PATREON_CLIENT_SECRET,
   PATREON_CALLBACK_URL: PATREON_CALLBACK_URL_ENV,
+  DEVIANTART_CLIENT_ID,
+  DEVIANTART_CLIENT_SECRET,
+  DEVIANTART_CALLBACK_URL: DEVIANTART_CALLBACK_URL_ENV,
+  FANVUE_CLIENT_ID,
+  FANVUE_CLIENT_SECRET,
+  FANVUE_CALLBACK_URL: FANVUE_CALLBACK_URL_ENV,
   TIKTOK_CLIENT_KEY,
   TIKTOK_CLIENT_SECRET,
   TIKTOK_CALLBACK_URL: TIKTOK_CALLBACK_URL_ENV,
@@ -665,6 +671,8 @@ const OSU_CALLBACK_URL = resolveOAuthCallbackUrl('osu', OSU_CALLBACK_URL_ENV);
 const STRAVA_CALLBACK_URL = resolveOAuthCallbackUrl('strava', STRAVA_CALLBACK_URL_ENV);
 const BITBUCKET_CALLBACK_URL = resolveOAuthCallbackUrl('bitbucket', BITBUCKET_CALLBACK_URL_ENV);
 const PATREON_CALLBACK_URL = resolveOAuthCallbackUrl('patreon', PATREON_CALLBACK_URL_ENV);
+const DEVIANTART_CALLBACK_URL = resolveOAuthCallbackUrl('deviantart', DEVIANTART_CALLBACK_URL_ENV);
+const FANVUE_CALLBACK_URL = resolveOAuthCallbackUrl('fanvue', FANVUE_CALLBACK_URL_ENV);
 const TIKTOK_CALLBACK_URL = resolveOAuthCallbackUrl('tiktok', TIKTOK_CALLBACK_URL_ENV);
 const RADIO_BROWSER_API_ORIGIN = String(RADIO_BROWSER_API_BASE_URL || 'https://de1.api.radio-browser.info').replace(/\/+$/, '');
 const MONKEYTYPE_API_ORIGIN = String(process.env.MONKEYTYPE_API_BASE_URL || 'https://api.monkeytype.com').replace(/\/+$/, '');
@@ -1596,12 +1604,12 @@ const AUTH_PROVIDER_NAMES = new Set([
   'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
   'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple',
   'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
-  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'local'
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'deviantart', 'fanvue', 'local'
 ]);
-const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
+const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster', 'fanvue']);
 const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set([
   'spotify', 'stripe', 'paypal', 'coinbase',
-  'linear', 'notion', 'dropbox', 'etsy'
+  'linear', 'notion', 'dropbox', 'etsy', 'fanvue'
 ]);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
@@ -1633,14 +1641,17 @@ function expandedOAuthConfigSnapshot() {
     if (!config.clientSecret && !config.clientSecretOptional) {
       missing.push(config.clientSecretEnv || `${provider.toUpperCase()}_CLIENT_SECRET`);
     }
-    return [provider, {
+    const snapshot = {
       enabled: missing.length === 0,
       callbackUrl: config.callbackUrl,
       scope: config.scope || '',
       linkOnly: config.linkOnly === true,
       approvalRequired: config.approvalRequired === true,
       missing
-    }];
+    };
+    if (config.readOnly === false) snapshot.readOnly = false;
+    if (config.scopeWarning) snapshot.scopeWarning = config.scopeWarning;
+    return [provider, snapshot];
   }));
 }
 
@@ -1877,6 +1888,18 @@ function authConfigSnapshot() {
     [{ name: 'PATREON_CLIENT_ID', value: PATREON_CLIENT_ID }],
     [{ name: 'PATREON_CLIENT_SECRET', value: PATREON_CLIENT_SECRET }]
   );
+  const deviantartMissing = oauthMissing(
+    'DEVIANTART_CLIENT_ID',
+    'DEVIANTART_CLIENT_SECRET',
+    [{ name: 'DEVIANTART_CLIENT_ID', value: DEVIANTART_CLIENT_ID }],
+    [{ name: 'DEVIANTART_CLIENT_SECRET', value: DEVIANTART_CLIENT_SECRET }]
+  );
+  const fanvueMissing = oauthMissing(
+    'FANVUE_CLIENT_ID',
+    'FANVUE_CLIENT_SECRET',
+    [{ name: 'FANVUE_CLIENT_ID', value: FANVUE_CLIENT_ID }],
+    [{ name: 'FANVUE_CLIENT_SECRET', value: FANVUE_CLIENT_SECRET }]
+  );
   const tiktokMissing = oauthMissing(
     'TIKTOK_CLIENT_KEY',
     'TIKTOK_CLIENT_SECRET',
@@ -2050,6 +2073,25 @@ function authConfigSnapshot() {
         callbackUrl: PATREON_CALLBACK_URL,
         scope: 'identity identity[email]',
         missing: patreonMissing
+      },
+      deviantart: {
+        enabled: deviantartMissing.length === 0,
+        callbackUrl: DEVIANTART_CALLBACK_URL,
+        scope: 'basic user',
+        pkce: true,
+        setupHint: `Register this exact redirect URI on the DeviantArt Applications page: ${DEVIANTART_CALLBACK_URL}`,
+        missing: deviantartMissing
+      },
+      fanvue: {
+        enabled: fanvueMissing.length === 0,
+        callbackUrl: FANVUE_CALLBACK_URL,
+        scope: 'read:self',
+        pkce: true,
+        linkOnly: true,
+        adultOnly: true,
+        refreshStored: false,
+        setupHint: `Register this exact redirect URI in the Fanvue Developer Area. PKCE S256 and HTTP Basic client authentication are required: ${FANVUE_CALLBACK_URL}`,
+        missing: fanvueMissing
       },
       tiktok: {
         enabled: tiktokMissing.length === 0,
@@ -3139,6 +3181,8 @@ const DIRECT_OAUTH_PROVIDERS = {
     authorizationUrl: 'https://connect.stripe.com/oauth/authorize',
     tokenUrl: 'https://connect.stripe.com/oauth/token',
     scope: 'read_write',
+    readOnly: false,
+    scopeWarning: 'Stripe Connect scope read_write is a merchant write grant, not a profile-only read. It does not connect a bank account.',
     omitTokenClientId: true,
     linkOnly: true,
     profileFromToken: tokenSet => ({
@@ -3335,6 +3379,39 @@ const DIRECT_OAUTH_PROVIDERS = {
     linkOnly: true,
     omitTokenClientSecret: true,
     userInfoHeaders: config => ({ 'x-api-key': `${config.clientId}:${config.clientSecret}` })
+  },
+  deviantart: {
+    clientId: DEVIANTART_CLIENT_ID,
+    clientSecret: DEVIANTART_CLIENT_SECRET,
+    callbackUrl: DEVIANTART_CALLBACK_URL,
+    authorizationUrl: 'https://www.deviantart.com/oauth2/authorize',
+    tokenUrl: 'https://www.deviantart.com/oauth2/token',
+    userInfoUrl: 'https://www.deviantart.com/api/v1/oauth2/user/whoami',
+    // Current whoami (API 1.20240701, updated 2026-05-08) lists both basic and
+    // user on one OAuth requirement. The 2014 page that required only user is
+    // marked outdated. Neither scope reads a gallery or deviation.
+    scope: 'basic user',
+    pkce: true,
+    pkceMethod: 'S256'
+  },
+  fanvue: {
+    clientId: FANVUE_CLIENT_ID,
+    clientSecret: FANVUE_CLIENT_SECRET,
+    callbackUrl: FANVUE_CALLBACK_URL,
+    authorizationUrl: 'https://auth.fanvue.com/oauth2/auth',
+    tokenUrl: 'https://auth.fanvue.com/oauth2/token',
+    userInfoUrl: 'https://api.fanvue.com/v1/users/me',
+    // Identity only. offline_access, offline, openid, chat, media, and payments
+    // are intentionally not requested. Fanvue adds a refresh token only when
+    // offline_access is requested; this link does not store one.
+    scope: 'read:self',
+    pkce: true,
+    pkceMethod: 'S256',
+    basicAuth: true,
+    linkOnly: true,
+    adultOnly: true,
+    persistRefreshToken: false,
+    userInfoHeaders: { 'X-Fanvue-API-Version': '2025-06-26' }
   }
 };
 
@@ -3409,7 +3486,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:chatbot|google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:chatbot|google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|deviantart|fanvue|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true, supportsRules: true },
@@ -4625,6 +4702,8 @@ function publicIdentityUrl(identity) {
   if (provider === 'strava') return id ? `https://www.strava.com/athletes/${encodeURIComponent(id)}` : 'https://www.strava.com/dashboard';
   if (provider === 'bitbucket') return username ? `https://bitbucket.org/${encodeURIComponent(username)}/` : 'https://bitbucket.org/account/settings/';
   if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
+  if (provider === 'deviantart') return username ? `https://www.deviantart.com/${encodeURIComponent(username)}` : 'https://www.deviantart.com/';
+  if (provider === 'fanvue') return username ? `https://www.fanvue.com/${encodeURIComponent(username.replace(/^@+/, ''))}` : null;
   if (provider === 'tiktok') return 'https://www.tiktok.com/';
   if (provider === 'riot') return 'https://account.riotgames.com/';
   if (provider === 'gitlab') return username ? `https://gitlab.com/${encodeURIComponent(username)}` : 'https://gitlab.com/-/profile';
@@ -8736,11 +8815,22 @@ async function saveIdentity(client, accountId, user) {
   }
 }
 
+async function clearProviderTokensWhenUnlinked(client, accountId, provider) {
+  const sameProvider = await client.query(
+    'SELECT 1 FROM auth_identities WHERE account_id = $1 AND provider = $2 LIMIT 1',
+    [accountId, provider]
+  );
+  if (sameProvider.rows.length) return false;
+  await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [accountId, provider]);
+  return true;
+}
+
 async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
   const normalizedProvider = normalizeProvider(provider);
   if (!normalizedProvider || !accountId) return;
+  const discardRefresh = tokenSet.discardRefreshToken === true;
   const accessToken = tokenSet.access_token || tokenSet.accessToken || '';
-  const refreshToken = tokenSet.refresh_token || tokenSet.refreshToken || '';
+  const refreshToken = discardRefresh ? '' : (tokenSet.refresh_token || tokenSet.refreshToken || '');
   if (!accessToken && !refreshToken) return;
   const expiresIn = Number(tokenSet.expires_in || tokenSet.expiresIn || 0);
   const expiresAt = expiresIn > 0 ? new Date(Date.now() + expiresIn * 1000) : null;
@@ -8750,7 +8840,7 @@ async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
      VALUES ($1, $2, $3, $4, $5, $6, NOW())
      ON CONFLICT (provider, account_id) DO UPDATE
      SET access_token_cipher = COALESCE(EXCLUDED.access_token_cipher, oauth_tokens.access_token_cipher),
-         refresh_token_cipher = COALESCE(EXCLUDED.refresh_token_cipher, oauth_tokens.refresh_token_cipher),
+         refresh_token_cipher = CASE WHEN $7::boolean THEN NULL ELSE COALESCE(EXCLUDED.refresh_token_cipher, oauth_tokens.refresh_token_cipher) END,
          expires_at = EXCLUDED.expires_at,
          scopes = COALESCE(EXCLUDED.scopes, oauth_tokens.scopes),
          updated_at = NOW()`,
@@ -8760,7 +8850,8 @@ async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
       encryptOAuthToken(accessToken),
       encryptOAuthToken(refreshToken),
       expiresAt,
-      scopes || null
+      scopes || null,
+      discardRefresh
     ]
   );
 }
@@ -8781,6 +8872,11 @@ async function getProviderAccessToken(accountId, provider) {
   const accessToken = decryptOAuthToken(row.access_token_cipher);
   const expiresAt = row.expires_at ? new Date(row.expires_at).getTime() : 0;
   if (accessToken && (!expiresAt || expiresAt > Date.now() + 60000)) return accessToken;
+  // Fanvue refresh tokens are single-use. This link does not request or store
+  // one, and it must not present a leftover refresh token to the token endpoint.
+  if (config.persistRefreshToken === false) {
+    throw new Error(`${providerDisplayName(normalizedProvider)} authorization expired; link it again`);
+  }
   const refreshKey = `${normalizedProvider}:${accountId}`;
   if (providerTokenRefreshes.has(refreshKey)) return providerTokenRefreshes.get(refreshKey);
   const refreshPromise = (async () => {
@@ -10205,11 +10301,12 @@ async function beginDirectOAuth(req, res, provider) {
     return res.redirect(redirectWithParams(safeReturnTo, { error: `${config.provider}_link_requires_account` }));
   }
 
-  if (config.provider === 'chaster') {
+  if (config.provider === 'chaster' || config.adultOnly === true) {
     if (!linkAccountId) {
-      return res.redirect(redirectWithParams(safeReturnTo, { error: 'chaster_link_requires_account' }));
+      const error = config.provider === 'chaster' ? 'chaster_link_requires_account' : `${config.provider}_link_requires_account`;
+      return res.redirect(redirectWithParams(safeReturnTo, { error }));
     }
-    if (!linkContext.adultVerified || !await accountHasAdultAccess(linkAccountId)) {
+    if (!linkContext?.adultVerified || !await accountHasAdultAccess(linkAccountId)) {
       return res.redirect(redirectWithParams(safeReturnTo, { error: 'adult_verification_required' }));
     }
   }
@@ -10512,6 +10609,8 @@ function providerDisplayName(provider) {
     box: 'Box',
     dropbox: 'Dropbox',
     etsy: 'Etsy',
+    deviantart: 'DeviantArt',
+    fanvue: 'Fanvue',
     youtube: 'YouTube Music',
     applemusic: 'Apple Music',
     deezer: 'Deezer',
@@ -10535,9 +10634,10 @@ function normalizeDirectOAuthProfile(provider, profile) {
   const attributes = nested?.attributes && typeof nested.attributes === 'object' ? nested.attributes : {};
   const payload = { ...(profile || {}), ...nested, ...accountPayload, ...responsePayload, ...attributes, ...kakaoProfile, ...userPayload };
   Object.assign(payload, arrayPayload);
-  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.membership_id || payload.name || payload.preferred_username || payload.login || payload.username;
+  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.userid || payload.account_id || payload.accountId || payload.membership_id || payload.name || payload.preferred_username || payload.login || (provider === 'deviantart' ? null : payload.username);
   if (!id) throw new Error('OAuth provider did not return a user id');
   const username = (provider === 'bitbucket' ? payload.nickname : null)
+    || (provider === 'fanvue' ? (payload.handle || payload.displayName) : null)
     || (provider === 'riot' && payload.gameName ? `${payload.gameName}${payload.tagLine ? `#${payload.tagLine}` : ''}` : null)
     || payload.preferred_username
     || payload.display_name
@@ -10565,6 +10665,8 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || (provider === 'strava' ? payload.profile : null)
     || payload.links?.avatar?.href
     || payload.profile_image_url
+    || (provider === 'deviantart' ? payload.usericon : null)
+    || (provider === 'fanvue' ? payload.avatarUrl : null)
     || payload.profile_image
     || payload.profile_picture
     || payload.image_url_75x75
@@ -10583,7 +10685,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     accountId: cleanAccountId(provider, id),
     username,
     avatar,
-    email: payload.email || null,
+    email: provider === 'fanvue' || provider === 'deviantart' ? null : (payload.email || null),
     emailVerified,
     identityMetadata: provider === 'wallet' ? {
       chainId: Number(payload.wallet_chain_id) === 1 ? 1 : null,
@@ -10614,16 +10716,21 @@ async function completeDirectOAuth(req, res, provider) {
   try {
     const code = String(firstQueryValue(req.query.code) || '');
     if (!code) throw new Error('Missing OAuth code');
-    if (config.provider === 'chaster'
+    if ((config.provider === 'chaster' || config.adultOnly === true)
       && (!savedState.linkAccountId
         || savedState.adultVerified !== true
         || !await accountHasAdultAccess(savedState.linkAccountId))) {
-      throw new Error('Verified 18+ access is required to finish linking Chaster');
+      throw new Error('Verified 18+ access is required to finish linking this account');
     }
     const tokenSet = await exchangeDirectOAuthCode(config, code, savedState.codeVerifier || null, {
       state,
       deviceId: firstQueryValue(req.query.device_id)
     });
+    if (config.persistRefreshToken === false) {
+      tokenSet.discardRefreshToken = true;
+      delete tokenSet.refresh_token;
+      delete tokenSet.refreshToken;
+    }
     if (!tokenSet.scope && config.scope) tokenSet.scope = config.scope;
     const providerProfile = await fetchOAuthUserInfo(config, tokenSet);
     const user = normalizeDirectOAuthProfile(config.provider, providerProfile);
@@ -13223,6 +13330,10 @@ app.get('/auth/patreon', (req, res) => beginDirectOAuth(req, res, 'patreon'));
 app.get('/auth/patreon/callback', (req, res) => completeDirectOAuth(req, res, 'patreon'));
 app.get('/auth/tiktok', (req, res) => beginDirectOAuth(req, res, 'tiktok'));
 app.get('/auth/tiktok/callback', (req, res) => completeDirectOAuth(req, res, 'tiktok'));
+app.get('/auth/deviantart', (req, res) => beginDirectOAuth(req, res, 'deviantart'));
+app.get('/auth/deviantart/callback', (req, res) => completeDirectOAuth(req, res, 'deviantart'));
+app.get('/auth/fanvue', (req, res) => beginDirectOAuth(req, res, 'fanvue'));
+app.get('/auth/fanvue/callback', (req, res) => completeDirectOAuth(req, res, 'fanvue'));
 for (const provider of EXPANDED_DIRECT_OAUTH_PROVIDERS) {
   app.get(`/auth/${provider}`, (req, res) => beginDirectOAuth(req, res, provider));
   app.get(`/auth/${provider}/callback`, (req, res) => completeDirectOAuth(req, res, provider));
@@ -15175,16 +15286,9 @@ app.delete('/api/me/identity', requireUser, async (req, res) => {
       'DELETE FROM auth_identities WHERE account_id = $1 AND provider = $2 AND provider_user_id = $3',
       [req.steamId, provider, providerUserId]
     );
-    const sameProvider = await client.query(
-      'SELECT 1 FROM auth_identities WHERE account_id = $1 AND provider = $2 LIMIT 1',
-      [req.steamId, provider]
-    );
-    if (!sameProvider.rows.length) {
-      await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, provider]);
-      if (provider === 'xbox') {
-        await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, 'codcity_xbox_licenses']);
-        codcityXboxLicenses.invalidate(req.steamId);
-      }
+    if (await clearProviderTokensWhenUnlinked(client, req.steamId, provider) && provider === 'xbox') {
+      await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, 'codcity_xbox_licenses']);
+      codcityXboxLicenses.invalidate(req.steamId);
     }
     await client.query('COMMIT');
     clearPublicProfileCache(req.steamId);

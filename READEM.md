@@ -52,6 +52,12 @@ Chaster OAuth provides the account and lock access used by Locked Launch and Cha
 
 The authorization routes are `GET /auth/chaster` and `GET /auth/chaster/callback`.
 
+### Fanvue
+
+Fanvue is a link-only identity connection. It uses the same authenticated one-time link ticket and fresh 18+ session as other restricted account links. It does not create a primary login. The requested scope is `read:self` only: no refresh, chat, media, or payment scopes. PKCE S256 and HTTP Basic client authentication are required. A rotating refresh token is not stored. Leave `FANVUE_CLIENT_ID` and `FANVUE_CLIENT_SECRET` unset to keep the button disabled. Register this exact callback in the Fanvue Developer Area when credentials are added:
+
+`https://illicit.up.railway.app/auth/fanvue/callback`
+
 ### e621, Lovense, and PiShock
 
 - e621 verifies a username once with the supplied API key. The API key is not stored.
@@ -144,6 +150,9 @@ Use a private test lock and harmless values for end-to-end validation. A healthy
 | `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | OAuth client ID |
 | `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | OAuth client secret |
 | `CHASTER_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/chaster/callback` |
+| `FANVUE_CLIENT_ID` | For Fanvue linking | Confidential OAuth client ID. Unset keeps Fanvue disabled |
+| `FANVUE_CLIENT_SECRET` | For Fanvue linking | Confidential client secret. Token exchange uses HTTP Basic, not the POST body |
+| `FANVUE_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/fanvue/callback` |
 | `CHASTER_OAUTH_SCOPE` | No | Defaults to `profile locks keyholder` |
 | `CHASTER_API_URL` | No | Defaults to `https://api.chaster.app` |
 | `CHASTER_EXTENSION_API_TOKEN` | For the partner extension | Server-only developer token for the Chaster Extensions API |

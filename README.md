@@ -213,6 +213,8 @@ For the current Railway deployment, register these exact redirect/callback URLs 
 | Strava | Authorization Callback Domain / redirect URI | `https://illicit.up.railway.app/auth/strava/callback` |
 | Bitbucket | Callback URL | `https://illicit.up.railway.app/auth/bitbucket/callback` |
 | Patreon | Redirect URI | `https://illicit.up.railway.app/auth/patreon/callback` |
+| DeviantArt | Redirect URI | `https://illicit.up.railway.app/auth/deviantart/callback` |
+| Fanvue | Redirect URI | `https://illicit.up.railway.app/auth/fanvue/callback` |
 | TikTok Login Kit | Redirect URI | `https://illicit.up.railway.app/auth/tiktok/callback` |
 | Expanded providers | Redirect URI | `https://illicit.up.railway.app/auth/<provider>/callback`, where `<provider>` is one of the configured names in `.env.example` (for example `bungie`, `eve`, `huggingface`, `netlify`, `linear`, `school42`, `naver`, `kakao`, `salesforce`, `notion`, `box`, `dropbox`, or `etsy`) |
 
@@ -255,6 +257,8 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | GET | `/auth/vk/callback` | VK redirects here with the authorization code and device ID |
 | GET | `/auth/battlenet`, `/auth/osu`, `/auth/strava` | Start game/activity OAuth sign-in or authenticated account linking |
 | GET | `/auth/bitbucket`, `/auth/patreon`, `/auth/tiktok` | Start developer/creator/social OAuth sign-in or authenticated account linking |
+| GET | `/auth/deviantart` | DeviantArt OAuth 2.1 with PKCE S256 and identity scopes `basic user`; disabled until `DEVIANTART_CLIENT_ID` and `DEVIANTART_CLIENT_SECRET` are set |
+| GET | `/auth/fanvue` | Link-only Fanvue identity for an already signed-in account. Scope is `read:self` only. PKCE S256 and HTTP Basic client authentication are required. Disabled until `FANVUE_CLIENT_ID` and `FANVUE_CLIENT_SECRET` are set |
 | GET | `/auth/riot`, `/auth/gitlab`, `/auth/digitalocean`, `/auth/heroku` | Start approved game/developer OAuth sign-in or account linking |
 | GET | `/auth/linkedin`, `/auth/entra`, `/auth/slack`, `/auth/atlassian` | Start professional/workspace OAuth sign-in or account linking |
 | GET | `/auth/pinterest`, `/auth/line`, `/auth/apple` | Start lifestyle OAuth sign-in or account linking |
@@ -286,7 +290,7 @@ Railway currently requires both the CNAME-style routing record and the TXT owner
 | POST | `/api/me/refresh-sar` | Re-sync the authenticated user's Super Animal Royale level from royale.pet |
 | POST | `/api/logout` | Invalidate the current session token |
 
-Steam, Google, Discord, Yandex, VK, WalletConnect, and local credentials can link to the same player account via the `auth_identities` table. WalletConnect requires a deployed Project ID, the Railway iframe origin on its Reown allowlist, and a signed, one-use SIWE challenge; it never requests a transaction. Spotify, SoundCloud, Stripe, PayPal, and Coinbase are deliberately link-only and cannot become login methods. PSN and WeChat remain visibly disabled until partner-approved login details exist. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
+Steam, Google, Discord, Yandex, VK, WalletConnect, and local credentials can link to the same player account via the `auth_identities` table. WalletConnect requires a deployed Project ID, the Railway iframe origin on its Reown allowlist, and a signed, one-use SIWE challenge; it never requests a transaction. Spotify, SoundCloud, Stripe, PayPal, Coinbase, and Fanvue are deliberately link-only and cannot become login methods. Stripe Connect stays on its documented `read_write` scope; that is a merchant write grant, not a profile-only read, and it does not connect a bank account. DeviantArt uses authorization-code with PKCE and the identity scopes `basic` and `user` (current whoami requirement). It does not request gallery or deviation scopes. Fanvue uses `read:self` only, stays behind the existing age gate, and does not request refresh, chat, media, or payment scopes. Its single-use refresh tokens are not stored. PSN and WeChat remain visibly disabled until partner-approved login details exist. Weasyl OAuth is not implemented: Weasyl disabled it in commit `61e9fbd497` (2024-12-19) and removed the authorize and token routes in commit `d1797d0db3`. A Weasyl API key is not OAuth. Steam inventory emotes refresh automatically during Steam authentication; there is no separate emote-sync action.
 
 Authenticator-app 2FA uses the open TOTP standard from RFC 6238, so Google Authenticator, Authy, Microsoft Authenticator, 1Password, and compatible apps work without an Authy API account or recurring provider cost. TOTP secrets and pending setup secrets are AES-256-GCM encrypted at rest. Sign-in challenges expire after five minutes, are one-use, stop after five failed attempts, and reject reuse of an already accepted time counter. QR images are generated locally with the pinned `qrcode` package; secrets are not sent to a third-party QR service. Existing one-time recovery keys are accepted as the backup factor and are consumed when used.
 
