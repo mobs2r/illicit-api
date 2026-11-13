@@ -1,5 +1,6 @@
 "use strict";
 const { createHmac } = require("node:crypto");
+const { assertNotOmertaDatabase } = require("./atlantis-db-guard");
 const {
   exactOrigin,
   embedOrigins,
@@ -31,12 +32,18 @@ function configure(env = process.env) {
     .filter(Boolean)
     .join(",");
   embedOrigins(publicEmbedOrigins);
+  // Fails closed: the built-in Omerta denylist applies even when
+  // OMERTA_SUPABASE_PROJECT_REF is unset, and an unreadable ref is refused.
+  assertNotOmertaDatabase(env.ATLANTIS_DATABASE_URL, env);
   const db = new URL(env.ATLANTIS_DATABASE_URL);
-  if (db.href.includes("fsaksmrgevuzdpcsfexj"))
-    throw new Error("Atlantis must not use the Omerta database");
   for (const key of ["sslmode", "sslcert", "sslkey", "sslrootcert"])
     db.searchParams.delete(key);
   env.DATABASE_URL = db.href;
+  // server.js falls back to these when DATABASE_URL is empty; never let an
+  // inherited value route Atlantis to another database.
+  env.SUPABASE_DB_URL = "";
+  env.POSTGRES_URL = "";
+  assertNotOmertaDatabase(env.DATABASE_URL, env);
   env.SESSION_SECRET = env.ATLANTIS_SESSION_SECRET;
   env.API_SECRET = createHmac("sha256", env.ATLANTIS_SESSION_SECRET)
     .update("atlantis:server-api:v1")
@@ -68,6 +75,7 @@ function configure(env = process.env) {
 }
 async function verifyDatabase() {
   if (process.env.PRODUCT_PROFILE !== "atlantis") return;
+  assertNotOmertaDatabase(process.env.DATABASE_URL, process.env);
   const fs = require("node:fs");
   const path = require("node:path");
   const { Pool } = require("pg");

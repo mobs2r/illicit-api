@@ -14,7 +14,7 @@ Atlantis renders root `index.html` through `atlantis-interface.js`. It is neithe
 
 ## Coordinated database cutover
 
-Target **only Atlantis: `ojryqdfdjhkflrbjpagn`**. Never apply this migration to Omerta (`fsaksmrgevuzdpcsfexj`). Do not paste mixed historical `continued-dev.sql` into either project.
+Target **only the Atlantis Supabase project** named by `ATLANTIS_SUPABASE_PROJECT_REF`. Never apply this migration to the Omerta project named by `OMERTA_SUPABASE_PROJECT_REF`. Do not paste mixed historical `continued-dev.sql` into either project, and do not commit either project ref.
 
 1. Confirm the PR targets `atlantis`, not `main`, and schedule the cutover. Keep the prototype live until the operator approves interruption.
 2. Recheck `atlantis_installation` and the count of `atlantis_accounts`. The migration aborts if prototype accounts exist: migrate those identities/balances explicitly instead of deleting them. Preserve a database backup before production cutover.
@@ -27,7 +27,7 @@ The migration was exercised in a transaction and **rolled back** during developm
 
 ## Configuration
 
-Required: `ATLANTIS_DATABASE_URL`, a fresh `ATLANTIS_SESSION_SECRET` of at least 32 characters, `ATLANTIS_ORIGIN`, and either `ATLANTIS_PRIVATE_PASSWORD` or explicit `ATLANTIS_PUBLIC_RELEASE=true`. Keep secrets server-side. `ATLANTIS_EMBED_ALLOWED_ORIGINS` allows approved parents to embed, not to perform credentialed cross-origin API requests.
+Required: `ATLANTIS_DATABASE_URL`, a fresh `ATLANTIS_SESSION_SECRET` of at least 32 characters, `ATLANTIS_ORIGIN`, and either `ATLANTIS_PRIVATE_PASSWORD` or explicit `ATLANTIS_PUBLIC_RELEASE=true`. Startup fails closed on the database: `support/atlantis-db-guard.js` refuses the Omerta project through a built-in denylist (stored as a SHA-256 digest) even when `OMERTA_SUPABASE_PROJECT_REF` is unset, and refuses any `ATLANTIS_DATABASE_URL` whose Supabase project ref it cannot read (direct `db.<ref>.supabase.co` and pooler `postgres.<ref>@*.pooler.supabase.com` URLs are supported; loopback hosts are allowed only outside production). `OMERTA_SUPABASE_PROJECT_REF` adds refs to the denylist and never removes the built-in one. When `ATLANTIS_SUPABASE_PROJECT_REF` is set, the database URL must point at that project. Keep secrets and project refs server-side. `ATLANTIS_EMBED_ALLOWED_ORIGINS` allows approved parents to embed, not to perform credentialed cross-origin API requests.
 
 Steam uses `ATLANTIS_STEAM_API_KEY`. Google/Discord/Twitch use dedicated `ATLANTIS_*_CLIENT_ID` and `ATLANTIS_*_CLIENT_SECRET` variables. Register exact Atlantis callbacks. Incomplete providers stay disabled; inherited Omerta provider secrets are cleared by the runtime adapter.
 

@@ -216,13 +216,13 @@ test('public connection tiles show handles while retaining accessible provider n
   const context=vm.createContext({URL,String,Map,Set,Array,decodeURIComponent,escapeHtml,userSettings:{},providerName:id=>({google:'Google',gunslol:'guns.lol',twitch:'Twitch'})[id]||id,
     providerProfileUrl:(_provider,_id,url)=>url,providerFaviconImg:()=>'<i></i>',isAdultAuthProvider:id=>id==='chaster',canViewAdultContent:()=>false});
   for(const [name,next] of [['identityDisplayName','sarLevelIconHtml'],['safePublicProfileIconUrl','publicIdentityLinksData'],['providerFaviconLink','getSessionToken'],['publicIdentityLinksData','publicIdentityLinks']])vm.runInContext(extract(name,next),context);
-  assert.equal(context.identityDisplayName({provider:'google',username:'mobs2r@gmail.com'}),'mobs2r');
+  assert.equal(context.identityDisplayName({provider:'google',username:'player@example.com'}),'player');
   assert.equal(context.identityDisplayName({provider:'gunslol',profileUrl:'https://guns.lol/mobs2r?ref=omerta'}),'mobs2r');
   const links=context.publicIdentityLinksData([{provider:'twitch',username:'<night>',profileUrl:'https://twitch.tv/night'},
-    {provider:'google',username:'private@gmail.com'},{provider:'discord',username:'hidden',displayOnProfile:false},{provider:'chaster',username:'restricted'}],null,{guns:'https://guns.lol/mobs2r'}).join('');
+    {provider:'google',username:'ada@example.com'},{provider:'discord',username:'hidden',displayOnProfile:false},{provider:'chaster',username:'restricted'}],null,{guns:'https://guns.lol/mobs2r'}).join('');
   assert.match(links,/aria-label="Twitch: &lt;night&gt;" data-connection-name="&lt;night&gt;"/);
   assert.match(links,/data-connection-name="mobs2r"/);
-  assert.doesNotMatch(links,/gmail|private|hidden|restricted/);
+  assert.doesNotMatch(links,/example\.com|ada|hidden|restricted/);
   assert.match(fs.readFileSync(path.join(__dirname,'../community-pages.css'),'utf8'),/content:attr\(data-connection-name\)/);
 });
 
