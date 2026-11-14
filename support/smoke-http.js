@@ -330,7 +330,12 @@ async function run() {
   const webfishingArchive = Buffer.from(await webfishingDownload.arrayBuffer());
   assert(webfishingDownload.status === 200, `Expected WEBFISHING package 200, received ${webfishingDownload.status}`);
   assert(webfishingArchive.readUInt32LE(0) === 0x04034B50, 'WEBFISHING package is not a ZIP archive');
-  assert(webfishingArchive.includes(Buffer.from('ResupplyLocker/IllicitWebfishingBridge.dll')), 'WEBFISHING ZIP omitted the canonical DLL path');
+  if (process.env.WEBFISHING_BRIDGE_DLL_URL) {
+    assert(webfishingArchive.includes(Buffer.from('ResupplyLocker/IllicitWebfishingBridge.dll')), 'WEBFISHING ZIP omitted the canonical DLL path');
+  } else {
+    assert(!webfishingArchive.includes(Buffer.from('IllicitWebfishingBridge.dll')), 'WEBFISHING ZIP included the bridge DLL without WEBFISHING_BRIDGE_DLL_URL');
+    assert(webfishingArchive.includes(Buffer.from('WEBFISHING_BRIDGE_DLL_URL')), 'WEBFISHING ZIP did not explain the external bridge DLL');
+  }
   assert(webfishingArchive.includes(Buffer.from('INSTALL.md')), 'WEBFISHING ZIP omitted installation instructions');
 
   const adultProofPreflight = await fetch(`${baseUrl}/api/chat/history`, {

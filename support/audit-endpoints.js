@@ -1092,7 +1092,7 @@ for (const [id, item] of browserCatalog) {
 }
 for (const marker of [
   'const WEBFISHING_ITEMS_ENABLED = true',
-  "require('./support/integrations/webfishing_lure/catalog.json')",
+  "loadJsonAsset('WEBFISHING_CATALOG_URL'",
   'CREATE TABLE IF NOT EXISTS webfishing_game_sessions',
   'CREATE TABLE IF NOT EXISTS webfishing_economy_events',
   "app.post('/api/integrations/webfishing/session/start'",
