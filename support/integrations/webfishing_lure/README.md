@@ -36,7 +36,7 @@ The server, not the client, is the wallet authority. It only accepts the reviewe
 
 No client-only mod can be made Cheat Engine-proof. A modified client can lie about local gameplay, so valuable or competitive economies should add dedicated-server or peer corroboration before raising reward limits. This release prevents arbitrary client-supplied coin amounts, definitions, and direct grants from becoming authoritative.
 
-The generated native catalog is `catalog.json`. Rebuild it with `node build-catalog.js` after recovering and reviewing a new official WEBFISHING build; do not silently reuse build `16887780` approval for a changed executable.
+The generated native catalog is not stored in git. Rebuild it with `node build-catalog.js` after recovering and reviewing a new official WEBFISHING build, upload that JSON to the external file host, and set `WEBFISHING_CATALOG_URL`. Do not silently reuse build `16887780` approval for a changed executable. When the URL is empty, the server keeps an empty catalog and continues to start.
 
 ## Inventory and trades
 
@@ -61,12 +61,12 @@ Legacy client-authoritative sale and purchase routes return `410 Gone`. Native s
 
 ## Files
 
-- `gdweave/IllicitWebfishingBridge.dll` — reviewed release DLL used by the download archive.
+- `gdweave/IllicitWebfishingBridge.dll` — reviewed release DLL. It is not in git. The download archive fetches it asynchronously from `WEBFISHING_BRIDGE_DLL_URL`, caches it, and omits it with an install note when that URL is empty. A configured URL that times out or fails returns HTTP 504 or 502 instead of a partial zip. Set `WEBFISHING_BRIDGE_DLL_SHA256` to the DLL's sha256 hex digest to reject a file that does not match before it is cached or served. An empty digest still serves the file and logs a warning.
 - `gdweave/manifest.json` — GDWeave metadata.
 - `gdweave/config.example.json` — optional initial host configuration.
 - `gdweave/bridge/` — C# source; ignored `bin` and `obj` files are not distributed.
-- `catalog.json` — generated, build-pinned native item definitions.
-- `build-catalog.js` — maintainer-only catalog generator.
+- `WEBFISHING_CATALOG_URL` — generated, build-pinned native item definitions, hosted outside the repository.
+- `build-catalog.js` — maintainer-only catalog generator. It writes `catalog.local.json`, which is gitignored.
 - `lure/` and `bepinex/` — legacy reference implementations; not part of the GDWeave release archive.
 
 Never add `API_SECRET`, a Steam publisher key, or a reusable administrator credential to this folder or a downloadable client package.

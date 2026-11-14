@@ -8,7 +8,7 @@ IllicitCoins are a closed grind economy. Bond coupons are treasury-funded, not n
 
 TODO: There is no existing supporter analyze-quota entitlement to extend in this pass. Leave paid quota unimplemented rather than introducing a billing provider. Any future USD/chain fulfillment must enforce a server-side allowlist limited to supporter cosmetics or analyze quota; it must never credit player balances, invoke `/api/private/add`, or trigger `add_time`, `remove_time`, or `freeze`. Donation/shop fulfillment is unchanged by this pass.
 
-This document is the isolated technical guide for the optional NSFW / 18+ surfaces in Illicit. The normal `README.md` intentionally describes only the SFW application. These features stay hidden until a signed-in user completes third-party age assurance and starts an adult session in the current browser.
+The sections below are the technical guide for the optional NSFW / 18+ surfaces in Illicit. These features stay hidden until a signed-in user completes third-party age assurance and starts an adult session in the current browser.
 
 ## Access boundary
 
