@@ -52,6 +52,12 @@ Chaster OAuth provides the account and lock access used by Locked Launch and Cha
 
 The authorization routes are `GET /auth/chaster` and `GET /auth/chaster/callback`.
 
+### Fanvue
+
+Fanvue is a link-only identity connection. It uses the same authenticated one-time link ticket and fresh 18+ session as other restricted account links. It does not create a primary login. The requested scope is `read:self` only: no refresh, chat, media, or payment scopes. PKCE S256 and HTTP Basic client authentication are required. A rotating refresh token is not stored. Leave `FANVUE_CLIENT_ID` and `FANVUE_CLIENT_SECRET` unset to keep the button disabled. Register this exact callback in the Fanvue Developer Area when credentials are added:
+
+`https://illicit.up.railway.app/auth/fanvue/callback`
+
 ### e621, Lovense, and PiShock
 
 - e621 verifies a username once with the supplied API key. The API key is not stored.
@@ -144,6 +150,9 @@ Use a private test lock and harmless values for end-to-end validation. A healthy
 | `CHASTER_CLIENT_ID` / `CHASTER_OAUTH_CLIENT_ID` | For Chaster | OAuth client ID |
 | `CHASTER_CLIENT_SECRET` / `CHASTER_OAUTH_CLIENT_SECRET` | For Chaster | OAuth client secret |
 | `CHASTER_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/chaster/callback` |
+| `FANVUE_CLIENT_ID` | For Fanvue linking | Confidential OAuth client ID. Unset keeps Fanvue disabled |
+| `FANVUE_CLIENT_SECRET` | For Fanvue linking | Confidential client secret. Token exchange uses HTTP Basic, not the POST body |
+| `FANVUE_CALLBACK_URL` | Optional | Defaults to `<API_BASE_URL>/auth/fanvue/callback` |
 | `CHASTER_OAUTH_SCOPE` | No | Defaults to `profile locks keyholder` |
 | `CHASTER_API_URL` | No | Defaults to `https://api.chaster.app` |
 | `CHASTER_EXTENSION_API_TOKEN` | For the partner extension | Server-only developer token for the Chaster Extensions API |
@@ -156,6 +165,15 @@ Use a private test lock and harmless values for end-to-end validation. A healthy
 | `CS2_DEMO_RESOLVER_TOKEN` | Optional | Bearer token sent only to the configured resolver |
 
 Never commit real OAuth secrets, Steam authentication codes, sharing codes, tokens, or device credentials.
+
+## LockLink desktop handoff
+
+LockLink is an optional Windows companion. Chaster-Strike continues to work without it through the normal extension, saved match history, share codes, and demo analysis. Installing LockLink adds live CS2 actions, a draggable timer HUD, automatic active-SteamID64 detection, and separate match attribution for main and alternate accounts. The extension links to the versioned installer release; it does not silently install or require the desktop app.
+
+- `GET /api/locklink/oauth/start` validates a temporary `127.0.0.1` callback and opens Omerta sign-in.
+- `GET /api/locklink/oauth/continue` binds the signed-in adult account to its active Chaster-Strike extension session and issues a hashed, one-use grant.
+- `POST /api/locklink/oauth/claim` consumes that two-minute grant and returns a revocable device credential.
+- `POST /api/locklink/telemetry` accepts bounded Valve GSI match summaries, retains each detected SteamID64, and uses the active extension contract for idempotent settlement.
 
 ## Database records
 

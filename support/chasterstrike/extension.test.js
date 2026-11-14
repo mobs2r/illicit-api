@@ -123,6 +123,11 @@ test('extension pages implement Chaster hash tokens and configuration save hands
   assert.ok(!main.includes('Waiting for server'));
   assert.ok(main.includes('Connect Steam'));
   assert.ok(main.includes('steam://run/730'));
+  assert.ok(main.includes('Chaster-Strike works without LockLink.'));
+  assert.ok(main.includes('OPTIONAL WINDOWS COMPANION'));
+  assert.ok(main.includes('LockLink-0.1.0-Setup-x64.exe'));
+  assert.ok(main.includes('automatic SteamID64 detection'));
+  assert.ok(main.includes('main and alternate accounts'));
   for (const marker of ['partnerConfigurationToken', 'partner_configuration_save', 'save_loading', 'save_success', 'save_failed']) {
     assert.ok(config.includes(marker), marker);
   }

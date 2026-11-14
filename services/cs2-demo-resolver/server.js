@@ -150,7 +150,8 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET' && url.pathname === '/health') {
       return json(res, gc.configured() && gc.ready ? 200 : 503, {
         status: gc.ready ? 'ready' : 'starting', configured: gc.configured(), steamGcReady: gc.ready,
-        steamOnline: gc.steamOnline, loginRetryScheduled: Boolean(gc.retryTimer), loginRetries: gc.retryAttempts,
+        steamOnline: gc.steamOnline, playingBlocked: gc.playingBlocked === true,
+        loginRetryScheduled: Boolean(gc.retryTimer), loginRetries: gc.retryAttempts,
         ...commands.health(),
         lastError: gc.lastError ? String(gc.lastError).slice(0, 160) : null
       });

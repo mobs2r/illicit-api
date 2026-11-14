@@ -95,6 +95,7 @@ Add a line to `CHANGELOG.md` under **Unreleased** in the same commit as the chan
 - **Registrar forwarding:** omerta.chat still goes through registrar URL forwarding. Add it as a Railway custom domain and switch the forwarding off. That chain is what web-filter vendors flag.
 - **Onion gateway:** not deployed yet. Follow `services/tor-onion/README.md`, then set `ONION_URL` on each site.
 - **gKnuckle odds:** base odds in gk.style's `items.json` are placeholders until the real in-game weights are filled in. The gamemode should read `GKPortal.Odds`.
+- **RUSH demo parser:** `scripts/build-demoparser2.sh` compiles a patched demoparser2 during the Omerta Railway build. Remove that script, `vendor/demoparser2`, and `support/chasterstrike/demoparser.cjs` once an npm release parses rush_001.
 - **Public release:** the code is MIT-licensed but not public yet. Before going public:
   - run a full-history secret scan (gitleaks)
   - rotate keys

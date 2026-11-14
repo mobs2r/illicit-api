@@ -142,7 +142,7 @@ for (const [key, routeLines] of routeKeys) {
 }
 
 // requireSignedIn is the Mushrum Cloud session check. Banned accounts still use it so they can opt out.
-const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|ApiKey|CodcityKey|CodcityMatchReport|ChasterExtension(?:MainSession|Configuration)|SignedIn)\b/;
+const authenticatedHandler = /\brequire(?:User|AdultAccess|ChatModerator|WebfishingToken|LockLinkDevice|ApiKey|CodcityKey|CodcityMatchReport|ChasterExtension(?:MainSession|Configuration)|SignedIn)\b/;
 const intentionallyPublicMutations = new Set([
   'POST /api/auth/register',
   'POST /api/auth/local',
@@ -160,7 +160,10 @@ const intentionallyPublicMutations = new Set([
   'POST /api/locked-launch/bridge/classic/events',
   'POST /api/logout',
   'POST /api/game/pachinko-score',
-  'POST /api/integrations/webfishing/steam-auth'
+  'POST /api/integrations/webfishing/steam-auth',
+  // One-time, two-minute grant created only after an authenticated Omerta
+  // browser session authorizes its active Chaster-Strike extension session.
+  'POST /api/locklink/oauth/claim'
 ]);
 
 for (const route of routes) {
@@ -324,6 +327,30 @@ if (!index.includes("const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', '
 if (!server.includes("authorizationClientIdParam: 'client_key'")
     || !server.includes("tokenClientIdParam: 'client_key'")) {
   fail('TikTok OAuth must use client_key for both authorization and token exchange');
+}
+for (const marker of [
+  "authorizationUrl: 'https://www.deviantart.com/oauth2/authorize'",
+  "userInfoUrl: 'https://www.deviantart.com/api/v1/oauth2/user/whoami'",
+  "scope: 'basic user'",
+  "authorizationUrl: 'https://auth.fanvue.com/oauth2/auth'",
+  "userInfoUrl: 'https://api.fanvue.com/v1/users/me'",
+  "scope: 'read:self'",
+  "'X-Fanvue-API-Version': '2025-06-26'",
+  'persistRefreshToken: false',
+  "ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster', 'fanvue'])",
+  'clearProviderTokensWhenUnlinked',
+  "readOnly: false",
+  'Stripe Connect scope read_write is a merchant write grant'
+]) {
+  if (!server.includes(marker)) fail(`Creator OAuth marker is missing: ${marker}`);
+}
+if (/weasyl/i.test(server)) fail('Weasyl OAuth must stay out of this server');
+const fanvueOauth = contentBlock(server, '  fanvue: {', '};', 'Fanvue direct OAuth config');
+if (!fanvueOauth.includes("scope: 'read:self'") || /offline_access|read:chat|read:media|write:/.test(fanvueOauth)) {
+  fail('Fanvue OAuth must stay on read:self without refresh, chat, media, or write scopes');
+}
+if (!index.includes("'deviantart'") || !index.includes("'fanvue'") || !index.includes("ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster', 'fanvue']")) {
+  fail('DeviantArt and Fanvue are not registered in the browser account linker');
 }
 
 const recipientSearchBlock = sourceBlock("app.get('/api/public/players/search'", "app.get('/api/public/leaderboard'");
@@ -600,7 +627,9 @@ for (const marker of [
   'steamcommunity.com/profiles/${steamId}',
   'const claimed = Boolean(row.account_id)',
   'account_id: claimed ? row.account_id : null',
-  'await loadB1CollectorsPublicPayload()',
+  'await loadB1CollectorsPublicPayload(b1LeaderboardPageOptions(req.query))',
+  'await loadB1IndexedOwnerRows()',
+  'COALESCE(p.hide_from_leaderboard, false) = false',
   'B1_COLLECTORS.map('
 ]) {
   if (!b1CollectorRoute.includes(marker)) fail(`B1 collector claim/cache contract is missing: ${marker}`);

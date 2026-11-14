@@ -35,7 +35,7 @@ function createChatSafety(pool) {
         || (message.channel === 'nsfw' && !adultAccess)) throw fail(404, 'Message unavailable.');
     }
     const result = await pool.query(`INSERT INTO chat_user_reports (reporter_id,target_id,category,details,message_id,evidence,channel)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (reporter_id,target_id) DO NOTHING RETURNING id`,
+      VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (reporter_id,target_id) WHERE channel <> 'profile' DO NOTHING RETURNING id`,
     [accountId, input.targetId, category, details, message?.id || null, String(message?.body || '').slice(0,1500), message?.channel || 'general']);
     if (!result.rows.length) throw fail(409, 'You have already reported this account. Your original report is kept for review.');
     return { submitted: true };
@@ -57,7 +57,7 @@ function registerChatSafetyRoutes(app, { pool, requireUser, moderation, safety, 
   app.get('/api/chat/safety', requireUser, handle(async req => {
     const [blocked, reported, role] = await Promise.all([
       pool.query(`SELECT b.target_id, p.username FROM chat_user_blocks b JOIN players p ON p.steam_id=b.target_id WHERE b.account_id=$1`, [req.steamId]),
-      pool.query('SELECT target_id FROM chat_user_reports WHERE reporter_id=$1', [req.steamId]), moderation.role(req.steamId)
+      pool.query("SELECT target_id FROM chat_user_reports WHERE reporter_id=$1 AND channel <> 'profile'", [req.steamId]), moderation.role(req.steamId)
     ]);
     return { blocked: blocked.rows, reported: reported.rows.map(row => row.target_id), canReview: role.canModerate };
   }));

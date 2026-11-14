@@ -8,6 +8,7 @@ const { pinnedFetch, TIMEOUT_MS, MAX_BYTES } = require('./bot-http');
 const { createLimiter, COUNTER_SQL, CLAIM_SQL, MARK_SENT_SQL, REFUND_SQL, SETTLE_SQL, SWEEP_CLAIMS_SQL } = require('./bot-limits');
 const { signWebhook, verifyWebhook, payloadWithinCap, EVENTS } = require('./bot-webhook');
 const { PROVIDERS, platformKey, completeModel, isZeroUsageProviderError } = require('./bot-ai');
+const { regionFor, deepseekAllowed, sendsToDeepseek, REGION_MESSAGE } = require('./ai-region');
 const { TEMPLATES, TEMPLATE_SET, planTemplate, commandOf, welcomeText } = require('./bot-templates');
 const { createBotQueue } = require('./bot-queue');
 const { createBotAccess } = require('./bot-access');
@@ -737,8 +738,11 @@ function createBotDeveloper(deps) {
     await pool.query(REFUND_SQL, [claim.id, zeroUsage === true]);
     return true;
   }
-  async function runModel(row, prompt, signal) {
+  async function runModel(row, prompt, signal, region) {
     if (silenced.has(row.id) || row.admin_disabled_at) throw fail(403, 'Bot is disabled.');
+    if (!deepseekAllowed(region) && sendsToDeepseek({ provider: row.ai_provider, model: row.ai_model, baseUrl: row.ai_base_url })) {
+      throw Object.assign(fail(451, REGION_MESSAGE), { code: 'REGION_BLOCKED' });
+    }
     await gate(row.id, '*', 'ai');
     const secret = await resolveKey(row);
     await claimMessages(row);
@@ -749,6 +753,7 @@ function createBotDeveloper(deps) {
         provider: row.ai_provider,
         model: row.ai_model,
         baseUrl: row.ai_base_url,
+        region,
         apiKey: secret.key,
         system: row.ai_system_prompt,
         prompt,
@@ -775,11 +780,11 @@ function createBotDeveloper(deps) {
       throw fail(502, 'The model refused the call.');
     }
   }
-  async function testModel({ actorId, botId, prompt, reason }) {
+  async function testModel({ actorId, botId, prompt, reason, region }) {
     const row = await owned(actorId, botId, { reason });
     if (row.adminOverride) throw fail(403, 'Stored model keys are write-only.');
     refuseWhileAdminDisabled(row);
-    const result = await runModel(row, clean(prompt, 500) || 'Say ready in one line.');
+    const result = await runModel(row, clean(prompt, 500) || 'Say ready in one line.', undefined, region);
     await audit(botId, actorId, 'ai_test', null, { provider: result.provider, last4: result.last4 });
     return { reply: result.reply, last4: result.last4, provider: result.provider, model: result.model };
   }
@@ -1120,7 +1125,8 @@ function createBotDeveloper(deps) {
     const bot = { id: botRow.id, accountId: botRow.account_id, slug: botRow.slug, displayName: botRow.display_name, enabled: true };
     await postChannel({ bot, channel, body });
   }
-  async function onChatMessage(message) {
+  async function onChatMessage(message, context = {}) {
+    const region = context.aiRegion || null;
     if (blocked() || !message || message.moderationStatus === 'hidden') return;
     const sender = String(message.steamId || '');
     if (!sender || message.user?.isBot === true || sender.startsWith('chatbot:')) return;
@@ -1148,14 +1154,16 @@ function createBotDeveloper(deps) {
       if (plan?.type === 'ai') {
         queue.enqueue(row.id, async signal => {
           try {
-            const result = await runModel(row, plan.prompt, signal);
-            if (signal?.aborted || silenced.has(row.id) || !result.reply) return;
-            await deps.bots.send({
-              bot: { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true },
-              recipientAccountId: sender,
-              body: result.reply,
-              channel: 'dm'
-            });
+            const bot = { id: row.id, accountId: row.account_id, slug: row.slug, displayName: row.display_name, enabled: true };
+            let reply;
+            try {
+              reply = (await runModel(row, plan.prompt, signal, region)).reply;
+            } catch (error) {
+              if (error.code !== 'REGION_BLOCKED') throw error;
+              reply = REGION_MESSAGE;
+            }
+            if (signal?.aborted || silenced.has(row.id) || !reply) return;
+            await deps.bots.send({ bot, recipientAccountId: sender, body: reply, channel: 'dm' });
           } catch { /* quiet when the model or the consent check refuses */ }
         });
       }
@@ -1189,7 +1197,14 @@ function createBotDeveloper(deps) {
               [bot.id, channel, plan.body, plan.delayMs]);
             await replyAs(bot, channel, 'Noted.');
           } else if (plan.type === 'ai') {
-            const result = await runModel(bot, plan.prompt, signal);
+            let result;
+            try {
+              result = await runModel(bot, plan.prompt, signal, region);
+            } catch (error) {
+              // Tell only the sender. A room reply would show everyone where they are.
+              if (error.code === 'REGION_BLOCKED') regionNotice(bot, sender, channel);
+              return;
+            }
             if (signal?.aborted || silenced.has(bot.id) || !result.reply) return;
             await replyAs(bot, channel, result.reply);
           }
@@ -1198,6 +1213,27 @@ function createBotDeveloper(deps) {
         }
       });
     }
+  }
+  // One notice per bot, person and room every 10 minutes. The map keeps
+  // insertion order, so the oldest entries come first when it is trimmed.
+  const regionNoticeAt = new Map();
+  const REGION_NOTICE_MS = 600_000;
+  const REGION_NOTICE_MAX = 5000;
+  function trimRegionNotices(at) {
+    for (const [key, seen] of regionNoticeAt) {
+      if (seen > at - REGION_NOTICE_MS && regionNoticeAt.size < REGION_NOTICE_MAX) break;
+      regionNoticeAt.delete(key);
+    }
+  }
+  function regionNotice(bot, accountId, channel) {
+    if (typeof deps.notify !== 'function' || !accountId) return;
+    const key = `${bot.id}:${accountId}:${channel}`;
+    const at = now();
+    if (regionNoticeAt.get(key) > at - REGION_NOTICE_MS) return;
+    regionNoticeAt.delete(key);
+    trimRegionNotices(at);
+    regionNoticeAt.set(key, at);
+    deps.notify(accountId, { channel, bot: bot.slug, message: `${bot.display_name || bot.slug || 'This bot'}: ${REGION_MESSAGE}` });
   }
   async function onMember(accountId, channel) {
     if (blocked() || !accountId || !CHANNEL.test(String(channel || '')) || String(accountId).startsWith('chatbot:')) return;
@@ -1510,7 +1546,7 @@ function createBotDeveloper(deps) {
       catch (error) { failJson(res, error); }
     }));
     app.post('/api/developers/bots/:id/ai/test', requireUser, managed(async (req, res) => {
-      try { sendJson(res, 200, await testModel({ actorId: req.steamId, botId: req.params.id, prompt: req.body?.prompt, reason: req.body?.reason })); }
+      try { sendJson(res, 200, await testModel({ actorId: req.steamId, botId: req.params.id, prompt: req.body?.prompt, reason: req.body?.reason, region: regionFor(req, deps.env || process.env) })); }
       catch (error) { failJson(res, error); }
     }));
     app.get('/api/developers/bots/:id/webhook', requireUser, managed(async (req, res) => {

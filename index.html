@@ -4334,6 +4334,8 @@
     .auth-login-btn.box { background: linear-gradient(145deg, #0061D5, #003F8C); border-color: #80B8FF; color: #FFF; }
     .auth-login-btn.dropbox { background: linear-gradient(145deg, #0061FF, #003C9F); border-color: #8AB6FF; color: #FFF; }
     .auth-login-btn.etsy { background: linear-gradient(145deg, #F1641E, #9D3500); border-color: #FFAD83; color: #FFF; }
+    .auth-login-btn.deviantart { background: linear-gradient(145deg, #05CC47, #037A2A); border-color: #8CFFB4; color: #04150A; }
+    .auth-login-btn.fanvue { background: linear-gradient(145deg, #418326, #1B3A10); border-color: #ADFF8C; color: #F4EFEA; }
 
     .auth-login-btn:disabled,
     .auth-login-btn:disabled:hover {
@@ -4784,6 +4786,107 @@
       color: #E08578;
       padding: 24px 12px;
       text-align: center;
+    }
+
+    .b1-collector-row.b1-tier-gold,
+    .b1-collector-row.b1-tier-diamond {
+      isolation: isolate;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .b1-collector-row.b1-tier-gold {
+      animation: b1GoldGlow 2.8s ease-in-out infinite;
+      background: linear-gradient(90deg, rgba(92, 60, 6, .78), rgba(214, 160, 38, .34) 50%, rgba(92, 60, 6, .78));
+      border-bottom-color: rgba(255, 207, 92, .55);
+      box-shadow: inset 0 0 0 1px rgba(255, 207, 92, .5), inset 0 0 14px rgba(255, 196, 54, .22), 0 0 8px rgba(255, 196, 54, .25);
+    }
+
+    .b1-collector-row.b1-tier-diamond {
+      animation: b1DiamondShimmer 3.6s linear infinite;
+      background: linear-gradient(115deg, rgba(22, 52, 84, .86) 0%, rgba(120, 206, 255, .32) 38%, rgba(236, 252, 255, .55) 50%, rgba(120, 206, 255, .32) 62%, rgba(22, 52, 84, .86) 100%);
+      background-size: 260% 100%;
+      border-bottom-color: rgba(190, 240, 255, .6);
+      box-shadow: inset 0 0 0 1px rgba(200, 244, 255, .65), inset 0 0 16px rgba(150, 225, 255, .28), 0 0 12px rgba(150, 225, 255, .35);
+    }
+
+    .b1-collector-row.b1-tier-gold::after,
+    .b1-collector-row.b1-tier-diamond::after {
+      animation: b1BannerSweep 3.4s ease-in-out infinite;
+      background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .28) 48%, rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, .28) 52%, transparent 65%);
+      content: "";
+      inset: 0;
+      pointer-events: none;
+      position: absolute;
+      transform: translateX(-120%);
+      z-index: -1;
+    }
+
+    .b1-collector-row.b1-tier-diamond::after {
+      animation-duration: 2.4s;
+      background: linear-gradient(105deg, transparent 30%, rgba(210, 248, 255, .35) 46%, rgba(255, 255, 255, .8) 50%, rgba(210, 248, 255, .35) 54%, transparent 70%);
+    }
+
+    .b1-collector-row.b1-tier-gold:hover { background: linear-gradient(90deg, rgba(112, 74, 10, .85), rgba(232, 180, 52, .42) 50%, rgba(112, 74, 10, .85)); }
+    .b1-collector-row.b1-tier-diamond:hover { background-color: rgba(30, 70, 110, .9); }
+    .b1-collector-row.b1-tier-gold .b1-collector-rank,
+    .b1-collector-row.b1-tier-gold .b1-collector-count { color: #FFD66B; text-shadow: 0 0 6px rgba(255, 200, 60, .6); }
+    .b1-collector-row.b1-tier-diamond .b1-collector-rank,
+    .b1-collector-row.b1-tier-diamond .b1-collector-count { color: #DDF7FF; text-shadow: 0 0 7px rgba(160, 230, 255, .8); }
+    .b1-collector-row.b1-tier-gold .b1-collector-avatar { border-color: #FFCF5C; }
+    .b1-collector-row.b1-tier-diamond .b1-collector-avatar { border-color: #C8F4FF; }
+
+    .b1-tier-pill {
+      border-radius: 999px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      padding: 1px 6px;
+      text-transform: uppercase;
+    }
+
+    .b1-tier-pill.gold { background: rgba(255, 196, 54, .16); border: 1px solid #FFCF5C; color: #FFD66B; }
+    .b1-tier-pill.diamond { background: rgba(160, 230, 255, .16); border: 1px solid #C8F4FF; color: #E6FAFF; }
+
+    .b1-collector-singles,
+    .b1-collector-others {
+      border-top: 1px dashed #4A1C17;
+      color: #D9A94A;
+      font-size: 12px;
+      font-style: italic;
+      font-weight: 700;
+      padding: 14px 12px;
+      text-align: center;
+    }
+
+    .b1-collector-more {
+      display: flex;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    @keyframes b1GoldGlow {
+      0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 207, 92, .45), inset 0 0 10px rgba(255, 196, 54, .16), 0 0 5px rgba(255, 196, 54, .18); }
+      50% { box-shadow: inset 0 0 0 1px rgba(255, 223, 128, .9), inset 0 0 22px rgba(255, 204, 72, .38), 0 0 16px rgba(255, 196, 54, .5); }
+    }
+
+    @keyframes b1DiamondShimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -160% 0; }
+    }
+
+    @keyframes b1BannerSweep {
+      0% { transform: translateX(-120%); }
+      60%, 100% { transform: translateX(120%); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .b1-collector-row.b1-tier-gold,
+      .b1-collector-row.b1-tier-diamond,
+      .b1-collector-row.b1-tier-gold::after,
+      .b1-collector-row.b1-tier-diamond::after { animation: none !important; }
+      .b1-collector-row.b1-tier-gold::after,
+      .b1-collector-row.b1-tier-diamond::after { display: none; }
+      .b1-collector-row.b1-tier-diamond { background-position: 50% 0; }
     }
 
     .player-sar {
@@ -5788,6 +5891,14 @@
     .directory-widget[data-theme="light"] .b1-collector-stat strong { color: #183A1B; }
     .directory-widget[data-theme="light"] .b1-collector-table { border-color: #C8E6C9; }
     .directory-widget[data-theme="light"] .b1-collector-row:hover { background: #EFF9EF; }
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-gold,
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-gold:hover { background: linear-gradient(90deg, #FFF1C2, #FFE08A 50%, #FFF1C2); border-color: #E2B33C; }
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-diamond,
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-diamond:hover { background: linear-gradient(115deg, #D8F2FF 0%, #F4FDFF 50%, #D8F2FF 100%); background-size: 260% 100%; border-color: #8FD3F0; }
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-diamond .b1-collector-rank,
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-diamond .b1-collector-count { color: #1B5E7A; text-shadow: none; }
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-gold .b1-collector-rank,
+    .directory-widget[data-theme="light"] .b1-collector-row.b1-tier-gold .b1-collector-count { color: #7A5700; text-shadow: none; }
 
     .directory-widget[data-theme="light"] .b1-collector-summary strong,
     .directory-widget[data-theme="light"] .b1-collector-name { color: #183A1B; }
@@ -22689,13 +22800,13 @@
                   </div>
                   <div class="b1-collector-stats" aria-label="B1 leaderboard summary">
                     <div class="b1-collector-stat"><strong id="b1RegisteredCount">—</strong><span>Collectors</span></div>
-                    <div class="b1-collector-stat"><strong id="b1ClaimedCount">—</strong><span>Claimed Profiles</span></div>
+                    <div class="b1-collector-stat"><strong id="b1ClaimedCount">—</strong><span>Other owners</span></div>
                     <div class="b1-collector-stat"><strong id="b1RegistryTotal">—</strong><span>Total B1</span></div>
                   </div>
                 </div>
                 <div class="b1-collector-controls">
-                  <input type="search" class="search-input" id="b1CollectorSearch" placeholder="Search collector name or SteamID64" autocomplete="off" aria-label="Search B1 collectors">
-                  <select class="filter-select" id="b1CollectorScope" aria-label="Filter B1 collectors"><option value="all">All Collectors</option><option value="claimed">Claimed</option><option value="unclaimed">Unclaimed</option></select>
+                  <input type="search" class="search-input" id="b1CollectorSearch" placeholder="Search display name" autocomplete="off" aria-label="Search B1 collectors">
+                  <select class="filter-select" id="b1CollectorScope" aria-label="Filter B1 collectors"><option value="all">All collectors</option></select>
                   <select class="filter-select" id="b1CollectorSort" aria-label="Sort B1 collectors"><option value="count">Highest B1</option><option value="name">Name</option></select>
                 </div>
                 <div class="b1-collector-table">
@@ -24166,11 +24277,33 @@
           </div>
           <div class="setting-row">
             <div>
+              <div class="setting-label">Public B1 leaderboard</div>
+              <div class="setting-description">Show your display name on the public B1 board. Off until you turn this on. Only signed-up Chaster-Strike players are listed, and Steam IDs are never shown.</div>
+            </div>
+            <div class="setting-control">
+              <input type="checkbox" id="b1LeaderboardVisible" class="setting-checkbox">
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
               <div class="setting-label">Profile</div>
               <div class="setting-description">Allow other users to open your profile page.</div>
             </div>
             <div class="setting-control">
               <input type="checkbox" id="publicProfile" class="setting-checkbox" checked>
+            </div>
+          </div>
+          <div class="setting-row" id="profileCommentsRow" hidden>
+            <div>
+              <div class="setting-label">Profile comments</div>
+              <div class="setting-description">Who can leave and read comments on your profile. You can delete any comment there.</div>
+            </div>
+            <div class="setting-control">
+              <select id="profileComments" class="setting-select">
+                <option value="off">Off</option>
+                <option value="friends">Friends</option>
+                <option value="everyone">Everyone</option>
+              </select>
             </div>
           </div>
           <div class="setting-row">
@@ -24886,6 +25019,8 @@
         box: { enabled: false },
         dropbox: { enabled: false, linkOnly: true },
         etsy: { enabled: false, linkOnly: true },
+        deviantart: { enabled: false },
+        fanvue: { enabled: false, linkOnly: true, adultOnly: true },
         bsky: { enabled: false, manualOnly: true },
         wallet: { enabled: false, manualOnly: true }
       },
@@ -24969,7 +25104,9 @@
       avatarShape: 'circle',
       gravatarEmail: '',
       hideFromLeaderboard: false,
+      b1LeaderboardVisible: false,
       publicProfile: true,
+      profileComments: 'friends',
       publicInventory: true,
       publicActivity: true,
       publicCryptoBalances: false,
@@ -25151,6 +25288,8 @@
       box: { name: 'Box', domain: 'box.com', className: 'box' },
       dropbox: { name: 'Dropbox', domain: 'dropbox.com', className: 'dropbox' },
       etsy: { name: 'Etsy', domain: 'etsy.com', className: 'etsy' },
+      deviantart: { name: 'DeviantArt', domain: 'deviantart.com', className: 'deviantart' },
+      fanvue: { name: 'Fanvue', domain: 'fanvue.com', className: 'fanvue', adult: true },
       youtube: { name: 'YouTube', domain: 'youtube.com', className: '' },
       googleplay: { name: 'Google Play Games', domain: 'play.google.com', className: '' },
       applemusic: { name: 'Apple Music', domain: 'music.apple.com', className: '' },
@@ -25174,7 +25313,7 @@
       'strava', 'patreon', 'eve', 'bungie', 'huggingface', 'netlify', 'school42'
     ];
     const AUTH_PROVIDER_POPULARITY_INDEX = new Map(AUTH_PROVIDER_POPULARITY.map((id, index) => [id, index]));
-    const CONNECTION_ONLY_PROVIDERS = new Set(['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy']);
+    const CONNECTION_ONLY_PROVIDERS = new Set(['stripe', 'paypal', 'coinbase', 'linear', 'notion', 'dropbox', 'etsy', 'fanvue']);
 
     function sortAuthProvidersByPopularity(providers) {
       return [...new Set(providers)].sort((a, b) =>
@@ -25238,6 +25377,8 @@
       if (provider === 'strava' && id) return `https://www.strava.com/athletes/${encodeURIComponent(id)}`;
       if (provider === 'bitbucket') return 'https://bitbucket.org/account/settings/';
       if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
+      if (provider === 'deviantart') return 'https://www.deviantart.com/';
+      if (provider === 'fanvue') return 'https://www.fanvue.com/';
       if (provider === 'tiktok') return 'https://www.tiktok.com/';
       if (provider === 'riot') return 'https://account.riotgames.com/';
       if (provider === 'gitlab' && id) return `https://gitlab.com/${encodeURIComponent(id)}`;
@@ -25767,7 +25908,7 @@
         mood: 'still',
         title: 'B1 Collectors',
         keywords: 'b1 steam collector claimed unclaimed inventory leaderboard profile',
-        text: "The B1 collector board includes every parsed Steam profile, whether or not it has claimed an Illicit account. Claimed names link to Illicit profiles; unclaimed names link to Steam.",
+        text: "The B1 board indexes every verified Steam inventory holding 2 or more B1, whether or not it has claimed an Illicit account. Over 100 earns a gold banner and over 1,000 a diamond banner; single-B1 owners are tallied at the end. Claimed names link to Illicit profiles; unclaimed names link to Steam.",
         actions: [{ label: 'Open Profiles', type: 'tab', tab: 'profiles' }]
       },
       {
@@ -26741,7 +26882,8 @@
     function authProviderButton(provider, attributes, label, options = {}) {
       const configured = authProviderEnabled(provider);
       const disabled = options.disabled || !configured;
-      const title = options.title || (!configured ? authProviderDisabledReason(provider) : '');
+      const scopeWarning = String(authConfig?.providers?.[provider]?.scopeWarning || adultAuthConfig?.providers?.[provider]?.scopeWarning || '');
+      const title = options.title || [!configured ? authProviderDisabledReason(provider) : '', scopeWarning].filter(Boolean).join(' ');
       return `<button type="button" class="steam-login-btn-modal auth-login-btn${authProviderClass(provider)}" ${attributes} ${disabled ? 'disabled aria-disabled="true"' : ''} ${title ? `title="${escapeHtml(title)}"` : ''}>${providerFaviconImg(provider, providerName(provider), true)}<span>${escapeHtml(label)}</span></button>`;
     }
 
@@ -26781,7 +26923,7 @@
         vk_not_configured: 'VK sign-in is unavailable.',
         chaster_not_configured: 'Chaster is unavailable.',
         chaster_link_requires_account: 'Sign in to Illicit first, then link Chaster from the 18+ integration panel.',
-        adult_verification_required: 'Verify that you are 18+ in Settings before linking Chaster.',
+        adult_verification_required: 'Verify that you are 18+ in Settings before linking this connection.',
         reddit_not_configured: 'Reddit sign-in is unavailable.',
         twitch_not_configured: 'Twitch sign-in is unavailable.',
         kick_not_configured: 'Kick sign-in is unavailable.',
@@ -27932,9 +28074,14 @@
         } else avatarSourceInput.value = userSettings.avatarSource;
       }
       if (avatarShapeInput) avatarShapeInput.value = userSettings.avatarShape === 'square' ? 'square' : 'circle';
+      const profileCommentsInput = document.getElementById('profileComments');
+      if (profileCommentsInput) profileCommentsInput.value = profileCommentMode();
+      const profileCommentsRow = document.getElementById('profileCommentsRow');
+      if (profileCommentsRow) profileCommentsAvailable().then(on => { profileCommentsRow.hidden = !on; });
       if (gravatarInput) gravatarInput.value = userSettings.gravatarEmail || '';
       const checkboxValues = {
         hideFromLeaderboard: !!userSettings.hideFromLeaderboard,
+        b1LeaderboardVisible: userSettings.b1LeaderboardVisible === true,
         publicProfile: userSettings.publicProfile !== false,
         publicInventory: userSettings.publicInventory !== false,
         publicActivity: userSettings.publicActivity !== false,
@@ -27998,7 +28145,9 @@
       userSettings.avatarShape = document.getElementById('avatarShape')?.value === 'square' ? 'square' : 'circle';
       userSettings.gravatarEmail = document.getElementById('gravatarEmail')?.value || '';
       userSettings.hideFromLeaderboard = document.getElementById('hideFromLeaderboard')?.checked === true;
+      userSettings.b1LeaderboardVisible = document.getElementById('b1LeaderboardVisible')?.checked === true;
       userSettings.publicProfile = document.getElementById('publicProfile')?.checked !== false;
+      userSettings.profileComments = ['off', 'friends', 'everyone'].includes(document.getElementById('profileComments')?.value) ? document.getElementById('profileComments').value : 'friends';
       userSettings.publicInventory = document.getElementById('publicInventory')?.checked !== false;
       userSettings.showBackpack = userSettings.publicInventory;
       userSettings.publicActivity = document.getElementById('publicActivity')?.checked !== false;
@@ -33037,12 +33186,12 @@
 
     const GAME_CONNECTION_PROVIDERS = ['steam', 'xbox', 'epic', 'riot', 'psn', 'roblox', 'gog', 'battlenet', 'osu', 'bungie', 'eve'];
     const SOCIAL_CONNECTION_PROVIDERS = ['discord', 'google', 'yandex', 'vk', 'twitch', 'kick', 'reddit', 'facebook', 'x', 'tiktok', 'pinterest', 'line', 'wechat', 'naver', 'kakao', 'apple', 'bsky', 'wallet'];
-    const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon', 'etsy'];
+    const ACTIVITY_CONNECTION_PROVIDERS = ['strava', 'patreon', 'etsy', 'deviantart'];
     const DEVELOPER_CONNECTION_PROVIDERS = ['github', 'gitlab', 'bitbucket', 'digitalocean', 'heroku', 'huggingface', 'netlify', 'linear', 'school42'];
     const ENTERPRISE_CONNECTION_PROVIDERS = ['linkedin', 'entra', 'slack', 'atlassian', 'salesforce', 'notion', 'box', 'dropbox'];
     const FINANCE_CONNECTION_PROVIDERS = ['stripe', 'paypal', 'coinbase'];
     const MUSIC_CONNECTION_PROVIDERS = ['spotify', 'soundcloud'];
-    const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster'];
+    const ADULT_OAUTH_CONNECTION_PROVIDERS = ['chaster', 'fanvue'];
     let apiConnectionCatalog = [];
     let apiConnections = [];
 
@@ -34050,8 +34199,31 @@
       }
     }
 
+    function lockLinkAuthorizationState() {
+      const value = new URLSearchParams(window.location.search).get('locklink') || '';
+      return /^[A-Za-z0-9_-]{40,100}$/.test(value) ? value : '';
+    }
+
+    function resumeLockLinkAuthorization() {
+      const state = lockLinkAuthorizationState();
+      if (!state) return false;
+      if (!currentUser || !getSessionToken()) {
+        openAccountSettings();
+        if (sessionStorage.getItem('omerta_locklink_prompted') !== state) {
+          sessionStorage.setItem('omerta_locklink_prompted', state);
+          showToast('Sign in to Omerta to connect LockLink.', 'info');
+        }
+        return false;
+      }
+      sessionStorage.removeItem('omerta_locklink_prompted');
+      const target = new URL(`${API_BASE}/api/locklink/oauth/continue`);
+      target.searchParams.set('state', state);
+      window.location.replace(target.toString());
+      return true;
+    }
+
     function authProviderUrl(provider, options = {}) {
-      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'tumblr', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
+      const safeProvider = ['steam', 'discord', 'google', 'yandex', 'vk', 'chaster', 'reddit', 'twitch', 'kick', 'xbox', 'epic', 'roblox', 'facebook', 'gog', 'x', 'github', 'spotify', 'soundcloud', 'tumblr', 'battlenet', 'osu', 'strava', 'bitbucket', 'patreon', 'tiktok', 'riot', 'gitlab', 'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian', 'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple', 'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver', 'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'deviantart', 'fanvue', 'bsky', 'wallet'].includes(provider) ? provider : 'steam';
       const params = new URLSearchParams({ returnTo: options.returnTo || steamAuthReturnTo() });
       if (options.linkTicket) params.set('linkTicket', options.linkTicket);
       return `${API_BASE}/auth/${safeProvider}?${params.toString()}`;
@@ -34113,15 +34285,15 @@
     }
 
     async function beginAuthProvider(provider, options = {}) {
-      if (provider === 'chaster' && (!currentUser || !getSessionToken() || !canViewAdultContent())) {
-        showToast('Sign in and verify 18+ access before linking Chaster.', 'warning');
+      if (isAdultAuthProvider(provider) && (!currentUser || !getSessionToken() || !canViewAdultContent())) {
+        showToast(`Sign in and verify 18+ access before linking ${providerName(provider)}.`, 'warning');
         return;
       }
       if (!authProviderEnabled(provider)) {
         showToast(authProviderDisabledReason(provider), 'warning');
         return;
       }
-      const linkRequested = options.link === true || provider === 'chaster' || Boolean(currentUser);
+      const linkRequested = options.link === true || isAdultAuthProvider(provider) || Boolean(currentUser);
       let linkTicket = '';
       if (linkRequested) {
         try {
@@ -34266,6 +34438,8 @@
       } else {
         if (localStorage.getItem('crabcoin_token')) {
           checkLoginStatus();
+        } else if (lockLinkAuthorizationState()) {
+          await checkLoginStatus();
         }
       }
     }
@@ -34315,6 +34489,7 @@
         refreshAuthLockedTabs();
         refreshCommunityChatControls();
         if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ apiBase: API_BASE });
+        resumeLockLinkAuthorization();
         return;
       }
 
@@ -34442,6 +34617,7 @@
       }
       renderChasterIntegration();
       if (document.getElementById('billingView')?.style.display === 'block') window.OmertaBilling?.open({ token: getSessionToken(), apiBase: API_BASE });
+      if (currentUser) resumeLockLinkAuthorization();
     }
 
     async function logoutUser() {
@@ -34999,6 +35175,10 @@
     let b1CollectorsRefreshRequest = null;
     let b1CollectorsPollTimer = null;
     let b1CollectorsPollAttempts = 0;
+    let b1CollectorsPage = { has_more: false, next_offset: null };
+    let b1CollectorsSingles = 0;
+    let b1CollectorsOtherOwners = 0;
+    const B1_COLLECTORS_PAGE_SIZE = 100;
     const B1_COLLECTOR_AVATAR_FALLBACK = 'https://avatars.fastly.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg';
 
     function catalogItemOrRaw(id) {
@@ -37287,12 +37467,114 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         panel.querySelectorAll('[data-profile-section]').forEach(el => el.hidden = el.dataset.profileSection !== section);
         panel.querySelectorAll('[data-profile-tab]').forEach(button => { button.classList.toggle('active', button.dataset.profileTab === section); button.setAttribute('aria-pressed', String(button.dataset.profileTab === section)); });
       };
-      panel.querySelectorAll('[data-profile-tab]').forEach(button => button.onclick = () => button.dataset.profileTab === 'appearance' ? openOwnProfileAppearance() : select(button.dataset.profileTab));
+      const show = section => {
+        select(section);
+        if (section === 'comments') loadProfileComments(panel.querySelector('[data-profile-comments]'), isSelf);
+      };
+      panel.querySelectorAll('[data-profile-tab]').forEach(button => button.onclick = () => button.dataset.profileTab === 'appearance' ? openOwnProfileAppearance() : show(button.dataset.profileTab));
       panel.querySelectorAll('[data-profile-edit-section]').forEach(button => button.addEventListener('click', () => openProfileSettingsSection(button.dataset.profileEditSection, button.dataset.profileEditFocus)));
       panel.querySelector('[data-profile-loadout]')?.addEventListener('click', () => switchTab('inventory'));
       panel.querySelector('[data-profile-account-settings]')?.addEventListener('click', openAccountSettings);
       select('overview');
       panel.focus({ preventScroll: true });
+    }
+
+    // The tab and the setting stay hidden until the server reports that the
+    // comments table exists. A "no" is rechecked after a minute.
+    let profileCommentsStatus = null;
+    function profileCommentsAvailable() {
+      if (IS_ATLANTIS) return Promise.resolve(false);
+      if (profileCommentsStatus && (profileCommentsStatus.on || Date.now() - profileCommentsStatus.at < 60000)) return profileCommentsStatus.promise;
+      const entry = { at: Date.now(), on: false };
+      entry.promise = fetch(`${API_BASE}/api/profile-comments-status`)
+        .then(res => res.ok ? res.json() : {})
+        .then(data => { entry.on = data?.enabled === true; return entry.on; })
+        .catch(() => false);
+      profileCommentsStatus = entry;
+      return entry.promise;
+    }
+
+    function profileCommentMode() {
+      return ['off', 'friends', 'everyone'].includes(userSettings.profileComments) ? userSettings.profileComments : 'friends';
+    }
+
+    const PROFILE_COMMENT_REASONS = [['harassment', 'Harassment'], ['hate', 'Hate'], ['spam', 'Spam'], ['sexual', 'Sexual content'], ['violence', 'Violence'], ['other', 'Other']];
+
+    async function profileCommentRequest(path, options = {}) {
+      const res = await fetch(`${API_BASE}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders(), ...(options.headers || {}) } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Profile comments are unavailable right now.');
+      return data;
+    }
+
+    function profileCommentHtml(comment) {
+      const when = comment.createdAt ? new Date(comment.createdAt).toLocaleString() : '';
+      const avatar = comment.author?.avatar ? `<img src="${escapeHtml(comment.author.avatar)}" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer">` : '';
+      return `<article class="item-card profile-comment" data-comment-id="${escapeHtml(comment.id)}">
+        <div class="item-meta">${avatar}<strong>${escapeHtml(comment.author?.username || 'Player')}</strong>${comment.author?.uid ? ` <small>UID ${Number(comment.author.uid)}</small>` : ''} <small>${escapeHtml(when)}</small></div>
+        <p>${escapeHtml(comment.body)}</p>
+        <div class="profile-comment-actions">${comment.canDelete ? '<button type="button" class="omerta-btn" data-comment-delete>Delete</button>' : ''}${comment.canReport ? '<button type="button" class="omerta-btn" data-comment-report>Report</button>' : ''}</div>
+      </article>`;
+    }
+
+    async function loadProfileComments(section, isSelf, before = null) {
+      if (!section) return;
+      const uid = Number(section.dataset.profileComments);
+      if (!before) section.innerHTML = '<div class="community-empty">Loading comments…</div>';
+      let data;
+      try { data = await profileCommentRequest(`/api/profile-comments/${uid}${before ? `?before=${encodeURIComponent(before)}` : ''}`); }
+      catch (error) { section.innerHTML = `<div class="community-empty">${escapeHtml(error.message)}</div>`; return; }
+      const list = (data.comments || []).map(profileCommentHtml).join('');
+      if (before) {
+        section.querySelector('[data-comment-more]')?.remove();
+        section.querySelector('.profile-comment-list')?.insertAdjacentHTML('beforeend', list);
+      } else {
+        const ownerControl = isSelf ? `<div class="profile-record"><label>Who can comment <select class="setting-select" data-comment-mode>${[['off', 'Off'], ['friends', 'Friends'], ['everyone', 'Everyone']].map(([value, label]) => `<option value="${value}"${(data.mode || profileCommentMode()) === value ? ' selected' : ''}>${label}</option>`).join('')}</select></label><small>Off hides comments from everyone but you. Friends is the default.</small></div>` : '';
+        const form = data.canPost ? `<form class="profile-comment-form" data-comment-form><textarea maxlength="500" rows="3" required placeholder="Leave a comment" aria-label="Comment"></textarea><button type="submit" class="omerta-btn">Post</button></form>` : '';
+        const empty = !data.canRead ? '<div class="community-empty">Comments on this profile are limited to friends or switched off.</div>' : (!list ? '<div class="community-empty">No comments yet.</div>' : '');
+        section.innerHTML = `${ownerControl}${form}${empty}<div class="profile-comment-list">${list}</div>`;
+        bindProfileCommentControls(section, isSelf);
+      }
+      if (data.nextCursor) section.insertAdjacentHTML('beforeend', `<button type="button" class="omerta-btn" data-comment-more="${escapeHtml(data.nextCursor)}">Older comments</button>`);
+      section.querySelector('[data-comment-more]')?.addEventListener('click', event => loadProfileComments(section, isSelf, event.currentTarget.dataset.commentMore));
+    }
+
+    function bindProfileCommentControls(section, isSelf) {
+      section.querySelector('[data-comment-mode]')?.addEventListener('change', async event => {
+        userSettings.profileComments = event.target.value;
+        const saved = await persistUserSettings();
+        if (saved === false) showToast('Could not save the comment setting.', 'error');
+        loadProfileComments(section, isSelf);
+      });
+      section.querySelector('[data-comment-form]')?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const field = event.currentTarget.querySelector('textarea');
+        const button = event.currentTarget.querySelector('button');
+        button.disabled = true;
+        try {
+          await profileCommentRequest(`/api/profile-comments/${Number(section.dataset.profileComments)}`, { method: 'POST', body: JSON.stringify({ body: field.value }) });
+          loadProfileComments(section, isSelf);
+        } catch (error) { showToast(error.message, 'error'); button.disabled = false; }
+      });
+      section.addEventListener('click', async event => {
+        const card = event.target.closest('[data-comment-id]');
+        if (!card) return;
+        const id = encodeURIComponent(card.dataset.commentId);
+        if (event.target.closest('[data-comment-delete]')) {
+          if (!confirm('Delete this comment?')) return;
+          try { await profileCommentRequest(`/api/profile-comments/comment/${id}`, { method: 'DELETE' }); card.remove(); }
+          catch (error) { showToast(error.message, 'error'); }
+        } else if (event.target.closest('[data-comment-report]')) {
+          const reason = prompt(`Reason (${PROFILE_COMMENT_REASONS.map(([value]) => value).join(', ')})`, 'harassment');
+          if (!reason) return;
+          const details = prompt('What happened? (5–1500 characters)');
+          if (!details) return;
+          try {
+            await profileCommentRequest(`/api/profile-comments/comment/${id}/report`, { method: 'POST', body: JSON.stringify({ category: reason.trim().toLowerCase(), details }) });
+            showToast('Report sent to moderators.');
+          } catch (error) { showToast(error.message, 'error'); }
+        }
+      });
     }
 
     function closePublicProfile(options = {}) {
@@ -37317,9 +37599,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       restoreScroll();
       let profileData = null;
       try {
-        profileData = player.steam_id
-          ? await fetchPublicProfileData(player.steam_id)
-          : await fetchPublicProfileByAnyIdentifier(player.uid || player.profile_username || player.username);
+        [profileData] = await Promise.all([
+          player.steam_id
+            ? fetchPublicProfileData(player.steam_id)
+            : fetchPublicProfileByAnyIdentifier(player.uid || player.profile_username || player.username),
+          profileCommentsAvailable()
+        ]);
       } catch (err) {
         if (chaoticRenderSequence !== chaoticProfileRenderSequence) return;
         panel.innerHTML = `<div class="public-profile-panel"><div class="item-card"><div class="item-name-small">Profile unavailable</div><div class="item-meta">${escapeHtml(err.message || 'Could not load profile data.')}</div></div></div>`;
@@ -37329,6 +37614,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         return;
       }
       const profilePlayer = { ...player, ...(profileData.player || {}) };
+      const profileCommentsOn = await profileCommentsAvailable();
       if (chaoticRenderSequence !== chaoticProfileRenderSequence) return;
       if (profilePlayer.account_deleted || profilePlayer.deleted_at) {
         const uid = Number(profilePlayer.uid) || null;
@@ -37386,11 +37672,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         <div class="public-profile-head"><img class="public-profile-avatar ${avatarShape}" src="${escapeHtml(profilePlayer.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="${escapeHtml(profilePlayer.username || 'Player')} avatar">
           <div><h1>${styledProfileNameHtml(profilePlayer.username || 'Anonymous', profilePlayer)}</h1><p class="profile-tagline">${escapeHtml(profilePlayer.profile_tagline || '')}</p>${linkedIdentityHtml}${profileBioHtml(profilePlayer.profile_bio)}
           <div class="profile-social-actions"><button type="button" class="omerta-btn" data-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Follow</button><button type="button" class="omerta-btn" data-add-friend-player="${escapeHtml(profilePlayer.steam_id || '')}">Add friend</button><button type="button" class="omerta-btn" data-trade-player="${escapeHtml(profilePlayer.steam_id || '')}">Trade</button><button type="button" class="omerta-btn" data-send-player="${escapeHtml(profilePlayer.username || '')}">Send coins</button></div></div></div>
-        <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],...(profileData.codcity ? [['codcity','Cod.City']] : []),['connections','Connections'],...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
+        <nav class="profile-page-tabs" aria-label="Profile sections">${[['overview','Overview'],['stats','Game records'],['collection','Collection'],...(profileData.codcity ? [['codcity','Cod.City']] : []),['connections','Connections'],...(profileCommentsOn && Number(profilePlayer.uid) ? [['comments','Comments']] : []),...(isSelf ? [['appearance','Appearance']] : [])].map(([id,label]) => `<button type="button" class="omerta-btn" data-profile-tab="${id}">${label}</button>`).join('')}</nav>
         <section data-profile-section="overview"><div class="profile-overview-grid"><div class="profile-record"><span>Wallet</span><strong>${formatProfileCoins(balance)} <small>Coins</small></strong></div><div class="profile-record"><span>Total arcade bonus</span><strong>+${Number(profilePlayer.coin_bonus_percent || 0).toFixed(2)}%</strong><small>B1 ${formatProfileCoins(b1Count)} · SAR level ${Number(profilePlayer.sar_level) || 0} (+${Number(profilePlayer.sar_bonus_percent || 0).toFixed(2)}% SAR)${Number(profilePlayer.coin_booster_multiplier) > 1 ? ` · ${Number(profilePlayer.coin_booster_multiplier)}× booster` : ''}</small></div><div class="profile-record"><span>Member since</span><strong>${profilePlayer.joined_at ? escapeHtml(new Date(profilePlayer.joined_at).toLocaleDateString()) : '—'}</strong></div></div>${profilePresenceHtml(profileData.presence)}${cryptoProfileHtml}${loadoutSectionHtml}</section>
         <section data-profile-section="stats" hidden>${statsHtml}</section><section data-profile-section="collection" hidden>${privateInventory ? '<div class="community-empty">This collection is private.</div>' : inventorySectionHtml}</section>
         ${profileData.codcity ? `<section data-profile-section="codcity" hidden>${codcityProfileHtml(profileData.codcity)}</section>` : ''}
         <section data-profile-section="connections" hidden>${linkedIdentityHtml ? '<div class="profile-connection-grid">' + linkedIdentityHtml + '</div>' : ''}${externalConnectionsHtml}${chaoticWidgetsHtml}${!linkedIdentityHtml && !externalConnectionsHtml && !chaoticWidgetsHtml ? '<div class="community-empty">No public connections shared yet.</div>' : ''}</section>
+        ${profileCommentsOn && Number(profilePlayer.uid) ? `<section data-profile-section="comments" data-profile-comments="${Number(profilePlayer.uid)}" hidden></section>` : ''}
         ${isSelf ? '<section data-profile-section="appearance" hidden></section>' : ''}
       </article>`;
       bindProfilePage(panel, profilePlayer, isSelf);
@@ -37572,7 +37859,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const scope = document.getElementById('b1CollectorScope')?.value || 'all';
       const sort = document.getElementById('b1CollectorSort')?.value || 'count';
       return b1CollectorsData.filter(collector => {
-        const haystack = [collector.steam_username, collector.username, collector.illicit_username, collector.steam_id]
+        const haystack = [collector.display_name, collector.username, collector.illicit_username]
           .filter(Boolean).join(' ').toLowerCase();
         if (search && !haystack.includes(search)) return false;
         if (scope === 'claimed' && !collector.claimed) return false;
@@ -37580,9 +37867,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         return true;
       }).sort((a, b) => {
         if (sort === 'name') {
-          const displayName = collector => collector.claimed
-            ? (collector.illicit_username || collector.steam_username || collector.username || '')
-            : (collector.steam_username || collector.username || '');
+          const displayName = collector => collector.display_name || collector.illicit_username || collector.username || '';
           return displayName(a).localeCompare(displayName(b));
         }
         const aKnown = b1CollectorHasCount(a);
@@ -37600,21 +37885,19 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         if (element) element.textContent = value;
       };
       setText('b1RegisteredCount', Number(summary.registered ?? b1CollectorsData.length).toLocaleString());
-      setText('b1ClaimedCount', Number(summary.claimed ?? b1CollectorsData.filter(row => row.claimed).length).toLocaleString());
+      setText('b1ClaimedCount', Number(summary.other_owners ?? b1CollectorsOtherOwners ?? 0).toLocaleString());
       setText('b1RegistryTotal', Number(summary.total_b1 ?? b1CollectorsData.reduce((total, row) => total + (b1CollectorHasCount(row) ? Number(row.b1_count) : 0), 0)).toLocaleString());
     }
 
     function b1CollectorNameLinkHtml(collector = {}) {
-      const claimedProfile = collector.claimed && (collector.uid || collector.profile_username || collector.account_id);
-      const displayName = claimedProfile
-        ? (collector.illicit_username || collector.steam_username || collector.username || 'Collector')
-        : (collector.steam_username || collector.username || 'Steam collector');
-      const href = claimedProfile
-        ? queryRouteAbsolute('id', collector.uid || collector.profile_username || collector.account_id)
-        : collector.steam_profile_url;
-      const external = claimedProfile ? '' : ' target="_blank" rel="noopener noreferrer"';
-      const name = claimedProfile ? styledProfileNameHtml(displayName, collector) : escapeHtml(displayName);
-      return `<a class="b1-collector-name" href="${escapeHtml(href || '#')}"${external}>${name}</a>`;
+      const displayName = String(collector.display_name || collector.illicit_username || collector.username || collector.steam_username || 'Collector')
+        .replace(/7656119\d{10}/g, '')
+        .replace(/https?:\/\/steamcommunity\.com\S*/gi, '')
+        .trim() || 'Collector';
+      const name = typeof styledProfileNameHtml === 'function'
+        ? styledProfileNameHtml(displayName, collector)
+        : escapeHtml(displayName);
+      return `<span class="b1-collector-name">${name}</span>`;
     }
 
     function renderB1Collectors() {
@@ -37622,29 +37905,63 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       if (!container) return;
       updateB1CollectorSummary();
       const sorted = b1CollectorFilteredRows();
+      const footer = b1CollectorFooterHtml();
       if (!sorted.length) {
-        container.innerHTML = '<div class="b1-collector-empty">No collectors match these filters.</div>';
+        container.innerHTML = '<div class="b1-collector-empty">No collectors match these filters.</div>' + footer;
+        b1CollectorBindFooter(container);
         return;
       }
+      const sortMode = document.getElementById('b1CollectorSort')?.value || 'count';
       container.innerHTML = sorted.map((collector, index) => {
-        const steamName = escapeHtml(collector.steam_username || collector.username || 'Steam collector');
         const hasCount = b1CollectorHasCount(collector);
         const countLabel = hasCount ? Math.max(0, Number(collector.b1_count)).toLocaleString() : '—';
-        const countTitle = collector.b1_sync_status === 'error' ? (hasCount ? 'Last verified count. Steam refresh is unavailable.' : 'Steam inventory is currently unavailable. Retrying later.') : !hasCount ? 'First scan pending' : 'Verified Steam inventory';
-        return `<div class="b1-collector-row" data-b1-steam-id="${escapeHtml(collector.steam_id)}">
-          <span class="b1-collector-rank">${index + 1}</span>
+        const countTitle = collector.b1_sync_status === 'error' ? (hasCount ? 'Last verified count. Refresh is unavailable.' : 'Count is currently unavailable. Retrying later.') : !hasCount ? 'First scan pending' : 'Verified count';
+        const tier = collector.b1_tier === 'diamond' || collector.b1_tier === 'gold' ? collector.b1_tier : '';
+        const rank = sortMode === 'count' && Number.isFinite(Number(collector.rank)) && Number(collector.rank) > 0 ? Number(collector.rank) : index + 1;
+        const avatar = String(collector.avatar || '');
+        const safeAvatar = avatar && !/steamcommunity\.com/i.test(avatar) && !/7656119\d{10}/.test(avatar) ? avatar : B1_COLLECTOR_AVATAR_FALLBACK;
+        return `<div class="b1-collector-row${tier ? ` b1-tier-${tier}` : ''}" data-b1-rank="${rank}"${tier ? ` data-b1-tier="${tier}"` : ''}>
+          <span class="b1-collector-rank">${rank}</span>
           <span class="b1-collector-identity">
-            <a href="${escapeHtml(collector.steam_profile_url)}" target="_blank" rel="noopener noreferrer" title="Open ${steamName} on Steam"><img class="b1-collector-avatar" src="${escapeHtml(collector.avatar || B1_COLLECTOR_AVATAR_FALLBACK)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'"></a>
+            <img class="b1-collector-avatar" src="${escapeHtml(safeAvatar)}" alt="" loading="lazy" onerror="this.src='${B1_COLLECTOR_AVATAR_FALLBACK}'">
             <span class="b1-collector-copy">
               ${b1CollectorNameLinkHtml(collector)}
-              <span class="b1-collector-links">
-                <span class="b1-claim-pill ${collector.claimed ? 'claimed' : ''}">${collector.claimed ? 'Claimed' : 'Unclaimed'}</span>
-              </span>
+              <span class="b1-collector-links">${tier ? `<span class="b1-tier-pill ${tier}">${tier === 'diamond' ? 'Diamond' : 'Gold'}</span>` : ''}</span>
             </span>
           </span>
-          <span class="b1-collector-count" title="${escapeHtml(countTitle)}"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span><small class="b1-sync-note">${collector.b1_sync_status === 'error' ? (hasCount ? 'Cached · retrying later' : 'Steam unavailable') : !hasCount ? 'Scanning…' : ''}</small></span>
+          <span class="b1-collector-count" title="${escapeHtml(countTitle)}"><span class="b1-collector-count-value"><span class="leaderboard-icon b1-icon"><img src="https://images.guns.lol/721920c5c16b94fbe460e95f201414f587469750/l0aryR.png" alt="B1"></span>${countLabel}</span><small class="b1-sync-note">${collector.b1_sync_status === 'error' ? (hasCount ? 'Cached · retrying later' : 'Unavailable') : !hasCount ? 'Scanning…' : ''}</small></span>
         </div>`;
-      }).join('');
+      }).join('') + footer;
+      b1CollectorBindFooter(container);
+    }
+
+    function b1CollectorFooterHtml() {
+      if (b1CollectorsPage && b1CollectorsPage.has_more) {
+        return '<div class="b1-collector-more"><button type="button" class="omerta-btn" data-b1-more>Load more collectors</button></div>';
+      }
+      const singles = Math.max(0, Number(typeof b1CollectorsSingles === 'undefined' ? 0 : b1CollectorsSingles) || 0);
+      const others = Math.max(0, Number(typeof b1CollectorsOtherOwners === 'undefined' ? 0 : b1CollectorsOtherOwners) || 0);
+      return `<div class="b1-collector-others" data-b1-others="${others}">${others.toLocaleString()} other owners</div><div class="b1-collector-singles" data-b1-singles="${singles}">&amp; ${singles.toLocaleString()} singles in your area...</div>`;
+    }
+
+    function b1CollectorBindFooter(container) {
+      container.querySelector?.('[data-b1-more]')?.addEventListener('click', () => loadB1Collectors({ append: true }));
+    }
+
+    function b1CollectorApplyPayload(payload = {}, options = {}) {
+      const offset = options.append ? b1CollectorsData.length : 0;
+      const rows = payload.collectors.map((collector, index) => ({ ...collector, registry_order: Number.isFinite(Number(collector.registry_order)) ? Number(collector.registry_order) : offset + index }));
+      const rowKey = row => `${row.rank || ''}:${row.display_name || ''}:${row.b1_count ?? ''}`;
+      if (options.append) {
+        const seen = new Set(b1CollectorsData.map(rowKey));
+        b1CollectorsData = b1CollectorsData.concat(rows.filter(row => !seen.has(rowKey(row))));
+      } else {
+        b1CollectorsData = rows;
+      }
+      b1CollectorsSummary = payload.summary || {};
+      b1CollectorsSingles = Math.max(0, Number(payload.singles ?? b1CollectorsSummary.singles) || 0);
+      b1CollectorsOtherOwners = Math.max(0, Number(payload.other_owners ?? b1CollectorsSummary.other_owners) || 0);
+      b1CollectorsPage = payload.page || { has_more: false, next_offset: null };
     }
 
     function scheduleB1CollectorPoll(payload = {}) {
@@ -37669,7 +37986,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           button.setAttribute('aria-busy', 'true');
         }
         try {
-          const response = await fetch(`${API_BASE}/api/public/b1-collectors/refresh`, {
+          const response = await fetch(`${API_BASE}/api/public/b1-collectors/refresh?limit=${B1_COLLECTORS_PAGE_SIZE}`, {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json', ...getSessionAuthHeaders() },
@@ -37677,8 +37994,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !Array.isArray(payload.collectors)) throw new Error(payload.error || `HTTP ${response.status}`);
-          b1CollectorsData = payload.collectors.map((collector, index) => ({ ...collector, registry_order: Number.isFinite(Number(collector.registry_order)) ? Number(collector.registry_order) : index }));
-          b1CollectorsSummary = payload.summary || {};
+          b1CollectorApplyPayload(payload);
           b1CollectorsPollAttempts = 0;
           renderB1Collectors();
           const failed = Math.max(0, Number(payload.failed) || 0);
@@ -37702,13 +38018,14 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const container = document.getElementById('b1CollectorsList');
       if (!container || b1CollectorsRequest) return b1CollectorsRequest;
       b1CollectorsRequest = (async () => {
-        if (!b1CollectorsData.length || (options.force && !options.poll)) container.innerHTML = '<div class="b1-collector-empty">Loading B1 leaderboard…</div>';
+        if (!options.append && (!b1CollectorsData.length || (options.force && !options.poll))) container.innerHTML = '<div class="b1-collector-empty">Loading B1 leaderboard…</div>';
         try {
-          const response = await fetch(`${API_BASE}/api/public/b1-collectors`, { credentials: 'omit', cache: 'no-store' });
+          const offset = options.append ? Math.max(0, Number(b1CollectorsPage?.next_offset) || b1CollectorsData.length) : 0;
+          const limit = options.append ? B1_COLLECTORS_PAGE_SIZE : Math.max(B1_COLLECTORS_PAGE_SIZE, Math.min(250, b1CollectorsData.length));
+          const response = await fetch(`${API_BASE}/api/public/b1-collectors?limit=${limit}&offset=${offset}`, { credentials: 'omit', cache: 'no-store' });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !Array.isArray(payload.collectors)) throw new Error(payload.error || `HTTP ${response.status}`);
-          b1CollectorsData = payload.collectors.map((collector, index) => ({ ...collector, registry_order: Number.isFinite(Number(collector.registry_order)) ? Number(collector.registry_order) : index }));
-          b1CollectorsSummary = payload.summary || {};
+          b1CollectorApplyPayload(payload, { append: options.append === true });
           renderB1Collectors();
           scheduleB1CollectorPoll(payload);
         } catch (error) {
@@ -40249,6 +40566,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         if (data.type === 'chat_safety_changed') window.communityQol?.refresh();
         if (data.type === 'presence_update' && data.presence?.music !== undefined) renderMusicDock(data.presence.music);
         if (data.type === 'chat_error') showToast(data.error || 'Chat error.', 'warning');
+        if (data.type === 'chat_notice' && data.message) showToast(String(data.message), 'warning');
       });
       socket.addEventListener('close', () => {
         if (socket !== communityChatSocket) return;
@@ -48954,6 +49272,10 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
           renderChasterStrikeDashboard(data.dashboard);
         }
         if (!res.ok) throw new Error(data.error || 'Could not sync Steam match history.');
+        if (data.skipped) {
+          showToast('Steam match history is already syncing.', 'success');
+          return;
+        }
         showToast(`${Number(data.discovered) || 0} new CS2 match token(s) queued.`, 'success');
       } catch (error) {
         if (!restrictedCurrent()) return;

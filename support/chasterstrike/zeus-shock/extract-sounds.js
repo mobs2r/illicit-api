@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+const { resolveInstall } = require('./platform');
 const { CANDIDATES, EVENT_FILES, EXCLUDED, parseSoundEvents, roleForPath } = require('./sounds');
 
 const ROOT = __dirname;
@@ -37,16 +38,6 @@ them. references/ is gitignored.
 `);
 }
 
-function readVdfPaths(file) {
-  if (!file || !fs.existsSync(file)) return [];
-  const text = fs.readFileSync(file, 'utf8');
-  const paths = [];
-  const re = /"path"\s+"([^"]+)"/gi;
-  let match;
-  while ((match = re.exec(text))) paths.push(match[1].replace(/\\\\/g, '\\'));
-  return paths;
-}
-
 function existing(file) {
   try {
     return file && fs.existsSync(file) ? file : '';
@@ -58,37 +49,13 @@ function existing(file) {
 function findVpk(argv) {
   const direct = argValue(argv, '--vpk') || process.env.CS2_VPK || '';
   if (existing(direct)) return direct;
-  const hinted = argValue(argv, '--cs2') || process.env.CS2_DIR || '';
-  const homes = [process.env.USERPROFILE, process.env.HOME, os.homedir()].filter(Boolean);
-  const steamRoots = [
-    process.env.STEAM_DIR,
-    'C:/Program Files (x86)/Steam',
-    'C:/Program Files/Steam',
-    ...homes.flatMap((home) => [
-      path.join(home, '.steam/steam'),
-      path.join(home, '.local/share/Steam'),
-      path.join(home, 'Library/Application Support/Steam')
-    ])
-  ].filter(Boolean);
-  const libraries = new Set();
-  if (hinted) libraries.add(hinted);
-  for (const root of steamRoots) {
-    libraries.add(root);
-    for (const lib of readVdfPaths(path.join(root, 'steamapps/libraryfolders.vdf'))) libraries.add(lib);
-    for (const lib of readVdfPaths(path.join(root, 'config/libraryfolders.vdf'))) libraries.add(lib);
-  }
-  const rel = path.join('steamapps', 'common', 'Counter-Strike Global Offensive', 'game', 'csgo', 'pak01_dir.vpk');
-  for (const lib of libraries) {
-    const candidates = [
-      path.join(lib, rel),
-      path.join(lib, 'game', 'csgo', 'pak01_dir.vpk'),
-      path.join(lib, 'pak01_dir.vpk')
-    ];
-    for (const candidate of candidates) {
-      if (existing(candidate)) return candidate;
-    }
-  }
-  return '';
+  const install = resolveInstall({
+    platform: process.platform,
+    env: process.env,
+    home: process.env.HOME || process.env.USERPROFILE || os.homedir(),
+    cs2Dir: argValue(argv, '--cs2') || ''
+  });
+  return existing(install.vpkPath);
 }
 
 function which(bin) {

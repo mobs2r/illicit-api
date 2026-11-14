@@ -2,7 +2,7 @@
 
 18+ only. This is a small Node program the wearer runs on their own PC. When Counter-Strike 2 reports that **this player** was killed with a Zeus x27 (`weapon_taser` / `taser`), it can fire that wearer's PiShock.
 
-It does not connect to Omerta, Chaster, or Atlantis Chat. It does not use the database. Credentials stay in a local file that is not committed.
+PiShock credentials stay in a local file that is not committed. Sign in with Chaster, when you want live lock actions, goes through this Omerta site. The app does not contain a Chaster client secret or API key. It does not talk to Atlantis Chat, and it does not use the database.
 
 PiShock's own API warning applies: the device is not meant for use on humans and can cause serious injury, including cardiac events. Do not use it if you have a heart condition, and do not place it near the heart.
 
@@ -50,7 +50,7 @@ Those lines are what `log on` and `sv_logecho 1` write on a listen or community 
 
 ### Audio path (official matchmaking and Premier)
 
-The listener records the default playback device. On Windows that is WASAPI loopback of the render endpoint (`AUDCLNT_STREAMFLAGS_LOOPBACK` via the `loopback-capture` addon). On Linux the same addon records the default PipeWire sink. It is the mix the speakers or headphones are already playing. It does not open `cs2.exe`, read game memory, inject, hook, or watch network traffic.
+The listener records the default playback device. On Windows that is WASAPI loopback of the render endpoint (`AUDCLNT_STREAMFLAGS_LOOPBACK` via the `loopback-capture` addon, `startSystemAudio` only). On Linux it records the default sink monitor with PipeWire `pw-record` or, if that is missing, PulseAudio `parec`. Set `audioBackend` to `auto`, `wasapi`, `pipewire`, or `pulse`. It is the mix the speakers or headphones are already playing. It does not open `cs2.exe`, read game memory, inject, hook, or watch network traffic. If neither `pw-record` nor `parec` is on PATH, Linux capture stops with that error instead of guessing a device.
 
 Every check below has to pass. A miss drops the shock.
 
@@ -129,22 +129,26 @@ Logs go to the terminal and to `logs/triggers.log`. The username, API key, share
 
 ## Setup
 
-Requires Node.js 18 or newer. The console and GSI path has no install. Audio capture does:
+Requires Node.js 18 or newer. Windows and Linux are supported. macOS is not. The console and GSI path has no install. Windows audio capture does:
 
 ```bash
 cd support/chasterstrike/zeus-shock
 npm install loopback-capture
 ```
 
-`loopback-capture` is optional and builds a native addon (Windows SDK, or PipeWire headers on Linux). The rest of this repo does not depend on it.
+`loopback-capture` is optional and builds a native addon (Windows SDK). Linux audio uses `pw-record` (PipeWire) or `parec` (PulseAudio) already on the system. The rest of this repo does not depend on the addon.
+
+Launchers: `start.bat` on Windows and `start.sh` on Linux (`chmod +x start.sh` if your download dropped the executable bit). Both run `node cli.js`.
+
+The program looks for a native CS2 install and fills `consoleLogPath` and the GSI cfg path when it finds one. Override with `cs2Dir` or `CHASTERSTRIKE_CS2_DIR`. Linux search paths are `~/.steam/steam`, `~/.steam/root`, `~/.local/share/Steam`, and the Steam Flatpak folder `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`, plus libraries listed in `libraryfolders.vdf`. A Proton prefix is not searched. If CS2 is a Windows build under Proton, set `cs2Dir` yourself.
 
 1. Copy `config.example.json` to `config.json` in this folder, or copy `.env.example` to `.env`. Fill in the PiShock username, API key, and device share code. Leave `dryRun` true.
 2. Copy `gamestate_integration_chasterstrike.cfg` to the CS2 cfg folder:
 
    `Counter-Strike Global Offensive/game/csgo/cfg/`
 
-   Replace `replace-with-a-long-random-token` and put that same value in `gsiToken`. If you change the port, change it in the cfg `uri` and in `gsiPort` together.
-3. In Steam, set CS2 launch options to include `-condebug`. Set `consoleLogPath` to the console log. Typical locations:
+   Replace `replace-with-a-long-random-token` and put that same value in `gsiToken`. If you change the port, change it in the cfg `uri` and in `gsiPort` together. When the install is found, `--check` prints `gsiCfgPath`.
+3. In Steam, set CS2 launch options to include `-condebug`. Leave `consoleLogPath` empty to use the discovered `game/csgo/console.log`, or set it yourself. Typical locations:
 
    - Linux: `~/.steam/steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/console.log`
    - Windows: `C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/console.log`
@@ -178,6 +182,37 @@ npm install loopback-capture
 8. Only after the beep works and a dry-run looks right, set `dryRun` to false. `mode` `shock` is what fires a shock. Raise `intensity` / `duration` only inside the caps. Leave the audio threshold, ILD, and ITD at the defaults unless calibration shows your own Zeus failing a gate; the caps refuse a loose setting.
 
 Stop the program with Ctrl+C.
+
+## Companion app
+
+`npm start` is the detection program. The tray app is Electron and uses that same program for the beep and calibration actions.
+
+```bash
+cd support/chasterstrike/zeus-shock
+npm install
+npm run app
+npm run build:app
+```
+
+`npm run build:app` builds one file for the OS you are on: `dist/Chaster-Strike.exe` (Windows portable, no installer) or `dist/Chaster-Strike.AppImage` (Linux). A portable Windows exe is built on Windows; this Linux environment does not produce it. The settings page links to `/chasterstrike/companion/download?os=windows` and `?os=linux`. An explicit `CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_WINDOWS` or `CHASTERSTRIKE_COMPANION_DOWNLOAD_URL_LINUX` redirects that route. Otherwise Omerta streams the matching asset from the private `mobs2r/chaster-strike` release when `CHASTERSTRIKE_COMPANION_GITHUB_TOKEN` is set. A local `dist/` file is the last fallback. The bundle does not include `config.json` or `.env`. Settings and PiShock credentials stay in the OS keychain and the app-data folder. Publishing those release assets is `gh release create/upload -R mobs2r/chaster-strike`, described in `support/chasterstrike/README.md`.
+
+The window is LockLink. The top bar is the pink ghost and the word LockLink. Games are tiles with a neutral mark and an honest status: working, beta, or coming soon. The built file names stay `Chaster-Strike.exe` and `Chaster-Strike.AppImage`.
+
+Until you are signed in, PiShock settings stay hidden. The tray is Open, Sign in with Steam, Sign in with Chaster, Sign in with Omerta, and Quit. After any of those sign-ins the window shows PiShock settings, and the tray adds Test beep, Calibrate, and Test mode. Test mode is the dry-run switch and starts on. Signing out hides the settings again and drops the companion sessions. PiShock username, API key, and share code stay in the OS keychain until you clear them. A Zeus death does not call PiShock while you are signed out. The app does not contain a Chaster, Steam, or Bungie secret.
+
+### Sign in
+
+Sign in with Chaster opens this Omerta site at `/chasterstrike/companion/oauth/start`. The server builds the Chaster authorize URL with the existing confidential client and PKCE, and Chaster returns to the existing `CHASTER_CALLBACK_URL` (`/auth/chaster/callback`). No new redirect URI is registered in Chaster's developer portal. After the server exchanges the code, the browser is sent back to a loopback address on this PC with a short-lived sealed code. The app redeems that code at `/chasterstrike/companion/oauth/redeem` and stores the access and refresh tokens in the OS keychain (Windows Credential Manager, or Linux `secret-tool` / libsecret). That session is companion-only: the callback does not create an Omerta account. Refresh uses `/chasterstrike/companion/oauth/refresh` so the client secret stays on the server.
+
+Sign in with Steam opens `/chasterstrike/companion/oauth/steam/start`. The server sends the browser to Steam OpenID and checks the assertion itself. The app redeems a sealed companion session at `/chasterstrike/companion/oauth/steam/redeem`. That path does not create an Omerta account. It is not `/auth/steam/callback`.
+
+Sign in with Omerta opens `/api/locklink/oauth/start` for an account that already exists. The website sign-in continues that grant, and the app claims a device token at `/api/locklink/oauth/claim`. People without an Omerta account use Chaster or Steam instead.
+
+Set `apiBaseUrl` (or `CHASTERSTRIKE_API_BASE_URL`) to the Omerta origin, and `lockId` to the lock that should receive the live death. A Zeus death is posted to `/api/chasterstrike/companion/event` with the wearer's access token. If that lock already has an extension session and a death time (`deathTax`, 1–1200 seconds), the existing extension action adds that many seconds. Otherwise the event is accepted and not applied.
+
+`CHASTERSTRIKE_COMPANION_OAUTH` is optional. Leave it unset and companion sign-in is on whenever `CHASTER_CLIENT_ID`, `CHASTER_CLIENT_SECRET`, and `CHASTER_CALLBACK_URL` are already set. Set it to `0` to turn the companion routes off. Nothing else changes when it is unset and those three values are missing: the routes answer 404 and ordinary `/auth/chaster` login is unchanged.
+
+The handoff code lasts 60 seconds and is single-use on the server process that created it. A second app instance hitting another process inside that minute could redeem the same code once. There is no new database table for that.
 
 ## Tests
 

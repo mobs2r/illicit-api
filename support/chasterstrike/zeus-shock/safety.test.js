@@ -272,6 +272,23 @@ test('test beep sends op 2 during dry-run and does not shock', async () => {
   assert.equal(calls.length, 1);
 });
 
+test('a signed-out companion does not call PiShock', async () => {
+  const calls = [];
+  const dispatcher = createDispatcher({
+    settings: liveSettings({ dryRun: false }),
+    fetchImpl: mockFetch(calls),
+    now: () => 0,
+    signedIn: false
+  });
+  const result = await dispatcher.trigger({ deathId: 'out', source: 'test', weapon: 'taser' });
+  const beep = await dispatcher.testBeep();
+  assert.equal(result.sent, false);
+  assert.equal(result.reason, 'signed-out');
+  assert.equal(beep.sent, false);
+  assert.equal(beep.reason, 'signed-out');
+  assert.equal(calls.length, 0);
+});
+
 test('end to end: only a correlated local zeus death is sent, and the caps stick', async () => {
   const calls = [];
   const lines = [];

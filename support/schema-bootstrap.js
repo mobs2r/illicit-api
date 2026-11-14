@@ -82,14 +82,19 @@ const TAIL_MIGRATION_FILES = Object.freeze([
   '20261018200000_bot_admin_disable_and_ai_claims.sql',
   '20261018200500_core_active_illicit_id.sql',
   '20261019001015_support_desk.sql',
-  '20261019001556_support_desk_least_privilege.sql'
+  '20261019001556_support_desk_least_privilege.sql',
+  '20261027143000_locklink_desktop.sql'
 ]);
 
 // On disk, and deliberately not applied. Mushrum Cloud and trust-checker are
 // not deployed, and 20261018171000 creates a trust_desk login that needs a
-// password first. A migration moves out of HELD only with owner approval.
+// password first. Profile comments wait for owner approval and a fresh backup.
+// The Pachinko drop ledger stays here until that same backup-and-approval
+// step; deploy migrate must not create pachinko_drops.
+// A migration moves out of HELD only with owner approval.
 const HELD_MIGRATIONS = Object.freeze([
   '20261018160000_mushrum_cloud.sql',
+  '20261101140000_profile_comments.sql',
   '20261018170000_trust_enable_reads.sql',
   '20261018171000_trust_cases.sql',
   '20261027130000_pachinko_drop_ledger.sql'
@@ -145,7 +150,7 @@ async function ensureSessionTable() {
   console.log('Session table ready');
 }
 
-async function applyMigrationFiles(files) {
+async function applyMigrationFiles(files, db = pool) {
   const held = new Set(HELD_MIGRATIONS);
   for (const file of files) {
     if (held.has(path.basename(file))) {
@@ -156,13 +161,18 @@ async function applyMigrationFiles(files) {
       throw new Error(`Missing supabase/migrations/${file}`);
     }
     // One transaction so SET LOCAL lock_timeout in the psql -1 migrations actually applies.
-    await pool.query('BEGIN');
+    // BEGIN, the file and COMMIT must share one connection, so a pool lends a client first.
+    const ownClient = typeof db.release !== 'function' && typeof db.connect === 'function';
+    const client = ownClient ? await db.connect() : db;
     try {
-      await pool.query(fs.readFileSync(full, 'utf8'));
-      await pool.query('COMMIT');
+      await client.query('BEGIN');
+      await client.query(fs.readFileSync(full, 'utf8'));
+      await client.query('COMMIT');
     } catch (err) {
-      await pool.query('ROLLBACK').catch(() => {});
+      await client.query('ROLLBACK').catch(() => {});
       throw err;
+    } finally {
+      if (ownClient) client.release();
     }
   }
 }
@@ -2443,6 +2453,7 @@ module.exports = {
   STARTUP_STATEMENT_TIMEOUT,
   TAIL_MIGRATION_FILES,
   applyBootDdl,
+  applyMigrationFiles,
   migrationFilesToRun,
   sqlFilesToRun,
   startupSqlWithTimeouts

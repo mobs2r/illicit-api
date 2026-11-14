@@ -12,6 +12,7 @@ const DiscordStrategy = require('passport-discord').Strategy;
 const crypto = require('crypto');
 const { noteCoreIdentity } = require('./support/core-identity');
 const { createMushrumEvents } = require('./support/mushrum-events');
+const aiRegion = require('./support/ai-region');
 const mushrum = createMushrumEvents(process.env);
 const http = require('http');
 const WebSocket = require('ws');
@@ -73,6 +74,7 @@ const { accessRole, accessRoleIsAdmin } = require('./support/access-role');
 const { scheduleAfterCommit } = require('./support/bot-queue');
 const { isReliefAdmin } = require('./support/chasterstrike/is-relief-admin');
 const { createChatSafety, registerChatSafetyRoutes } = require('./support/chat-safety');
+const { createProfileComments } = require('./support/profile-comments');
 const { registerChatAdminRoutes } = require('./support/chat-admin');
 const { registerSupportDeskRoutes } = require('./support/support-desk');
 const { MAX_RECOVERY_EMAILS, recoveryEmailAccount, registerRecoveryEmailRoutes } = require('./support/auth/recovery-emails');
@@ -98,6 +100,7 @@ const {
   webhookAuthorizationMatches,
   webhookEvent
 } = require('./support/chasterstrike/extension');
+const lockLinkDesktop = require('./support/locklink-desktop');
 const {
   maskCs2ShareCode,
   normalizeCs2ShareCode: normalizeCs2ShareCodeValue,
@@ -111,6 +114,13 @@ const {
   positiveInteger,
   retryableAutomationError, resolverFailureStatus
 } = require('./support/chasterstrike/automation');
+const {
+  IDLE_IN_TRANSACTION_MS: CHASTER_STRIKE_SYNC_IDLE_MS,
+  LOCK_TIMEOUT_MS: CHASTER_STRIKE_SYNC_LOCK_TIMEOUT_MS,
+  STATEMENT_TIMEOUT_MS: CHASTER_STRIKE_SYNC_STATEMENT_TIMEOUT_MS,
+  chasterStrikeSyncLockKey,
+  withChasterStrikeSyncLock
+} = require('./support/chasterstrike/steam-sync-lock');
 const execFileAsync = promisify(execFile);
 let rateLimitMiddlewareFactory = null;
 let body = null;
@@ -366,6 +376,12 @@ const {
   PATREON_CLIENT_ID,
   PATREON_CLIENT_SECRET,
   PATREON_CALLBACK_URL: PATREON_CALLBACK_URL_ENV,
+  DEVIANTART_CLIENT_ID,
+  DEVIANTART_CLIENT_SECRET,
+  DEVIANTART_CALLBACK_URL: DEVIANTART_CALLBACK_URL_ENV,
+  FANVUE_CLIENT_ID,
+  FANVUE_CLIENT_SECRET,
+  FANVUE_CALLBACK_URL: FANVUE_CALLBACK_URL_ENV,
   TIKTOK_CLIENT_KEY,
   TIKTOK_CLIENT_SECRET,
   TIKTOK_CALLBACK_URL: TIKTOK_CALLBACK_URL_ENV,
@@ -655,6 +671,8 @@ const OSU_CALLBACK_URL = resolveOAuthCallbackUrl('osu', OSU_CALLBACK_URL_ENV);
 const STRAVA_CALLBACK_URL = resolveOAuthCallbackUrl('strava', STRAVA_CALLBACK_URL_ENV);
 const BITBUCKET_CALLBACK_URL = resolveOAuthCallbackUrl('bitbucket', BITBUCKET_CALLBACK_URL_ENV);
 const PATREON_CALLBACK_URL = resolveOAuthCallbackUrl('patreon', PATREON_CALLBACK_URL_ENV);
+const DEVIANTART_CALLBACK_URL = resolveOAuthCallbackUrl('deviantart', DEVIANTART_CALLBACK_URL_ENV);
+const FANVUE_CALLBACK_URL = resolveOAuthCallbackUrl('fanvue', FANVUE_CALLBACK_URL_ENV);
 const TIKTOK_CALLBACK_URL = resolveOAuthCallbackUrl('tiktok', TIKTOK_CALLBACK_URL_ENV);
 const RADIO_BROWSER_API_ORIGIN = String(RADIO_BROWSER_API_BASE_URL || 'https://de1.api.radio-browser.info').replace(/\/+$/, '');
 const MONKEYTYPE_API_ORIGIN = String(process.env.MONKEYTYPE_API_BASE_URL || 'https://api.monkeytype.com').replace(/\/+$/, '');
@@ -1342,7 +1360,9 @@ const ACCOUNT_ID_COLUMNS = [
   ['codcity_match_awards', 'account_id'],
   ['codcity_bans', 'target_account_id'],
   ['rhythm_charts', 'owner_id'],
-  ['rhythm_scores', 'steam_id']
+  ['rhythm_scores', 'steam_id'],
+  ['profile_comments', 'profile_id'],
+  ['profile_comments', 'author_id']
 ];
 
 function sqlStringLiteral(value) {
@@ -1584,12 +1604,12 @@ const AUTH_PROVIDER_NAMES = new Set([
   'digitalocean', 'heroku', 'linkedin', 'entra', 'slack', 'atlassian',
   'stripe', 'paypal', 'coinbase', 'pinterest', 'line', 'wechat', 'apple',
   'bungie', 'eve', 'huggingface', 'netlify', 'linear', 'school42', 'naver',
-  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'local'
+  'kakao', 'salesforce', 'notion', 'box', 'dropbox', 'etsy', 'deviantart', 'fanvue', 'local'
 ]);
-const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster']);
+const ADULT_AUTH_PROVIDER_NAMES = new Set(['chaster', 'fanvue']);
 const LINK_ONLY_AUTH_PROVIDER_NAMES = new Set([
   'spotify', 'stripe', 'paypal', 'coinbase',
-  'linear', 'notion', 'dropbox', 'etsy'
+  'linear', 'notion', 'dropbox', 'etsy', 'fanvue'
 ]);
 const ADULT_CONNECTION_PROVIDERS = new Set(['e621', 'lovense', 'pishock']);
 const ADULT_CONNECTION_DISPLAY_COLUMNS = {
@@ -1621,14 +1641,17 @@ function expandedOAuthConfigSnapshot() {
     if (!config.clientSecret && !config.clientSecretOptional) {
       missing.push(config.clientSecretEnv || `${provider.toUpperCase()}_CLIENT_SECRET`);
     }
-    return [provider, {
+    const snapshot = {
       enabled: missing.length === 0,
       callbackUrl: config.callbackUrl,
       scope: config.scope || '',
       linkOnly: config.linkOnly === true,
       approvalRequired: config.approvalRequired === true,
       missing
-    }];
+    };
+    if (config.readOnly === false) snapshot.readOnly = false;
+    if (config.scopeWarning) snapshot.scopeWarning = config.scopeWarning;
+    return [provider, snapshot];
   }));
 }
 
@@ -1865,6 +1888,18 @@ function authConfigSnapshot() {
     [{ name: 'PATREON_CLIENT_ID', value: PATREON_CLIENT_ID }],
     [{ name: 'PATREON_CLIENT_SECRET', value: PATREON_CLIENT_SECRET }]
   );
+  const deviantartMissing = oauthMissing(
+    'DEVIANTART_CLIENT_ID',
+    'DEVIANTART_CLIENT_SECRET',
+    [{ name: 'DEVIANTART_CLIENT_ID', value: DEVIANTART_CLIENT_ID }],
+    [{ name: 'DEVIANTART_CLIENT_SECRET', value: DEVIANTART_CLIENT_SECRET }]
+  );
+  const fanvueMissing = oauthMissing(
+    'FANVUE_CLIENT_ID',
+    'FANVUE_CLIENT_SECRET',
+    [{ name: 'FANVUE_CLIENT_ID', value: FANVUE_CLIENT_ID }],
+    [{ name: 'FANVUE_CLIENT_SECRET', value: FANVUE_CLIENT_SECRET }]
+  );
   const tiktokMissing = oauthMissing(
     'TIKTOK_CLIENT_KEY',
     'TIKTOK_CLIENT_SECRET',
@@ -2038,6 +2073,25 @@ function authConfigSnapshot() {
         callbackUrl: PATREON_CALLBACK_URL,
         scope: 'identity identity[email]',
         missing: patreonMissing
+      },
+      deviantart: {
+        enabled: deviantartMissing.length === 0,
+        callbackUrl: DEVIANTART_CALLBACK_URL,
+        scope: 'basic user',
+        pkce: true,
+        setupHint: `Register this exact redirect URI on the DeviantArt Applications page: ${DEVIANTART_CALLBACK_URL}`,
+        missing: deviantartMissing
+      },
+      fanvue: {
+        enabled: fanvueMissing.length === 0,
+        callbackUrl: FANVUE_CALLBACK_URL,
+        scope: 'read:self',
+        pkce: true,
+        linkOnly: true,
+        adultOnly: true,
+        refreshStored: false,
+        setupHint: `Register this exact redirect URI in the Fanvue Developer Area. PKCE S256 and HTTP Basic client authentication are required: ${FANVUE_CALLBACK_URL}`,
+        missing: fanvueMissing
       },
       tiktok: {
         enabled: tiktokMissing.length === 0,
@@ -3127,6 +3181,8 @@ const DIRECT_OAUTH_PROVIDERS = {
     authorizationUrl: 'https://connect.stripe.com/oauth/authorize',
     tokenUrl: 'https://connect.stripe.com/oauth/token',
     scope: 'read_write',
+    readOnly: false,
+    scopeWarning: 'Stripe Connect scope read_write is a merchant write grant, not a profile-only read. It does not connect a bank account.',
     omitTokenClientId: true,
     linkOnly: true,
     profileFromToken: tokenSet => ({
@@ -3323,6 +3379,39 @@ const DIRECT_OAUTH_PROVIDERS = {
     linkOnly: true,
     omitTokenClientSecret: true,
     userInfoHeaders: config => ({ 'x-api-key': `${config.clientId}:${config.clientSecret}` })
+  },
+  deviantart: {
+    clientId: DEVIANTART_CLIENT_ID,
+    clientSecret: DEVIANTART_CLIENT_SECRET,
+    callbackUrl: DEVIANTART_CALLBACK_URL,
+    authorizationUrl: 'https://www.deviantart.com/oauth2/authorize',
+    tokenUrl: 'https://www.deviantart.com/oauth2/token',
+    userInfoUrl: 'https://www.deviantart.com/api/v1/oauth2/user/whoami',
+    // Current whoami (API 1.20240701, updated 2026-05-08) lists both basic and
+    // user on one OAuth requirement. The 2014 page that required only user is
+    // marked outdated. Neither scope reads a gallery or deviation.
+    scope: 'basic user',
+    pkce: true,
+    pkceMethod: 'S256'
+  },
+  fanvue: {
+    clientId: FANVUE_CLIENT_ID,
+    clientSecret: FANVUE_CLIENT_SECRET,
+    callbackUrl: FANVUE_CALLBACK_URL,
+    authorizationUrl: 'https://auth.fanvue.com/oauth2/auth',
+    tokenUrl: 'https://auth.fanvue.com/oauth2/token',
+    userInfoUrl: 'https://api.fanvue.com/v1/users/me',
+    // Identity only. offline_access, offline, openid, chat, media, and payments
+    // are intentionally not requested. Fanvue adds a refresh token only when
+    // offline_access is requested; this link does not store one.
+    scope: 'read:self',
+    pkce: true,
+    pkceMethod: 'S256',
+    basicAuth: true,
+    linkOnly: true,
+    adultOnly: true,
+    persistRefreshToken: false,
+    userInfoHeaders: { 'X-Fanvue-API-Version': '2025-06-26' }
   }
 };
 
@@ -3356,6 +3445,22 @@ let b1CollectorProfileCache = { profiles: new Map(), fetchedAt: null, expiresAt:
 let b1CollectorProfileRequest = null;
 let b1CollectorRegistryRefresh = null;
 let b1CollectorRegistryRefreshAllowedAt = 0;
+// The ?b1 board indexes every Steam inventory with a verified count of 2+.
+// Tiers are strictly-greater-than thresholds; exactly-one owners are only
+// counted in the closing "singles" line.
+const B1_LEADERBOARD_MIN_LISTED = 2;
+const B1_LEADERBOARD_GOLD_ABOVE = 100;
+const B1_LEADERBOARD_DIAMOND_ABOVE = 1000;
+const B1_LEADERBOARD_PAGE_DEFAULT = 100;
+const B1_LEADERBOARD_PAGE_MAX = 250;
+const B1_INDEXED_PROFILE_CACHE_MS = 10 * 60 * 1000;
+const B1_LEADERBOARD_CACHE_MS = 8 * 60 * 1000;
+const B1_STEAM_LOOKUP_MIN_INTERVAL_MS = 60 * 1000;
+const b1IndexedProfileCache = new Map();
+let b1LeaderboardCache = { snapshot: null, expiresAt: 0 };
+let b1LeaderboardFlight = null;
+let b1IndexedSteamLookupFlight = null;
+let b1IndexedSteamLookupNotBefore = 0;
 const PROFILE_NAME_FONTS = [
   'Arial', 'EB Garamond', 'Lora', 'Lato', 'Roboto Mono', 'Times New Roman',
   'Anton', 'Della Respira', 'Balsamiq Sans', 'Calistoga', 'Creepster', 'Dancing Script', 'Finger Paint',
@@ -3381,7 +3486,7 @@ const PROFILE_NAME_FONTS = [
 ];
 const PROFILE_NAME_FONT_SET = new Set(PROFILE_NAME_FONTS.map(font => font.toLowerCase()));
 const STEAM_ID_RE = /^\d{17}$/;
-const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:chatbot|google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
+const PLAYER_ID_RE = /^(?:\d{17}|discord:\d{5,32}|local:[a-f0-9-]{36}|(?:chatbot|google|steam|chaster|reddit|twitch|kick|xbox|epic|roblox|facebook|gog|x|github|bsky|wallet|riot|gitlab|digitalocean|heroku|linkedin|entra|slack|atlassian|stripe|paypal|coinbase|pinterest|line|wechat|apple|bungie|eve|huggingface|netlify|linear|school42|naver|kakao|salesforce|notion|box|dropbox|etsy|deviantart|fanvue|minecraft|bedrock|zomboid|fivem|redm|altv|webfishing|legacy_csgo|csgo|cs2|counterstrike|game):[a-zA-Z0-9_.:@#-]{2,180})$/;
 const STEAM_EMOTE_INVENTORIES = [{ appId: '753', contextId: '6' }];
 const LOCKED_LAUNCH_GAMES = {
   gmod: { id: 'gmod', name: "Garry's Mod", steamAppId: '4000', source: 'garrys_lock', supportsAddon: true, supportsRules: true },
@@ -4279,7 +4384,9 @@ function sanitizeUserSettings(value) {
     'publicCryptoNfts',
     'displayBirthday',
     'soundEnabled',
-    'chasterMode'
+    'chasterMode',
+    // Explicit opt-in for the public ?b1 board. Absent or false stays off.
+    'b1LeaderboardVisible'
   ];
   boolKeys.forEach(key => {
     if (Object.prototype.hasOwnProperty.call(raw, key)) settings[key] = raw[key] === true;
@@ -4307,6 +4414,7 @@ function sanitizeUserSettings(value) {
   }
   if (Object.prototype.hasOwnProperty.call(raw, 'profileCover')) settings.profileCover = ['aurora', 'grid', 'dusk', 'plain'].includes(raw.profileCover) ? raw.profileCover : 'aurora';
   if (Object.prototype.hasOwnProperty.call(raw, 'profileLayout')) settings.profileLayout = ['balanced', 'showcase', 'stats'].includes(raw.profileLayout) ? raw.profileLayout : 'balanced';
+  if (Object.prototype.hasOwnProperty.call(raw, 'profileComments')) settings.profileComments = ['off', 'friends', 'everyone'].includes(raw.profileComments) ? raw.profileComments : 'friends';
   if (Object.prototype.hasOwnProperty.call(raw, 'profileTagline')) settings.profileTagline = String(raw.profileTagline || '').replace(/[<>\r\n]/g, '').trim().slice(0, 100);
   if (Object.prototype.hasOwnProperty.call(raw, 'adultBirthdate')) {
     settings.adultBirthdate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.adultBirthdate || '')) ? String(raw.adultBirthdate) : '';
@@ -4594,6 +4702,8 @@ function publicIdentityUrl(identity) {
   if (provider === 'strava') return id ? `https://www.strava.com/athletes/${encodeURIComponent(id)}` : 'https://www.strava.com/dashboard';
   if (provider === 'bitbucket') return username ? `https://bitbucket.org/${encodeURIComponent(username)}/` : 'https://bitbucket.org/account/settings/';
   if (provider === 'patreon') return 'https://www.patreon.com/settings/profile';
+  if (provider === 'deviantart') return username ? `https://www.deviantart.com/${encodeURIComponent(username)}` : 'https://www.deviantart.com/';
+  if (provider === 'fanvue') return username ? `https://www.fanvue.com/${encodeURIComponent(username.replace(/^@+/, ''))}` : null;
   if (provider === 'tiktok') return 'https://www.tiktok.com/';
   if (provider === 'riot') return 'https://account.riotgames.com/';
   if (provider === 'gitlab') return username ? `https://gitlab.com/${encodeURIComponent(username)}` : 'https://gitlab.com/-/profile';
@@ -8367,7 +8477,7 @@ async function insertChatMessage(accountId, body, client = pool, options = {}) {
     });
   }
   const loaded = await loadSingleChatMessage(result.rows[0].id, accountId, client);
-  if (loaded) scheduleAfterCommit(() => deliverChatBotMessage(loaded));
+  if (loaded) scheduleAfterCommit(() => deliverChatBotMessage(loaded, { aiRegion: options.aiRegion || null }));
   return loaded;
 }
 
@@ -8710,11 +8820,22 @@ async function saveIdentity(client, accountId, user) {
   }
 }
 
+async function clearProviderTokensWhenUnlinked(client, accountId, provider) {
+  const sameProvider = await client.query(
+    'SELECT 1 FROM auth_identities WHERE account_id = $1 AND provider = $2 LIMIT 1',
+    [accountId, provider]
+  );
+  if (sameProvider.rows.length) return false;
+  await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [accountId, provider]);
+  return true;
+}
+
 async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
   const normalizedProvider = normalizeProvider(provider);
   if (!normalizedProvider || !accountId) return;
+  const discardRefresh = tokenSet.discardRefreshToken === true;
   const accessToken = tokenSet.access_token || tokenSet.accessToken || '';
-  const refreshToken = tokenSet.refresh_token || tokenSet.refreshToken || '';
+  const refreshToken = discardRefresh ? '' : (tokenSet.refresh_token || tokenSet.refreshToken || '');
   if (!accessToken && !refreshToken) return;
   const expiresIn = Number(tokenSet.expires_in || tokenSet.expiresIn || 0);
   const expiresAt = expiresIn > 0 ? new Date(Date.now() + expiresIn * 1000) : null;
@@ -8724,7 +8845,7 @@ async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
      VALUES ($1, $2, $3, $4, $5, $6, NOW())
      ON CONFLICT (provider, account_id) DO UPDATE
      SET access_token_cipher = COALESCE(EXCLUDED.access_token_cipher, oauth_tokens.access_token_cipher),
-         refresh_token_cipher = COALESCE(EXCLUDED.refresh_token_cipher, oauth_tokens.refresh_token_cipher),
+         refresh_token_cipher = CASE WHEN $7::boolean THEN NULL ELSE COALESCE(EXCLUDED.refresh_token_cipher, oauth_tokens.refresh_token_cipher) END,
          expires_at = EXCLUDED.expires_at,
          scopes = COALESCE(EXCLUDED.scopes, oauth_tokens.scopes),
          updated_at = NOW()`,
@@ -8734,7 +8855,8 @@ async function saveOAuthTokenSet(client, accountId, provider, tokenSet = {}) {
       encryptOAuthToken(accessToken),
       encryptOAuthToken(refreshToken),
       expiresAt,
-      scopes || null
+      scopes || null,
+      discardRefresh
     ]
   );
 }
@@ -8755,6 +8877,11 @@ async function getProviderAccessToken(accountId, provider) {
   const accessToken = decryptOAuthToken(row.access_token_cipher);
   const expiresAt = row.expires_at ? new Date(row.expires_at).getTime() : 0;
   if (accessToken && (!expiresAt || expiresAt > Date.now() + 60000)) return accessToken;
+  // Fanvue refresh tokens are single-use. This link does not request or store
+  // one, and it must not present a leftover refresh token to the token endpoint.
+  if (config.persistRefreshToken === false) {
+    throw new Error(`${providerDisplayName(normalizedProvider)} authorization expired; link it again`);
+  }
   const refreshKey = `${normalizedProvider}:${accountId}`;
   if (providerTokenRefreshes.has(refreshKey)) return providerTokenRefreshes.get(refreshKey);
   const refreshPromise = (async () => {
@@ -9184,7 +9311,18 @@ async function saveExtensionSteamConnection({ ownerId, steamId, gameAuthCode, sh
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`chasterstrike-sync:${ownerId}`]);
+    await client.query(
+      `SELECT set_config('idle_in_transaction_session_timeout', $1, true),
+              set_config('statement_timeout', $2, true),
+              set_config('lock_timeout', $3, true)`,
+      [String(CHASTER_STRIKE_SYNC_IDLE_MS), String(CHASTER_STRIKE_SYNC_STATEMENT_TIMEOUT_MS), String(CHASTER_STRIKE_SYNC_LOCK_TIMEOUT_MS)]
+    );
+    try {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [chasterStrikeSyncLockKey(ownerId)]);
+    } catch (error) {
+      if (error.code === '55P03') throw chasterStrikeHttpError(409, 'Steam match history is busy. Try again shortly.');
+      throw error;
+    }
     const previous = await client.query('SELECT steam_id FROM chasterstrike_steam_connections WHERE account_id = $1 FOR UPDATE', [ownerId]);
     if (previous.rows[0] && previous.rows[0].steam_id !== steamId) throw chasterStrikeHttpError(409, 'The Steam account cannot be changed through this active extension.');
     const currentCode = nextCode || shareCode;
@@ -9578,27 +9716,21 @@ async function fetchNextSteamMatchSharingCode(steamId, gameAuthCode, knownCode) 
   return { nextCode, caughtUp: false };
 }
 
-async function updateChasterStrikeConnectionFailure(accountId, error, db = pool) {
+async function updateChasterStrikeConnectionFailure(accountId, error, db = pool, startedAt = null) {
+  if (!startedAt) return;
   const status = error.connectionStatus || 'needs_attention';
   const retryAt = error.retryAfterMs ? new Date(Date.now() + error.retryAfterMs) : null;
   await db.query(
     `UPDATE chasterstrike_steam_connections
      SET connection_status = $1, next_sync_at = $2, last_error = $3, updated_at = NOW()
-     WHERE account_id = $4`,
-    [status, retryAt, String(error.message || 'Steam match-history sync failed.').slice(0, 240), accountId]
+     WHERE account_id = $4
+       AND (last_sync_at IS NULL OR last_sync_at <= $5::timestamptz)`,
+    [status, retryAt, String(error.message || 'Steam match-history sync failed.').slice(0, 240), accountId, startedAt]
   );
 }
 
 async function syncChasterStrikeSteamHistory(accountId, options = {}) {
-  const client = await pool.connect();
-  let advisoryLockHeld = false;
-  try {
-    const claimed = await client.query(
-      'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS claimed',
-      [`chasterstrike-sync:${accountId}`]
-    );
-    advisoryLockHeld = claimed.rows[0]?.claimed === true;
-    if (!advisoryLockHeld) throw chasterStrikeHttpError(409, 'A Steam match-history sync is already running for this account.');
+  return withChasterStrikeSyncLock(pool, accountId, async client => {
     const loaded = await client.query(
       `SELECT * FROM chasterstrike_steam_connections
        WHERE account_id = $1
@@ -9649,18 +9781,12 @@ async function syncChasterStrikeSteamHistory(accountId, options = {}) {
       ]
     );
     return { discovered, hasMore: discovered.length === limit };
-  } catch (error) {
-    const localCooldown = Number(error.statusCode) === 429 && /cooling down/i.test(error.message);
-    if (![404, 409].includes(Number(error.statusCode)) && !localCooldown) {
-      await updateChasterStrikeConnectionFailure(accountId, error, client).catch(() => {});
+  }, async (client, error, startedAt) => {
+    const localCooldown = Number(error.statusCode) === 429 && /cooling down/i.test(error.message || '');
+    if (Number(error.statusCode) !== 404 && !localCooldown) {
+      await updateChasterStrikeConnectionFailure(accountId, error, client, startedAt);
     }
-    throw error;
-  } finally {
-    if (advisoryLockHeld) {
-      await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [`chasterstrike-sync:${accountId}`]).catch(() => {});
-    }
-    client.release();
-  }
+  });
 }
 
 function normalizeChasterStrikeConnection(row) {
@@ -10180,11 +10306,12 @@ async function beginDirectOAuth(req, res, provider) {
     return res.redirect(redirectWithParams(safeReturnTo, { error: `${config.provider}_link_requires_account` }));
   }
 
-  if (config.provider === 'chaster') {
+  if (config.provider === 'chaster' || config.adultOnly === true) {
     if (!linkAccountId) {
-      return res.redirect(redirectWithParams(safeReturnTo, { error: 'chaster_link_requires_account' }));
+      const error = config.provider === 'chaster' ? 'chaster_link_requires_account' : `${config.provider}_link_requires_account`;
+      return res.redirect(redirectWithParams(safeReturnTo, { error }));
     }
-    if (!linkContext.adultVerified || !await accountHasAdultAccess(linkAccountId)) {
+    if (!linkContext?.adultVerified || !await accountHasAdultAccess(linkAccountId)) {
       return res.redirect(redirectWithParams(safeReturnTo, { error: 'adult_verification_required' }));
     }
   }
@@ -10487,6 +10614,8 @@ function providerDisplayName(provider) {
     box: 'Box',
     dropbox: 'Dropbox',
     etsy: 'Etsy',
+    deviantart: 'DeviantArt',
+    fanvue: 'Fanvue',
     youtube: 'YouTube Music',
     applemusic: 'Apple Music',
     deezer: 'Deezer',
@@ -10510,9 +10639,10 @@ function normalizeDirectOAuthProfile(provider, profile) {
   const attributes = nested?.attributes && typeof nested.attributes === 'object' ? nested.attributes : {};
   const payload = { ...(profile || {}), ...nested, ...accountPayload, ...responsePayload, ...attributes, ...kakaoProfile, ...userPayload };
   Object.assign(payload, arrayPayload);
-  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.account_id || payload.accountId || payload.membership_id || payload.name || payload.preferred_username || payload.login || payload.username;
+  const id = payload.sub || payload.id || payload.uuid || payload.puuid || payload.open_id || payload.user_id || payload.userId || payload.userid || payload.account_id || payload.accountId || payload.membership_id || payload.name || payload.preferred_username || payload.login || (provider === 'deviantart' ? null : payload.username);
   if (!id) throw new Error('OAuth provider did not return a user id');
   const username = (provider === 'bitbucket' ? payload.nickname : null)
+    || (provider === 'fanvue' ? (payload.handle || payload.displayName) : null)
     || (provider === 'riot' && payload.gameName ? `${payload.gameName}${payload.tagLine ? `#${payload.tagLine}` : ''}` : null)
     || payload.preferred_username
     || payload.display_name
@@ -10540,6 +10670,8 @@ function normalizeDirectOAuthProfile(provider, profile) {
     || (provider === 'strava' ? payload.profile : null)
     || payload.links?.avatar?.href
     || payload.profile_image_url
+    || (provider === 'deviantart' ? payload.usericon : null)
+    || (provider === 'fanvue' ? payload.avatarUrl : null)
     || payload.profile_image
     || payload.profile_picture
     || payload.image_url_75x75
@@ -10558,7 +10690,7 @@ function normalizeDirectOAuthProfile(provider, profile) {
     accountId: cleanAccountId(provider, id),
     username,
     avatar,
-    email: payload.email || null,
+    email: provider === 'fanvue' || provider === 'deviantart' ? null : (payload.email || null),
     emailVerified,
     identityMetadata: provider === 'wallet' ? {
       chainId: Number(payload.wallet_chain_id) === 1 ? 1 : null,
@@ -10589,16 +10721,21 @@ async function completeDirectOAuth(req, res, provider) {
   try {
     const code = String(firstQueryValue(req.query.code) || '');
     if (!code) throw new Error('Missing OAuth code');
-    if (config.provider === 'chaster'
+    if ((config.provider === 'chaster' || config.adultOnly === true)
       && (!savedState.linkAccountId
         || savedState.adultVerified !== true
         || !await accountHasAdultAccess(savedState.linkAccountId))) {
-      throw new Error('Verified 18+ access is required to finish linking Chaster');
+      throw new Error('Verified 18+ access is required to finish linking this account');
     }
     const tokenSet = await exchangeDirectOAuthCode(config, code, savedState.codeVerifier || null, {
       state,
       deviceId: firstQueryValue(req.query.device_id)
     });
+    if (config.persistRefreshToken === false) {
+      tokenSet.discardRefreshToken = true;
+      delete tokenSet.refresh_token;
+      delete tokenSet.refreshToken;
+    }
     if (!tokenSet.scope && config.scope) tokenSet.scope = config.scope;
     const providerProfile = await fetchOAuthUserInfo(config, tokenSet);
     const user = normalizeDirectOAuthProfile(config.provider, providerProfile);
@@ -13116,7 +13253,21 @@ app.get('/auth/google/callback', completeAuth('google'));
 app.get('/auth/discord', beginAuth('discord'));
 app.get('/auth/discord/callback', completeAuth('discord'));
 app.get('/auth/chaster', (req, res) => beginDirectOAuth(req, res, 'chaster'));
-app.get('/auth/chaster/callback', (req, res) => completeDirectOAuth(req, res, 'chaster'));
+const chasterCompanionOauth = require('./support/chasterstrike/companion-oauth').createCompanionOauth({
+  env: process.env,
+  scope: CHASTER_EFFECTIVE_SCOPE
+});
+const lockLinkCompanionSteam = require('./support/chasterstrike/companion-steam').createCompanionSteam({
+  secret: SESSION_COOKIE_SECRET,
+  realm: STEAM_REALM
+});
+app.get('/auth/chaster/callback', async (req, res) => {
+  if (!chasterCompanionOauth.owns(req)) return completeDirectOAuth(req, res, 'chaster');
+  const result = await chasterCompanionOauth.finish(req);
+  res.clearCookie(require('./support/chasterstrike/companion-oauth').COOKIE, { path: '/auth/chaster' });
+  if (!result) return completeDirectOAuth(req, res, 'chaster');
+  return res.redirect(result.location);
+});
 app.get('/auth/reddit', (req, res) => beginDirectOAuth(req, res, 'reddit'));
 app.get('/auth/reddit/callback', (req, res) => completeDirectOAuth(req, res, 'reddit'));
 app.get('/auth/twitch', (req, res) => beginDirectOAuth(req, res, 'twitch'));
@@ -13184,6 +13335,10 @@ app.get('/auth/patreon', (req, res) => beginDirectOAuth(req, res, 'patreon'));
 app.get('/auth/patreon/callback', (req, res) => completeDirectOAuth(req, res, 'patreon'));
 app.get('/auth/tiktok', (req, res) => beginDirectOAuth(req, res, 'tiktok'));
 app.get('/auth/tiktok/callback', (req, res) => completeDirectOAuth(req, res, 'tiktok'));
+app.get('/auth/deviantart', (req, res) => beginDirectOAuth(req, res, 'deviantart'));
+app.get('/auth/deviantart/callback', (req, res) => completeDirectOAuth(req, res, 'deviantart'));
+app.get('/auth/fanvue', (req, res) => beginDirectOAuth(req, res, 'fanvue'));
+app.get('/auth/fanvue/callback', (req, res) => completeDirectOAuth(req, res, 'fanvue'));
 for (const provider of EXPANDED_DIRECT_OAUTH_PROVIDERS) {
   app.get(`/auth/${provider}`, (req, res) => beginDirectOAuth(req, res, provider));
   app.get(`/auth/${provider}/callback`, (req, res) => completeDirectOAuth(req, res, provider));
@@ -13646,6 +13801,213 @@ const strikeWorkspace = require('./support/chasterstrike/workspace').createWorks
   owner: chasterStrikeOwnerForUser, saveSession: saveChasterExtensionSession
 });
 strikeWorkspace.register(app, requireChasterExtensionMainSession);
+
+function lockLinkDigest(value) {
+  return lockLinkDesktop.digest(value, SESSION_COOKIE_SECRET);
+}
+
+async function activeLockLinkSession(accountId) {
+  const result = await pool.query(
+    `SELECT session.*, COALESCE(session.account_id, identity.account_id) AS resolved_account_id
+     FROM chasterstrike_extension_sessions session
+     LEFT JOIN auth_identities identity
+       ON identity.provider = 'chaster' AND identity.provider_user_id = session.chaster_user_id
+     WHERE session.status = 'active' AND session.deleted_at IS NULL
+       AND session.lock_id IS NOT NULL
+       AND COALESCE(session.account_id, identity.account_id) = $1
+     ORDER BY session.updated_at DESC LIMIT 1`,
+    [accountId]
+  );
+  return result.rows[0] ? strikeWorkspace.hydrate(result.rows[0]) : null;
+}
+
+async function liveLockLinkSession(sessionId) {
+  const source = await chasterExtensionApiJson(`/sessions/${encodeURIComponent(sessionId)}`);
+  if (source?.session?.slug && source.session.slug !== CHASTER_STRIKE_EXTENSION_SLUG_VALUE) {
+    throw chasterStrikeHttpError(403, 'This session belongs to another Chaster extension.');
+  }
+  return source;
+}
+
+function lockLinkBearer(req) {
+  return String(req.headers.authorization || '').match(/^Bearer\s+([^\s]+)$/i)?.[1] || '';
+}
+
+async function lockLinkDevice(req) {
+  const token = lockLinkBearer(req);
+  if (!token || token.length > 200) return null;
+  const result = await pool.query(
+    `UPDATE locklink_devices SET last_seen_at = NOW()
+     WHERE token_hash = $1 AND revoked_at IS NULL
+     RETURNING *`,
+    [lockLinkDigest(token)]
+  );
+  return result.rows[0] || null;
+}
+
+async function requireLockLinkDevice(req, res, next) {
+  try {
+    req.lockLinkDevice = await lockLinkDevice(req);
+    if (!req.lockLinkDevice) return res.status(401).json({ error: 'This LockLink device is not authorized. Sign in with Omerta again.' });
+    return next();
+  } catch (error) {
+    return res.status(503).json({ error: 'Omerta could not verify this LockLink device.' });
+  }
+}
+
+app.get('/api/locklink/oauth/start', async (req, res) => {
+  setNoStore(res);
+  if (!rateLimit(`locklink-start:${requestClientIp(req)}`, 60000, 12)) return res.status(429).send('LockLink sign-in is cooling down.');
+  try {
+    await ensureAuthSchemaReady();
+    const returnTo = lockLinkDesktop.normalizeLoopbackCallback(req.query.returnTo);
+    const desktopState = String(req.query.desktopState || '');
+    if (!/^[a-f0-9]{64}$/.test(desktopState)) throw chasterStrikeHttpError(400, 'Invalid LockLink desktop state.');
+    const state = crypto.randomBytes(32).toString('base64url');
+    await pool.query('DELETE FROM locklink_oauth_states WHERE expires_at <= NOW()');
+    await pool.query(
+      `INSERT INTO locklink_oauth_states(state_hash,return_to,desktop_state,expires_at)
+       VALUES($1,$2,$3,NOW()+INTERVAL '10 minutes')`,
+      [lockLinkDigest(state), returnTo, desktopState]
+    );
+    const target = new URL('/', API_ORIGIN);
+    target.searchParams.set('locklink', state);
+    return res.redirect(303, target.toString());
+  } catch (error) {
+    return res.status(error.statusCode || 500).type('text').send(error.statusCode ? error.message : 'Omerta could not start LockLink sign-in.');
+  }
+});
+
+app.get('/api/locklink/oauth/continue', requireUser, async (req, res) => {
+  setNoStore(res);
+  let pending = null;
+  try {
+    await ensureAuthSchemaReady();
+    const state = String(req.query.state || '');
+    const consumed = await pool.query(
+      `DELETE FROM locklink_oauth_states
+       WHERE state_hash=$1 AND expires_at>NOW()
+       RETURNING return_to,desktop_state`,
+      [lockLinkDigest(state)]
+    );
+    pending = consumed.rows[0] || null;
+    if (!pending) return res.status(400).type('text').send('This LockLink sign-in expired. Return to the app and try again.');
+    if (!await accountHasAdultAccess(req.steamId)) throw chasterStrikeHttpError(403, 'Verified 18+ Omerta access is required for LockLink.');
+    const session = await activeLockLinkSession(req.steamId);
+    if (!session) throw chasterStrikeHttpError(409, 'No active Chaster-Strike lock is connected to this Omerta account.');
+    const live = await liveLockLinkSession(session.session_id);
+    if (String(live?.session?.lock?._id || '') !== String(session.lock_id)) throw chasterStrikeHttpError(409, 'The active Chaster-Strike lock changed. Reopen its extension and try again.');
+    const grant = crypto.randomBytes(32).toString('base64url');
+    await pool.query('DELETE FROM locklink_device_grants WHERE expires_at<=NOW() OR account_id=$1', [req.steamId]);
+    await pool.query(
+      `INSERT INTO locklink_device_grants(grant_hash,account_id,session_id,lock_id,expires_at)
+       VALUES($1,$2,$3,$4,NOW()+INTERVAL '2 minutes')`,
+      [lockLinkDigest(grant), req.steamId, session.session_id, session.lock_id]
+    );
+    return res.redirect(303, lockLinkDesktop.desktopRedirect(pending, { grant }));
+  } catch (error) {
+    if (pending) return res.redirect(303, lockLinkDesktop.desktopRedirect(pending, { error: String(error.message || 'Omerta sign-in failed.').slice(0, 240) }));
+    return res.status(error.statusCode || 500).type('text').send(error.statusCode ? error.message : 'Omerta could not finish LockLink sign-in.');
+  }
+});
+
+app.post('/api/locklink/oauth/claim', async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const grant = String(req.body?.grant || '');
+    if (!grant || grant.length > 200) throw chasterStrikeHttpError(400, 'Invalid LockLink grant.');
+    const claimed = await pool.query(
+      `DELETE FROM locklink_device_grants
+       WHERE grant_hash=$1 AND expires_at>NOW()
+       RETURNING account_id,session_id,lock_id`,
+      [lockLinkDigest(grant)]
+    );
+    const row = claimed.rows[0];
+    if (!row) throw chasterStrikeHttpError(404, 'This LockLink grant expired or was already used.');
+    const deviceToken = crypto.randomBytes(32).toString('base64url');
+    await pool.query(
+      `INSERT INTO locklink_devices(id,token_hash,account_id,session_id,lock_id,device_name)
+       VALUES($1,$2,$3,$4,$5,$6)`,
+      [crypto.randomUUID(), lockLinkDigest(deviceToken), row.account_id, row.session_id, row.lock_id, String(req.body?.deviceName || 'LockLink Windows companion').slice(0, 80)]
+    );
+    const live = await liveLockLinkSession(row.session_id);
+    return res.status(201).json({
+      deviceToken,
+      liveKillDeltaSeconds: -150,
+      hud: lockLinkDesktop.hudFromExtension(publicMainSession(live))
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Omerta could not authorize this LockLink device.' });
+  }
+});
+
+app.post('/api/locklink/telemetry', requireLockLinkDevice, async (req, res) => {
+  setNoStore(res);
+  try {
+    await ensureAuthSchemaReady();
+    const device = req.lockLinkDevice;
+    if (!rateLimit(`locklink-telemetry:${device.id}`, 60000, 12)) throw chasterStrikeHttpError(429, 'LockLink telemetry is cooling down.');
+    const telemetry = lockLinkDesktop.sanitizeTelemetry(req.body);
+    const session = await activeLockLinkSession(device.account_id);
+    if (!session || session.session_id !== device.session_id || session.lock_id !== device.lock_id) {
+      throw chasterStrikeHttpError(409, 'The paired Chaster-Strike session is no longer active. Sign in with Omerta again.');
+    }
+    await pool.query(
+      `UPDATE locklink_devices SET detected_steam_ids = CASE
+         WHEN $2=ANY(detected_steam_ids) THEN detected_steam_ids ELSE array_append(detected_steam_ids,$2) END
+       WHERE id=$1`,
+      [device.id, telemetry.playerSteamId]
+    );
+    const existing = await pool.query(
+      `SELECT * FROM chasterstrike_demo_logs
+       WHERE account_id=$1 AND demo_sha256=$2 AND player_steam_id=$3 LIMIT 1`,
+      [device.account_id, telemetry.matchId, telemetry.playerSteamId]
+    );
+    if (existing.rows[0]) {
+      const analysis = normalizeChasterStrikeLog(existing.rows[0]);
+      const plan = savedChasterStrikePlan(analysis);
+      const applied = ['applied', 'partial', 'skipped'].includes(analysis.actionStatus);
+      return res.json({ reused: true, pending: !applied, plan: applied ? plan : { ...plan, netSeconds: 0 }, proposedPlan: plan, analysis });
+    }
+    const config = normalizeExtensionConfiguration(session.config || {});
+    const plan = buildPunishmentPlan(telemetry.stats, config.preset, config);
+    telemetry.stats.judgement = plan;
+    const inserted = await pool.query(
+      `INSERT INTO chasterstrike_demo_logs(
+         id,account_id,source_type,file_name,demo_sha256,player_query,
+         player_steam_id,player_name,map_name,preset,stats,planned_actions,
+         chaster_lock_id,action_status,public_feed,public_identity)
+       VALUES($1,$2,'gsi',NULL,$3,$4,$4,$5,$6,$7,$8,$9,$10,$11,false,false)
+       ON CONFLICT(account_id,demo_sha256,player_steam_id) DO NOTHING
+       RETURNING *`,
+      [crypto.randomUUID(), device.account_id, telemetry.matchId, telemetry.playerSteamId,
+        telemetry.stats.playerName, telemetry.stats.mapName, config.preset, JSON.stringify(telemetry.stats),
+        JSON.stringify(plan.actions), session.lock_id, plan.actions.length ? 'pending' : 'skipped']
+    );
+    const row = inserted.rows[0] || (await pool.query(
+      'SELECT * FROM chasterstrike_demo_logs WHERE account_id=$1 AND demo_sha256=$2 AND player_steam_id=$3 LIMIT 1',
+      [device.account_id, telemetry.matchId, telemetry.playerSteamId]
+    )).rows[0];
+    let analysis = normalizeChasterStrikeLog(row);
+    const application = inserted.rows[0]
+      ? await maybeAutoApplyChasterStrikeAnalysis(device.account_id, analysis, plan, session)
+      : null;
+    if (application?.analysis) analysis = application.analysis;
+    const applied = !plan.actions.length || ['applied', 'partial', 'skipped'].includes(application?.status || analysis.actionStatus);
+    return res.status(applied ? 201 : 202).json({
+      reused: !inserted.rows[0],
+      pending: !applied,
+      plan: applied ? plan : { ...plan, netSeconds: 0 },
+      proposedPlan: plan,
+      analysis,
+      application: application || null
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Omerta could not settle this LockLink match.' });
+  }
+});
+
 const { createNotifications, resolverTransport } = require('./support/chasterstrike/notifications');
 const strikeCards = require('./support/chasterstrike/card-links').createCardLinks({ pool, rateLimit, steamIdentity: strikeWorkspace.steamIdentity, chasterApi: chasterExtensionApiJson });
 strikeCards.register(app);
@@ -13785,6 +14147,9 @@ if (chatBots) {
     deleteMessage: (accountId, messageId, options) => deleteChatMessage(accountId, messageId, pool, options),
     broadcast: message => { if (message) broadcastChatForMessage('chat_message', message); },
     broadcastDelete: message => broadcastChatDelete(message),
+    notify: (accountId, notice) => chatClients.forEach(client => {
+      if (client.steamId === accountId) sendChatClient(client, { type: 'chat_notice', ...notice });
+    }),
     moderation: chatModeration,
     adult: accountHasAdultAccess,
     sendLimits: { perMinute: process.env.CHAT_BOT_SENDS_PER_MINUTE, perDay: process.env.CHAT_BOT_SENDS_PER_DAY },
@@ -13792,9 +14157,9 @@ if (chatBots) {
   });
   botConsent.check = (botAccountId, userAccountId) => botDeveloper.dmAllowed(botAccountId, userAccountId);
   const observeBots = deliverChatBotMessage;
-  deliverChatBotMessage = async message => {
+  deliverChatBotMessage = async (message, context) => {
     await observeBots(message);
-    await botDeveloper.onChatMessage(message).catch(() => {});
+    await botDeveloper.onChatMessage(message, context).catch(() => {});
   };
   botDeveloper.register(app, { requireUser, rateLimit });
 }
@@ -14837,6 +15202,10 @@ async function runChasterStrikeAutomation() {
       try {
         await syncChasterStrikeSteamHistory(accountId, { limit: CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE });
       } catch (error) {
+        // Overlap is a normal soft-skip (skipped: true, no throw). A 409 from a
+        // lock timeout is the same condition and must not be logged: console.warn
+        // is stderr, which the host records as an error.
+        if (Number(error.statusCode) === 409) continue;
         if (![429, 503].includes(Number(error.statusCode))) console.warn(`Chaster-Strike automatic Steam sync failed for ${accountId}:`, error.message);
       }
       while (processed < CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE) {
@@ -14922,16 +15291,9 @@ app.delete('/api/me/identity', requireUser, async (req, res) => {
       'DELETE FROM auth_identities WHERE account_id = $1 AND provider = $2 AND provider_user_id = $3',
       [req.steamId, provider, providerUserId]
     );
-    const sameProvider = await client.query(
-      'SELECT 1 FROM auth_identities WHERE account_id = $1 AND provider = $2 LIMIT 1',
-      [req.steamId, provider]
-    );
-    if (!sameProvider.rows.length) {
-      await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, provider]);
-      if (provider === 'xbox') {
-        await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, 'codcity_xbox_licenses']);
-        codcityXboxLicenses.invalidate(req.steamId);
-      }
+    if (await clearProviderTokensWhenUnlinked(client, req.steamId, provider) && provider === 'xbox') {
+      await client.query('DELETE FROM oauth_tokens WHERE account_id = $1 AND provider = $2', [req.steamId, 'codcity_xbox_licenses']);
+      codcityXboxLicenses.invalidate(req.steamId);
     }
     await client.query('COMMIT');
     clearPublicProfileCache(req.steamId);
@@ -16915,15 +17277,434 @@ function b1CollectorsPublicSummary(collectors, profileState = {}) {
   };
 }
 
-async function loadB1CollectorsPublicPayload(options = {}) {
-  const profileState = await loadB1CollectorSteamProfiles({ force: options.forceProfiles === true });
-  const profiles = profileState.profiles || new Map();
-  const fallbackRows = () => B1_COLLECTORS.map((registry, index) => b1CollectorPublicRow(registry, { sort_order: index + 1 }, profiles.get(registry.steamId)));
-  if (!dbConnected) {
-    const collectors = fallbackRows();
-    return { collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false };
-  }
+function b1LeaderboardTier(count) {
+  if (count === null || count === undefined || count === '') return null;
+  const value = Number(count);
+  if (!Number.isFinite(value)) return null;
+  if (value > B1_LEADERBOARD_DIAMOND_ABOVE) return 'diamond';
+  if (value > B1_LEADERBOARD_GOLD_ABOVE) return 'gold';
+  return 'standard';
+}
 
+// Pure ranking step shared by the live and fallback payloads. Rows with an
+// unknown count (first scan pending) stay listed so curated collectors do not
+// vanish before their first scan; known counts of 0 are dropped and known
+// counts of exactly 1 are folded into the singles total.
+function buildB1LeaderboardPage(rows = [], options = {}) {
+  const limit = Math.max(1, Math.min(B1_LEADERBOARD_PAGE_MAX, Number.parseInt(options.limit, 10) || B1_LEADERBOARD_PAGE_DEFAULT));
+  const offset = Math.max(0, Number.parseInt(options.offset, 10) || 0);
+  const known = row => row && row.b1_count !== null && row.b1_count !== undefined && Number.isFinite(Number(row.b1_count));
+  let singles = 0;
+  const listed = [];
+  for (const row of rows) {
+    if (!known(row)) {
+      listed.push({ ...row, b1_tier: null });
+      continue;
+    }
+    const count = Math.max(0, Number(row.b1_count) || 0);
+    if (count === 1) singles += 1;
+    if (count < B1_LEADERBOARD_MIN_LISTED) continue;
+    listed.push({ ...row, b1_count: count, b1_tier: b1LeaderboardTier(count) });
+  }
+  listed.sort((a, b) => {
+    const aKnown = known(a);
+    const bKnown = known(b);
+    if (aKnown !== bKnown) return aKnown ? -1 : 1;
+    const delta = aKnown ? Number(b.b1_count) - Number(a.b1_count) : 0;
+    if (delta) return delta;
+    const orderDelta = (Number(a.registry_order) || 0) - (Number(b.registry_order) || 0);
+    return orderDelta || String(a.steam_id).localeCompare(String(b.steam_id));
+  });
+  listed.forEach((row, index) => { row.rank = index + 1; });
+  const pageRows = listed.slice(offset, offset + limit);
+  const nextOffset = offset + pageRows.length;
+  return {
+    listed,
+    collectors: pageRows,
+    singles,
+    tiers: {
+      gold: listed.filter(row => row.b1_tier === 'gold').length,
+      diamond: listed.filter(row => row.b1_tier === 'diamond').length
+    },
+    page: {
+      offset,
+      limit,
+      total: listed.length,
+      has_more: nextOffset < listed.length,
+      next_offset: nextOffset < listed.length ? nextOffset : null
+    }
+  };
+}
+
+function b1LeaderboardPayload(rows, profileState = {}, options = {}) {
+  const board = buildB1LeaderboardPage(rows, options);
+  const base = b1CollectorsPublicSummary(board.listed, profileState);
+  return {
+    collectors: board.collectors,
+    summary: {
+      ...base,
+      indexed: board.listed.length + board.singles,
+      singles: board.singles,
+      gold: board.tiers.gold,
+      diamond: board.tiers.diamond,
+      total_b1: base.total_b1 + board.singles,
+      thresholds: { listed_min: B1_LEADERBOARD_MIN_LISTED, gold_above: B1_LEADERBOARD_GOLD_ABOVE, diamond_above: B1_LEADERBOARD_DIAMOND_ABOVE }
+    },
+    singles: board.singles,
+    page: board.page
+  };
+}
+
+// Chaster-Strike membership for one inventory SteamID64. Principal ids
+// (`chaster:<user>` or players.steam_id) and Chaster user ids are never
+// compared to a SteamID64. SteamID64s match steam_id columns; principal ids
+// match principals.id; account ids match players.steam_id / auth_identities.
+// inventorySteamIdSql is a column reference, not a value.
+function b1ChasterstrikeMemberExists(inventorySteamIdSql) {
+  return `EXISTS (
+    SELECT 1 FROM chasterstrike_principals cp
+    WHERE cp.omerta_account_id = p.steam_id
+    UNION ALL
+    SELECT 1 FROM chasterstrike_steam_connections sc
+    WHERE sc.steam_id = ${inventorySteamIdSql}
+       OR sc.account_id IN (
+         SELECT linked.id
+         FROM chasterstrike_principals linked
+         WHERE linked.omerta_account_id = p.steam_id
+            OR linked.chaster_user_id IN (
+              SELECT ident.chaster_user_id
+              FROM chasterstrike_steam_identities ident
+              WHERE ident.steam_id = ${inventorySteamIdSql}
+            )
+       )
+    UNION ALL
+    SELECT 1 FROM chasterstrike_extension_sessions es
+    WHERE es.deleted_at IS NULL
+      AND (
+        es.chaster_user_id IN (
+          SELECT ident.chaster_user_id
+          FROM chasterstrike_steam_identities ident
+          WHERE ident.steam_id = ${inventorySteamIdSql}
+        )
+        OR es.account_id IN (
+          SELECT linked.id
+          FROM chasterstrike_principals linked
+          WHERE linked.omerta_account_id = p.steam_id
+             OR linked.chaster_user_id IN (
+               SELECT ident.chaster_user_id
+               FROM chasterstrike_steam_identities ident
+               WHERE ident.steam_id = ${inventorySteamIdSql}
+             )
+        )
+        OR es.account_id IN (
+          SELECT ai.account_id
+          FROM auth_identities ai
+          WHERE ai.provider = 'steam'
+            AND ai.provider_user_id = ${inventorySteamIdSql}
+        )
+      )
+    UNION ALL
+    SELECT 1 FROM chasterstrike_steam_identities si
+    WHERE si.steam_id = ${inventorySteamIdSql}
+       OR si.steam_id IN (
+         SELECT ai.provider_user_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam'
+           AND ai.account_id = p.steam_id
+       )
+  )`;
+}
+
+// Read-only index of every verified Steam inventory count outside the curated
+// registry: b1_inventory_cache rows plus synced players.b1_count, newest wins
+// per SteamID64 (same newest-sync rule as b1CollectorPublicRow). Deleted and
+// hide_from_leaderboard accounts are left out entirely. Everyone else is
+// returned so non-opted-in owners can be counted anonymously. Naming happens
+// later, and only for signed-up Chaster-Strike users who set
+// user_settings.settings.b1LeaderboardVisible.
+async function loadB1IndexedOwnerRows() {
+  const result = await pool.query(
+    `WITH cache_rows AS (
+       SELECT c.steam_inventory_id,
+              COALESCE(c.account_id, linked.account_id) AS account_id,
+              c.b1_count, c.synced_at AS b1_last_synced, c.sync_status AS b1_sync_status
+       FROM b1_inventory_cache c
+       LEFT JOIN LATERAL (
+         SELECT ai.account_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam' AND ai.provider_user_id = c.steam_inventory_id
+         LIMIT 1
+       ) linked ON true
+       WHERE c.synced_at IS NOT NULL
+     ),
+     account_rows AS (
+       SELECT COALESCE(steam_link.provider_user_id, p.steam_id) AS steam_inventory_id,
+              p.steam_id AS account_id,
+              p.b1_count, p.b1_last_synced, p.b1_sync_status
+       FROM players p
+       LEFT JOIN LATERAL (
+         SELECT ai.provider_user_id
+         FROM auth_identities ai
+         WHERE ai.provider = 'steam' AND ai.account_id = p.steam_id
+         ORDER BY (ai.provider_user_id = p.steam_id) DESC
+         LIMIT 1
+       ) steam_link ON true
+       WHERE p.b1_last_synced IS NOT NULL
+     ),
+     latest AS (
+       SELECT DISTINCT ON (owner_rows.steam_inventory_id) owner_rows.*
+       FROM (SELECT * FROM cache_rows UNION ALL SELECT * FROM account_rows) owner_rows
+       WHERE owner_rows.steam_inventory_id ~ '^7656119[0-9]{10}$'
+         AND NOT (owner_rows.steam_inventory_id = ANY($1::text[]))
+       ORDER BY owner_rows.steam_inventory_id, owner_rows.b1_last_synced DESC NULLS LAST, owner_rows.b1_count DESC
+     )
+     SELECT latest.steam_inventory_id,
+            latest.b1_count AS indexed_b1_count,
+            latest.b1_last_synced AS indexed_b1_last_synced,
+            latest.b1_sync_status AS indexed_b1_sync_status,
+            p.steam_id AS account_id,
+            p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
+            COALESCE(p.hide_from_leaderboard, false) AS hide_from_leaderboard,
+            COALESCE(us.settings->>'b1LeaderboardVisible', 'false') = 'true' AS b1_leaderboard_opt_in,
+            ${b1ChasterstrikeMemberExists('latest.steam_inventory_id')} AS chasterstrike_member,
+            us.settings->>'profileNameColor' AS profile_name_color,
+            us.settings->>'profileNameFont' AS profile_name_font
+     FROM latest
+     LEFT JOIN players p ON p.steam_id = latest.account_id AND p.deleted_at IS NULL
+     LEFT JOIN user_settings us ON us.steam_id = p.steam_id
+     WHERE latest.b1_count >= 1
+       AND (latest.account_id IS NULL OR p.steam_id IS NOT NULL)
+       AND COALESCE(p.hide_from_leaderboard, false) = false
+       AND NOT (latest.steam_inventory_id = ANY($2::text[]))
+     ORDER BY latest.b1_count DESC, latest.steam_inventory_id`,
+    [B1_COLLECTOR_STEAM_IDS, [...chasterstrikeLeaderboardExcludedSteamIds()]]
+  );
+  return result.rows;
+}
+
+function b1IndexedCollectorRow(row, steamProfile = null) {
+  return {
+    ...b1CollectorPublicRow(
+      { steamId: row.steam_inventory_id, name: null, avatar: row.avatar || null },
+      {
+        account_id: row.account_id || null,
+        uid: row.uid,
+        username: row.username,
+        login_username: row.login_username,
+        vanity_slug: row.vanity_slug,
+        profile_name_color: row.profile_name_color,
+        profile_name_font: row.profile_name_font,
+        cache_b1_count: row.indexed_b1_count,
+        cache_b1_last_synced: row.indexed_b1_last_synced,
+        cache_b1_sync_status: row.indexed_b1_sync_status,
+        sort_order: B1_COLLECTOR_STEAM_IDS.length + 1
+      },
+      steamProfile
+    ),
+    registry_order: B1_COLLECTOR_STEAM_IDS.length,
+    b1_source: 'index',
+    hide_from_leaderboard: row.hide_from_leaderboard === true,
+    b1_leaderboard_opt_in: row.b1_leaderboard_opt_in === true,
+    chasterstrike_member: row.chasterstrike_member === true
+  };
+}
+
+async function loadB1IndexedSteamProfiles(steamIds = []) {
+  const now = Date.now();
+  const profiles = new Map();
+  const missing = [];
+  for (const steamId of steamIds) {
+    const cached = b1IndexedProfileCache.get(steamId);
+    if (cached && cached.expiresAt > now) {
+      if (cached.profile) profiles.set(steamId, cached.profile);
+    } else if (!missing.includes(steamId)) {
+      missing.push(steamId);
+    }
+  }
+  if (!missing.length) return profiles;
+  if (b1IndexedSteamLookupFlight) {
+    await b1IndexedSteamLookupFlight.catch(() => {});
+    for (const steamId of missing) {
+      const cached = b1IndexedProfileCache.get(steamId);
+      if (cached?.profile && cached.expiresAt > Date.now()) profiles.set(steamId, cached.profile);
+    }
+    return profiles;
+  }
+  if (now < b1IndexedSteamLookupNotBefore) return profiles;
+  b1IndexedSteamLookupNotBefore = now + B1_STEAM_LOOKUP_MIN_INTERVAL_MS;
+  const lookup = (async () => {
+    const fetched = await fetchSteamProfileSummaries(missing);
+    const fetchedAt = Date.now();
+    for (const steamId of missing) {
+      const profile = fetched.get(steamId) || null;
+      b1IndexedProfileCache.set(steamId, { profile, expiresAt: fetchedAt + B1_INDEXED_PROFILE_CACHE_MS });
+      if (profile) profiles.set(steamId, profile);
+    }
+  })().catch(err => {
+    console.warn('Could not load indexed B1 Steam profiles:', err.message || err);
+  }).finally(() => {
+    if (b1IndexedSteamLookupFlight === lookup) b1IndexedSteamLookupFlight = null;
+    if (b1IndexedProfileCache.size > 5000) {
+      const expiredAt = Date.now();
+      for (const [steamId, entry] of b1IndexedProfileCache) {
+        if (entry.expiresAt <= expiredAt) b1IndexedProfileCache.delete(steamId);
+      }
+    }
+  });
+  b1IndexedSteamLookupFlight = lookup;
+  await lookup;
+  return profiles;
+}
+
+// Server-only exclude list. Alyx's SteamID must be set in
+// CHASTERSTRIKE_LEADERBOARD_EXCLUDE_STEAMIDS. Never hardcode it, and never
+// put the value in a response, log line, or rendered page.
+function chasterstrikeLeaderboardExcludedSteamIds() {
+  return new Set(String(process.env.CHASTERSTRIKE_LEADERBOARD_EXCLUDE_STEAMIDS || '')
+    .split(',')
+    .map(value => value.trim())
+    .filter(value => /^7656119\d{10}$/.test(value)));
+}
+
+function b1PublicAvatar(url) {
+  const value = String(url || '').trim();
+  if (!value || /steamcommunity\.com/i.test(value) || /7656119\d{10}/.test(value)) return null;
+  if (!/^https:\/\/(?:avatars\.fastly\.steamstatic\.com|community\.steamstatic\.com|cdn\.cloudflare\.steamstatic\.com|community\.cloudflare\.steamstatic\.com|steamcommunity-a\.akamaihd\.net)\//i.test(value)) return null;
+  return value.slice(0, 300);
+}
+
+function b1PublicDisplayName(row = {}) {
+  const raw = row.display_name || row.illicit_username || row.username || row.steam_username || 'Collector';
+  const cleaned = String(raw)
+    .replace(/7656119\d{10}/g, '')
+    .replace(/https?:\/\/steamcommunity\.com\S*/gi, '')
+    .trim()
+    .slice(0, 80);
+  return cleaned || 'Collector';
+}
+
+function b1PublicCollector(row = {}) {
+  return {
+    display_name: b1PublicDisplayName(row),
+    avatar: b1PublicAvatar(row.avatar),
+    b1_count: row.b1_count === null || row.b1_count === undefined || !Number.isFinite(Number(row.b1_count))
+      ? null
+      : Math.max(0, Number(row.b1_count) || 0),
+    b1_tier: row.b1_tier === 'gold' || row.b1_tier === 'diamond' || row.b1_tier === 'standard' ? row.b1_tier : null,
+    rank: Number(row.rank) || null,
+    b1_sync_status: row.b1_sync_status === 'error' ? 'error' : (row.b1_count === null || row.b1_count === undefined ? 'pending' : 'success'),
+    profile_name_color: row.profile_name_color || '',
+    profile_name_font: row.profile_name_font || ''
+  };
+}
+
+function b1AssertPublicJson(value) {
+  const json = JSON.stringify(value);
+  if (/7656119\d{10}/.test(json) || /steamcommunity\.com/i.test(json) || /"steam_id"/.test(json) || /steam_profile_url/.test(json)) {
+    throw new Error('B1 leaderboard payload failed the public privacy check');
+  }
+  return value;
+}
+
+function partitionB1Owners(rows = []) {
+  const excluded = chasterstrikeLeaderboardExcludedSteamIds();
+  const named = [];
+  let singles = 0;
+  let otherOwners = 0;
+  let anonymousB1 = 0;
+  for (const row of rows) {
+    const steamId = String(row?.steam_id || '');
+    if (!steamId || excluded.has(steamId) || row.hide_from_leaderboard === true) continue;
+    const known = row.b1_count !== null && row.b1_count !== undefined && Number.isFinite(Number(row.b1_count));
+    const count = known ? Math.max(0, Number(row.b1_count) || 0) : null;
+    if (known && count <= 0) continue;
+    const visible = row.b1_leaderboard_opt_in === true && row.chasterstrike_member === true;
+    if (known && count === 1) {
+      singles += 1;
+      anonymousB1 += 1;
+      continue;
+    }
+    if (visible) {
+      named.push(row);
+      continue;
+    }
+    if (known && count >= B1_LEADERBOARD_MIN_LISTED) {
+      otherOwners += 1;
+      anonymousB1 += count;
+    }
+  }
+  return { named, singles, otherOwners, anonymousB1 };
+}
+
+function emptyB1LeaderboardSnapshot(extra = {}) {
+  return {
+    listed: [],
+    singles: 0,
+    otherOwners: 0,
+    anonymousB1: 0,
+    summary: {
+      registered: 0,
+      steam_profiles_loaded: 0,
+      claimed: 0,
+      counted: 0,
+      total_b1: 0,
+      last_b1_sync: null,
+      steam_profiles_refreshed_at: null,
+      steam_profiles_stale: true,
+      indexed: 0,
+      singles: 0,
+      other_owners: 0,
+      gold: 0,
+      diamond: 0,
+      thresholds: { listed_min: B1_LEADERBOARD_MIN_LISTED, gold_above: B1_LEADERBOARD_GOLD_ABOVE, diamond_above: B1_LEADERBOARD_DIAMOND_ABOVE }
+    },
+    stale: true,
+    refreshing: false,
+    ...extra
+  };
+}
+
+function pageCachedB1Leaderboard(snapshot = emptyB1LeaderboardSnapshot(), options = {}) {
+  const limit = Math.max(1, Math.min(B1_LEADERBOARD_PAGE_MAX, Number.parseInt(options.limit, 10) || B1_LEADERBOARD_PAGE_DEFAULT));
+  const offset = Math.max(0, Number.parseInt(options.offset, 10) || 0);
+  const listed = Array.isArray(snapshot.listed) ? snapshot.listed : [];
+  const collectors = listed.slice(offset, offset + limit);
+  const nextOffset = offset + collectors.length;
+  return b1AssertPublicJson({
+    collectors,
+    summary: snapshot.summary,
+    singles: snapshot.singles || 0,
+    other_owners: snapshot.otherOwners || 0,
+    page: {
+      offset,
+      limit,
+      total: listed.length,
+      has_more: nextOffset < listed.length,
+      next_offset: nextOffset < listed.length ? nextOffset : null
+    },
+    stale: snapshot.stale === true,
+    refreshing: snapshot.refreshing === true
+  });
+}
+
+async function loadCachedB1Leaderboard(options = {}) {
+  const now = Date.now();
+  if (options.force !== true && b1LeaderboardCache.snapshot && b1LeaderboardCache.expiresAt > now) {
+    return b1LeaderboardCache.snapshot;
+  }
+  if (options.force !== true && b1LeaderboardFlight) return b1LeaderboardFlight;
+  const flight = buildB1LeaderboardSnapshot().then(snapshot => {
+    b1LeaderboardCache = { snapshot, expiresAt: Date.now() + B1_LEADERBOARD_CACHE_MS };
+    return snapshot;
+  }).finally(() => {
+    if (b1LeaderboardFlight === flight) b1LeaderboardFlight = null;
+  });
+  if (options.force !== true) b1LeaderboardFlight = flight;
+  return flight;
+}
+
+async function buildB1LeaderboardSnapshot() {
+  if (!dbConnected) return emptyB1LeaderboardSnapshot();
   const result = await pool.query(
     `WITH collector_ids AS (
        SELECT steam_inventory_id, sort_order
@@ -16936,8 +17717,12 @@ async function loadB1CollectorsPublicPayload(options = {}) {
             claimed.username,
             claimed.login_username,
             claimed.vanity_slug,
+            claimed.avatar,
             claimed.profile_name_color,
             claimed.profile_name_font,
+            claimed.hide_from_leaderboard,
+            claimed.b1_leaderboard_opt_in,
+            claimed.chasterstrike_member,
             claimed.b1_count AS account_b1_count,
             claimed.b1_last_synced AS account_b1_last_synced,
             claimed.b1_sync_status AS account_b1_sync_status,
@@ -16946,9 +17731,12 @@ async function loadB1CollectorsPublicPayload(options = {}) {
             cache.sync_status AS cache_b1_sync_status
      FROM collector_ids
      LEFT JOIN LATERAL (
-       SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug,
+       SELECT p.steam_id, p.uid, p.username, p.login_username, p.vanity_slug, p.avatar,
               us.settings->>'profileNameColor' AS profile_name_color,
               us.settings->>'profileNameFont' AS profile_name_font,
+              COALESCE(p.hide_from_leaderboard, false) AS hide_from_leaderboard,
+              COALESCE(us.settings->>'b1LeaderboardVisible', 'false') = 'true' AS b1_leaderboard_opt_in,
+              ${b1ChasterstrikeMemberExists('collector_ids.steam_inventory_id')} AS chasterstrike_member,
               p.b1_count, p.b1_last_synced, p.b1_sync_status
        FROM players p
        LEFT JOIN user_settings us ON us.steam_id = p.steam_id
@@ -16971,35 +17759,87 @@ async function loadB1CollectorsPublicPayload(options = {}) {
      ORDER BY collector_ids.sort_order`,
     [B1_COLLECTOR_STEAM_IDS]
   );
-  const fallbackBySteamId = new Map(B1_COLLECTORS.map(collector => [collector.steamId, collector]));
-  const collectors = result.rows.map(row => b1CollectorPublicRow(
-    fallbackBySteamId.get(row.steam_inventory_id),
-    row,
-    profiles.get(row.steam_inventory_id)
-  ));
+  const registryOrder = new Map(B1_COLLECTORS.map((collector, index) => [collector.steamId, index]));
+  const collectors = result.rows.map(row => ({
+    ...b1CollectorPublicRow(B1_COLLECTORS[registryOrder.get(row.steam_inventory_id)] || { steamId: row.steam_inventory_id, name: null, avatar: null }, row, null),
+    b1_source: 'registry',
+    avatar: b1PublicAvatar(row.avatar) || b1PublicAvatar(B1_COLLECTORS[registryOrder.get(row.steam_inventory_id)]?.avatar),
+    hide_from_leaderboard: row.hide_from_leaderboard === true,
+    b1_leaderboard_opt_in: row.b1_leaderboard_opt_in === true,
+    chasterstrike_member: row.chasterstrike_member === true
+  }));
   const shouldRefreshCounts = collectors.some(collector => collector.b1_count_stale);
   if (shouldRefreshCounts) queueB1CollectorRegistryRefresh();
-  return {
-    collectors,
-    summary: b1CollectorsPublicSummary(collectors, profileState),
-    stale: profileState.stale === true,
+  let indexedRows = [];
+  let indexStale = false;
+  try {
+    indexedRows = await loadB1IndexedOwnerRows();
+  } catch (err) {
+    indexStale = true;
+    console.warn('Indexed B1 owners unavailable; public board omits unnamed owners:', err.message || err);
+  }
+  const partitioned = partitionB1Owners(collectors.concat(indexedRows.map(row => ({
+    ...b1IndexedCollectorRow(row),
+    avatar: b1PublicAvatar(row.avatar)
+  }))));
+  const missingNames = partitioned.named
+    .filter(row => !String(row.illicit_username || '').trim())
+    .map(row => row.steam_id);
+  const profiles = missingNames.length ? await loadB1IndexedSteamProfiles(missingNames) : new Map();
+  const named = partitioned.named.map(row => {
+    const profile = profiles.get(row.steam_id);
+    if (!profile) return row;
+    return {
+      ...row,
+      username: row.illicit_username || profile.username || row.username,
+      steam_username: profile.username || row.steam_username,
+      avatar: row.avatar || b1PublicAvatar(profile.avatar)
+    };
+  });
+  const board = buildB1LeaderboardPage(named, { limit: Math.max(1, named.length), offset: 0 });
+  const summary = b1CollectorsPublicSummary(board.listed, {});
+  return b1AssertPublicJson({
+    listed: board.listed.map(row => b1PublicCollector(row)),
+    singles: partitioned.singles,
+    otherOwners: partitioned.otherOwners,
+    anonymousB1: partitioned.anonymousB1,
+    summary: {
+      ...summary,
+      indexed: board.listed.length + partitioned.singles + partitioned.otherOwners,
+      singles: partitioned.singles,
+      other_owners: partitioned.otherOwners,
+      gold: board.tiers.gold,
+      diamond: board.tiers.diamond,
+      total_b1: summary.total_b1 + partitioned.anonymousB1,
+      thresholds: { listed_min: B1_LEADERBOARD_MIN_LISTED, gold_above: B1_LEADERBOARD_GOLD_ABOVE, diamond_above: B1_LEADERBOARD_DIAMOND_ABOVE }
+    },
+    stale: indexStale,
     refreshing: Boolean(b1CollectorRegistryRefresh)
+  });
+}
+
+async function loadB1CollectorsPublicPayload(options = {}) {
+  const snapshot = await loadCachedB1Leaderboard(options);
+  return pageCachedB1Leaderboard(snapshot, options);
+}
+
+function b1LeaderboardPageOptions(query = {}) {
+  return {
+    limit: parseLimit(query.limit, B1_LEADERBOARD_PAGE_DEFAULT, B1_LEADERBOARD_PAGE_MAX),
+    offset: Math.max(0, Number.parseInt(query.offset, 10) || 0)
   };
 }
 
 app.get('/api/public/b1-collectors', async (req, res) => {
   setNoStore(res);
   try {
-    return res.json(await loadB1CollectorsPublicPayload());
+    return res.json(await loadB1CollectorsPublicPayload(b1LeaderboardPageOptions(req.query)));
   } catch (err) {
     logEndpointError(req, err, 'B1 collector leaderboard failed');
-    const profileState = await loadB1CollectorSteamProfiles().catch(() => ({ profiles: new Map(), stale: true }));
-    const collectors = B1_COLLECTORS.map((registry, index) => b1CollectorPublicRow(
-      registry,
-      { sort_order: index + 1 },
-      profileState.profiles?.get(registry.steamId)
-    ));
-    return res.json({ collectors, summary: b1CollectorsPublicSummary(collectors, profileState), stale: true, refreshing: false });
+    if (b1LeaderboardCache.snapshot) {
+      return res.json(pageCachedB1Leaderboard(b1LeaderboardCache.snapshot, b1LeaderboardPageOptions(req.query)));
+    }
+    return res.json(pageCachedB1Leaderboard(emptyB1LeaderboardSnapshot(), b1LeaderboardPageOptions(req.query)));
   }
 });
 
@@ -17012,13 +17852,11 @@ app.post('/api/public/b1-collectors/refresh', requireUser, async (req, res) => {
   }
   try {
     const refreshed = await (queueB1CollectorRegistryRefresh({ force: true }) || refreshB1CollectorBatch(2));
-    await loadB1CollectorSteamProfiles({ force: true });
-    const payload = await loadB1CollectorsPublicPayload();
+    b1LeaderboardCache = { snapshot: null, expiresAt: 0 };
+    const payload = await loadB1CollectorsPublicPayload({ ...b1LeaderboardPageOptions(req.query), force: true });
     return res.json({
-      counts: refreshed.counts,
-      errors: refreshed.errors,
-      failed: Object.keys(refreshed.errors).length,
-      complete: Object.keys(refreshed.errors).length === 0,
+      failed: Object.keys(refreshed.errors || {}).length,
+      complete: Object.keys(refreshed.errors || {}).length === 0,
       ...payload,
       refreshing: false
     });
@@ -17925,6 +18763,15 @@ registerChatSafetyRoutes(app, {
   }
 });
 
+if (process.env.PRODUCT_PROFILE !== 'atlantis') {
+  createProfileComments({
+    pool, rateLimit, safety: chatSafety,
+    moderateBody: (accountId, body) => moderateChatBody(accountId, body, {}, pool),
+    assertCanPost: accountId => ensureChatCanPost(accountId, pool, 'dm'),
+    isModerator: accountId => isChatModerator(accountId, 'can_moderate').catch(() => false)
+  }).register(app, { requireUser, viewerOf: req => getUserFromToken(getBearerToken(req)).catch(() => null) });
+}
+
 registerChatAdminRoutes(app, {
   pool, requireUser, moderation: chatModeration, rateLimit, isValidPlayerId,
   adultAccess: req => requestHasAdultAccess(req, req.steamId),
@@ -18205,7 +19052,8 @@ app.post('/api/chat/message', requireUser, async (req, res) => {
       channel: req.body?.channel,
       recipientSteamId: req.body?.recipientSteamId || req.body?.recipient_steam_id,
       gifUrl: req.body?.gifUrl || req.body?.gif_url,
-      adultAccess
+      adultAccess,
+      aiRegion: aiRegion.regionFor(req)
     });
     broadcastChatForMessage('chat_message', message);
     mushrum.track({
@@ -22104,6 +22952,9 @@ app.post('/api/settings', requireUser, async (req, res) => {
     );
     clearPublicProfileCache(steamId);
     invalidatePublicEconomyCache();
+    if (Object.prototype.hasOwnProperty.call(settings, 'b1LeaderboardVisible') || Object.prototype.hasOwnProperty.call(settings, 'hideFromLeaderboard')) {
+      b1LeaderboardCache = { snapshot: null, expiresAt: 0 };
+    }
     res.json({ success: true, avatar: resolvedAvatar || null });
   } catch (err) {
     console.error('/api/settings failed:', err.message);
@@ -24459,7 +25310,8 @@ async function handleChatMessage(ws, data) {
       ...thread,
       gifUrl: data.gifUrl,
       messageKind: data.messageKind,
-      adultAccess
+      adultAccess,
+      aiRegion: ws.aiRegion
     });
     broadcastChatForMessage('chat_message', message);
   } catch (err) {
@@ -24532,6 +25384,7 @@ wss.on('connection', (ws, req) => {
     return;
   }
   ws.isAlive = true;
+  ws.aiRegion = aiRegion.regionFor(req);
   ws.failedAuthAttempts = 0;
   ws.on('pong', () => {
     ws.isAlive = true;
@@ -29516,7 +30369,7 @@ const chasterStrikeCompanionRoot = path.join(__dirname, 'support', 'chasterstrik
 for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles)) {
   app.get(route, (req, res) => {
     res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-store' : 'public, max-age=300');
-    if (file === 'extension-main.html') {
+    if (file === 'extension-config.html') {
       const offer = chasterStrikeCompanion.companionOffer({ env: process.env, rootDir: chasterStrikeCompanionRoot });
       const html = chasterStrikeCompanion.renderExtensionPage(offer, path.join(__dirname, 'support', 'chasterstrike', file));
       return res.type(type).send(html);
@@ -29528,6 +30381,40 @@ for (const [route, [file, type]] of Object.entries(chasterStrikeExtensionFiles))
 chasterStrikeCompanion.registerCompanionRoutes(app, {
   rootDir: chasterStrikeCompanionRoot,
   rateLimit
+});
+lockLinkCompanionSteam.register(app, { rateLimit });
+chasterCompanionOauth.register(app, {
+  rateLimit,
+  reportEvent: body => require('./support/chasterstrike/companion-live').reportZeusDeath({
+    ...body,
+    apiOrigin: CHASTER_API_ORIGIN,
+    lookupSession: async lockId => {
+      try {
+        const { rows } = await pool.query(
+          `SELECT s.session_id, s.config AS session_config, p.config AS preference_config
+           FROM chasterstrike_extension_sessions s
+           LEFT JOIN chasterstrike_extension_preferences p ON p.session_id = s.session_id
+           WHERE s.lock_id = $1 AND s.status = 'active' AND s.deleted_at IS NULL
+           ORDER BY s.updated_at DESC NULLS LAST
+           LIMIT 1`,
+          [lockId]
+        );
+        const row = rows[0];
+        if (!row) return null;
+        const sessionConfig = row.session_config && typeof row.session_config === 'object' ? row.session_config : {};
+        const preferenceConfig = row.preference_config && typeof row.preference_config === 'object' ? row.preference_config : {};
+        return { sessionId: row.session_id, config: { ...sessionConfig, ...preferenceConfig } };
+      } catch (error) {
+        console.error('companion lock lookup skipped:', error.message);
+        return null;
+      }
+    },
+    applyAction: async ({ sessionId, seconds }) => chasterExtensionApiJson(`/sessions/${encodeURIComponent(sessionId)}/action`, {
+      method: 'POST',
+      responseType: 'empty',
+      body: { action: { name: 'add_time', params: seconds } }
+    })
+  })
 });
 
 app.get('/manifest.webmanifest', (req, res) => {

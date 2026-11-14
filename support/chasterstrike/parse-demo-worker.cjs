@@ -163,7 +163,7 @@ function matchRoster(players,events,ticks=[]){
   return [...roster.values()].slice(0,64);
 }
 function main() {
-  const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('@laihoe/demoparser2');
+  const { parseEvents, parseHeader, parsePlayerInfo, parseTicks } = require('./demoparser.cjs').loadDemoparser();
   const demoPath = process.argv[2];
   const playerQuery = Buffer.from(process.argv[3] || '', 'base64url').toString('utf8');
   if (!demoPath || !playerQuery) throw new Error('The parser did not receive a demo and player.');
@@ -173,7 +173,7 @@ function main() {
   let events;
   try{events=asRows(parseEvents(demoPath,eventNames,['team_num'],['is_warmup_period'])).filter(event=>event.is_warmup_period!==true);}
   catch(error){
-    if(String(error?.message).includes('MalformedMessage')&&header.map_name==='rush_001')throw new Error('Rush demo format is not supported by the current parser (MalformedMessage). No verified result or lock change can be produced.');
+    if(String(error?.message).includes('MalformedMessage')&&header.map_name==='rush_001')throw new Error('This RUSH demo could not be read on this server (MalformedMessage). No verified result or lock change can be produced.');
     throw error;
   }
   const player = findPlayer(players, playerQuery);
