@@ -29,27 +29,32 @@ async function passwordMatches(password, hash) {
   return bcryptVerify({ password, hash });
 }
 
-function signSession(secret, csrf, exp) {
-  const body = `${exp}.${csrf}`;
+function sessionHash(sid) {
+  return crypto.createHash("sha256").update(String(sid)).digest("hex");
+}
+
+function signSession(secret, sid, csrf, exp) {
+  const body = `${sid}.${exp}.${csrf}`;
   const mac = crypto.createHmac("sha256", secret).update(body).digest("base64url");
   return `${body}.${mac}`;
 }
 
 function readSession(secret, token, now = Date.now()) {
   const parts = String(token || "").split(".");
-  if (parts.length !== 3) return null;
-  const [expRaw, csrf, mac] = parts;
+  if (parts.length !== 4) return null;
+  const [sid, expRaw, csrf, mac] = parts;
   const exp = Number(expRaw);
-  if (!Number.isFinite(exp) || exp < now) return null;
-  const expected = crypto.createHmac("sha256", secret).update(`${expRaw}.${csrf}`).digest("base64url");
+  if (!sid || !csrf || !Number.isFinite(exp) || exp < now) return null;
+  const expected = crypto.createHmac("sha256", secret).update(`${sid}.${expRaw}.${csrf}`).digest("base64url");
   if (!safeEqual(expected, mac)) return null;
-  return { exp, csrf };
+  return { sid, exp, csrf };
 }
 
 module.exports = {
   safeEqual,
   hashKind,
   passwordMatches,
+  sessionHash,
   signSession,
   readSession,
 };

@@ -61,9 +61,30 @@ test("the adapter calls only the documented functions and never stores a writeup
     illicitId: "11111111-1111-4111-8111-111111111111",
     deskStatus: "confirmed",
     note: "flag stands",
+  }), { applied: false, reason: "reviewer_required" });
+  assert.deepEqual(await db.reviewTrust({
+    illicitId: "11111111-1111-4111-8111-111111111111",
+    deskStatus: "confirmed",
+    note: "flag stands",
+    reviewerId: "11111111-1111-4111-8111-111111111111",
   }), { applied: false, reason: "not_granted" });
   assert.equal(pool.calls.some((call) => call.sql.includes("core.review_trust(") && call.sql.includes("select core.review_trust")), false);
   assert.equal(pool.calls.some((call) => /insert into core\.trust_weights/i.test(call.sql)), false);
+  assert.equal(await db.reviewerIsAdmin("not-a-uuid"), false);
+  assert.equal(pool.calls.some((call) => call.sql.includes("trust_reviewer_is_admin")), false);
+});
+
+test("reviewerIsAdmin asks the shared staff check", async () => {
+  const pool = fakePool([
+    { match: "trust_reviewer_is_admin", reply: (params) => ({ rows: [{ ok: params[0].endsWith("1111") }], rowCount: 1 }) },
+  ]);
+  const db = createAdapter(pool);
+  const owner = "b306bd00-43e4-46a2-a6b2-919b192f6145";
+  assert.equal(await db.reviewerIsAdmin(owner), false);
+  assert.equal(await db.reviewerIsAdmin("11111111-1111-4111-8111-111111111111"), true);
+  const call = pool.calls.find((item) => item.sql.includes("trust_reviewer_is_admin"));
+  assert.match(call.sql, /core\.trust_reviewer_is_admin\(\$1::uuid\)/);
+  assert.equal(call.params[0], owner);
 });
 
 test("weight seed inserts checker keys without touching live keys when allowed", async () => {

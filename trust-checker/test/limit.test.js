@@ -92,12 +92,12 @@ test("results cache for seven days and robots for a day", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trust-cache-"));
   let now = 0;
   const cache = createCache(dir, () => now);
-  cache.set("page", { ok: true }, 7 * 24 * 60 * 60 * 1000);
-  cache.set("robots:host", { state: "ok" }, 24 * 60 * 60 * 1000);
-  assert.deepEqual(cache.get("page"), { ok: true });
+  await cache.set("page", { ok: true }, 7 * 24 * 60 * 60 * 1000);
+  await cache.set("robots:host", { state: "ok" }, 24 * 60 * 60 * 1000);
+  assert.deepEqual(await cache.get("page"), { ok: true });
   now = 24 * 60 * 60 * 1000 + 1;
-  assert.equal(cache.get("robots:host"), null);
-  assert.deepEqual(cache.get("page"), { ok: true });
+  assert.equal(await cache.get("robots:host"), null);
+  assert.deepEqual(await cache.get("page"), { ok: true });
   now = 7 * 24 * 60 * 60 * 1000 + 1;
-  assert.equal(cache.get("page"), null);
+  assert.equal(await cache.get("page"), null);
 });

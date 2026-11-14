@@ -2,59 +2,133 @@
 
 const http = require("http");
 const crypto = require("crypto");
-const { loadConfig } = require("./config");
-const { createStore } = require("./cases/store");
+const { loadConfig, secretLooksRandom } = require("./config");
+const { createDbStore } = require("./cases/store");
 const { createPool } = require("./db/pool");
 const { createAdapter } = require("./db/adapter");
-const { hashKind, passwordMatches, signSession, readSession, safeEqual } = require("./auth");
+const { hashKind, passwordMatches, signSession, readSession, safeEqual, sessionHash } = require("./auth");
 const { renderLogin, renderDetail, renderList, layout } = require("./admin/html");
 const { scrub, log } = require("./log");
 
 const CASE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = CASE_ID;
+const FAILURE_CAP = 1000;
+const LOGIN_WINDOW_MS = 60 * 1000;
+const LOGIN_GLOBAL_MAX = 30;
+const LOGIN_IP_MAX = 8;
 
-function createServer({ config, store, db, matches = passwordMatches }) {
-  const failures = new Map();
+function header(req, name) {
+  const value = req.headers[name];
+  if (Array.isArray(value)) return value[0] || "";
+  return value ? String(value) : "";
+}
 
-  async function readBody(req, limit) {
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of req) {
-      size += chunk.length;
-      if (size > limit) {
-        const error = new Error("too large");
-        error.status = 413;
-        throw error;
+function proxyTrusted(remote, trustedProxy) {
+  const setting = String(trustedProxy || "").trim();
+  if (!setting) return false;
+  if (setting === "1" || setting.toLowerCase() === "true" || setting.toLowerCase() === "railway") return true;
+  const peers = setting.split(",").map((part) => part.trim()).filter(Boolean);
+  return peers.includes(remote);
+}
+
+function clientIp(req, options = {}) {
+  const remote = (req.socket && req.socket.remoteAddress) || "local";
+  if (!proxyTrusted(remote, options.trustedProxy)) return remote;
+  const forwarded = header(req, "x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((part) => part.trim()).filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  const real = header(req, "x-real-ip").split(",")[0].trim();
+  if (real) return real;
+  return remote;
+}
+
+function loginBackoffMs(recentCount, threshold = LOGIN_GLOBAL_MAX) {
+  if (recentCount < threshold) return 0;
+  const steps = Math.min(recentCount - threshold, 5);
+  return Math.min(30_000, 1000 * (2 ** steps));
+}
+
+function createMemorySessions() {
+  const rows = new Map();
+  return {
+    async create({ sid, csrf, expiresAt }) {
+      rows.set(sid, { sid, csrf, expiresAt });
+    },
+    async get(sid) {
+      const row = rows.get(sid);
+      if (!row) return null;
+      if (Date.parse(row.expiresAt) <= Date.now()) {
+        rows.delete(sid);
+        return null;
       }
-      chunks.push(chunk);
+      return row;
+    },
+    async delete(sid) {
+      rows.delete(sid);
+    },
+  };
+}
+
+function noteFailure(failures, ip, now, cap) {
+  const block = failures.get(ip);
+  const expired = Boolean(block && block.until && block.until <= now);
+  const fails = !block || expired ? 1 : block.fails + 1;
+  failures.delete(ip);
+  failures.set(ip, { fails, until: fails >= LOGIN_IP_MAX ? now + 10 * 60 * 1000 : 0 });
+  while (failures.size > cap) {
+    const oldest = failures.keys().next().value;
+    failures.delete(oldest);
+  }
+}
+
+async function readBody(req, limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) {
+      const error = new Error("too large");
+      error.status = 413;
+      throw error;
     }
-    return Buffer.concat(chunks).toString("utf8");
+    chunks.push(chunk);
   }
+  return Buffer.concat(chunks).toString("utf8");
+}
 
-  function send(res, status, body, headers = {}) {
-    res.writeHead(status, {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-      "referrer-policy": "no-referrer",
-      "x-content-type-options": "nosniff",
-      "x-frame-options": "DENY",
-      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-      ...headers,
-    });
-    res.end(body);
-  }
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    ...headers,
+  });
+  res.end(body);
+}
 
-  function clientIp(req) {
-    if (config.cookieSecure && req.headers["x-forwarded-for"]) {
-      return String(req.headers["x-forwarded-for"]).split(",")[0].trim();
-    }
-    return req.socket.remoteAddress || "local";
-  }
+function layoutMissing() {
+  return layout("missing", "<p>that case is not in the bin</p>");
+}
 
-  function sessionFrom(req) {
-    const raw = String(req.headers.cookie || "");
-    const match = /(?:^|;\s*)tdesk=([^;]+)/.exec(raw);
-    if (!match) return null;
-    return readSession(config.adminHash, decodeURIComponent(match[1]));
+function createServer({ config, store, db, sessions, matches = passwordMatches, now = Date.now, sleep }) {
+  const failures = new Map();
+  const attempts = [];
+  const sessionStore = sessions || createMemorySessions();
+  const failureCap = config.failureMapCap || FAILURE_CAP;
+  const globalMax = config.loginGlobalMax || LOGIN_GLOBAL_MAX;
+  const windowMs = config.loginWindowMs || LOGIN_WINDOW_MS;
+  const pause = sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  function attemptDelay(at) {
+    while (attempts.length && attempts[0] <= at - windowMs) attempts.shift();
+    const delay = loginBackoffMs(attempts.length, globalMax);
+    attempts.push(at);
+    return delay;
   }
 
   function cookie(token) {
@@ -62,12 +136,18 @@ function createServer({ config, store, db, matches = passwordMatches }) {
     return `tdesk=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200${secure}`;
   }
 
-  function bearer(req) {
-    const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
-    return match ? match[1].trim() : "";
+  async function sessionFrom(req) {
+    const raw = String(req.headers.cookie || "");
+    const match = /(?:^|;\s*)tdesk=([^;]+)/.exec(raw);
+    if (!match) return null;
+    const parsed = readSession(config.sessionSecret, decodeURIComponent(match[1]), now());
+    if (!parsed) return null;
+    const row = await sessionStore.get(sessionHash(parsed.sid));
+    if (!row || row.csrf !== parsed.csrf) return null;
+    return parsed;
   }
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://desk.local");
       if (req.method === "GET" && url.pathname === "/healthz") {
@@ -75,53 +155,42 @@ function createServer({ config, store, db, matches = passwordMatches }) {
         res.end("ok");
         return;
       }
-      if (url.pathname === "/internal/cases") {
-        if (!config.adminHash || !safeEqual(bearer(req), config.adminHash)) {
-          send(res, 401, "no");
-          return;
-        }
-        if (req.method === "GET") {
-          const snapshot = await store.snapshot();
-          res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-          res.end(JSON.stringify(snapshot));
-          return;
-        }
-        if (req.method === "POST") {
-          const body = JSON.parse(await readBody(req, 1_000_000) || "{}");
-          await store.replace(body);
-          res.writeHead(204, { "cache-control": "no-store" });
-          res.end();
-          return;
-        }
+      if (url.pathname === "/internal" || url.pathname.startsWith("/internal/")) {
+        send(res, 404, layoutMissing());
+        return;
       }
-
       if (req.method === "GET" && url.pathname === "/login") {
         send(res, 200, renderLogin(false));
         return;
       }
       if (req.method === "POST" && url.pathname === "/login") {
-        const ip = clientIp(req);
+        const at = now();
+        const ip = clientIp(req, { trustedProxy: config.trustedProxy });
+        const delay = attemptDelay(at);
+        if (delay > 0) await pause(delay);
         const block = failures.get(ip);
-        if (block && block.until > Date.now()) {
+        if (block && block.until > at) {
           send(res, 429, renderLogin(true));
           return;
         }
         const form = new URLSearchParams(await readBody(req, 20_000));
         const ok = await matches(form.get("password") || "", config.adminHash);
         if (!ok) {
-          const fails = (block && block.until > Date.now() ? block.fails : block && block.fails) || 0;
-          const next = fails + 1;
-          failures.set(ip, { fails: next, until: next >= 8 ? Date.now() + 10 * 60 * 1000 : 0 });
+          noteFailure(failures, ip, at, failureCap);
           send(res, 401, renderLogin(true));
           return;
         }
         failures.delete(ip);
-        const token = signSession(config.adminHash, crypto.randomBytes(18).toString("base64url"), Date.now() + 12 * 3600 * 1000);
+        const sid = crypto.randomBytes(16).toString("base64url");
+        const csrf = crypto.randomBytes(18).toString("base64url");
+        const exp = at + 12 * 3600 * 1000;
+        await sessionStore.create({ sid: sessionHash(sid), csrf, expiresAt: new Date(exp).toISOString() });
+        const token = signSession(config.sessionSecret, sid, csrf, exp);
         send(res, 303, "", { location: "/cases", "set-cookie": cookie(token) });
         return;
       }
 
-      const session = sessionFrom(req);
+      const session = await sessionFrom(req);
       if (!session) {
         send(res, 303, "", { location: "/login" });
         return;
@@ -132,7 +201,11 @@ function createServer({ config, store, db, matches = passwordMatches }) {
           send(res, 400, "bad token");
           return;
         }
-        send(res, 303, "", { location: "/login", "set-cookie": "tdesk=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" });
+        await sessionStore.delete(sessionHash(session.sid));
+        send(res, 303, "", {
+          location: "/login",
+          "set-cookie": "tdesk=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
+        });
         return;
       }
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/cases")) {
@@ -169,7 +242,12 @@ function createServer({ config, store, db, matches = passwordMatches }) {
         let saved = "desk";
         if (db) {
           try {
-            const result = await db.reviewTrust({ illicitId: row.illicitId, deskStatus: status, note });
+            const result = await db.reviewTrust({
+              illicitId: row.illicitId,
+              deskStatus: status,
+              note,
+              reviewerId: config.deskAdminId,
+            });
             if (result.applied) saved = "db";
           } catch (error) {
             log("error", { msg: "review skipped", detail: error.message });
@@ -185,10 +263,26 @@ function createServer({ config, store, db, matches = passwordMatches }) {
       send(res, status, status === 413 ? "too large" : "desk error");
     }
   });
+  server.loginFailures = failures;
+  return server;
 }
 
-function layoutMissing() {
-  return layout("missing", "<p>that case is not in the bin</p>");
+function listen(server, port) {
+  return new Promise((resolve) => {
+    server.listen(port, "0.0.0.0", () => resolve(server.address().port));
+  });
+}
+
+async function requireDeskReviewer(db, reviewerId) {
+  let allowed = false;
+  try {
+    allowed = await db.reviewerIsAdmin(reviewerId);
+  } catch (error) {
+    const failure = new Error("could not verify TRUST_DESK_ADMIN_ID");
+    failure.cause = error;
+    throw failure;
+  }
+  if (!allowed) throw new Error("TRUST_DESK_ADMIN_ID is not an omerta admin");
 }
 
 async function main() {
@@ -197,22 +291,43 @@ async function main() {
     log("error", { msg: "TRUST_ADMIN_HASH must be a bcrypt or argon2 hash" });
     process.exit(1);
   }
-  const store = createStore(config.caseFile);
-  let pool = null;
-  let db = null;
-  if (config.databaseUrl) {
-    pool = createPool(config.databaseUrl);
-    db = createAdapter(pool);
+  if (!secretLooksRandom(config.sessionSecret)) {
+    log("error", { msg: "TRUST_SESSION_SECRET must be at least 32 characters" });
+    process.exit(1);
   }
-  const server = createServer({ config, store, db });
-  server.listen(config.port, "0.0.0.0", () => {
-    log("info", { msg: "desk listening", port: config.port });
-  });
+  if (!config.deskAdminId) {
+    log("error", { msg: "TRUST_DESK_ADMIN_ID is required" });
+    process.exit(1);
+  }
+  if (!UUID.test(config.deskAdminId)) {
+    log("error", { msg: "TRUST_DESK_ADMIN_ID must be the desk admin account uuid" });
+    process.exit(1);
+  }
+  if (!config.deskDatabaseUrl) {
+    log("error", { msg: "TRUST_DESK_DATABASE_URL is required" });
+    process.exit(1);
+  }
+  if (!config.dbCaCert) {
+    log("error", { msg: "TRUST_DB_CA_CERT is required" });
+    process.exit(1);
+  }
+  const pool = createPool(config.deskDatabaseUrl, config.dbCaCert, "trust_desk");
+  const db = createAdapter(pool);
+  try {
+    await requireDeskReviewer(db, config.deskAdminId);
+  } catch (error) {
+    log("error", { msg: error.message });
+    await pool.end();
+    process.exit(1);
+  }
+  const store = createDbStore(db);
+  const server = createServer({ config, store, db, sessions: db.sessions });
+  await listen(server, config.port);
+  log("info", { msg: "desk listening", port: config.port });
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => {
       server.close(() => {
-        if (pool) pool.end().finally(() => process.exit(0));
-        else process.exit(0);
+        pool.end().finally(() => process.exit(0));
       });
     });
   }
@@ -225,4 +340,12 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer };
+module.exports = {
+  createServer,
+  createMemorySessions,
+  clientIp,
+  proxyTrusted,
+  loginBackoffMs,
+  noteFailure,
+  requireDeskReviewer,
+};

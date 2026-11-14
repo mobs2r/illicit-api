@@ -6,7 +6,7 @@ function scrub(value) {
     .replace(/STEAM_[0-5]:[01]:\d+/gi, "[steam]")
     .replace(/\[U:1:\d+\]/g, "[steam]")
     .replace(/([?&]key=)[^&\s]+/gi, "$1[redacted]")
-    .replace(/postgresql:\/\/[^\s]+/gi, "postgresql://[redacted]");
+    .replace(/postgres(ql)?:\/\/[^\s]+/gi, "postgres://[redacted]");
 }
 
 function log(level, fields) {

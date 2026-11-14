@@ -1,165 +1,46 @@
 "use strict";
 
-const fs = require("fs");
-const path = require("path");
 const crypto = require("crypto");
 
-function emptyState() {
-  return { cases: [], accounts: {} };
-}
-
-function stripSignal(signal) {
-  return {
+function signalsFrom(list) {
+  return (list || []).map((signal) => ({
     sourceKey: signal.sourceKey,
     category: signal.category,
     status: signal.status,
     permanent: Boolean(signal.permanent),
     durationClass: signal.durationClass || null,
     externalRef: signal.externalRef || "",
-  };
+  }));
 }
 
-function createStore(file) {
-  let chain = Promise.resolve();
-  function lock(fn) {
-    const run = chain.then(fn, fn);
-    chain = run.then(() => {}, () => {});
-    return run;
-  }
-
-  function read() {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-      if (!parsed || !Array.isArray(parsed.cases) || typeof parsed.accounts !== "object") return emptyState();
-      return parsed;
-    } catch {
-      return emptyState();
+function accountFromCases(cases) {
+  if (!cases || !cases.length) return null;
+  const seen = new Set();
+  const confirmed = new Set();
+  const dismissed = new Set();
+  let openCaseId = null;
+  let band = null;
+  let updated = -1;
+  for (const row of cases) {
+    for (const signal of row.signals || []) {
+      if (!signal.externalRef) continue;
+      seen.add(signal.externalRef);
+      if (row.status === "confirmed") confirmed.add(signal.externalRef);
+      if (row.status === "dismissed") dismissed.add(signal.externalRef);
+    }
+    if (row.status === "pending") openCaseId = row.id;
+    const at = Date.parse(row.updatedAt || row.updated_at || 0);
+    if (at >= updated) {
+      updated = Number.isFinite(at) ? at : updated;
+      band = row.band;
     }
   }
-
-  function write(state) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(state));
-    fs.renameSync(tmp, file);
-  }
-
   return {
-    snapshot() {
-      return lock(async () => read());
-    },
-
-    replace(next) {
-      return lock(async () => {
-        const state = next && Array.isArray(next.cases) && next.accounts ? next : emptyState();
-        for (const row of state.cases) {
-          row.signals = (row.signals || []).map(stripSignal);
-          delete row.reason;
-          delete row.notes;
-          delete row.player_name;
-        }
-        write(state);
-        return state;
-      });
-    },
-
-    queue({ target, scored, dbScore, bans }) {
-      return lock(async () => {
-        const state = read();
-        const account = state.accounts[target.illicitId] || { seenRefs: [], confirmedRefs: [], dismissedRefs: [] };
-        const now = new Date().toISOString();
-        const signals = (bans || []).map((ban) => ({
-          sourceKey: ban.sourceKey,
-          category: ban.category,
-          status: ban.status,
-          permanent: Boolean(ban.permanent),
-          durationClass: ban.durationClass,
-          externalRef: ban.externalRef,
-        }));
-        let created = null;
-        if (account.openCaseId) {
-          const open = state.cases.find((row) => row.id === account.openCaseId);
-          if (open) {
-            open.updatedAt = now;
-            open.score = scored.score;
-            open.band = scored.band;
-            open.dbScore = dbScore;
-            open.signals = signals;
-            open.breakdown = scored.lines;
-          }
-        } else {
-          created = {
-            id: crypto.randomUUID(),
-            createdAt: now,
-            updatedAt: now,
-            illicitId: target.illicitId,
-            steamId64: target.steamId64,
-            score: scored.score,
-            band: scored.band,
-            dbScore,
-            status: "pending",
-            note: "",
-            signals,
-            breakdown: scored.lines,
-            audit: [{ at: now, action: "queued" }],
-          };
-          state.cases.unshift(created);
-          account.openCaseId = created.id;
-        }
-        account.band = scored.band;
-        account.seenRefs = Array.from(new Set([...(account.seenRefs || []), ...signals.map((row) => row.externalRef)]));
-        state.accounts[target.illicitId] = account;
-        write(state);
-        return { state, created };
-      });
-    },
-
-    remember({ target, scored, bans }) {
-      return lock(async () => {
-        const state = read();
-        const account = state.accounts[target.illicitId] || { seenRefs: [], confirmedRefs: [], dismissedRefs: [] };
-        const refs = (bans || []).map((ban) => ban.externalRef);
-        account.band = scored.band;
-        account.seenRefs = Array.from(new Set([...(account.seenRefs || []), ...refs]));
-        if (!account.openCaseId) account.openCaseId = null;
-        state.accounts[target.illicitId] = account;
-        write(state);
-        return state;
-      });
-    },
-
-    get(id) {
-      return lock(async () => read().cases.find((row) => row.id === id) || null);
-    },
-
-    list() {
-      return lock(async () => read().cases);
-    },
-
-    decide(id, { status, note }) {
-      return lock(async () => {
-        if (!["confirmed", "dismissed", "disputed"].includes(status)) {
-          throw new Error("bad desk status");
-        }
-        const state = read();
-        const row = state.cases.find((item) => item.id === id);
-        if (!row) return null;
-        const now = new Date().toISOString();
-        const cleanNote = String(note || "").replace(/\s+/g, " ").trim().slice(0, 500);
-        row.status = status;
-        row.note = cleanNote;
-        row.updatedAt = now;
-        row.audit.push({ at: now, action: status });
-        const account = state.accounts[row.illicitId] || { seenRefs: [], confirmedRefs: [], dismissedRefs: [] };
-        const refs = (row.signals || []).map((signal) => signal.externalRef).filter(Boolean);
-        if (status === "confirmed") account.confirmedRefs = Array.from(new Set([...(account.confirmedRefs || []), ...refs]));
-        if (status === "dismissed") account.dismissedRefs = Array.from(new Set([...(account.dismissedRefs || []), ...refs]));
-        if (account.openCaseId === row.id) account.openCaseId = null;
-        state.accounts[row.illicitId] = account;
-        write(state);
-        return row;
-      });
-    },
+    seenRefs: Array.from(seen),
+    confirmedRefs: Array.from(confirmed),
+    dismissedRefs: Array.from(dismissed),
+    openCaseId,
+    band,
   };
 }
 
@@ -171,4 +52,151 @@ function decorateBans(bans, account) {
     .map((ban) => ({ ...ban, reviewed: confirmed.has(ban.externalRef) }));
 }
 
-module.exports = { createStore, decorateBans, emptyState };
+function cleanNote(note) {
+  return String(note || "").replace(/\s+/g, " ").trim().slice(0, 500);
+}
+
+function createMemoryStore() {
+  const cases = [];
+
+  function pendingFor(illicitId) {
+    return cases.find((row) => row.illicitId === illicitId && row.status === "pending") || null;
+  }
+
+  return {
+    async account(illicitId) {
+      return accountFromCases(cases.filter((row) => row.illicitId === illicitId));
+    },
+
+    async list() {
+      return cases.slice();
+    },
+
+    async get(id) {
+      return cases.find((row) => row.id === id) || null;
+    },
+
+    async queue({ target, scored, dbScore, bans }) {
+      const now = new Date().toISOString();
+      const signals = signalsFrom(bans);
+      const pending = pendingFor(target.illicitId);
+      if (pending) {
+        pending.updatedAt = now;
+        pending.score = scored.score;
+        pending.band = scored.band;
+        pending.dbScore = dbScore;
+        pending.signals = signals;
+        pending.breakdown = scored.lines || [];
+        pending.steamId64 = target.steamId64;
+        return { created: null };
+      }
+      const created = {
+        id: crypto.randomUUID(),
+        createdAt: now,
+        updatedAt: now,
+        illicitId: target.illicitId,
+        steamId64: target.steamId64,
+        score: scored.score,
+        band: scored.band,
+        dbScore,
+        status: "pending",
+        note: "",
+        signals,
+        breakdown: scored.lines || [],
+        audit: [{ at: now, action: "queued" }],
+      };
+      cases.unshift(created);
+      return { created };
+    },
+
+    async remember({ target, scored }) {
+      const pending = pendingFor(target.illicitId);
+      if (!pending) return;
+      pending.band = scored.band;
+      pending.updatedAt = new Date().toISOString();
+    },
+
+    async decide(id, { status, note }) {
+      if (!["confirmed", "dismissed", "disputed"].includes(status)) {
+        throw new Error("bad desk status");
+      }
+      const row = cases.find((item) => item.id === id);
+      if (!row || row.status !== "pending") return null;
+      const now = new Date().toISOString();
+      row.status = status;
+      row.note = cleanNote(note);
+      row.updatedAt = now;
+      row.audit.push({ at: now, action: status });
+      return row;
+    },
+
+    async savePending(input) {
+      const existing = input.id ? cases.find((row) => row.id === input.id) : null;
+      if (existing && existing.status !== "pending") return { created: null, ignored: true };
+      const pending = pendingFor(input.illicitId);
+      const now = new Date().toISOString();
+      const signals = signalsFrom(input.signals || []);
+      if (pending) {
+        pending.updatedAt = now;
+        pending.score = input.score;
+        pending.band = input.band;
+        pending.dbScore = input.dbScore;
+        pending.signals = signals;
+        pending.breakdown = input.breakdown || [];
+        pending.steamId64 = input.steamId64;
+        return { created: null, ignored: false, id: pending.id };
+      }
+      const created = {
+        id: input.id || crypto.randomUUID(),
+        createdAt: now,
+        updatedAt: now,
+        illicitId: input.illicitId,
+        steamId64: input.steamId64,
+        score: input.score,
+        band: input.band,
+        dbScore: input.dbScore ?? null,
+        status: "pending",
+        note: "",
+        signals,
+        breakdown: input.breakdown || [],
+        audit: [{ at: now, action: "queued" }],
+      };
+      cases.unshift(created);
+      return { created, ignored: false, id: created.id };
+    },
+  };
+}
+
+function createDbStore(db) {
+  return {
+    account(illicitId) {
+      return db.caseAccount(illicitId);
+    },
+    list() {
+      return db.listCases();
+    },
+    get(id) {
+      return db.getCase(id);
+    },
+    queue(input) {
+      return db.queueCase(input);
+    },
+    remember(input) {
+      return db.rememberCase(input);
+    },
+    decide(id, body) {
+      return db.decideCase(id, body);
+    },
+    savePending(input) {
+      return db.savePendingCase(input);
+    },
+  };
+}
+
+module.exports = {
+  createMemoryStore,
+  createDbStore,
+  decorateBans,
+  accountFromCases,
+  signalsFrom,
+};

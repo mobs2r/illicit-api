@@ -66,6 +66,7 @@ test("sourcebans classic row classifies a permanent cheat ban and drops the writ
   assert.equal(bans[0].category, "admin_cheating");
   assert.equal(bans[0].permanent, true);
   assert.equal(bans[0].status, "active");
+  assert.equal(bans[0].externalRef, "sb:2024-01-15:perm:admin_cheating");
   assert.equal(bans[0].bannedAt, "2024-01-15T13:00:00.000Z");
   assertNoForeignText(bans);
 });
@@ -76,6 +77,8 @@ test("sourcebans plus reads an ended short ban and ignores a different id", () =
   assert.equal(bans[0].category, "minor");
   assert.equal(bans[0].status, "expired");
   assert.equal(bans[0].permanent, false);
+  assert.match(bans[0].externalRef, /^sb:2023-06-01:[0-9.]+:minor$/);
+  assert.equal(bans[0].externalRef.includes("expired"), false);
   assert.ok(Math.abs(bans[0].durationDays - (30 / 1440)) < 0.0001);
   assertNoForeignText(bans);
 });

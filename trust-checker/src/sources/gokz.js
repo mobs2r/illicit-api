@@ -2,7 +2,7 @@
 
 const { categoryFromToken } = require("../classify");
 const { isId64 } = require("../ids/steam");
-const { rotate } = require("../util/rotate");
+const { takeWindow } = require("../util/rotate");
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -36,14 +36,13 @@ function parseGokz(body, now) {
 async function collectGokz(ctx) {
   const row = (ctx.banSources || []).find((source) => source.source_key === "gokz" && source.enabled);
   if (!row) return { skipped: "not_in_ban_sources", fresh: [], cached: [] };
-  const { items, next } = rotate(ctx.targets, ctx.cursor.get("gokz"), ctx.config.fetchLimit);
-  ctx.cursor.set("gokz", next);
+  const items = await takeWindow(ctx.cursor, "gokz", ctx.targets, ctx.config.fetchLimit);
   const fresh = [];
   const cached = [];
   let requests = 0;
   for (const target of items) {
     const cacheKey = `gokz:${target.steamId64}`;
-    const hit = ctx.cache.get(cacheKey);
+    const hit = await ctx.cache.get(cacheKey);
     if (hit) {
       cached.push({ steamId64: target.steamId64, bans: hit });
       continue;
@@ -53,7 +52,7 @@ async function collectGokz(ctx) {
     requests += 1;
     if (!response.ok) return { error: response.reason, fresh, cached, requests };
     const bans = parseGokz(response.body, ctx.now).filter((ban) => ban.steamId64 === target.steamId64);
-    ctx.cache.set(cacheKey, bans, WEEK);
+    await ctx.cache.set(cacheKey, bans, WEEK);
     fresh.push({ steamId64: target.steamId64, bans });
   }
   return { fresh, cached, requests };

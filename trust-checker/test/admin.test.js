@@ -2,12 +2,9 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
 const crypto = require("crypto");
 const { createServer } = require("../src/server");
-const { createStore } = require("../src/cases/store");
+const { createMemoryStore } = require("../src/cases/store");
 const { renderDetail, renderList } = require("../src/admin/html");
 
 const STEAM = "76561198000000001";
@@ -55,33 +52,26 @@ test("the desk page hides foreign writeups and does not ban", async () => {
   assert.match(detail, /FLAG ONLY/);
 });
 
-test("login, confirm, and the private ingest stay behind the desk key", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trust-admin-"));
-  const file = path.join(dir, "cases.json");
-  const store = createStore(file);
-  await store.replace({
-    cases: [{
-      id: CASE_ID,
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-      illicitId: ILLICIT,
-      steamId64: STEAM,
-      score: 65,
-      band: "normal",
-      dbScore: null,
-      status: "pending",
-      note: "",
-      signals: [{ sourceKey: "steam_api", category: "vac", status: "active", durationClass: "perm", externalRef: "vac" }],
-      breakdown: [],
-      audit: [{ at: "2026-01-01T00:00:00.000Z", action: "queued" }],
-    }],
-    accounts: {
-      [ILLICIT]: { seenRefs: ["vac"], confirmedRefs: [], dismissedRefs: [], openCaseId: CASE_ID, band: "normal" },
-    },
+test("login, confirm, and logout invalidate the session", async () => {
+  const store = createMemoryStore();
+  await store.savePending({
+    id: CASE_ID,
+    illicitId: ILLICIT,
+    steamId64: STEAM,
+    score: 65,
+    band: "normal",
+    dbScore: null,
+    signals: [{ sourceKey: "steam_api", category: "vac", status: "active", durationClass: "perm", externalRef: "vac" }],
+    breakdown: [],
   });
   const adminHash = await hashPassword("desk-test-pass");
   const server = createServer({
-    config: { adminHash, cookieSecure: false, ingestUrl: "", publicBase: "" },
+    config: {
+      adminHash,
+      sessionSecret: "s".repeat(32),
+      cookieSecure: false,
+      deskAdminId: "",
+    },
     store,
     db: null,
   });
@@ -130,14 +120,25 @@ test("login, confirm, and the private ingest stay behind the desk key", async ()
     assert.match(afterHtml, /confirmed/);
     assert.equal(afterHtml.includes("<script>alert"), false);
     assert.match(afterHtml, /&lt;script&gt;/);
-    const ingest = await fetch(`${base}/internal/cases`);
-    assert.equal(ingest.status, 401);
-    const pulled = await fetch(`${base}/internal/cases`, {
+    const ingest = await fetch(`${base}/internal/cases`, {
       headers: { authorization: `Bearer ${adminHash}` },
     });
-    assert.equal(pulled.status, 200);
-    const body = await pulled.json();
-    assert.equal(body.cases[0].status, "confirmed");
+    assert.equal(ingest.status, 404);
+    const withToken = await fetch(`${base}/internal/cases`, {
+      headers: { authorization: `Bearer ${"t".repeat(32)}` },
+    });
+    assert.equal(withToken.status, 404);
+    const csrfOut = /name="csrf" value="([^"]+)"/.exec(afterHtml)[1];
+    const logout = await fetch(`${base}/logout`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { cookie, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ csrf: csrfOut }).toString(),
+    });
+    assert.equal(logout.status, 303);
+    const replay = await fetch(`${base}/cases`, { headers: { cookie }, redirect: "manual" });
+    assert.equal(replay.status, 303);
+    assert.equal(replay.headers.get("location"), "/login");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
