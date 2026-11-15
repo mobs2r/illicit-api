@@ -21,6 +21,17 @@ function demoByteCap(value, fallback = DEFAULT_DEMO_BYTES) {
   return Math.min(ABSOLUTE_MAX_DEMO_BYTES, Math.max(MIN_DEMO_BYTES, chosen));
 }
 
+// A bz2 replay is smaller than the demo it expands into, so the download cap
+// is the decompressed cap. The documented compressed cap used to be 80 MiB
+// after decompressed demos were raised to 512 MiB. A normal long match was
+// rejected with HTTP 413 before decompression. That status is not retried,
+// and the extension shows Processing failed. The configured value is
+// accepted so callers can pass the environment setting; it cannot lower
+// this cap.
+function compressedByteCap(_configured, decompressed) {
+  return demoByteCap(decompressed, DEFAULT_DEMO_BYTES);
+}
+
 function normalizeShareCode(value) {
   const code = String(value || '').trim();
   if (!SHARE_CODE_PATTERN.test(code)) throw Object.assign(new Error('Enter a valid CS2 match sharing code.'), { statusCode: 400 });
@@ -159,6 +170,7 @@ module.exports = {
   CS2_DEMO_MAGIC,
   DEFAULT_DEMO_BYTES,
   byteLimiter,
+  compressedByteCap,
   demoByteCap,
   decompressReplay,
   extractValveReplay,

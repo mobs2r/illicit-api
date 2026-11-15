@@ -17,10 +17,11 @@ const StrikeExperience = (() => {
   function queueMarkup(data) {
     const rows=data.presentation?.queue||[];
     if(!rows.length)return '';
+    const canRetry=rows.some(row=>row.status==='failed');
     return `<section class="processing-panel" aria-label="Processing status"><h3>Processing</h3>${rows.map(row=>{
       const label=row.status==='analyzing'?'Downloading / Parsing':row.status==='failed'?'Processing failed':row.status==='expired'?'Demo expired':row.waiting?'Waiting for service':'Queued';
       return `<div class="processing-row">${chip(label,['failed','expired'].includes(row.status)?'is-attention':'')}<span>${row.status==='queued'?'Automatic retry pending':row.status==='analyzing'?'Demo in progress':'Check match history in Settings'}</span></div>`;
-    }).join('')}<small class="field-help">Use ↻ to check progress. This page will not reload automatically.</small></section>`;
+    }).join('')}${canRetry?'<button type="button" class="button secondary" id="retryProcessing">Retry failed matches</button><small class="field-help">Retry downloads the demo again. It does not change the lock.</small>':''}<small class="field-help">Use ↻ to check progress. This page will not reload automatically.</small></section>`;
   }
   function freezeMarkup(data,icon='❄') {
     if(data.lock?.isFrozen!==true)return '';

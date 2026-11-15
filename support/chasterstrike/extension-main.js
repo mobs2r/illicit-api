@@ -506,6 +506,21 @@ function render(data) {
   document.getElementById('communityNext').onclick=()=>{communityPage++;loadCommunity();};
   gear.onclick=()=>showSettings(!settingsOpen,true);
   app.querySelector('[data-notice-settings]')?.addEventListener('click',()=>{showSettings(true,true);const target=document.querySelector('#matchSetup input[name="gameAuthCode"]')||document.getElementById('historyConnectionError');target?.scrollIntoView({block:'center',behavior:'instant'});target?.focus({preventScroll:true});});
+  const retryProcessing=document.getElementById('retryProcessing');
+  if(retryProcessing)retryProcessing.onclick=async()=>{
+    retryProcessing.disabled=true;
+    const status=document.getElementById('refreshState');
+    try{
+      await api('retry');
+      await refresh();
+      const note=document.getElementById('refreshState');
+      if(note)note.textContent='Failed matches were queued again. Use ↻ to check progress.';
+    }catch(error){
+      const note=document.getElementById('refreshState');
+      if(note)note.textContent=error.message;
+      if(document.getElementById('retryProcessing'))document.getElementById('retryProcessing').disabled=false;
+    }
+  };
   app.querySelectorAll('[data-notice-match]').forEach(button=>button.onclick=()=>openHistoryMatch(button.dataset.noticeMatch));
   exportButton.onclick=exportSessionData;
   document.getElementById('closeSettings').onclick=()=>showSettings(false,true);

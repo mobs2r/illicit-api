@@ -112,7 +112,7 @@ const {
   environmentFlag,
   matchBelongsToSession,
   positiveInteger,
-  retryableAutomationError, resolverFailureStatus
+  retryableAutomationError, resolverFailureStatus, shareCodeResultStatus
 } = require('./support/chasterstrike/automation');
 const {
   IDLE_IN_TRANSACTION_MS: CHASTER_STRIKE_SYNC_IDLE_MS,
@@ -9965,6 +9965,15 @@ async function streamResponseToCs2Demo(response, demoPath) {
 }
 
 async function downloadCs2DemoForShareCode(shareCode, demoPath) {
+  try {
+    return await downloadCs2DemoForShareCodeOnce(shareCode, demoPath);
+  } catch (error) {
+    if (error?.statusCode || !retryableAutomationError(error)) throw error;
+    throw chasterStrikeHttpError(504, 'The demo resolver did not respond in time. The match stays queued.');
+  }
+}
+
+async function downloadCs2DemoForShareCodeOnce(shareCode, demoPath) {
   const normalizedCode = normalizeCs2ShareCode(shareCode);
   if (!String(CS2_DEMO_RESOLVER_URL || '').trim()) {
     throw chasterStrikeHttpError(501, 'Share-code downloading is not configured yet. Upload the decompressed .dem file instead.');
@@ -10048,6 +10057,9 @@ async function analyzeCs2DemoFile(demoPath, playerQuery) {
   } catch (error) {
     const detail = String(error?.stderr || '');
     const known = detail.split(/\r?\n/).find(line => line.startsWith('CHASTERSTRIKE_ERROR:'));
+    if (!known && (error?.killed === true || error?.code === 'ETIMEDOUT' || /timed out/i.test(String(error?.message || '')))) {
+      throw chasterStrikeHttpError(503, 'Demo parsing timed out. The match stays queued.');
+    }
     console.warn('Chaster-Strike parser failed:', known || error.message);
     throw chasterStrikeHttpError(422, known ? known.replace('CHASTERSTRIKE_ERROR:', '').trim() : 'The file could not be parsed as a current CS2 demo.');
   } finally {
@@ -14868,8 +14880,7 @@ app.post('/api/chasterstrike/analyze', requireUser, requireAdultAccess, async (r
   } catch (error) {
     const status = Number(error.statusCode) || (error.code === '23505' ? 409 : 500);
     if (shareCodeRecordId) {
-      const shareStatus = /expired|could not find a live Valve demo/i.test(error.message) ? 'expired' : 'failed';
-      await markChasterStrikeShareCodeAttempt(req.steamId, shareCodeRecordId, shareStatus, null, error.message).catch(() => {});
+      await markChasterStrikeShareCodeAttempt(req.steamId, shareCodeRecordId, shareCodeResultStatus(error), null, error.message).catch(() => {});
     }
     if (status >= 500) console.error('Chaster-Strike analysis failed:', error.message);
     res.status(status).json({ error: status >= 500 && !error.statusCode ? 'The demo analysis could not be completed.' : error.message });
@@ -15210,12 +15221,10 @@ async function runChasterStrikeAutomation() {
           await persistAutomatedChasterStrikeAnalysis(accountId, code, session);
           processed += 1;
         } catch (error) {
-          const retry = retryableAutomationError(error);
-          const expired = /expired|did not return a replay|began before/i.test(error.message);
           await markChasterStrikeShareCodeAttempt(
             accountId,
             code.id,
-            retry ? 'queued' : expired ? 'expired' : 'failed',
+            shareCodeResultStatus(error),
             null,
             error.message
           ).catch(() => {});

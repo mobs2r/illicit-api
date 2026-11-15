@@ -103,6 +103,13 @@ test('personal options contain no new lock controls or bottom help block',()=>{
   assert.equal(ui.helpMarkup({}), '');
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'extension-main.js'),'utf8'),/helpMarkup|helpStatus/);
   assert.match(ui.queueMarkup({presentation:{queue:[{status:'analyzing'},{status:'queued',waiting:true}]}}),/Downloading \/ Parsing/);
+  const failed=ui.queueMarkup({presentation:{queue:[{status:'failed'}]}});
+  assert.match(failed,/Processing failed/);
+  assert.match(failed,/Check match history in Settings/);
+  assert.match(failed,/id="retryProcessing"/);
+  assert.match(failed,/does not change the lock/);
+  assert.doesNotMatch(ui.queueMarkup({presentation:{queue:[{status:'queued',waiting:true}]}}),/retryProcessing/);
+  assert.match(fs.readFileSync(path.join(__dirname,'extension-main.js'),'utf8'),/api\('retry'\)/);
 });
 test('new presentation code has no network or lock-action capability and refresh remains manual',()=>{
   const js=fs.readFileSync(path.join(__dirname,'experience-ui.js'),'utf8');assert.doesNotMatch(js,/fetch\(|chasterApi\(|add_time|remove_time/);
