@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
   try{
     for(const scheme of ['light','dark']){
       const page=await browser.newPage({viewport:{width:1000,height:700},colorScheme:scheme});
-      await page.route('https://host.test/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><head><style>html{color-scheme:normal}body{margin:0;background:linear-gradient(#353145,#272533);height:100vh}iframe{border:0;width:80%;height:600px;margin:30px 10%}</style></head><body><iframe src="https://strike.test${new URL(route.request().url()).pathname}"></iframe></body></html>`}));
+      await page.route('https://host.test/**',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><html><head><style>html{color-scheme:dark}body{margin:0;background:linear-gradient(#353145,#272533);height:100vh}iframe{border:0;width:80%;height:600px;margin:30px 10%}</style></head><body><iframe src="https://strike.test${new URL(route.request().url()).pathname}"></iframe></body></html>`}));
       await page.route('https://strike.test/**',route=>{
         const part=new URL(route.request().url()).pathname.split('/').pop();
         const file=part==='main'?'extension-main.html':part==='config'?'extension-config.html':part==='extension.css'?'extension.css':null;
@@ -27,7 +27,8 @@ const assert=require('node:assert/strict');
         const png=await page.screenshot({path:path.join(os.tmpdir(),`strike-background-${surface}-${scheme}.png`)});
         const {data,info}=await sharp(png).removeAlpha().raw().toBuffer({resolveWithObject:true});
         const pixel=x=>[...data.subarray((y*info.width+x)*info.channels,(y*info.width+x)*info.channels+3)];
-        const outside=pixel(50),inside=pixel(850);
+        // Empty footer, clear of the lockup and the shell's bottom-right wash.
+        const outside=pixel(50),inside=pixel(400);
         console.log({surface,scheme,inside,outside});
         assert.ok(inside.every((v,i)=>Math.abs(v-outside[i])<=1),`${surface}/${scheme}: iframe must reveal the same host gradient`);
       }
