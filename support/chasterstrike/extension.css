@@ -2,11 +2,12 @@
 .official-rank { object-fit: contain; flex: 0 0 auto; }
 
 :root {
-  /* Match the embedding canvas scheme so Chromium preserves transparency.
-     A dark-only document paints black over Chaster's normal-scheme canvas.
+  /* Match Chaster's dark-scheme iframe so Chromium keeps this canvas
+     transparent. A light-only document paints an opaque white canvas
+     behind transparent html/body, so the footer sits on a white bar.
      Colors are chaster.app's own theme: body #272533, cards #343241,
      ink white, caption #a4a7b7, indigo #a7b1ee, primary #6d7dd1. */
-  color-scheme: only light;
+  color-scheme: only dark;
   --page: #272533;
   --ink: #ffffff;
   --muted: #a4a7b7;
