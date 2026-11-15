@@ -112,8 +112,9 @@ const {
   environmentFlag,
   matchBelongsToSession,
   positiveInteger,
-  retryableAutomationError, resolverFailureStatus, shareCodeResultStatus
+  retryableAutomationError, resolverFailureStatus
 } = require('./support/chasterstrike/automation');
+const { shareCodeResultStatus } = require('./support/chasterstrike/share-status');
 const {
   IDLE_IN_TRANSACTION_MS: CHASTER_STRIKE_SYNC_IDLE_MS,
   LOCK_TIMEOUT_MS: CHASTER_STRIKE_SYNC_LOCK_TIMEOUT_MS,

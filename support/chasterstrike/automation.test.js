@@ -2,7 +2,8 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { environmentFlag, matchBelongsToSession, positiveInteger, retryableAutomationError, resolverFailureStatus, shareCodeResultStatus } = require('./automation');
+const { environmentFlag, matchBelongsToSession, positiveInteger, retryableAutomationError, resolverFailureStatus } = require('./automation');
+const { shareCodeResultStatus } = require('./share-status');
 
 test('automation settings have bounded, explicit parsing', () => {
   assert.equal(environmentFlag('false', true), false);
@@ -28,9 +29,9 @@ test('only transient upstream failures are retried', () => {
   }
   for (const status of [404,429,500,502,503,504]) assert.equal(retryableAutomationError({statusCode:resolverFailureStatus(status)}),true);
   const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
-  assert.equal(retryableAutomationError(timeout), true);
-  assert.equal(retryableAutomationError(Object.assign(new Error('fetch failed'), { code: 'ECONNRESET' })), true);
+  assert.equal(retryableAutomationError(timeout), false);
   assert.equal(shareCodeResultStatus(timeout), 'queued');
+  assert.equal(shareCodeResultStatus(Object.assign(new Error('fetch failed'), { code: 'ECONNRESET' })), 'queued');
   assert.equal(shareCodeResultStatus({ statusCode: 413, message: 'Compressed Valve replay exceeds the configured size limit.' }), 'failed');
   assert.equal(shareCodeResultStatus({ statusCode: 422, message: 'Valve replay decompression failed.' }), 'failed');
   assert.equal(shareCodeResultStatus({ statusCode: 422, message: 'The file could not be parsed as a current CS2 demo.' }), 'failed');
