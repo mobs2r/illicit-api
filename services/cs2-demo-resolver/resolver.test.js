@@ -72,6 +72,10 @@ test('extracts the newest Valve replay and stable metadata', () => {
 });
 
 test('recognizes loopback and private address families', () => {
-  for (const address of ['127.0.0.1', '10.0.0.2', '172.20.1.1', '192.168.1.1', '::1', 'fd00::1']) assert.equal(privateAddress(address), true);
+  for (const address of ['127.0.0.1', '10.0.0.2', '172.20.1.1', '192.168.1.1', '169.254.1.1', '0.1.2.3', '::1', 'fd00::1', '::ffff:10.1.2.3', '::ffff:127.0.0.1', '::ffff:172.16.0.1', '::ffff:172.31.255.255', '::ffff:192.168.0.5', '::ffff:169.254.169.254', '::ffff:0.0.0.1', '::FFFF:10.9.8.7']) assert.equal(privateAddress(address), true, address);
   assert.equal(privateAddress('23.45.67.89'), false);
+  assert.equal(privateAddress('172.15.1.1'), false);
+  assert.equal(privateAddress('::ffff:23.45.67.89'), false);
+  assert.equal(privateAddress('::ffff:172.15.255.255'), false);
+  assert.equal(privateAddress('::ffff:999.1.1.1'), true);
 });

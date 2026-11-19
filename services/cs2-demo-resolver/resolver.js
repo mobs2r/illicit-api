@@ -65,7 +65,15 @@ function extractValveReplay(match) {
 }
 
 function privateAddress(address) {
-  const value = String(address || '').toLowerCase();
+  let value = String(address || '').toLowerCase();
+  // dns.lookup can hand back an IPv4-mapped address. The dotted form has to
+  // use the same ranges as IPv4; prefix checks missed 172.16/12, link-local,
+  // and 0.0.0.0/8, so a replay host could resolve onto those networks.
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value);
+  if (mapped) {
+    if (!net.isIPv4(mapped[1])) return true;
+    value = mapped[1];
+  }
   if (net.isIPv4(value)) {
     const parts = value.split('.').map(Number);
     return parts[0] === 10 || parts[0] === 127 || parts[0] === 0
