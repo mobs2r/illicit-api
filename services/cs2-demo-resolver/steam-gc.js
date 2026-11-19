@@ -4,6 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const { extractValveReplay, normalizeShareCode, uint64Text } = require('./resolver');
 
+// 30s, 90s, then 3min. Transient failures stay on the last step instead of
+// stopping; a hung login used to leave /health at 503 until process restart.
+const LOGIN_RETRY_DELAYS_MS = Object.freeze([30000, 90000, 180000]);
+const SESSION_CONFLICTS = new Set(['LoggedInElsewhere', 'LogonSessionReplaced']);
+
 class SteamGcResolver {
   constructor(options = {}) {
     this.refreshToken = String(options.refreshToken || '').trim();
@@ -268,8 +273,9 @@ class SteamGcResolver {
       this.loginTimer = null;
       if (this.closing || this.steamOnline) return;
       // Neither loggedOn nor error arrived. Drop the stuck attempt so the
-      // next logOn is accepted, then use the same backoff as other recoverable
-      // login failures. Health otherwise stays steamOnline false with no retry.
+      // next logOn is accepted, then keep backing off. This does not stop
+      // after three tries: a hung login used to leave steamOnline false,
+      // /health at 503, and Steam commands down until the process restarted.
       this.lastError = 'Steam login timed out; retrying.';
       this.logOnInFlight = false;
       this.suppressDisconnectRetry = true;
@@ -289,8 +295,15 @@ class SteamGcResolver {
   scheduleLoginRetry(error, results = {}) {
     const recoverable = ['LoggedInElsewhere','LogonSessionReplaced','Fail','NoConnection','ServiceUnavailable','TryAnotherCM','RateLimitExceeded','LoginTimeout'];
     const known = recoverable.some(name => (results[name] !== undefined && error.eresult === results[name]) || error.message === name);
-    if (!known || this.closing || this.retryTimer || this.retryAttempts >= 3) return;
-    const delay = [30000, 90000, 180000][this.retryAttempts++];
+    if (!known || this.closing || this.retryTimer) return;
+    const sessionConflict = SESSION_CONFLICTS.has(error.message)
+      || [...SESSION_CONFLICTS].some(name => results[name] !== undefined && error.eresult === results[name]);
+    // Another live Steam session stops after three tries so two clients do
+    // not fight forever. Hung logins and transient CM failures keep the last
+    // backoff and try again; they used to give up for the life of the process.
+    if (sessionConflict && this.retryAttempts >= LOGIN_RETRY_DELAYS_MS.length) return;
+    const delay = LOGIN_RETRY_DELAYS_MS[Math.min(this.retryAttempts, LOGIN_RETRY_DELAYS_MS.length - 1)];
+    this.retryAttempts += 1;
     this.retryTimer = this.schedule(() => {
       this.retryTimer = null;
       if (this.closing || this.steamOnline) return;

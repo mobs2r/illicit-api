@@ -38,6 +38,16 @@ test('Steam fatal session conflicts recover on the same client with a delayed cu
   client.emit('loggedOn');f.resolver.gc.emit('connectedToGC');assert.equal(f.resolver.ready,true);assert.equal(f.resolver.retryAttempts,1);
   f.fire(120000);assert.equal(f.resolver.retryAttempts,0);assert.ok(f.calls.filter(c=>c.games).every(c=>c.games.length===1));
 });
+test('transient connection loss keeps backing off after three tries',()=>{
+  const f=fixture();
+  for(const ms of [30000,90000,180000]){f.resolver.steam.emit('error',Error('NoConnection'));f.fire(ms);}
+  f.resolver.steam.emit('error',Error('NoConnection'));
+  assert.equal(f.resolver.retryAttempts,4);
+  assert.equal([...f.timers].some(timer=>timer.ms===180000),true);
+  f.fire(180000);
+  assert.equal(f.calls.filter(call=>call&&call.refreshToken).length,5);
+  f.resolver.close();
+});
 test('persistent conflicts stop after three retries; invalid credentials do not retry, while silent disconnects recover',()=>{
   const f=fixture();
   for(const ms of [30000,90000,180000]){f.resolver.steam.emit('error',Error('LoggedInElsewhere'));f.fire(ms);}
@@ -137,10 +147,23 @@ test('a hung Steam login retries with backoff instead of staying offline',()=>{
   assert.equal(f.calls.filter(call=>call&&call.refreshToken).length,3);
   f.fire(f.resolver.loginTimeoutMs);
   f.fire(180000);
+  assert.equal(f.calls.filter(call=>call&&call.refreshToken).length,4);
   f.fire(f.resolver.loginTimeoutMs);
-  assert.equal(f.resolver.retryTimer,null);
+  assert.ok(f.resolver.retryTimer);
   assert.equal(f.resolver.steamOnline,false);
-  assert.equal(f.resolver.lastError,'Steam login timed out.');
+  assert.match(f.resolver.lastError,/retrying/);
+  assert.equal([...f.timers].some(timer=>timer.ms===180000),true);
+  f.fire(180000);
+  assert.equal(f.calls.filter(call=>call&&call.refreshToken).length,5);
+  f.fire(f.resolver.loginTimeoutMs);
+  assert.ok(f.resolver.retryTimer);
+  assert.equal([...f.timers].filter(timer=>timer.ms===180000).length,1);
+  f.resolver.steam.emit('loggedOn');
+  f.resolver.gc.emit('connectedToGC');
+  assert.equal(f.resolver.ready,true);
+  assert.equal(f.resolver.steamOnline,true);
+  assert.equal(f.resolver.retryTimer,null);
+  assert.equal(f.resolver.lastError,null);
   const recovered=fixture();
   recovered.resolver.steam.emit('loggedOn');
   assert.equal([...recovered.timers].some(timer=>timer.ms===recovered.resolver.loginTimeoutMs),false);
