@@ -383,6 +383,101 @@ test('Steam display-name lookups are batched, cached, and rate limited', async (
   assert.equal(third.size, 0);
 });
 
+test('a finished inventory scan does not keep the cached board refreshing', () => {
+  const context = serverContext();
+  const snapshot = context.emptyB1LeaderboardSnapshot({
+    refreshing: true,
+    otherOwners: 7,
+    singles: 0,
+    anonymousB1: 4397,
+    summary: {
+      registered: 0, steam_profiles_loaded: 0, claimed: 0, counted: 0, total_b1: 4397,
+      last_b1_sync: null, steam_profiles_refreshed_at: null, steam_profiles_stale: false,
+      indexed: 7, singles: 0, other_owners: 7, gold: 0, diamond: 0,
+      thresholds: { listed_min: 2, gold_above: 100, diamond_above: 1000 }
+    }
+  });
+  assert.equal(context.pageCachedB1Leaderboard(snapshot).refreshing, false);
+  context.b1CollectorRegistryRefresh = Promise.resolve({ counts: {}, errors: {} });
+  assert.equal(context.pageCachedB1Leaderboard(snapshot).refreshing, true);
+  context.b1CollectorRegistryRefresh = null;
+  assert.equal(context.pageCachedB1Leaderboard(snapshot).refreshing, false);
+});
+
+test('the live anonymous ?b1 payload shows owner totals instead of a filter miss', () => {
+  const nodes = {};
+  const make = () => ({ textContent: '', innerHTML: '', value: '', querySelector() { return null; } });
+  for (const id of ['b1CollectorsList', 'b1CollectorSearch', 'b1CollectorScope', 'b1CollectorSort', 'b1RegisteredCount', 'b1ClaimedCount', 'b1RegistryTotal']) nodes[id] = make();
+  nodes.b1CollectorScope.value = 'all';
+  nodes.b1CollectorSort.value = 'count';
+  const context = {
+    b1CollectorsData: [],
+    b1CollectorsSummary: {},
+    b1CollectorsSingles: 0,
+    b1CollectorsOtherOwners: 0,
+    b1CollectorsPage: { has_more: false, next_offset: null },
+    document: { getElementById: id => nodes[id] || null },
+    Number, Math, String
+  };
+  const payload = {
+    collectors: [],
+    summary: {
+      registered: 0, steam_profiles_loaded: 0, claimed: 0, counted: 0, total_b1: 4397,
+      indexed: 7, singles: 0, other_owners: 7, gold: 0, diamond: 0
+    },
+    singles: 0,
+    other_owners: 7,
+    page: { offset: 0, limit: 100, total: 0, has_more: false, next_offset: null },
+    stale: false,
+    refreshing: true
+  };
+  context.b1CollectorHasCount = collector => collector.b1_count !== null && collector.b1_count !== undefined && Number.isFinite(Number(collector.b1_count));
+  htmlHelper('b1CollectorApplyPayload', context)(payload);
+  context.updateB1CollectorSummary = htmlHelper('updateB1CollectorSummary', context);
+  context.b1CollectorFilteredRows = htmlHelper('b1CollectorFilteredRows', context);
+  context.b1CollectorFooterHtml = htmlHelper('b1CollectorFooterHtml', context);
+  context.b1CollectorBindFooter = () => {};
+  htmlHelper('renderB1Collectors', context)();
+  assert.equal(nodes.b1RegisteredCount.textContent, '7');
+  assert.equal(nodes.b1ClaimedCount.textContent, '7');
+  assert.match(nodes.b1RegistryTotal.textContent, /4[,.]?397/);
+  assert.match(nodes.b1CollectorsList.innerHTML, /No public names yet\./);
+  assert.match(nodes.b1CollectorsList.innerHTML, /7 other owners/);
+  assert.match(nodes.b1CollectorsList.innerHTML, /&amp; 0 singles in your area\.\.\./);
+  assert.doesNotMatch(nodes.b1CollectorsList.innerHTML, /match these filters/);
+  nodes.b1CollectorSearch.value = 'nobody';
+  htmlHelper('renderB1Collectors', context)();
+  assert.match(nodes.b1CollectorsList.innerHTML, /No collectors match these filters\./);
+});
+
+test('a background poll keeps a settled anonymous board on screen', async () => {
+  const container = { innerHTML: '<div class="b1-collector-empty">No public names yet.</div>', querySelector() { return null; } };
+  const seen = [];
+  const context = {
+    b1CollectorsRequest: null,
+    b1CollectorsData: [],
+    b1CollectorsPage: { next_offset: null },
+    b1CollectorsSummary: {},
+    b1CollectorsSingles: 0,
+    b1CollectorsOtherOwners: 7,
+    B1_COLLECTORS_PAGE_SIZE: 100,
+    API_BASE: '',
+    Math, Number, String,
+    document: { getElementById: () => container },
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ collectors: [], summary: { indexed: 7, singles: 0, other_owners: 7, total_b1: 4397, registered: 0 }, singles: 0, other_owners: 7, page: { has_more: false }, refreshing: false })
+    }),
+    b1CollectorApplyPayload() {},
+    renderB1Collectors() { seen.push(container.innerHTML); },
+    scheduleB1CollectorPoll() {}
+  };
+  await htmlHelper('loadB1Collectors', context)({ poll: true });
+  assert.equal(seen.length, 1);
+  assert.match(container.innerHTML, /No public names yet/);
+  assert.doesNotMatch(seen.join('\n'), /Loading B1 leaderboard/);
+});
+
 test('tier banners animate and switch off under prefers-reduced-motion', () => {
   assert.match(html, /@keyframes b1GoldGlow/);
   assert.match(html, /@keyframes b1DiamondShimmer/);
