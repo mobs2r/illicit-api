@@ -37770,7 +37770,12 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
         const element = document.getElementById(id);
         if (element) element.textContent = value;
       };
-      setText('b1RegisteredCount', Number(summary.registered ?? b1CollectorsData.length).toLocaleString());
+      const singles = Number(summary.singles ?? b1CollectorsSingles ?? 0);
+      const indexed = Number(summary.indexed);
+      const collectorCount = Number.isFinite(indexed)
+        ? Math.max(0, indexed - (Number.isFinite(singles) ? Math.max(0, singles) : 0))
+        : Number(summary.registered ?? b1CollectorsData.length);
+      setText('b1RegisteredCount', collectorCount.toLocaleString());
       setText('b1ClaimedCount', Number(summary.other_owners ?? b1CollectorsOtherOwners ?? 0).toLocaleString());
       setText('b1RegistryTotal', Number(summary.total_b1 ?? b1CollectorsData.reduce((total, row) => total + (b1CollectorHasCount(row) ? Number(row.b1_count) : 0), 0)).toLocaleString());
     }
@@ -37793,7 +37798,17 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const sorted = b1CollectorFilteredRows();
       const footer = b1CollectorFooterHtml();
       if (!sorted.length) {
-        container.innerHTML = '<div class="b1-collector-empty">No collectors match these filters.</div>' + footer;
+        const search = String(document.getElementById('b1CollectorSearch')?.value || '').trim();
+        const scope = document.getElementById('b1CollectorScope')?.value || 'all';
+        const filtered = Boolean(search) || scope !== 'all';
+        const others = Math.max(0, Number(b1CollectorsOtherOwners) || 0);
+        const singles = Math.max(0, Number(b1CollectorsSingles) || 0);
+        const message = filtered
+          ? 'No collectors match these filters.'
+          : (others || singles)
+            ? 'No public names yet.'
+            : 'No collectors with 2 or more B1 yet.';
+        container.innerHTML = `<div class="b1-collector-empty">${message}</div>` + footer;
         b1CollectorBindFooter(container);
         return;
       }
@@ -37904,7 +37919,7 @@ if (className) return '<span class="' + className + '">' + fallback + (asset.ima
       const container = document.getElementById('b1CollectorsList');
       if (!container || b1CollectorsRequest) return b1CollectorsRequest;
       b1CollectorsRequest = (async () => {
-        if (!options.append && (!b1CollectorsData.length || (options.force && !options.poll))) container.innerHTML = '<div class="b1-collector-empty">Loading B1 leaderboard…</div>';
+        if (!options.append && !options.poll && (!b1CollectorsData.length || options.force)) container.innerHTML = '<div class="b1-collector-empty">Loading B1 leaderboard…</div>';
         try {
           const offset = options.append ? Math.max(0, Number(b1CollectorsPage?.next_offset) || b1CollectorsData.length) : 0;
           const limit = options.append ? B1_COLLECTORS_PAGE_SIZE : Math.max(B1_COLLECTORS_PAGE_SIZE, Math.min(250, b1CollectorsData.length));

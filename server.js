@@ -17688,7 +17688,8 @@ function pageCachedB1Leaderboard(snapshot = emptyB1LeaderboardSnapshot(), option
       next_offset: nextOffset < listed.length ? nextOffset : null
     },
     stale: snapshot.stale === true,
-    refreshing: snapshot.refreshing === true
+    // The snapshot is cached for minutes. Report a scan only while its promise is still running.
+    refreshing: Boolean(b1CollectorRegistryRefresh)
   });
 }
 
