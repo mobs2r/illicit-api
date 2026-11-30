@@ -7639,12 +7639,17 @@ function cleanClientIp(value) {
   return raw.replace(/^::ffff:/, '').replace(/^\[|\]$/g, '').slice(0, 80);
 }
 
+// Railway's public edge overwrites X-Real-IP with the client's address
+// (from CF-Connecting-IP only when the request really came from Cloudflare),
+// so a caller cannot forge it. CF-Connecting-IP and X-Forwarded-For are not
+// trusted directly: Railway passes a client-sent CF-Connecting-IP through,
+// and the first X-Forwarded-For entry is whatever the edge chain recorded.
+// req.ip (trust proxy 1) is the fallback for local runs. Traffic over the
+// private network (*.railway.internal) skips the edge and can set any header.
 function requestClientIp(req) {
   if (!req) return null;
   return cleanClientIp(
-    firstHeaderValue(req.headers?.['cf-connecting-ip'])
-    || firstHeaderValue(req.headers?.['x-real-ip'])
-    || firstHeaderValue(req.headers?.['x-forwarded-for'])
+    firstHeaderValue(req.headers?.['x-real-ip'])
     || req.ip
     || req.socket?.remoteAddress
   );
@@ -17900,6 +17905,34 @@ app.get('/api/public/pachinko-leaderboard', async (req, res) => {
   }
 });
 
+// Public transcript of one shared-table Pachinko bet (one feed row). Reads
+// the server-recorded pachinko_drops ledger only, and returns only what the
+// live feed and shared ball results already show. Private-table bets 404.
+app.get('/api/public/pachinko/bets/:batchId', async (req, res) => {
+  setNoStore(res);
+  const batchId = String(req.params.batchId || '');
+  if (!PACHINKO_BATCH_ID_PATTERN.test(batchId)) return res.status(400).json({ error: 'Invalid bet ID' });
+  if (!rateLimit(`pachinko-transcript:${requestClientIp(req) || 'unknown'}`, 60 * 1000, 60)) return res.status(429).json({ error: 'Too many requests. Try again shortly.' });
+  if (!dbConnected || !pachinkoLedgerReady) return res.status(503).json({ error: 'Bet history is not available yet.' });
+  try {
+    const result = await pool.query(
+      `SELECT drop_id, owner_name, item_id, social, bet, status, slot, multiplier, payout,
+              item_reward_id, item_reward_kind, created_at, settled_at
+       FROM pachinko_drops d
+       WHERE d.batch_id = $1
+         AND EXISTS (SELECT 1 FROM players p WHERE p.steam_id = d.steam_id AND p.deleted_at IS NULL)
+       LIMIT $2`,
+      [batchId, PACHINKO_TRANSCRIPT_MAX_BALLS]
+    );
+    const transcript = pachinkoTranscriptPayload(batchId, result.rows, id => getArcadeItem(id)?.name || id);
+    if (!transcript) return res.status(404).json({ error: 'Bet not found' });
+    return res.json(transcript);
+  } catch (err) {
+    logEndpointError(req, err, 'pachinko transcript');
+    return res.status(500).json({ error: 'Bet history unavailable' });
+  }
+});
+
 app.get('/api/public/profile/username/:username', async (req, res) => {
   setNoStore(res);
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected' });
@@ -18059,7 +18092,7 @@ app.get('/api/public/profile/:steamId', async (req, res) => {
       optionalRows('stats', `
         SELECT
           COALESCE((SELECT SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS lifetime_credits,
-          COALESCE((SELECT SUM(CASE WHEN reason IN ('pachinko_win', 'pachinko_loss') THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0)
+          COALESCE((SELECT SUM(CASE WHEN reason IN ('pachinko_win', 'pachinko_loss', 'pachinko_refund') THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0)
             - COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_profit,
           COALESCE((SELECT SUM(CASE WHEN reason = 'pachinko_bet' THEN ABS(amount) ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS pachinko_wagered,
           COALESCE((SELECT SUM(CASE WHEN reason IN ('mines_win', 'crash_win', 'roulette_win', 'pachinko_win', 'pool_win') THEN amount ELSE 0 END) FROM transactions WHERE steam_id = $1), 0) AS arcade_winnings,
@@ -23754,6 +23787,245 @@ let pachinkoBallSeq = 1;
 const PACHINKO_SERVER_TICK_MS = 1000 / 60;
 const PACHINKO_SNAPSHOT_MS = 50;
 const PACHINKO_MAX_ACTIVE_BALLS = 180;
+
+const PACHINKO_DROP_RATE_WINDOW_MS = 10000;
+const PACHINKO_DROP_RATE_MAX = 8;
+const PACHINKO_MAX_INFLIGHT_PER_USER = 50;
+const PACHINKO_BALL_LIFETIME_MS = 25000;
+const PACHINKO_SETTLE_MAX_ATTEMPTS = 6;
+const PACHINKO_SETTLE_RETRY_BASE_MS = 400;
+const PACHINKO_SETTLE_RETRY_MAX_MS = 6000;
+// Pool max is 10. Pachinko settles share at most three connections so a
+// 25-ball bundle landing at once cannot starve every other route.
+const PACHINKO_SETTLE_CONCURRENCY = 3;
+const PACHINKO_RECOVERY_AGE_MS = 120000;
+const PACHINKO_RECOVERY_INTERVAL_MS = 30000;
+// A reserved drop whose last settle attempt (from any container) touched it
+// within this window is still owned by a live retry and is not swept.
+const PACHINKO_RECOVERY_LEASE_MS = 60000;
+const PACHINKO_TRANSCRIPT_MAX_BALLS = 50;
+const PACHINKO_BATCH_ID_PATTERN = /^pf-[a-z0-9]{4,16}-\d{1,9}-[a-f0-9]{12}$/;
+const PACHINKO_RETRYABLE_SQLSTATES = new Set(['40P01', '40001', '55P03', '57014', '57P01', '08000', '08003', '08006']);
+// True once the held pachinko_drops ledger migration has been applied. The
+// ledger adds idempotent settles keyed by drop ID, restart recovery, and the
+// public bet transcript; without it Pachinko still runs with retries.
+let pachinkoLedgerReady = false;
+const pachinkoReservedBalls = new Map();
+const pachinkoSettlingIds = new Set();
+
+// Transient by nature. On its own this does NOT make a settle safe to retry:
+// see isSafePachinkoSettleRetry.
+function isRetryablePachinkoError(err) {
+  if (!err) return false;
+  if (err.pachinkoRetryable === false) return false;
+  if (PACHINKO_RETRYABLE_SQLSTATES.has(String(err.code || ''))) return true;
+  return /deadlock detected|could not serialize|lock timeout|canceling statement due to (?:lock|statement) timeout|timeout exceeded when trying to connect|Connection terminated|ECONNRESET|ETIMEDOUT|Database not connected/i
+    .test(String(err.message || ''));
+}
+
+// Errors Postgres raises on a statement inside the transaction. The server
+// aborts the transaction, so nothing from this attempt can have committed.
+const PACHINKO_ROLLED_BACK_SQLSTATES = new Set(['40P01', '40001', '55P03']);
+
+// Can this failed settle attempt run again without risking a second payout?
+// - With the pachinko_drops ledger, every payout claims its drop ID inside
+//   the same transaction, so a retry after an ambiguous failure (the
+//   connection dropped around COMMIT) finds the drop already settled.
+// - Without the ledger, only failures that certainly happened before COMMIT
+//   was sent are retried: failing to get a connection at all, or a deadlock,
+//   serialization or lock-timeout error raised inside the transaction.
+//   Anything else (connection lost, statement timeout, an error on COMMIT
+//   itself) may have committed, so it is reported instead of retried.
+function isSafePachinkoSettleRetry(err, ledgerReady) {
+  if (!err || err.pachinkoRetryable === false) return false;
+  if (ledgerReady) return isRetryablePachinkoError(err);
+  if (err.pachinkoPhase === 'connect') return true;
+  return err.pachinkoPhase === 'transaction' && PACHINKO_ROLLED_BACK_SQLSTATES.has(String(err.code || ''));
+}
+
+function pachinkoRetryDelay(attempt) {
+  const n = Math.max(1, Math.floor(Number(attempt) || 1));
+  return Math.min(PACHINKO_SETTLE_RETRY_MAX_MS, PACHINKO_SETTLE_RETRY_BASE_MS * Math.pow(2, n - 1));
+}
+
+// Runs tasks for the same key one at a time, in order. Pachinko drops,
+// settles and refunds for one player go through this so they never race each
+// other for that player's row (the old Promise.all settle opened one
+// transaction per ball against the same players row).
+function createKeyedSerialQueue() {
+  const tails = new Map();
+  return function runSerial(key, task) {
+    const id = String(key || '');
+    const previous = tails.get(id) || Promise.resolve();
+    const run = previous.then(() => task(), () => task());
+    const tail = run.then(() => undefined, () => undefined);
+    tails.set(id, tail);
+    tail.then(() => {
+      if (tails.get(id) === tail) tails.delete(id);
+    });
+    return run;
+  };
+}
+
+function createConcurrencyLimiter(max) {
+  const limit = Math.max(1, Math.floor(Number(max) || 1));
+  let active = 0;
+  const waiting = [];
+  const next = () => {
+    if (active >= limit || !waiting.length) return;
+    active += 1;
+    const job = waiting.shift();
+    Promise.resolve()
+      .then(job.task)
+      .then(job.resolve, job.reject)
+      .finally(() => {
+        active -= 1;
+        next();
+      });
+  };
+  return function limited(task) {
+    return new Promise((resolve, reject) => {
+      waiting.push({ task, resolve, reject });
+      next();
+    });
+  };
+}
+
+function pachinkoInflightForOwner(balls, steamId, reserved = 0) {
+  const owner = String(steamId || '');
+  let count = Math.max(0, Number(reserved) || 0);
+  for (const ball of balls.values()) {
+    if (!ball.scored && String(ball.owner || '') === owner) count += 1;
+  }
+  return count;
+}
+
+function pachinkoDropRejection({ count, inflight, activeTotal, maxPerUser = PACHINKO_MAX_INFLIGHT_PER_USER, maxActive = PACHINKO_MAX_ACTIVE_BALLS }) {
+  const balls = Math.max(1, Number(count) || 1);
+  if ((Number(inflight) || 0) + balls > maxPerUser) {
+    return { code: 'inflight_cap', error: `You already have ${Number(inflight) || 0} balls in play. Wait for some to land (limit ${maxPerUser}).` };
+  }
+  if ((Number(activeTotal) || 0) + balls > maxActive) {
+    return { code: 'table_full', error: 'The shared table is full right now. Try again in a few seconds.' };
+  }
+  return null;
+}
+
+function pachinkoUnconfirmedMessage(dropId, recoverable) {
+  return recoverable
+    ? `Payout for drop ${dropId} is delayed. If it cannot be confirmed, the stake is refunded automatically within a few minutes.`
+    : `Payout could not be confirmed. Please contact support with this drop ID: ${dropId}`;
+}
+
+// Everyone at a shared table sees each ball land. Only the owner gets their
+// balance, balance sequence, and bonus breakdown.
+function pachinkoPublicScorePayload(payload = {}) {
+  const reward = payload.item_reward && payload.item_reward.item_id
+    ? { item_id: payload.item_reward.item_id, kind: payload.item_reward.kind || 'item' }
+    : null;
+  return {
+    type: 'pachinko_score',
+    ballId: payload.ballId,
+    clientId: payload.clientId,
+    steamId: payload.steamId,
+    batchId: payload.batchId || null,
+    score: payload.score,
+    base_score: payload.base_score,
+    multiplier: payload.multiplier,
+    board_id: payload.board_id,
+    slot: payload.slot,
+    item_reward: reward,
+    repair_kit_awarded: payload.repair_kit_awarded === true
+  };
+}
+
+function publicPachinkoFeed(feed = pachinkoFeed) {
+  return feed.filter(entry => entry.social !== false).slice(0, 18).map(entry => ({
+    id: entry.id,
+    owner: entry.owner,
+    ownerName: entry.ownerName,
+    itemId: entry.itemId,
+    quality: entry.quality,
+    paintIndex: entry.paintIndex,
+    paintSeed: entry.paintSeed,
+    count: entry.count,
+    bet: entry.bet,
+    totalBet: entry.totalBet,
+    winnings: entry.winnings,
+    itemRewards: entry.itemRewards,
+    itemRewardCount: Math.max(Number(entry.itemRewardCount) || 0, Array.isArray(entry.itemRewards) ? entry.itemRewards.length : 0),
+    settled: entry.settled,
+    refunded: Number(entry.refunded) || 0,
+    unconfirmed: Number(entry.unconfirmed) || 0,
+    retrying: Number(entry.retrying) || 0,
+    social: entry.social,
+    createdAt: entry.createdAt
+  }));
+}
+
+function pachinkoTranscriptStatus(status) {
+  if (status === 'settled') return 'confirmed';
+  if (status === 'refunded') return 'refunded';
+  return 'pending';
+}
+
+function pachinkoDropSeq(dropId) {
+  const match = /-(\d+)$/.exec(String(dropId || ''));
+  return match ? Number(match[1]) : 0;
+}
+
+function pachinkoIsoTime(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
+
+// Public bet transcript for one feed row. Only what the shared feed and the
+// broadcast ball results already show: name, ball skin, per-ball bet, slot,
+// multiplier, payout, item pickup, times and confirmation status. No steam
+// ID, no balances, and private-table bets are never returned.
+function pachinkoTranscriptPayload(batchId, rows, itemName = id => id) {
+  const list = Array.isArray(rows) ? rows.slice(0, PACHINKO_TRANSCRIPT_MAX_BALLS) : [];
+  if (!list.length || list.some(row => row.social === false)) return null;
+  const sorted = list.slice().sort((a, b) => pachinkoDropSeq(a.drop_id) - pachinkoDropSeq(b.drop_id));
+  const round = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(Number(value).toFixed(3)));
+  const balls = sorted.map((row, index) => {
+    const status = pachinkoTranscriptStatus(row.status);
+    return {
+      ball: index + 1,
+      drop_id: String(row.drop_id),
+      status,
+      bet: round(row.bet),
+      slot: row.slot === null || row.slot === undefined ? null : Number(row.slot) + 1,
+      multiplier: status === 'confirmed' ? round(row.multiplier) : null,
+      payout: status === 'confirmed' ? round(row.payout) : null,
+      refund: status === 'refunded' ? round(row.payout) : null,
+      item: status === 'confirmed' && row.item_reward_id
+        ? { item_id: String(row.item_reward_id), kind: row.item_reward_kind || 'item', name: itemName(String(row.item_reward_id)) || String(row.item_reward_id) }
+        : null,
+      dropped_at: pachinkoIsoTime(row.created_at),
+      settled_at: pachinkoIsoTime(row.settled_at)
+    };
+  });
+  const sum = values => Number(values.reduce((total, value) => total + (Number(value) || 0), 0).toFixed(3));
+  return {
+    batch_id: String(batchId),
+    owner_name: String(sorted[0].owner_name || 'Player').slice(0, 80),
+    item_id: sorted[0].item_id || null,
+    dropped_at: balls[0].dropped_at,
+    balls,
+    totals: {
+      balls: balls.length,
+      confirmed: balls.filter(ball => ball.status === 'confirmed').length,
+      pending: balls.filter(ball => ball.status === 'pending').length,
+      refunded: balls.filter(ball => ball.status === 'refunded').length,
+      items: balls.filter(ball => ball.item).length,
+      bet: sum(balls.map(ball => ball.bet)),
+      result: sum(balls.map(ball => ball.payout)),
+      refunds: sum(balls.map(ball => ball.refund))
+    }
+  };
+}
 const ROULETTE_NUMBERS = Array.from({ length: 37 }, (_, i) => i);
 const ROULETTE_RED = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const rouletteClients = new Set();
@@ -23973,7 +24245,7 @@ function pachinkoSnapshot(viewerSteamId = null) {
     })),
     viewers: pachinkoClients.size,
     daily: pachinkoDailyState,
-    feed: pachinkoFeed.filter(entry => entry.social !== false).slice(0, 18)
+    feed: publicPachinkoFeed()
   };
 }
 
@@ -24016,23 +24288,109 @@ function pachinkoItemSlotReward(ball) {
   return { itemId, kind: itemId === 'repairKit' ? 'repair' : 'skin' };
 }
 
+// Moves one drop out of 'reserved' inside the caller's transaction. Returns
+// true when this transaction now owns the outcome, false when the drop was
+// already settled or refunded. A drop with no ledger row (dropped before the
+// table existed, or reserved by a container that did not know about it) is
+// inserted with its final status, so once the table exists nothing pays out
+// without going through this check.
+async function claimPachinkoDrop(client, drop, status, outcome = {}) {
+  const leaseClause = drop.leaseMs
+    ? ` AND created_at < now() - ($10::int * interval '1 millisecond')
+        AND (last_attempt_at IS NULL OR last_attempt_at < now() - ($10::int * interval '1 millisecond'))`
+    : '';
+  const params = [
+    drop.id, drop.steamId, status, outcome.boardId || null,
+    Number.isFinite(Number(outcome.slot)) ? Number(outcome.slot) : null,
+    Number.isFinite(Number(outcome.multiplier)) ? Number(outcome.multiplier) : null,
+    outcome.payout, outcome.itemRewardId || null, outcome.itemRewardId ? (outcome.itemRewardKind || 'item') : null
+  ];
+  if (drop.leaseMs) params.push(Math.max(0, Math.floor(drop.leaseMs)));
+  const claim = await client.query(
+    `UPDATE pachinko_drops
+     SET status = $3, board_id = $4, slot = $5, multiplier = $6, payout = $7,
+         item_reward_id = $8, item_reward_kind = $9, last_error = NULL, settled_at = now()
+     WHERE drop_id = $1 AND steam_id = $2 AND status = 'reserved'${leaseClause}
+     RETURNING drop_id`,
+    params
+  );
+  if (claim.rows.length) return true;
+  if (drop.leaseMs) return false;
+  const bet = normalizeCoinAmount(drop.bet, 0, GAME_MAX_BET);
+  if (!(bet > 0) || !drop.batchId) {
+    // Without the facts needed for a ledger row we cannot prove this drop is
+    // unpaid, so refuse rather than pay unchecked.
+    const existing = await client.query('SELECT 1 FROM pachinko_drops WHERE drop_id = $1', [drop.id]);
+    if (existing.rows.length) return false;
+    throw Object.assign(new Error('Pachinko drop is missing ledger details'), { pachinkoRetryable: false });
+  }
+  const inserted = await client.query(
+    `INSERT INTO pachinko_drops
+       (drop_id, batch_id, steam_id, client_id, owner_name, item_id, social, bet,
+        status, board_id, slot, multiplier, payout, item_reward_id, item_reward_kind, settled_at)
+     VALUES ($1, $10, $2, $11, $12, $13, $14, $15, $3, $4, $5, $6, $7, $8, $9, now())
+     ON CONFLICT (drop_id) DO NOTHING
+     RETURNING drop_id`,
+    [...params.slice(0, 9), drop.batchId, drop.clientId || null, String(drop.ownerName || '').slice(0, 80),
+      drop.itemId || null, drop.social !== false, bet]
+  );
+  return inserted.rows.length > 0;
+}
+
+// Heartbeat written outside the settle transaction (which may roll back) so a
+// sweep in another container can see that this drop is still being retried.
+async function touchPachinkoDropAttempt(drop, error = null) {
+  if (!pachinkoLedgerReady || !drop?.id || !dbConnected) return;
+  await pool.query(
+    `UPDATE pachinko_drops SET last_attempt_at = now(), attempts = attempts + 1, last_error = COALESCE($2, last_error)
+     WHERE drop_id = $1 AND status = 'reserved'`,
+    [drop.id, error ? String(error).slice(0, 200) : null]
+  ).catch(() => {});
+}
+
+async function lockPachinkoAccount(client, steamId) {
+  await client.query("SET LOCAL lock_timeout = '4s'");
+  // Same lock order everywhere: per-account advisory lock, then the players
+  // row. Blocking (not try-lock) so a busy account waits briefly instead of
+  // failing the bet with "Balance update already in progress".
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [steamId]);
+  return client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+}
+
 async function awardPachinkoScore(steamId, score, options = {}) {
   if (!dbConnected || !steamId) return null;
-  const client = await pool.connect();
+  const dropId = options.id ? String(options.id) : '';
+  let client = null;
+  let phase = 'connect';
   try {
+    client = await pool.connect();
+    phase = 'transaction';
     await client.query('BEGIN');
+    const player = await lockPachinkoAccount(client, steamId);
+    if (!player.rows.length) throw Object.assign(new Error('Pachinko account not found'), { pachinkoRetryable: false });
     const rawScore = normalizeCoinAmount(score, -1000000, 1000000);
     const b1Bonus = await getB1BonusForSteamId(steamId, client);
     const boostedScore = rawScore > 0 ? applyB1BonusAmount(rawScore, b1Bonus) : rawScore;
-    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
-    if (!player.rows.length) throw new Error('Pachinko account not found');
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
     const balanceDelta = boostedScore;
     const rawNewBalance = currentBalance + balanceDelta;
     const newBalance = Number(rawNewBalance.toFixed(3));
+    const rewardItemId = cleanItemId(options.itemRewardId);
+    if (pachinkoLedgerReady) {
+      // Idempotency: only the first settle for a drop ID may move coins.
+      if (!dropId) throw Object.assign(new Error('Pachinko settle without a drop ID'), { pachinkoRetryable: false });
+      const owned = await claimPachinkoDrop(client, { ...options, id: dropId, steamId }, 'settled', {
+        boardId: options.boardId, slot: options.slot, multiplier: options.multiplier, payout: balanceDelta,
+        itemRewardId: rewardItemId, itemRewardKind: options.itemRewardKind
+      });
+      if (!owned) {
+        await client.query('ROLLBACK');
+        return { duplicate: true };
+      }
+    }
     if (balanceDelta !== 0) {
       await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
-      await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, balanceDelta, balanceDelta > 0 ? 'pachinko_win' : 'pachinko_loss']);
+      await client.query('INSERT INTO transactions (steam_id, amount, reason, reference_id) VALUES ($1, $2, $3, $4)', [steamId, balanceDelta, balanceDelta > 0 ? 'pachinko_win' : 'pachinko_loss', dropId || null]);
       if (balanceDelta < 0) await addLotteryContribution(client, Math.abs(balanceDelta), 'pachinko_loss', steamId, { slot: options.slot, multiplier: options.multiplier });
       if (balanceDelta > 0) {
         await client.query('INSERT INTO pachinko_scores (steam_id, score) VALUES ($1, $2)', [steamId, balanceDelta]);
@@ -24064,7 +24422,6 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     }
     await client.query('RELEASE SAVEPOINT pachinko_cosmetics');
     // Item-slot awards are part of the payout, not optional cosmetics.
-    const rewardItemId = cleanItemId(options.itemRewardId);
     if (rewardItemId) {
       const rewardItem = getArcadeItem(rewardItemId);
       const [granted] = await grantInventoryItem(client, steamId, rewardItemId, 1, 'pachinko_item_slot');
@@ -24072,33 +24429,44 @@ async function awardPachinkoScore(steamId, score, options = {}) {
     } else if (options.repairKitAwarded) {
       await grantInventoryItem(client, steamId, 'repairKit', 1, 'pachinko_repair_drop');
     }
+    phase = 'commit';
     await client.query('COMMIT');
     invalidatePublicEconomyCache();
     clearPublicProfileCache(steamId);
     return { newBalance, score: balanceDelta, b1Bonus, repairKitAwarded: !!options.repairKitAwarded, itemReward };
   } catch (err) {
-    await client.query('ROLLBACK');
-    console.error('Pachinko score award failed:', err.message);
-    return null;
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Pachinko score award failed:', err.message, dropId ? `(drop ${dropId})` : '');
+    if (err && typeof err === 'object' && !err.pachinkoPhase) err.pachinkoPhase = phase;
+    throw err;
   } finally {
-    client.release();
+    if (client) client.release();
   }
 }
 
-async function deductPachinkoBet(steamId, amount, drops = 1) {
+async function deductPachinkoBet(steamId, amount, drops = 1, reservation = null) {
   if (!dbConnected) throw new Error('Database not connected');
   const totalAmount = requestedCoinAmount(amount, { maximum: GAME_MAX_BET, label: 'Bet' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const lock = await client.query('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS locked', [steamId]);
-    if (!lock.rows[0]?.locked) throw new Error('Balance update already in progress');
-    const player = await client.query('SELECT balance FROM players WHERE steam_id = $1 FOR UPDATE', [steamId]);
+    const player = await lockPachinkoAccount(client, steamId);
     const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
     ensureWagerAllowed(currentBalance, totalAmount);
     const newBalance = currentBalance - totalAmount;
     await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, steamId]);
-    await client.query('INSERT INTO transactions (steam_id, amount, reason) VALUES ($1, $2, $3)', [steamId, -totalAmount, 'pachinko_bet']);
+    await client.query('INSERT INTO transactions (steam_id, amount, reason, reference_id) VALUES ($1, $2, $3, $4)', [steamId, -totalAmount, 'pachinko_bet', reservation?.batchId || null]);
+    if (pachinkoLedgerReady && reservation && Array.isArray(reservation.balls) && reservation.balls.length) {
+      // Reserve every ball in the same transaction that takes the stake.
+      await client.query(
+        `INSERT INTO pachinko_drops (drop_id, batch_id, steam_id, client_id, owner_name, item_id, social, bet)
+         SELECT d.drop_id, $2, $1, NULLIF(d.client_id, ''), $3, $4, $5, $6
+         FROM unnest($7::text[], $8::text[]) AS d(drop_id, client_id)`,
+        [steamId, reservation.batchId, String(reservation.ownerName || '').slice(0, 80), reservation.itemId || null,
+          reservation.social !== false, reservation.bet,
+          reservation.balls.map(ball => ball.id), reservation.balls.map(ball => ball.clientId || '')]
+      );
+    }
     await addLotteryContribution(client, totalAmount, 'pachinko_bet', steamId, { drops });
     await incrementSeasonStats(client, steamId, { pachinko_drops: drops, pachinko_wagered: totalAmount });
     const daily = await client.query(
@@ -24122,10 +24490,65 @@ async function deductPachinkoBet(steamId, amount, drops = 1) {
     clearPublicProfileCache(steamId);
     return newBalance;
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
+  }
+}
+
+// Returns the stake for a ball whose outcome was never confirmed: it expired
+// on the board, or the recovery sweep found it still reserved after a
+// restart or repeated payout failures. With the ledger, the conditional
+// UPDATE makes this exclusive with the settle path for the same drop ID.
+async function refundPachinkoDrop(drop = {}) {
+  if (!dbConnected || !drop.steamId) return null;
+  const amount = normalizeCoinAmount(drop.bet, 0, GAME_MAX_BET);
+  if (!(amount > 0)) return null;
+  const dropId = drop.id ? String(drop.id) : '';
+  let client = null;
+  let phase = 'connect';
+  try {
+    client = await pool.connect();
+    phase = 'transaction';
+    await client.query('BEGIN');
+    const player = await lockPachinkoAccount(client, drop.steamId);
+    if (!player.rows.length) throw Object.assign(new Error('Pachinko account not found'), { pachinkoRetryable: false });
+    if (pachinkoLedgerReady) {
+      if (!dropId) throw Object.assign(new Error('Pachinko refund without a drop ID'), { pachinkoRetryable: false });
+      // The recovery sweep passes leaseMs: it may only take a drop that no
+      // container has attempted to settle recently.
+      const owned = await claimPachinkoDrop(client, { ...drop, id: dropId }, 'refunded', { payout: amount });
+      if (!owned) {
+        await client.query('ROLLBACK');
+        return { duplicate: true };
+      }
+    } else if (drop.requireLedger) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const currentBalance = parseFloat(player.rows[0]?.balance) || 0;
+    const newBalance = Number((currentBalance + amount).toFixed(3));
+    await client.query('UPDATE players SET balance = $1 WHERE steam_id = $2', [newBalance, drop.steamId]);
+    await client.query(
+      'INSERT INTO transactions (steam_id, amount, reason, reference_id, metadata) VALUES ($1, $2, $3, $4, $5::jsonb)',
+      [drop.steamId, amount, 'pachinko_refund', dropId || null, JSON.stringify({ reason: String(drop.refundReason || 'expired').slice(0, 120) })]
+    );
+    // The stake was counted as wagered when the bet was placed; counting the
+    // refund as winnings keeps season profit at zero for this ball.
+    await incrementSeasonStats(client, drop.steamId, { pachinko_winnings: amount });
+    phase = 'commit';
+    await client.query('COMMIT');
+    invalidatePublicEconomyCache();
+    clearPublicProfileCache(drop.steamId);
+    return { newBalance, amount };
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Pachinko refund failed:', err.message, dropId ? `(drop ${dropId})` : '');
+    if (err && typeof err === 'object' && !err.pachinkoPhase) err.pachinkoPhase = phase;
+    throw err;
+  } finally {
+    if (client) client.release();
   }
 }
 
@@ -24263,129 +24686,169 @@ async function createPachinkoBall(ws, data) {
     .slice(0, 25)
     .map(value => String(value || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80))
     .filter(Boolean);
-  const sendError = error => ws.send(JSON.stringify({ type: 'pachinko_error', error, clientIds }));
+  const sendError = (error, code = 'drop_failed', extra = {}) => ws.send(JSON.stringify({ type: 'pachinko_error', error, code, clientIds, ...extra }));
+  // The socket handles messages concurrently, so a drop sent right after
+  // `auth` (reconnects, page loads) used to arrive before the token check had
+  // finished and fail with "Sign in before dropping synced balls."
+  if (!ws.steamId && ws.authPending) await ws.authPending.catch(() => null);
   if (!ws.steamId) {
-    sendError('Sign in before dropping synced balls.');
+    sendError('Sign in before dropping synced balls.', 'auth_required');
     return;
   }
   let bet;
   try {
     bet = requestedCoinAmount(data.bet, { maximum: GAME_MAX_BET, label: 'Bet' });
   } catch (err) {
-    sendError(err.message || 'Invalid bet');
+    sendError(err.message || 'Invalid bet', 'invalid_bet');
     return;
   }
   const count = Math.max(1, Math.min(25, Math.floor(Number(data.count) || 1)));
   const totalBet = normalizeCoinAmount(bet * count);
   if (totalBet > GAME_MAX_BET) {
-    sendError(`Bundle bet cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`);
+    sendError(`Bundle bet cannot exceed ${GAME_MAX_BET.toLocaleString()} coins.`, 'invalid_bet');
     return;
   }
-  const itemId = cleanItemId(data.itemId || 'clash') || 'clash';
-  const trailName = cleanItemId(data.trailName || 'none') || 'none';
-  const social = data.social !== false;
-  const [ownsBall, ownsTrail] = await Promise.all([
-    validateOwnedCosmetic(ws.steamId, itemId, 'ball'),
-    validateOwnedCosmetic(ws.steamId, trailName, 'trail')
-  ]);
-  if (!ownsBall || !ownsTrail) {
-    sendError('Selected ball or trail is not owned or is listed.');
+  const steamId = ws.steamId;
+  if (!rateLimit(`pachinko-drop:${steamId}`, PACHINKO_DROP_RATE_WINDOW_MS, PACHINKO_DROP_RATE_MAX)) {
+    sendError(`Slow down: at most ${PACHINKO_DROP_RATE_MAX} drops every ${PACHINKO_DROP_RATE_WINDOW_MS / 1000} seconds.`, 'rate_limited');
     return;
   }
-  const cosmeticResult = DEFAULT_ARCADE_ITEM_IDS.has(itemId) ? { rows: [] } : await pool.query(
-    `SELECT wear_float, wear_class, item_quality, paint_index, paint_seed
-     FROM user_inventory
-     WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
-       AND (wear_class <> 'wear' OR wear_float < 1)
-     ORDER BY updated_at ASC
-     LIMIT 1`,
-    [ws.steamId, itemId]
-  );
-  const cosmetic = inventoryState(cosmeticResult.rows[0] || { wear_class: 'default', item_quality: 'default' });
-  let newBalance;
-  try {
-    newBalance = await deductPachinkoBet(ws.steamId, totalBet, count);
-  } catch (err) {
-    sendError(/Insufficient balance|Balance cannot|balance is negative|Bet /.test(err.message) ? err.message : 'Could not place bet');
-    return;
-  }
-
-  const ownerName = String(data.ownerName || ws.steamId).slice(0, 80);
-  const batchId = `pf-${Date.now().toString(36)}-${pachinkoBallSeq}`;
-  if (social) {
-    pachinkoFeed.unshift({
-      id: batchId,
-      owner: ws.steamId,
-      ownerName,
-      itemId,
-      quality: cosmetic.quality,
-      paintIndex: cosmetic.paintIndex,
-      paintSeed: cosmetic.paintSeed,
-      count,
-      bet,
-      totalBet,
-      winnings: 0,
-      itemRewards: [],
-      settled: 0,
-      social,
-      createdAt: Date.now()
-    });
-    if (pachinkoFeed.length > 30) pachinkoFeed.length = 30;
-  }
-
-  for (let i = 0; i < count; i++) {
-    const id = `pb-${Date.now().toString(36)}-${pachinkoBallSeq++}`;
-    const clientId = clientIds[i] || null;
-    const lane = hashPachinkoSeed(clientId || id) % 3;
-    const spawnX = PACHINKO_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
-    pachinkoBalls.set(id, {
-      id,
-      clientId,
-      owner: ws.steamId,
-      ownerName,
-      itemId,
-      trailName,
-      wearFloat: cosmetic.wearFloat,
-      wearClass: cosmetic.wearClass,
-      quality: cosmetic.quality,
-      paintIndex: cosmetic.paintIndex,
-      paintSeed: cosmetic.paintSeed,
-      batchId,
-      bet,
-      social,
-      x: spawnX,
-      y: 12 - i * 2.5,
-      vx: 0,
-      vy: 0.18,
-      r: PACHINKO_BALL_RADIUS,
-      rot: 0,
-      randomState: securePachinkoRandomState(),
-      rerollCount: 0,
-      lastRerollAt: null,
-      scored: false,
-      createdAt: Date.now(),
-      maxY: 16,
-      lastProgressAt: Date.now()
-    });
-    if (pachinkoBalls.size > PACHINKO_MAX_ACTIVE_BALLS) {
-      const oldest = pachinkoBalls.keys().next().value;
-      if (oldest) pachinkoBalls.delete(oldest);
-    }
-  }
-
-  ws.send(JSON.stringify({
-    type: 'pachinko_bet_accepted',
-    bet,
+  const rejection = pachinkoDropRejection({
     count,
-    clientLocal: !!data.clientLocal,
-    clientIds,
-    new_balance: newBalance,
-    balance_seq: nextPachinkoBalanceSeq()
-  }));
-  const dropPayload = { type: 'pachinko_drop', owner: ws.steamId, ownerName, count, itemId, trailName, batchId, bet, social, daily: pachinkoDailyState };
-  if (social) broadcastPachinko(dropPayload);
-  else sendPachinkoClient(ws, dropPayload);
-  broadcastPachinkoSnapshot();
+    inflight: pachinkoInflightForOwner(pachinkoBalls, steamId, pachinkoReservedBalls.get(steamId) || 0),
+    activeTotal: pachinkoBalls.size + [...pachinkoReservedBalls.values()].reduce((sum, value) => sum + value, 0)
+  });
+  if (rejection) {
+    sendError(rejection.error, rejection.code);
+    return;
+  }
+  // Hold the slots while the bet is placed so parallel drop messages cannot
+  // all pass the in-flight check before any ball exists.
+  pachinkoReservedBalls.set(steamId, (pachinkoReservedBalls.get(steamId) || 0) + count);
+  const releaseReservation = () => {
+    const left = (pachinkoReservedBalls.get(steamId) || 0) - count;
+    if (left > 0) pachinkoReservedBalls.set(steamId, left);
+    else pachinkoReservedBalls.delete(steamId);
+  };
+  try {
+    const itemId = cleanItemId(data.itemId || 'clash') || 'clash';
+    const trailName = cleanItemId(data.trailName || 'none') || 'none';
+    const social = data.social !== false;
+    const [ownsBall, ownsTrail] = await Promise.all([
+      validateOwnedCosmetic(steamId, itemId, 'ball'),
+      validateOwnedCosmetic(steamId, trailName, 'trail')
+    ]);
+    if (!ownsBall || !ownsTrail) {
+      sendError('Selected ball or trail is not owned or is listed.', 'cosmetic');
+      return;
+    }
+    const cosmeticResult = DEFAULT_ARCADE_ITEM_IDS.has(itemId) ? { rows: [] } : await pool.query(
+      `SELECT wear_float, wear_class, item_quality, paint_index, paint_seed
+       FROM user_inventory
+       WHERE steam_id = $1 AND item_id = $2 AND status = 'active' AND quantity > 0
+         AND (wear_class <> 'wear' OR wear_float < 1)
+       ORDER BY updated_at ASC
+       LIMIT 1`,
+      [steamId, itemId]
+    );
+    const cosmetic = inventoryState(cosmeticResult.rows[0] || { wear_class: 'default', item_quality: 'default' });
+    const ownerName = String(data.ownerName || steamId).slice(0, 80);
+    const stamp = Date.now().toString(36);
+    // Random suffix: bet IDs cannot be enumerated from the timestamp and sequence.
+    const batchId = `pf-${stamp}-${pachinkoBallSeq}-${crypto.randomBytes(6).toString('hex')}`;
+    const planned = Array.from({ length: count }, (_, i) => ({ id: `pb-${stamp}-${pachinkoBallSeq++}`, clientId: clientIds[i] || null }));
+    let newBalance;
+    try {
+      newBalance = await runPachinkoSerial(steamId, () => deductPachinkoBet(steamId, totalBet, count, {
+        batchId, balls: planned, ownerName, itemId, social, bet
+      }));
+    } catch (err) {
+      const message = String(err?.message || '');
+      if (/Insufficient balance|Balance cannot|balance is negative|Bet /.test(message)) sendError(message, 'insufficient');
+      else if (isRetryablePachinkoError(err)) sendError('The table is busy. Check your balance, then try again.', 'busy', { retryable: true });
+      else sendError('Could not place bet', 'drop_failed');
+      return;
+    }
+
+    if (social) {
+      pachinkoFeed.unshift({
+        id: batchId,
+        owner: steamId,
+        ownerName,
+        itemId,
+        quality: cosmetic.quality,
+        paintIndex: cosmetic.paintIndex,
+        paintSeed: cosmetic.paintSeed,
+        count,
+        bet,
+        totalBet,
+        winnings: 0,
+        itemRewards: [],
+        itemRewardCount: 0,
+        settled: 0,
+        refunded: 0,
+        unconfirmed: 0,
+        retrying: 0,
+        social,
+        createdAt: Date.now()
+      });
+      if (pachinkoFeed.length > 30) pachinkoFeed.length = 30;
+    }
+
+    planned.forEach(({ id, clientId }, i) => {
+      const lane = hashPachinkoSeed(clientId || id) % 3;
+      const spawnX = PACHINKO_WIDTH / 2 + (lane - 1) * (PACHINKO_PIN_SPACING / 2);
+      // The table is never trimmed by evicting balls: an evicted ball was a
+      // paid bet that never settled. New drops are refused when full instead.
+      pachinkoBalls.set(id, {
+        id,
+        clientId,
+        owner: steamId,
+        ownerName,
+        itemId,
+        trailName,
+        wearFloat: cosmetic.wearFloat,
+        wearClass: cosmetic.wearClass,
+        quality: cosmetic.quality,
+        paintIndex: cosmetic.paintIndex,
+        paintSeed: cosmetic.paintSeed,
+        batchId,
+        bet,
+        social,
+        x: spawnX,
+        y: 12 - i * 2.5,
+        vx: 0,
+        vy: 0.18,
+        r: PACHINKO_BALL_RADIUS,
+        rot: 0,
+        randomState: securePachinkoRandomState(),
+        rerollCount: 0,
+        lastRerollAt: null,
+        scored: false,
+        createdAt: Date.now(),
+        maxY: 16,
+        lastProgressAt: Date.now()
+      });
+    });
+
+    ws.send(JSON.stringify({
+      type: 'pachinko_bet_accepted',
+      bet,
+      count,
+      batchId,
+      dropIds: planned.map(ball => ball.id),
+      clientLocal: !!data.clientLocal,
+      clientIds,
+      new_balance: newBalance,
+      balance_seq: nextPachinkoBalanceSeq()
+    }));
+    const dropPayload = { type: 'pachinko_drop', owner: steamId, ownerName, count, itemId, trailName, batchId, bet, social, daily: pachinkoDailyState };
+    if (social) broadcastPachinko(dropPayload);
+    else sendPachinkoClient(ws, dropPayload);
+    broadcastPachinkoSnapshot();
+  } finally {
+    releaseReservation();
+  }
 }
 
 function resolvePachinkoServerPinCollision(ball, pin) {
@@ -24484,6 +24947,9 @@ function stepPachinkoServer() {
         boardId: board.id,
         slot,
         social: ball.social !== false,
+        bet: ball.bet,
+        ownerName: ball.ownerName,
+        itemId: ball.itemId,
         itemIds: [ball.itemId, ball.trailName],
         itemRewardId: itemReward?.itemId || null,
         itemRewardKind: itemReward?.kind || null
@@ -24491,59 +24957,222 @@ function stepPachinkoServer() {
     }
 
     const lifetimeAnchor = Math.max(Number(ball.createdAt) || now, Number(ball.lastRerollAt) || 0);
-    if (ball.y > PACHINKO_HEIGHT + 35 || now - lifetimeAnchor > 25000) {
+    if (ball.y > PACHINKO_HEIGHT + 35 || now - lifetimeAnchor > PACHINKO_BALL_LIFETIME_MS) {
+      if (!ball.scored) {
+        // A paid ball that never reached a slot used to vanish with its stake.
+        ball.scored = true;
+        awards.push({
+          id,
+          clientId: ball.clientId,
+          steamId: ball.owner,
+          batchId: ball.batchId,
+          bet: ball.bet,
+          ownerName: ball.ownerName,
+          itemId: ball.itemId,
+          social: ball.social !== false,
+          refund: true,
+          refundReason: 'expired'
+        });
+      }
       pachinkoBalls.delete(id);
     }
   });
   return awards;
 }
 
+const runPachinkoSerial = createKeyedSerialQueue();
+const runPachinkoLimited = createConcurrencyLimiter(PACHINKO_SETTLE_CONCURRENCY);
+
+function broadcastPachinkoFeed() {
+  broadcastPachinko({ type: 'pachinko_feed', feed: publicPachinkoFeed(), daily: pachinkoDailyState });
+}
+
+function queuePachinkoSettle(award, attempt = 1) {
+  pachinkoSettlingIds.add(award.id);
+  return runPachinkoSerial(award.steamId, () => runPachinkoLimited(() => settlePachinkoAward(award, attempt)));
+}
+
 async function settlePachinkoAwards(awards) {
-  await Promise.all(awards.map(async award => {
-    const result = await awardPachinkoScore(award.steamId, award.score, award);
-    if (!result) {
-      sendPachinkoToSteamId(award.steamId, { type: 'pachinko_error', clientIds: [award.clientId], error: 'Payout could not be confirmed. Please contact support with this drop ID: ' + award.id });
-      return;
-    }
-    const feedEntry = pachinkoFeed.find(entry => entry.id === award.batchId);
-    if (feedEntry) {
-      feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + result.score);
-      feedEntry.settled += 1;
-      if (result?.itemReward?.itemId) {
-        feedEntry.itemRewards.unshift({
-          itemId: result.itemReward.itemId,
-          kind: result.itemReward.kind || 'item'
-        });
-        if (feedEntry.itemRewards.length > 4) feedEntry.itemRewards.length = 4;
+  await Promise.all(awards.map(award => queuePachinkoSettle(award)));
+}
+
+// One ball, one attempt. Transient database failures (deadlocks, lock or
+// connection timeouts, a migration holding a lock during deploy) are retried
+// with backoff; the owner sees "retrying" instead of a failure toast. Only a
+// non-retryable error or the last attempt reports the drop as unconfirmed.
+async function settlePachinkoAward(award, attempt = 1) {
+  let result = null;
+  let failure = null;
+  if (attempt > 1) await touchPachinkoDropAttempt(award);
+  try {
+    result = award.refund
+      ? await refundPachinkoDrop(award)
+      : await awardPachinkoScore(award.steamId, award.score, award);
+  } catch (err) {
+    failure = err;
+  }
+  const feedEntry = award.batchId ? pachinkoFeed.find(entry => entry.id === award.batchId) : null;
+  if (result && result.duplicate) {
+    pachinkoSettlingIds.delete(award.id);
+    if (feedEntry && attempt > 1) feedEntry.retrying = Math.max(0, (Number(feedEntry.retrying) || 0) - 1);
+    return 'duplicate';
+  }
+  if (!result) {
+    const retryable = !!failure && isSafePachinkoSettleRetry(failure, pachinkoLedgerReady);
+    if (retryable && attempt < PACHINKO_SETTLE_MAX_ATTEMPTS) {
+      touchPachinkoDropAttempt(award, failure.message).catch(() => {});
+      const delay = pachinkoRetryDelay(attempt);
+      if (feedEntry && attempt === 1) {
+        feedEntry.retrying = (Number(feedEntry.retrying) || 0) + 1;
+        broadcastPachinkoFeed();
       }
+      sendPachinkoToSteamId(award.steamId, { type: 'pachinko_settle_retrying', ballId: award.id, clientId: award.clientId, dropId: award.id, attempt, retryInMs: delay });
+      setTimeout(() => {
+        queuePachinkoSettle(award, attempt + 1).catch(err => console.error('Pachinko settle retry failed:', err.message));
+      }, delay).unref?.();
+      return 'retrying';
     }
-    const payload = {
-      type: 'pachinko_score',
+    pachinkoSettlingIds.delete(award.id);
+    if (!award.steamId) return 'failed';
+    if (feedEntry) {
+      if (attempt > 1) feedEntry.retrying = Math.max(0, (Number(feedEntry.retrying) || 0) - 1);
+      feedEntry.unconfirmed = (Number(feedEntry.unconfirmed) || 0) + 1;
+      broadcastPachinkoFeed();
+    }
+    sendPachinkoToSteamId(award.steamId, {
+      type: 'pachinko_unconfirmed',
       ballId: award.id,
       clientId: award.clientId,
-      steamId: award.steamId,
-      score: result.score,
-      base_score: award.score,
-      multiplier: award.multiplier,
-      board_id: award.boardId,
-      slot: award.slot,
-      ...coinGainBonusFields(result?.b1Bonus),
-      item_reward: result?.itemReward ? {
-        item_id: result.itemReward.itemId,
-        kind: result.itemReward.kind || 'item',
-        instance_id: result.itemReward.instanceId || null
-      } : null,
-      repair_kit_awarded: result?.repairKitAwarded === true
-    };
-    if (result?.newBalance !== null && result?.newBalance !== undefined && Number.isFinite(Number(result.newBalance))) {
-      payload.new_balance = result.newBalance;
-      payload.balance_seq = nextPachinkoBalanceSeq();
+      dropId: award.id,
+      recoverable: pachinkoLedgerReady,
+      error: pachinkoUnconfirmedMessage(award.id, pachinkoLedgerReady)
+    });
+    return 'failed';
+  }
+  pachinkoSettlingIds.delete(award.id);
+  if (feedEntry && attempt > 1) feedEntry.retrying = Math.max(0, (Number(feedEntry.retrying) || 0) - 1);
+  if (award.refund) {
+    if (feedEntry) {
+      feedEntry.settled += 1;
+      feedEntry.refunded = (Number(feedEntry.refunded) || 0) + 1;
+      broadcastPachinkoFeed();
     }
-    if (award.social === false) sendPachinkoToSteamId(award.steamId, payload);
-    else broadcastPachinko(payload);
-    if (feedEntry) broadcastPachinko({ type: 'pachinko_feed', feed: pachinkoFeed.filter(entry => entry.social !== false).slice(0, 18), daily: pachinkoDailyState });
-  }));
+    sendPachinkoToSteamId(award.steamId, {
+      type: 'pachinko_refunded',
+      ballId: award.id,
+      clientId: award.clientId || null,
+      dropId: award.id,
+      amount: result.amount,
+      reason: award.refundReason || 'expired',
+      new_balance: result.newBalance,
+      balance_seq: nextPachinkoBalanceSeq()
+    });
+    return 'settled';
+  }
+  if (feedEntry) {
+    feedEntry.winnings = normalizeCoinAmount(feedEntry.winnings + result.score);
+    feedEntry.settled += 1;
+    if (result?.itemReward?.itemId) {
+      feedEntry.itemRewardCount = (Number(feedEntry.itemRewardCount) || 0) + 1;
+      feedEntry.itemRewards.unshift({
+        itemId: result.itemReward.itemId,
+        kind: result.itemReward.kind || 'item'
+      });
+      if (feedEntry.itemRewards.length > 4) feedEntry.itemRewards.length = 4;
+    }
+  }
+  const payload = {
+    type: 'pachinko_score',
+    ballId: award.id,
+    clientId: award.clientId,
+    steamId: award.steamId,
+    batchId: award.batchId || null,
+    score: result.score,
+    base_score: award.score,
+    multiplier: award.multiplier,
+    board_id: award.boardId,
+    slot: award.slot,
+    ...coinGainBonusFields(result?.b1Bonus),
+    item_reward: result?.itemReward ? {
+      item_id: result.itemReward.itemId,
+      kind: result.itemReward.kind || 'item',
+      instance_id: result.itemReward.instanceId || null
+    } : null,
+    repair_kit_awarded: result?.repairKitAwarded === true
+  };
+  if (result?.newBalance !== null && result?.newBalance !== undefined && Number.isFinite(Number(result.newBalance))) {
+    payload.new_balance = result.newBalance;
+    payload.balance_seq = nextPachinkoBalanceSeq();
+  }
+  // Owner gets the full payload (balance, bonuses); other viewers get the
+  // public landing only, and the owner's own other tabs are not double-sent.
+  sendPachinkoToSteamId(award.steamId, payload);
+  if (award.social !== false) {
+    const publicPayload = JSON.stringify(pachinkoPublicScorePayload(payload));
+    pachinkoClients.forEach(client => {
+      if (String(client.steamId || '') !== String(award.steamId || '')) sendPachinkoClient(client, publicPayload);
+    });
+  }
+  if (feedEntry) broadcastPachinkoFeed();
+  return 'settled';
 }
+
+async function detectPachinkoLedger() {
+  if (!dbConnected) return false;
+  try {
+    const result = await pool.query("SELECT to_regclass('pachinko_drops') IS NOT NULL AS ready");
+    pachinkoLedgerReady = result.rows[0]?.ready === true;
+  } catch (err) {
+    pachinkoLedgerReady = false;
+  }
+  return pachinkoLedgerReady;
+}
+
+// Drops still 'reserved' long after any ball could be on the board (a deploy
+// restarted the process, or every settle attempt failed) get their stake
+// back. Never touches a drop this process still has in play or in retry.
+async function recoverPachinkoDrops() {
+  if (!dbConnected || !pachinkoLedgerReady) return 0;
+  const result = await pool.query(
+    `SELECT drop_id, batch_id, steam_id, client_id, bet
+     FROM pachinko_drops
+     WHERE status = 'reserved' AND created_at < now() - ($1::int * interval '1 millisecond')
+       AND (last_attempt_at IS NULL OR last_attempt_at < now() - ($2::int * interval '1 millisecond'))
+     ORDER BY created_at ASC
+     LIMIT 100`,
+    [PACHINKO_RECOVERY_AGE_MS, Math.max(PACHINKO_RECOVERY_AGE_MS, PACHINKO_RECOVERY_LEASE_MS)]
+  );
+  let refunded = 0;
+  for (const row of result.rows) {
+    if (pachinkoBalls.has(row.drop_id) || pachinkoSettlingIds.has(row.drop_id)) continue;
+    const outcome = await queuePachinkoSettle({
+      id: row.drop_id,
+      batchId: row.batch_id,
+      clientId: row.client_id,
+      steamId: row.steam_id,
+      bet: Number(row.bet),
+      refund: true,
+      refundReason: 'recovered',
+      requireLedger: true,
+      // Re-checked inside the refund transaction under the row lock, so a
+      // retry in another container that touched the drop in the meantime wins.
+      leaseMs: Math.max(PACHINKO_RECOVERY_AGE_MS, PACHINKO_RECOVERY_LEASE_MS)
+    }).catch(() => 'failed');
+    if (outcome === 'settled') refunded += 1;
+  }
+  if (refunded) console.warn(`Pachinko recovery refunded ${refunded} unconfirmed drop(s).`);
+  return refunded;
+}
+
+setTimeout(() => {
+  detectPachinkoLedger()
+    .then(ready => (ready ? recoverPachinkoDrops() : 0))
+    .catch(err => console.warn('Pachinko ledger check skipped:', err.message));
+}, 2500).unref?.();
+setInterval(() => {
+  if (!pachinkoLedgerReady) return;
+  recoverPachinkoDrops().catch(err => console.warn('Pachinko recovery skipped:', err.message));
+}, PACHINKO_RECOVERY_INTERVAL_MS).unref?.();
 
 let pachinkoLastTickAt = Date.now();
 let pachinkoTickAccumulator = 0;
@@ -24796,6 +25425,12 @@ wss.on('connection', (ws, req) => {
       }
       
       if (data.type === 'auth') {
+        // Pachinko drops sent while this check is in flight wait on it
+        // instead of failing with "Sign in before dropping synced balls."
+        let finishAuth;
+        const authPending = new Promise(resolve => { finishAuth = resolve; });
+        ws.authPending = authPending;
+        try {
         const steamId = await getUserFromToken(data.token);
         if (steamId) {
           ws.chatBlocked = new Set(await chatSafety.blocks(steamId));
@@ -24811,6 +25446,10 @@ wss.on('connection', (ws, req) => {
           ws.failedAuthAttempts += 1;
           ws.send(JSON.stringify({ type: 'auth_error', error: 'Invalid token' }));
           if (ws.failedAuthAttempts >= 3) ws.close(1008, 'Authentication failed');
+        }
+        } finally {
+          finishAuth(ws.steamId || null);
+          if (ws.authPending === authPending) ws.authPending = null;
         }
       }
 

@@ -49,11 +49,23 @@ CREATE TABLE IF NOT EXISTS transactions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-ALTER TABLE transactions
-  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
-  ADD COLUMN IF NOT EXISTS balance_after numeric(20,3),
-  ADD COLUMN IF NOT EXISTS counterparty_id text,
-  ADD COLUMN IF NOT EXISTS reference_id text;
+-- ALTER TABLE takes an ACCESS EXCLUSIVE lock on transactions even when every
+-- column already exists, and start-up.sql runs as one transaction on every
+-- deploy, so that lock blocked every coin write until the migration finished
+-- (2026-10-27 06:28 CST: Pachinko payouts deadlocked against this script).
+-- Only alter when a column is actually missing.
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'transactions'
+        AND column_name IN ('metadata', 'balance_after', 'counterparty_id', 'reference_id')) < 4 THEN
+    ALTER TABLE transactions
+      ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS balance_after numeric(20,3),
+      ADD COLUMN IF NOT EXISTS counterparty_id text,
+      ADD COLUMN IF NOT EXISTS reference_id text;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION capture_transaction_receipt_balance()
 RETURNS trigger
@@ -68,10 +80,22 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS transactions_capture_balance ON transactions;
-CREATE TRIGGER transactions_capture_balance
-  BEFORE INSERT ON transactions
-  FOR EACH ROW EXECUTE FUNCTION capture_transaction_receipt_balance();
+-- Same reason: DROP/CREATE TRIGGER locks transactions for the rest of the
+-- start-up transaction. CREATE OR REPLACE FUNCTION above already updates the
+-- trigger body, so the trigger only needs creating when it is missing.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgname = 'transactions_capture_balance'
+      AND tgrelid = to_regclass('transactions')
+      AND NOT tgisinternal
+  ) THEN
+    CREATE TRIGGER transactions_capture_balance
+      BEFORE INSERT ON transactions
+      FOR EACH ROW EXECUTE FUNCTION capture_transaction_receipt_balance();
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS items (
   id text PRIMARY KEY,
