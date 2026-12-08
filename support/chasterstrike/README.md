@@ -47,10 +47,15 @@ default. Enabling manual verification keeps them pending for review. Applying
 a judgement uses the partner session action endpoint when an active session is
 known, with the existing Public API OAuth flow retained as a fallback.
 
-The webhook requires dedicated Basic Auth through
-`CHASTER_STRIKE_WEBHOOK_USERNAME` and `CHASTER_STRIKE_WEBHOOK_PASSWORD`.
-Created/updated/deleted session events are persisted idempotently by Chaster
-`requestId`; full webhook payloads and iframe tokens are never stored.
+The webhook requires dedicated Basic Auth. Both `CHASTER_STRIKE_WEBHOOK_USERNAME`
+and `CHASTER_STRIKE_WEBHOOK_PASSWORD` must be non-empty. `/health` reports
+`integrations.chaster_extension_webhook_configured`, which is true only when
+both values are non-empty. Missing credentials answer 503. Wrong credentials
+answer 401. Created, updated, and deleted session events, and
+`action_log.created`, are persisted idempotently by Chaster `requestId`. Any
+other authenticated event, including `lock_event.created` and Chaster test
+events, is acknowledged with 204 and ignored. Full webhook payloads and iframe
+tokens are never stored.
 
 Chaster OAuth always requests `offline_access` alongside `locks` and `keyholder`. Chaster's normal access token is short lived; offline access is required so a match can be analyzed and explicitly applied after the original browser authorization window. Older grants without it are shown as needing one reauthorization instead of failing later at Apply.
 
