@@ -14844,6 +14844,27 @@ app.post('/api/chasterstrike/:analysisId/apply', requireUser, requireAdultAccess
   }
 });
 
+const { createLockLinkRouter } = require('./support/locklink');
+app.use(createLockLinkRouter({
+  pool,
+  getSessionAccountId: async req => {
+    const token = getBearerToken(req);
+    if (!token) return null;
+    return getUserFromToken(token, req);
+  },
+  fetchActiveChasterLock: async (accountId, preferredLockId) => {
+    if (preferredLockId) {
+      const specific = await fetchChasterLock(accountId, preferredLockId).catch(() => null);
+      if (specific?.active) return specific;
+    }
+    const locks = await fetchChasterLocks(accountId).catch(() => []);
+    return locks.find(lock => lock.active && lock.role === 'wearer') || locks.find(lock => lock.active) || null;
+  },
+  applyChasterAction: applyChasterStrikeAction,
+  rateLimit,
+  env: process.env
+}));
+
 app.delete('/api/me/identity', requireUser, async (req, res) => {
   setNoStore(res);
   const provider = normalizeProvider(req.body.provider);
