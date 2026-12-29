@@ -9,6 +9,7 @@ const SUPPORTED_GAME_IDS = Object.freeze([
   'valorant',
   'overwatch',
   'r6siege',
+  'minecraft',
   'tf2',
   'pubg',
   'destiny2'
@@ -21,6 +22,7 @@ const GAME_PROFILES = Object.freeze({
   valorant: { kill: -90, death: 150, assist: -25, win: -300, loss: 420, capAdd: 7200, capRemove: 1800 },
   overwatch: { kill: -45, death: 150, assist: -20, win: -300, loss: 420, capAdd: 5400, capRemove: 1800 },
   r6siege: { kill: -120, death: 210, assist: -35, win: -360, loss: 480, capAdd: 7200, capRemove: 1800 },
+  minecraft: { kill: -20, death: 600, assist: -60, diamond: -120, debris: -240, ore: -15, boss: -900, advancement: -600, win: 0, loss: 0, capAdd: 3600, capRemove: 3600 },
   tf2: { kill: -30, death: 60, assist: -10, win: 0, loss: 0, capAdd: 3600, capRemove: 1800 },
   pubg: { kill: -120, death: 480, assist: -45, win: -900, loss: 0, capAdd: 5400, capRemove: 1800 },
   destiny2: { kill: -20, death: 90, assist: -10, win: -300, loss: 360, capAdd: 5400, capRemove: 1800 }
@@ -188,16 +190,48 @@ function scoreMultiGameTelemetry(gameId, inputStats = {}) {
   const rawResult = String(inputStats.result || inputStats.outcome || 'unknown').toLowerCase();
   const result = ['win', 'loss', 'tie', 'completed', 'unknown'].includes(rawResult) ? rawResult : 'unknown';
 
-  const breakdown = [
-    { label: `${kills} kills`, seconds: kills * profile.kill },
-    { label: `${deaths} deaths`, seconds: deaths * profile.death },
-    { label: `${assists} assists`, seconds: assists * profile.assist }
-  ];
-  if (result === 'win' && profile.win !== 0) breakdown.push({ label: 'Victory', seconds: profile.win });
-  if (result === 'loss' && profile.loss !== 0) breakdown.push({ label: 'Defeat', seconds: profile.loss });
+  const breakdown = [];
+  let capAdd = profile.capAdd;
+  let capRemove = profile.capRemove;
+  if (id === 'minecraft') {
+    const modeKey = String(inputStats.mode || inputStats.gameMode || 'survival').toLowerCase();
+    const mcModes = {
+      casual: { death: 300, capAdd: 1800, capRemove: 3600 },
+      survival: { death: 600, capAdd: 3600, capRemove: 3600 },
+      hardcore: { death: 900, capAdd: 3600, capRemove: 3600 }
+    };
+    const modeCfg = mcModes[modeKey] || mcModes.survival;
+    capAdd = modeCfg.capAdd;
+    capRemove = modeCfg.capRemove;
+    const diamonds = clampInt(inputStats.diamondsMined, 0, 200);
+    const debris = clampInt(inputStats.ancientDebrisMined, 0, 100);
+    const ores = clampInt(inputStats.oresMined, 0, 1000);
+    const bosses = clampInt(inputStats.bossKills, 0, 10);
+    const advs = Array.isArray(inputStats.advancements) ? inputStats.advancements.slice(0, 12) : [];
+    if (deaths) breakdown.push({ label: `${deaths} death${deaths === 1 ? '' : 's'}`, seconds: deaths * modeCfg.death });
+    if (diamonds) breakdown.push({ label: `${diamonds} diamonds mined`, seconds: diamonds * profile.diamond });
+    if (debris) breakdown.push({ label: `${debris} ancient debris`, seconds: debris * profile.debris });
+    if (ores) breakdown.push({ label: `${ores} ores mined`, seconds: ores * profile.ore });
+    if (kills) breakdown.push({ label: `${kills} hostile mobs`, seconds: kills * profile.kill });
+    if (bosses) breakdown.push({ label: `${bosses} boss kill${bosses === 1 ? '' : 's'}`, seconds: bosses * profile.boss });
+    for (const adv of advs) breakdown.push({ label: `Milestone: ${cleanText(adv, 48)}`, seconds: profile.advancement });
+    const progressPoints = diamonds + debris + bosses + advs.length;
+    if (deaths === 0 && (progressPoints >= 2 || kills >= 10)) {
+      breakdown.push({ label: 'Survival streak (0 deaths)', seconds: -300 });
+    }
+    if (!breakdown.length) breakdown.push({ label: 'Survival session', seconds: 0 });
+  } else {
+    breakdown.push(
+      { label: `${kills} kills`, seconds: kills * profile.kill },
+      { label: `${deaths} deaths`, seconds: deaths * profile.death },
+      { label: `${assists} assists`, seconds: assists * profile.assist }
+    );
+    if (result === 'win' && profile.win !== 0) breakdown.push({ label: 'Victory', seconds: profile.win });
+    if (result === 'loss' && profile.loss !== 0) breakdown.push({ label: 'Defeat', seconds: profile.loss });
+  }
 
   const rawSeconds = breakdown.reduce((sum, item) => sum + item.seconds, 0);
-  const netSeconds = Math.max(-profile.capRemove, Math.min(profile.capAdd, rawSeconds));
+  const netSeconds = Math.max(-capRemove, Math.min(capAdd, rawSeconds));
   if (netSeconds !== rawSeconds) {
     breakdown.push({ label: 'Safety cap', seconds: netSeconds - rawSeconds });
   }
