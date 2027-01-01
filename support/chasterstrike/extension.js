@@ -261,7 +261,7 @@ function publicMainSession(value, analyses = [], context = {}) {
             retryId:row.own===true&&['queued','expired'].includes(row.status)&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.retryId||'')?row.retryId:null
           }))])),
       queue:(Array.isArray(context.presentation?.queue)?context.presentation.queue:[]).slice(0,8)
-        .filter(row=>['queued','analyzing','failed','expired'].includes(row?.status)).map(row=>({status:row.status,waiting:row.waiting===true}))
+        .filter(row=>['queued','analyzing','failed','expired'].includes(row?.status)).map(row=>({status:row.status,waiting:row.waiting===true,preSession:row.preSession===true}))
     },
     disputes: (Array.isArray(context.disputes) ? context.disputes : []).slice(0, 30),
     session: {

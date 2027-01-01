@@ -15,13 +15,23 @@ const StrikeExperience = (() => {
     return `<section class="match-progress" aria-label="Match progress"><ol class="processing-steps">${stages.map(([label,done])=>`<li class="${done?'is-done':'is-current'}"><span aria-hidden="true">${done?'✓':'•'}</span>${esc(label)}</li>`).join('')}</ol>${deliveryMarkup(rows)}</section>`;
   }
   function queueMarkup(data) {
-    const rows=data.presentation?.queue||[];
-    if(!rows.length)return '';
+    const raw=data.presentation?.queue||[];
+    if(!raw.length)return '';
+    let seenPreSession=false;
+    const rows=raw.filter(row=>{
+      if(row.status==='expired'&&row.preSession===true){if(seenPreSession)return false;seenPreSession=true;}
+      return true;
+    });
+    const onlyPreSession=rows.every(row=>row.status==='expired'&&row.preSession===true);
     const canRetry=rows.some(row=>row.status==='failed');
-    return `<section class="processing-panel" aria-label="Processing status"><h3>Processing</h3>${rows.map(row=>{
+    return `<section class="processing-panel" aria-label="Processing status"><h3>${onlyPreSession?'Match history':'Processing'}</h3>${rows.map(row=>{
+      if(row.status==='expired'&&row.preSession===true){
+        return `<div class="processing-row">${chip('History linked','is-done')}<span>Pre-lock match skipped — only new matches after this lock started count</span></div>`;
+      }
       const label=row.status==='analyzing'?'Downloading / Parsing':row.status==='failed'?'Processing failed':row.status==='expired'?'Demo expired':row.waiting?'Waiting for service':'Queued';
-      return `<div class="processing-row">${chip(label,['failed','expired'].includes(row.status)?'is-attention':'')}<span>${row.status==='queued'?'Automatic retry pending':row.status==='analyzing'?'Demo in progress':'Check match history in Settings'}</span></div>`;
-    }).join('')}${canRetry?'<button type="button" class="button secondary" id="retryProcessing">Retry failed matches</button><small class="field-help">Retry downloads the demo again. It does not change the lock.</small>':''}<small class="field-help">Use ↻ to check progress. This page will not reload automatically.</small></section>`;
+      const detail=row.status==='queued'?'Automatic retry pending':row.status==='analyzing'?'Demo in progress':row.status==='expired'?'Valve replay is no longer available':'Check match history in Settings';
+      return `<div class="processing-row">${chip(label,['failed','expired'].includes(row.status)?'is-attention':'')}<span>${detail}</span></div>`;
+    }).join('')}${canRetry?'<button type="button" class="button secondary" id="retryProcessing">Retry failed matches</button><small class="field-help">Retry downloads the demo again. It does not change the lock.</small>':''}<small class="field-help">${onlyPreSession?'Play a CS2 match and use ↻ after it finishes to check progress.':'Use ↻ to check progress. This page will not reload automatically.'}</small></section>`;
   }
   function freezeMarkup(data,icon='❄') {
     if(data.lock?.isFrozen!==true)return '';
