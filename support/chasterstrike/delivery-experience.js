@@ -30,12 +30,13 @@ function createDeliveryExperience({ pool, ensureSchema, rateLimit }) {
         sentAt: row?.sent_at || null, own: recipient === who.actor,
         retryId: recipient === who.actor && pref?.enabled && ['queued','expired'].includes(status) && retryReasons.includes(row?.last_result) ? row.id : null };
     });
-    const queued = await pool.query(`SELECT c.status,c.discovered_at,c.last_attempt_at,c.last_error IS NOT NULL AS waiting
+    const queued = await pool.query(`SELECT c.status,c.discovered_at,c.last_attempt_at,c.last_error IS NOT NULL AS waiting,
+      (c.status='expired' AND COALESCE(c.last_error,'') ILIKE '%began before%') AS pre_session
       FROM chasterstrike_share_codes c JOIN chasterstrike_extension_sessions s ON s.account_id=c.account_id
       WHERE s.session_id=$1 AND s.lock_id=$2 AND s.status='active' AND s.deleted_at IS NULL
       AND c.discovered_at>=s.created_at AND c.status IN ('queued','analyzing','failed','expired')
       ORDER BY c.discovered_at DESC LIMIT 8`, [who.id, who.lockId]);
-    return { deliveries, queue: queued.rows.map(row => ({ status: row.status, discoveredAt: row.discovered_at, waiting: row.waiting === true })) };
+    return { deliveries, queue: queued.rows.map(row => ({ status: row.status, discoveredAt: row.discovered_at, waiting: row.waiting === true, preSession: row.pre_session === true })) };
   }
   function register(app, authenticate) {
     const route = fn => async (req, res) => {
@@ -79,7 +80,8 @@ function createDeliveryExperience({ pool, ensureSchema, rateLimit }) {
       FROM chasterstrike_card_preferences p JOIN chasterstrike_extension_sessions s USING(session_id)
       JOIN chasterstrike_share_codes c ON c.account_id=s.account_id AND c.discovered_at>=s.created_at
       WHERE p.notification_options->>'processing'='true' AND s.status='active' AND s.deleted_at IS NULL
-      AND c.status IN ('failed','expired') AND c.discovered_at>=p.updated_at AND c.discovered_at>NOW()-INTERVAL '24 hours'
+      AND c.status IN ('failed','expired') AND NOT (c.status='expired' AND COALESCE(c.last_error,'') ILIKE '%began before%')
+      AND c.discovered_at>=p.updated_at AND c.discovered_at>NOW()-INTERVAL '24 hours'
       AND NOT EXISTS (SELECT 1 FROM chasterstrike_bot_messages m WHERE m.dedupe_key='processing:'||c.id||':'||p.session_id||':'||p.chaster_user_id)
       ORDER BY c.discovered_at DESC LIMIT 100 ON CONFLICT(dedupe_key) DO NOTHING`);
     await pool.query(`INSERT INTO chasterstrike_bot_messages(session_id,lock_id,recipient_user_id,steam_id,analysis_id,kind,message,dedupe_key,preference_key)

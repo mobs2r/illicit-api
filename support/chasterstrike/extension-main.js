@@ -8,7 +8,7 @@ let insightsOpen=false,insightsPeriod='lock',insightsRequest=0,insightsOrigin='o
 let historyPage=0;
 let reliefOnly=false;
 const matchesPerPage=5;
-const lockLinkDownload='https://github.com/mobs2r/locklink-releases/releases/download/v0.1.0/LockLink-0.1.0-Setup-x64.exe';
+const lockLinkDownload='https://github.com/mobs2r/locklink-releases/releases/latest';
 const cardPreviews=new Map();
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const duration = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.round(Math.abs(Number(value)||0)/60*10)/10}m`;
@@ -173,7 +173,8 @@ function showSettings(open,focus=false){
   settingsOpen=open;stopReplay();document.body.classList.toggle('settings-open',open);
   document.getElementById('connectionSection').hidden=!open;
   document.getElementById('openSettings').setAttribute('aria-expanded',String(open));
-  if(focus)document.getElementById(open?'closeSettings':'openSettings').focus();
+  if(open)app.scrollTop=0;
+  if(focus)document.getElementById(open?'closeSettings':'openSettings').focus({preventScroll:true});
 }
 function showCommunity(open,focus=false){
   if(open&&insightsOpen)showInsights(false);
@@ -388,7 +389,7 @@ function notificationSettings(data) {
 }
 function matchSetupMarkup(identity, compact = false){
   const paste=(field,label)=>`<button type="button" class="clipboard-button" data-clipboard-paste="${field}" aria-label="Paste ${label}" title="Paste ${label}"><span aria-hidden="true">▣</span></button>`;
-  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Match history</strong></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading"><span>Authentication</span><span class="field-actions"><a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a>${paste('gameAuthCode','authentication code')}</span></span><span class="input-with-action"><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code">${paste('gameAuthCode','authentication code')}</span></label><label class="code-field"><span class="field-heading"><span>Sharecode</span><span class="field-actions"><a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a>${paste('latestShareCode','share code')}</span></span><span class="input-with-action"><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="220" placeholder="Steam link or CSGO- code">${paste('latestShareCode','share code')}</span></label></div><div class="actions"><button class="button" type="submit">Save</button><span class="field-help clipboard-status" role="status" aria-live="polite"></span></div></form>`;
+  return `<form class="match-setup${compact?' match-setup-front':''}" id="matchSetup"><div class="setup-inline-heading"><strong>Match history</strong></div><div class="setup-fields known-steam"><input name="steamId" type="hidden" value="${esc(identity?.steamId||'')}"><label class="code-field"><span class="field-heading"><span>Authentication</span><span class="field-actions"><a href="https://steamcommunity.com/my/gcpd/730?tab=authcodes" target="_blank" rel="noopener noreferrer">Get ↗</a>${paste('gameAuthCode','authentication code')}</span></span><span class="input-with-action"><input name="gameAuthCode" type="password" autocomplete="off" required maxlength="64" placeholder="Authentication code">${paste('gameAuthCode','authentication code')}</span></label><label class="code-field"><span class="field-heading"><span>Sharecode</span><span class="field-actions"><a href="steam://run/730" title="Open CS2, then Watch → Your Matches → Share">Get ↗</a>${paste('latestShareCode','share code')}</span></span><span class="input-with-action"><input name="latestShareCode" type="text" autocomplete="off" spellcheck="false" required maxlength="220" placeholder="Steam link or CSGO- code">${paste('latestShareCode','share code')}</span></label></div><small class="field-help">Paste a recent CS2 match share code to link Steam. Only new matches started after this lock began will count.</small><div class="actions"><button class="button" type="submit">Save</button><span class="field-help clipboard-status" role="status" aria-live="polite"></span></div></form>`;
 }
 function normalizeShareCodeInput(value) {
   let decoded=String(value||'');try{decoded=decodeURIComponent(decoded);}catch(_){}
@@ -472,7 +473,7 @@ function render(data) {
   app.innerHTML=`<div class="hero-row"><div class="lock-heading"><span class="eyebrow">COUNTER-STRIKE 2</span><h2>${username?`Welcome, ${esc(username)}!`:'Welcome!'}</h2></div><div class="hero-actions">${typeof StrikeExperience.statusBadge==='function'?StrikeExperience.statusBadge(data):`<span class="badge" role="status">${esc(legacyStatusLabel(data))}</span>`}${typeof StrikeExperience.lockPills==='function'?StrikeExperience.lockPills(data):''}<button class="icon-button" id="refreshSession" aria-label="Refresh" title="Refresh">↻</button></div></div>
     <div class="overview"><div class="timer-card" aria-live="off" title="Chaster controls unlocking; other requirements may still apply."><small>Remaining</small><strong id="lockTime" role="timer">Updating…</strong></div><div title="Elapsed time in this lock, including frozen time."><small>Total</small><strong id="totalTime">Updating…</strong></div><div class="keyholder-card"><small>Keyholder</small>${holderProfiles(data)}</div><div class="relief-card" title="Net confirmed Chaster-Strike time changes for this lock. + adds time; − removes time. Pending and unconfirmed changes are excluded."><span class="metric-label"><small>Relief</small><button type="button" class="copy-inline" id="copyRelief" aria-label="Copy relief amount" title="Copy relief amount"><svg class="pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="7" width="11" height="13" rx="2"/><path d="M8 11H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v2"/></svg></button></span><strong id="netTime" class="${netTime>0?'time-added':netTime<0?'relief':''}">${netTime===null?'—':duration(netTime)}</strong><small id="netTimeNote"></small></div></div>
     ${!linked?'<div class="auth-gate"><div><strong>Connect Steam</strong><p>Sign in once to verify your Steam account.</p></div><button class="button" id="steamLogin">Connect ↗</button></div>':''}
-    <aside class="locklink-companion" aria-label="Optional LockLink Windows companion"><div class="locklink-copy"><span class="eyebrow">OPTIONAL WINDOWS COMPANION</span><strong>Chaster-Strike works without LockLink.</strong><p>Install LockLink only if you want live CS2 actions, a draggable timer HUD, automatic SteamID64 detection, and separate match attribution for main and alternate accounts.</p><small>Windows 10/11 · unsigned preview · 107 MB</small></div><a class="button locklink-download" href="${lockLinkDownload}" target="_blank" rel="noopener noreferrer" aria-label="Download LockLink 0.1.0 for Windows">Download LockLink ↗</a></aside>
+    <aside class="locklink-companion" aria-label="Optional LockLink Windows companion"><div class="locklink-copy"><span class="eyebrow">OPTIONAL WINDOWS COMPANION</span><strong>Chaster-Strike works without LockLink.</strong><p>Install LockLink only if you want live CS2 actions, a draggable timer HUD, automatic SteamID64 detection, and separate match attribution for main and alternate accounts.</p><small>Windows 10/11 · latest release</small></div><a class="button locklink-download" href="${lockLinkDownload}" target="_blank" rel="noopener noreferrer" aria-label="Download LockLink for Windows">Download LockLink ↗</a></aside>
     <section class="connection-section" id="connectionSection" hidden><div class="section-heading settings-heading"><h2>Settings</h2><button type="button" class="button secondary" id="closeSettings">Back</button></div><div class="settings-content">
       ${notificationSettings(data)}${StrikeExperience.optionsMarkup(data)}
       ${StrikeExperience.historyConfigured(data)&&!connected?`<p class="field-help error" id="historyConnectionError">${esc(data.role==='wearer'?(readiness.connectionError||'Match history needs attention. Check your saved connection below.'):'The wearer’s match-history connection needs attention.')}</p>`:''}
@@ -603,15 +604,15 @@ async function linkDiscord() {
   try {const data=await api('discord-link');if(!popup)throw new Error('Allow the Discord sign-in window, then retry.');if(!/^\/auth\/chasterstrike\/discord\?ticket=[a-f0-9]{64}$/.test(data.url||''))throw new Error('Discord linking is unavailable.');popup.location=data.url;}
   catch(e){popup?.close();const status=document.getElementById('setupResult');if(status)status.textContent=e.message;}
 }
-async function saveForm(event, action, values) {
+async function saveForm(event, action, values, savedMessage='Saved.') {
   event.preventDefault();if(saving)return;saving=true;
   const form=event.currentTarget, button=form.querySelector('button[type="submit"]')||form.querySelector('button');button.disabled=true;
-  const status=document.getElementById('setupResult');status.textContent='Saving…';
-  try {await api(action,values);delete form.dataset.dirty;setupDirty=Boolean(app.querySelector('form[data-dirty="true"]'));saving=false;await refresh();document.getElementById('setupResult').textContent='Saved.';}
+  const status=document.getElementById('setupResult');status.classList.remove('error');status.textContent='Saving…';
+  try {await api(action,values);delete form.dataset.dirty;setupDirty=Boolean(app.querySelector('form[data-dirty="true"]'));saving=false;await refresh();document.getElementById('setupResult').textContent=savedMessage;}
   catch(e){status.textContent=e.message;status.classList.add('error');}
   finally{saving=false;if(button.isConnected)button.disabled=false;}
 }
-function saveMatches(event) {return saveForm(event,'steam-connection',Object.fromEntries(new FormData(event.currentTarget)));}
+function saveMatches(event) {return saveForm(event,'steam-connection',Object.fromEntries(new FormData(event.currentTarget)),'Match history linked. New CS2 matches started after this lock began will track automatically.');}
 function saveSettings(event) {
   const config=StrikeSettings.read(event.currentTarget);
   return saveForm(event,'settings',{config});

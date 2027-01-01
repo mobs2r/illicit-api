@@ -108,6 +108,14 @@ test('personal options contain no new lock controls or bottom help block',()=>{
   assert.match(failed,/Check match history in Settings/);
   assert.match(failed,/id="retryProcessing"/);
   assert.match(failed,/does not change the lock/);
+  const preLock=ui.queueMarkup({presentation:{queue:[{status:'expired',preSession:true},{status:'expired',preSession:true},{status:'expired',preSession:true}]}});
+  assert.match(preLock,/History linked/);
+  assert.match(preLock,/Pre-lock match skipped/);
+  assert.doesNotMatch(preLock,/Demo expired/);
+  assert.equal((preLock.match(/History linked/g)||[]).length,1);
+  const realExpired=ui.queueMarkup({presentation:{queue:[{status:'expired',preSession:false}]}});
+  assert.match(realExpired,/Demo expired/);
+  assert.match(realExpired,/Valve replay is no longer available/);
   assert.doesNotMatch(ui.queueMarkup({presentation:{queue:[{status:'queued',waiting:true}]}}),/retryProcessing/);
   assert.match(fs.readFileSync(path.join(__dirname,'extension-main.js'),'utf8'),/api\('retry'\)/);
 });
