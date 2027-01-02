@@ -29,6 +29,22 @@ function searchPathFor(row = {}) {
   return 'public';
 }
 
+// Startup parameters can be dropped by a connection pooler, so the session
+// settings are also applied with SET and read back. A deploy migrate then
+// gives up on a lock after 5 s instead of queueing behind live traffic (and
+// making live coin writes queue behind it).
+async function applyMigrateSessionTimeouts(client) {
+  await client.query(`SET lock_timeout = '${MIGRATE_LOCK_TIMEOUT_MS}ms'`);
+  await client.query(`SET statement_timeout = '${MIGRATE_STATEMENT_TIMEOUT_MS}ms'`);
+  const { rows } = await client.query("SELECT current_setting('lock_timeout') AS lock_timeout, current_setting('statement_timeout') AS statement_timeout");
+  const lock = String(rows[0]?.lock_timeout || '');
+  const statement = String(rows[0]?.statement_timeout || '');
+  if (!lock || lock === '0' || !statement || statement === '0') {
+    throw new Error('migrate session timeouts were not applied');
+  }
+  return { lock_timeout: lock, statement_timeout: statement };
+}
+
 async function selectSearchPath(client) {
   const { rows } = await client.query(PLAYER_SCHEMA_PROBE);
   const searchPath = searchPathFor(rows[0]);
@@ -58,6 +74,7 @@ async function migrate(env = process.env) {
   });
   const client = await pool.connect();
   try {
+    await applyMigrateSessionTimeouts(client);
     const searchPath = await selectSearchPath(client);
     console.log(`migrate search_path=${searchPath}`);
     await applyBootDdl(client, {
@@ -91,6 +108,7 @@ module.exports = {
   MIGRATE_LOCK_TIMEOUT_MS,
   MIGRATE_STATEMENT_TIMEOUT_MS,
   PLAYER_SCHEMA_PROBE,
+  applyMigrateSessionTimeouts,
   migrate,
   migrationUrl,
   printDryRun,

@@ -72,10 +72,25 @@ test('rate-limited or failed zap writes roll back', async () => {
 });
 test('failed Pachinko settlement never broadcasts phantom winnings', async () => {
   const sent = [], broadcast = [];
-  const settle = helper('settlePachinkoAwards', { awardPachinkoScore: async () => null, sendPachinkoToSteamId: (_id,payload) => sent.push(payload), broadcastPachinko: payload => broadcast.push(payload) });
-  await settle([{ id: 'drop', steamId: 'user', clientId: 'client', score: 84.561 }]);
+  const settle = helper('settlePachinkoAward', {
+    awardPachinkoScore: async () => { throw Object.assign(new Error('boom'), { pachinkoRetryable: false }); },
+    refundPachinkoDrop: async () => null,
+    isSafePachinkoSettleRetry: () => false,
+    touchPachinkoDropAttempt: async () => {},
+    pachinkoUnconfirmedMessage: id => `unconfirmed ${id}`,
+    pachinkoLedgerReady: false,
+    pachinkoFeed: [],
+    pachinkoSettlingIds: new Set(),
+    sendPachinkoToSteamId: (_id, payload) => sent.push(payload),
+    broadcastPachinko: payload => broadcast.push(payload),
+    broadcastPachinkoFeed: () => broadcast.push('feed'),
+    pachinkoClients: new Set()
+  });
+  assert.equal(await settle({ id: 'drop', steamId: 'user', clientId: 'client', score: 84.561 }), 'failed');
   assert.equal(broadcast.length, 0);
-  assert.equal(sent[0].type, 'pachinko_error');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].type, 'pachinko_unconfirmed');
+  assert.equal(sent[0].dropId, 'drop');
 });
 test('Pachinko fractional score conversion and optional-wear savepoint remain installed', () => {
   const bootstrap = fs.readFileSync(path.join(__dirname, 'schema-bootstrap.js'), 'utf8');
