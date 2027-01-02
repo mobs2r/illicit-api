@@ -5,10 +5,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PATCH="$ROOT/vendor/demoparser2/rush-qangle.patch"
+PATCH_DM="$ROOT/vendor/demoparser2/deathmatch-polymorphic.patch"
+PATCH_RUSH="$ROOT/vendor/demoparser2/rush-qangle.patch"
 OUT="$ROOT/vendor/demoparser2/demoparser2.linux-x64-gnu.node"
 UPSTREAM_REPO="https://github.com/LaihoE/demoparser.git"
-UPSTREAM_COMMIT="45ca85aeac8fb0de9d385124d2c7fe0e7b8ff0c8"
+UPSTREAM_COMMIT="818034590d2b101c70b47b525c14b1d212718cbf"
 RUST_TOOLCHAIN="1.97.0"
 # rustup 1.29.2, the current static.rust-lang.org dist as of 2026-10-27.
 # https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init.sha256
@@ -65,8 +66,8 @@ else
 fi
 mkdir -p "$CACHE_ROOT"
 
-patch_hash="$(sha256sum "$PATCH" | awk '{print $1}')"
-stamp="${UPSTREAM_COMMIT} ${RUST_TOOLCHAIN} rustup-init ${RUSTUP_INIT_VERSION} ${RUSTUP_INIT_SHA256} patch ${patch_hash}"
+patch_hash="$(sha256sum "$PATCH_DM" "$PATCH_RUSH" | sha256sum | awk '{print $1}')"
+stamp="${UPSTREAM_COMMIT} ${RUST_TOOLCHAIN} rustup-init ${RUSTUP_INIT_VERSION} ${RUSTUP_INIT_SHA256} patches ${patch_hash}"
 if [[ "$(cat "$CACHE_ROOT/stamp" 2>/dev/null || true)" != "$stamp" ]]; then
   echo "build-demoparser2: pin changed, clearing compiled artifacts in ${CACHE_ROOT}"
   find "$CACHE_ROOT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
@@ -120,9 +121,15 @@ if [[ "$head" != "$UPSTREAM_COMMIT" ]]; then
 fi
 
 sendtables="$src/src/parser/src/first_pass/sendtables.rs"
+if ! grep -q 'has_polymorphic_pointer' "$sendtables"; then
+  git -C "$src" apply --check "$PATCH_DM"
+  git -C "$src" apply "$PATCH_DM"
+fi
+grep -q 'has_polymorphic_pointer' "$sendtables"
+
 if ! grep -q 'field.encoder == "qangle_precise" && field.bitcount != 32' "$sendtables"; then
-  git -C "$src" apply --check "$PATCH"
-  git -C "$src" apply "$PATCH"
+  git -C "$src" apply --check "$PATCH_RUSH"
+  git -C "$src" apply "$PATCH_RUSH"
 fi
 grep -q 'field.encoder == "qangle_precise" && field.bitcount != 32' "$sendtables"
 
