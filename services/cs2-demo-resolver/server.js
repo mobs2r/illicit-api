@@ -29,6 +29,9 @@ let activeResolveRequests = 0;
 const gc = new SteamGcResolver({
   refreshToken: process.env.STEAM_REFRESH_TOKEN,
   refreshTokenFile: process.env.STEAM_REFRESH_TOKEN_FILE,
+  accountName: process.env.STEAM_ACCOUNT_NAME,
+  password: process.env.STEAM_PASSWORD,
+  sharedSecret: process.env.STEAM_SHARED_SECRET,
   requestTimeoutMs: process.env.STEAM_GC_TIMEOUT_MS
 });
 const messenger = new SteamMessenger(gc);
