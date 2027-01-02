@@ -97,9 +97,12 @@ const {
   cleanExtensionToken,
   normalizeExtensionConfiguration,
   publicMainSession,
-  webhookAuthorizationMatches,
   webhookEvent
 } = require('./support/chasterstrike/extension');
+const {
+  acknowledgeUnhandledChasterWebhook,
+  createChasterStrikeWebhookAuth
+} = require('./support/chasterstrike/webhook');
 const lockLinkDesktop = require('./support/locklink-desktop');
 const {
   maskCs2ShareCode,
@@ -9399,20 +9402,10 @@ async function requireChasterExtensionConfiguration(req, res, next) {
   }
 }
 
-function requireChasterStrikeWebhookAuth(req, res, next) {
-  if (!CHASTER_STRIKE_WEBHOOK_USERNAME || !CHASTER_STRIKE_WEBHOOK_PASSWORD) {
-    return res.status(503).json({ error: 'Chaster-Strike webhooks are not configured.' });
-  }
-  if (!webhookAuthorizationMatches(
-    req.headers.authorization,
-    CHASTER_STRIKE_WEBHOOK_USERNAME,
-    CHASTER_STRIKE_WEBHOOK_PASSWORD
-  )) {
-    res.setHeader('WWW-Authenticate', 'Basic realm="Chaster-Strike webhook"');
-    return res.status(401).json({ error: 'Invalid webhook credentials.' });
-  }
-  return next();
-}
+const requireChasterStrikeWebhookAuth = createChasterStrikeWebhookAuth({
+  username: CHASTER_STRIKE_WEBHOOK_USERNAME,
+  password: CHASTER_STRIKE_WEBHOOK_PASSWORD
+});
 
 async function getChasterOAuthMetadata(accountId) {
   const result = await pool.query(
@@ -14360,6 +14353,9 @@ app.put('/api/chasterstrike/extension/configuration', requireChasterExtensionCon
 });
 
 app.post('/webhooks/chasterstrike', requireChasterStrikeWebhookAuth, async (req, res) => {
+  // Chaster retries non-2xx responses and can pause an event type that keeps failing.
+  // lock_event.created overlaps action_log.created, and test deliveries must not be stored.
+  if (acknowledgeUnhandledChasterWebhook(req, res)) return;
   if (!dbConnected) return res.status(503).json({ error: 'Database not connected.' });
   let event;
   try {

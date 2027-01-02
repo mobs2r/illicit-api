@@ -89,9 +89,30 @@ function webhookAuthorizationMatches(header, username, password) {
     && timingSafeTextEqual(decoded.slice(separator + 1), password);
 }
 
-function webhookEvent(value) {
+function webhookEnvelope(value) {
   const body = plainObject(value);
-  const payload = plainObject(body.payload).event ? plainObject(body.payload) : body;
+  const nested = plainObject(body.payload);
+  return nested.event ? nested : body;
+}
+
+// Body event wins. The header only names a delivery whose body has no event.
+// Test deliveries are never handled: Chaster says to acknowledge them and do nothing.
+function chasterWebhookDelivery(body, headers) {
+  const root = plainObject(body);
+  const envelope = webhookEnvelope(body);
+  const headerSource = plainObject(headers);
+  const fromBody = String(envelope.event || '').trim();
+  const fromHeader = String(headerSource['x-chaster-event'] || headerSource['X-Chaster-Event'] || '').trim();
+  const test = root.test === true || envelope.test === true;
+  return {
+    event: fromBody || fromHeader,
+    test,
+    handled: !test && WEBHOOK_EVENTS.has(fromBody)
+  };
+}
+
+function webhookEvent(value) {
+  const payload = webhookEnvelope(value);
   const event = String(payload.event || '').trim();
   if (!WEBHOOK_EVENTS.has(event)) throw new Error('Unsupported Chaster webhook event');
   const data = plainObject(payload.data);
@@ -342,6 +363,7 @@ module.exports = {
   normalizeExtensionConfiguration,
   publicMainSession,
   publicLock,
+  chasterWebhookDelivery,
   webhookAuthorizationMatches,
   webhookEvent
 };

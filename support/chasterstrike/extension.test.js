@@ -23,6 +23,7 @@ const {
   cleanExtensionToken,
   normalizeExtensionConfiguration,
   publicMainSession,
+  chasterWebhookDelivery,
   webhookAuthorizationMatches,
   webhookEvent
 } = require('./extension');
@@ -79,6 +80,11 @@ test('webhooks accept the documented wrapper and retain only synchronization fie
     config: { preset: 'strict', scoring: 'legacy', officialOnly: true, clutchFreeze: true, manualApproval: false, dailyReliefCapSeconds: 1800, killCredit:150,deathTax:300,assistFraction:.25,kickPenaltySeconds:0,coopBonusSeconds:0,leaderboardEnabled:true }, data: { lastMatch: 'safe' }
   });
   assert.throws(() => webhookEvent({ payload: { event: 'unknown', data: {} } }), /Unsupported/);
+  assert.equal(chasterWebhookDelivery({ payload: { event: 'unknown', data: {} } }).handled, false);
+  assert.equal(chasterWebhookDelivery({ event: 'lock_event.created', data: { sessionId: 'session-1' } }).handled, false);
+  assert.throws(() => webhookEvent({ event: 'lock_event.created', data: { sessionId: 'session-1' } }), /Unsupported/);
+  assert.equal(chasterWebhookDelivery({ event: 'action_log.created', test: true }).handled, false);
+  assert.equal(chasterWebhookDelivery({ event: 'extension_session.created' }).handled, true);
 });
 
 test('main page payload uses lockForUser and does not expose the complete lock', () => {
