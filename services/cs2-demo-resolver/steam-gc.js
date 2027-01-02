@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { extractValveReplay, normalizeShareCode, uint64Text } = require('./resolver');
@@ -8,11 +9,44 @@ const { extractValveReplay, normalizeShareCode, uint64Text } = require('./resolv
 // stopping; a hung login used to leave /health at 503 until process restart.
 const LOGIN_RETRY_DELAYS_MS = Object.freeze([30000, 90000, 180000]);
 const SESSION_CONFLICTS = new Set(['LoggedInElsewhere', 'LogonSessionReplaced']);
+const AUTH_REJECTIONS = new Set(['InvalidPassword', 'Expired', 'AccessDenied', 'AccountLogonDenied']);
+const STEAM_GUARD_CHARS = '23456789BCDFGHJKMNPQRTVWXY';
+
+function generateSteamGuardTotp(sharedSecret, nowSeconds = Math.floor(Date.now() / 1000)) {
+  const clean = String(sharedSecret || '').trim();
+  if (!clean) return '';
+  const key = Buffer.from(clean, 'base64');
+  if (!key.length) return '';
+  const counter = Buffer.alloc(8);
+  const step = Math.floor(nowSeconds / 30);
+  counter.writeUInt32BE(Math.floor(step / 0x100000000), 0);
+  counter.writeUInt32BE(step >>> 0, 4);
+  const hmac = crypto.createHmac('sha1', key).update(counter).digest();
+  const offset = hmac[19] & 0x0f;
+  let fullCode = ((hmac[offset] & 0x7f) << 24)
+    | ((hmac[offset + 1] & 0xff) << 16)
+    | ((hmac[offset + 2] & 0xff) << 8)
+    | (hmac[offset + 3] & 0xff);
+  let code = '';
+  for (let i = 0; i < 5; i += 1) {
+    code += STEAM_GUARD_CHARS[fullCode % STEAM_GUARD_CHARS.length];
+    fullCode = Math.floor(fullCode / STEAM_GUARD_CHARS.length);
+  }
+  return code;
+}
 
 class SteamGcResolver {
   constructor(options = {}) {
-    this.refreshToken = String(options.refreshToken || '').trim();
+    this.envRefreshToken = String(options.refreshToken || '').trim();
+    this.refreshToken = this.envRefreshToken;
     this.refreshTokenFile = String(options.refreshTokenFile || '').trim();
+    this.accountName = String(options.accountName || '').trim();
+    this.password = String(options.password || '');
+    this.sharedSecret = String(options.sharedSecret || '').trim();
+    this.tokenSource = this.envRefreshToken ? 'env' : null;
+    this.triedEnvFallback = false;
+    this.credentialRefreshInFlight = false;
+    this.credentialRefreshAttempts = 0;
     this.requestTimeoutMs = Math.max(5000, Number(options.requestTimeoutMs) || 45000);
     this.ready = false;
     this.steamOnline = false;
@@ -38,17 +72,26 @@ class SteamGcResolver {
     this.warn = options.warn || (message => console.warn(message));
     this.SteamUser = options.SteamUser;
     this.GlobalOffensive = options.GlobalOffensive;
+    this.LoginSession = options.LoginSession;
+    this.EAuthTokenPlatformType = options.EAuthTokenPlatformType;
+  }
+
+  hasCredentials() {
+    return Boolean(this.accountName && this.password);
   }
 
   configured() {
-    return Boolean(this.refreshToken || this.refreshTokenFile);
+    return Boolean(this.envRefreshToken || this.refreshTokenFile || this.hasCredentials());
   }
 
   loadToken() {
     if (this.refreshTokenFile) {
       try {
         const fromFile = fs.readFileSync(this.refreshTokenFile, 'utf8').trim();
-        if (fromFile) return fromFile;
+        if (fromFile) {
+          this.tokenSource = 'file';
+          return fromFile;
+        }
       } catch (error) {
         // A missing file is the first boot: fall through to STEAM_REFRESH_TOKEN.
         // Any other read error means the volume is unusable, so do not silently
@@ -56,7 +99,8 @@ class SteamGcResolver {
         if (error.code !== 'ENOENT') throw error;
       }
     }
-    return this.refreshToken;
+    this.tokenSource = this.envRefreshToken ? 'env' : null;
+    return this.envRefreshToken;
   }
 
   persistToken(value) {
@@ -89,10 +133,71 @@ class SteamGcResolver {
     }
   }
 
+  isAuthRejection(error, results = {}) {
+    if (!error) return false;
+    return [...AUTH_REJECTIONS].some(name => (results && results[name] !== undefined && error.eresult === results[name]) || error.message === name);
+  }
+
+  async acquireTokenFromCredentials() {
+    if (this.closing || !this.hasCredentials() || this.credentialRefreshInFlight) return;
+    this.credentialRefreshInFlight = true;
+    this.credentialRefreshAttempts += 1;
+    try {
+      const steamSession = (!this.LoginSession || !this.EAuthTokenPlatformType) ? require('steam-session') : null;
+      const LoginSession = this.LoginSession || steamSession.LoginSession;
+      const EAuthTokenPlatformType = this.EAuthTokenPlatformType || steamSession.EAuthTokenPlatformType;
+      const session = new LoginSession(EAuthTokenPlatformType.SteamClient);
+      const token = await new Promise((resolve, reject) => {
+        const timeout = this.schedule(() => finish(new Error('Steam credential sign-in timed out.')), this.loginTimeoutMs);
+        timeout.unref?.();
+        const finish = (error, value) => {
+          this.cancel(timeout);
+          try { session.cancelLoginAttempt?.(); } catch (_) {}
+          error ? reject(error) : resolve(value);
+        };
+        session.on('authenticated', () => {
+          const minted = String(session.refreshToken || '').trim();
+          if (!minted) finish(new Error('Steam authenticated without returning a refresh token.'));
+          else finish(null, minted);
+        });
+        session.on('error', err => finish(err || new Error('Steam credential login failed.')));
+        session.on('timeout', () => finish(new Error('Steam credential sign-in timed out.')));
+        const steamGuardCode = this.sharedSecret ? generateSteamGuardTotp(this.sharedSecret) : undefined;
+        Promise.resolve(session.startWithCredentials({
+          accountName: this.accountName,
+          password: this.password,
+          ...(steamGuardCode ? { steamGuardCode } : {})
+        })).then(result => {
+          if (result && result.actionRequired) {
+            finish(new Error('Steam Guard confirmation required. Set STEAM_SHARED_SECRET or run pnpm generate-token -- --credentials.'));
+          }
+        }).catch(err => finish(err));
+      });
+      if (this.closing) return;
+      if (this.refreshTokenFile) {
+        try { this.persistToken(token); }
+        catch (error) { this.lastError = `Could not persist Steam token: ${error.message}`; }
+      }
+      this.refreshToken = token;
+      this.tokenSource = 'credentials';
+      if (!String(this.lastError || '').startsWith('Could not persist')) this.lastError = null;
+      this.attemptLogOn();
+    } catch (error) {
+      if (!this.closing) {
+        const safe = String(error?.message || 'Steam credential login failed.').slice(0, 160);
+        this.lastError = safe;
+      }
+    } finally {
+      this.credentialRefreshInFlight = false;
+    }
+  }
+
   start() {
     if (this.loginStarted) return;
     const token = this.loadToken();
-    if (!token) throw new Error('STEAM_REFRESH_TOKEN or STEAM_REFRESH_TOKEN_FILE is required.');
+    if (!token && !this.hasCredentials()) {
+      throw new Error('STEAM_REFRESH_TOKEN, STEAM_REFRESH_TOKEN_FILE, or STEAM_ACCOUNT_NAME + STEAM_PASSWORD is required.');
+    }
     const SteamUser = this.SteamUser || require('steam-user');
     const GlobalOffensive = this.GlobalOffensive || require('globaloffensive');
     this.refreshToken = token;
@@ -125,7 +230,12 @@ class SteamGcResolver {
       this.cancel(this.retryTimer);
       this.retryTimer = null;
       this.cancel(this.stableTimer);
-      this.stableTimer = this.schedule(() => { this.retryAttempts = 0; this.stableTimer = null; }, 120000);
+      this.stableTimer = this.schedule(() => {
+        this.retryAttempts = 0;
+        this.credentialRefreshAttempts = 0;
+        this.triedEnvFallback = false;
+        this.stableTimer = null;
+      }, 120000);
       this.stableTimer.unref?.();
       this.steamOnline = true;
       this.lastError = null;
@@ -165,6 +275,21 @@ class SteamGcResolver {
       this.lastError = error.message;
       this.cancel(this.stableTimer);
       this.stableTimer = null;
+      if (!this.closing && this.isAuthRejection(error, SteamUser.EResult)) {
+        // A stale revoked file on a persistent Railway volume should not block
+        // a newly updated STEAM_REFRESH_TOKEN environment variable.
+        if (this.tokenSource === 'file' && this.envRefreshToken && this.envRefreshToken !== this.refreshToken && !this.triedEnvFallback) {
+          this.triedEnvFallback = true;
+          this.refreshToken = this.envRefreshToken;
+          this.tokenSource = 'env';
+          this.attemptLogOn();
+          return;
+        }
+        if (this.hasCredentials() && this.credentialRefreshAttempts < 2 && !this.credentialRefreshInFlight) {
+          void this.acquireTokenFromCredentials();
+          return;
+        }
+      }
       this.scheduleLoginRetry(error, SteamUser.EResult);
     });
     this.steam.on('disconnected', () => {
@@ -200,11 +325,12 @@ class SteamGcResolver {
       }
     });
     this.gc.on('error', error => { this.ready = false; this.lastError = error.message; });
-    this.attemptLogOn();
+    if (this.refreshToken) this.attemptLogOn();
+    else void this.acquireTokenFromCredentials();
   }
 
   attemptLogOn() {
-    if (this.closing || this.steamOnline || this.logOnInFlight) return;
+    if (this.closing || this.steamOnline || this.logOnInFlight || !this.refreshToken) return;
     // steam-user sets _connecting inside the next tick and throws
     // "Already attempting to log on, cannot log on again" from that tick if
     // logOn runs again. The Error is constructed at this call site, so the
@@ -372,4 +498,4 @@ class SteamGcResolver {
   }
 }
 
-module.exports = { SteamGcResolver };
+module.exports = { SteamGcResolver, generateSteamGuardTotp };

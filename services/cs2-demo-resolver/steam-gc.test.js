@@ -215,3 +215,79 @@ test('loggedOn starts CS2 and relaunches until the Game Coordinator connects',()
   assert.equal(played().filter(call=>call.games[1]===true).length,1);
   f.resolver.close();
 });
+test('generateSteamGuardTotp produces deterministic 5-character Steam Guard codes',()=>{
+  const {generateSteamGuardTotp}=require('./steam-gc');
+  const secret=Buffer.from('12345678901234567890').toString('base64');
+  const code1=generateSteamGuardTotp(secret,1700000010);
+  const code2=generateSteamGuardTotp(secret,1700000025);
+  const code3=generateSteamGuardTotp(secret,1700000040);
+  assert.match(code1,/^[23456789BCDFGHJKMNPQRTVWXY]{5}$/);
+  assert.equal(code1,code2);
+  assert.notEqual(code1,code3);
+  assert.equal(generateSteamGuardTotp(''), '');
+});
+test('a revoked token file automatically falls back to a newer STEAM_REFRESH_TOKEN and overwrites the file on login',()=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cs2-steam-fallback-'));
+  const file=path.join(dir,'token');
+  fs.writeFileSync(file,'revoked-file-token\n');
+  try {
+    const f=fixture({refreshToken:'fresh-env-token',refreshTokenFile:file});
+    assert.deepEqual(f.calls[0],{refreshToken:'revoked-file-token'});
+    f.resolver.steam.emit('error',Object.assign(Error('InvalidPassword'),{eresult:5}));
+    assert.deepEqual(f.calls.at(-1),{refreshToken:'fresh-env-token'});
+    f.resolver.steam.emit('loggedOn');
+    assert.equal(fs.readFileSync(file,'utf8'),'fresh-env-token\n');
+    f.resolver.close();
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+test('credential env vars mint a SteamClient refresh token on boot and recover after revocation without leaking secrets',async()=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cs2-steam-creds-'));
+  const file=path.join(dir,'token');
+  const logins=[];
+  let mintCount=0;
+  class FakeLoginSession extends EventEmitter {
+    constructor(platform){super();this.platform=platform;this.refreshToken=null;}
+    async startWithCredentials(opts){
+      logins.push({platform:this.platform,...opts});
+      mintCount+=1;
+      if(opts.accountName==='guard-only')return {actionRequired:true};
+      this.refreshToken=`minted-token-${mintCount}`;
+      queueMicrotask(()=>this.emit('authenticated'));
+      return {actionRequired:false};
+    }
+    cancelLoginAttempt(){}
+  }
+  try {
+    const secret=Buffer.from('shared-secret-bytes!').toString('base64');
+    const f=fixture({
+      refreshToken:'',refreshTokenFile:file,
+      accountName:'chaster_strike_bot',password:'super-secret-password',sharedSecret:secret,
+      LoginSession:FakeLoginSession,EAuthTokenPlatformType:{SteamClient:1}
+    });
+    await new Promise(r=>setTimeout(r,20));
+    assert.equal(logins.length,1);
+    assert.equal(logins[0].platform,1);
+    assert.equal(logins[0].accountName,'chaster_strike_bot');
+    assert.match(logins[0].steamGuardCode,/^[23456789BCDFGHJKMNPQRTVWXY]{5}$/);
+    assert.deepEqual(f.calls.at(-1),{refreshToken:'minted-token-1'});
+    assert.equal(fs.readFileSync(file,'utf8'),'minted-token-1\n');
+    f.resolver.steam.emit('error',Object.assign(Error('InvalidPassword'),{eresult:5}));
+    await new Promise(r=>setTimeout(r,20));
+    assert.equal(logins.length,2);
+    assert.deepEqual(f.calls.at(-1),{refreshToken:'minted-token-2'});
+    assert.equal(fs.readFileSync(file,'utf8'),'minted-token-2\n');
+    f.resolver.close();
+
+    const g=fixture({
+      refreshToken:'',accountName:'guard-only',password:'super-secret-password',
+      LoginSession:FakeLoginSession,EAuthTokenPlatformType:{SteamClient:1}
+    });
+    await new Promise(r=>setTimeout(r,20));
+    assert.match(g.resolver.lastError,/Steam Guard confirmation required/);
+    assert.equal(g.resolver.lastError.includes('super-secret-password'),false);
+    g.resolver.close();
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+

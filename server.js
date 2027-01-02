@@ -15065,8 +15065,21 @@ const chasterStrikeAutomationStatus = {
   lastRunAt: null,
   lastSuccessAt: null,
   lastError: null,
-  processed: 0
+  processed: 0,
+  succeeded: 0,
+  failed: 0,
+  lastFailureStatus: null,
+  lastFailureReason: null,
+  lastFailureAt: null
 };
+
+function sanitizeChasterStrikeHealthReason(message) {
+  return String(message || 'Unknown automation error.')
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    .replace(/CSGO(?:-[A-Za-z0-9]{5}){5}/gi, '[sharecode]')
+    .replace(/\b7656119\d{10}\b/g, '[steamid]')
+    .slice(0, 180);
+}
 
 async function claimQueuedChasterStrikeShareCode(accountId, sessionCreatedAt) {
   const result = await pool.query(
@@ -15221,14 +15234,23 @@ async function runChasterStrikeAutomation() {
         try {
           await persistAutomatedChasterStrikeAnalysis(accountId, code, session);
           processed += 1;
+          chasterStrikeAutomationStatus.succeeded += 1;
+          chasterStrikeAutomationStatus.lastFailureStatus = null;
+          chasterStrikeAutomationStatus.lastFailureReason = null;
+          chasterStrikeAutomationStatus.lastFailureAt = null;
         } catch (error) {
+          const nextStatus = shareCodeResultStatus(error);
           await markChasterStrikeShareCodeAttempt(
             accountId,
             code.id,
-            shareCodeResultStatus(error),
+            nextStatus,
             null,
             error.message
           ).catch(() => {});
+          chasterStrikeAutomationStatus.failed += 1;
+          chasterStrikeAutomationStatus.lastFailureStatus = Number(error?.statusCode) || null;
+          chasterStrikeAutomationStatus.lastFailureReason = sanitizeChasterStrikeHealthReason(error?.message);
+          chasterStrikeAutomationStatus.lastFailureAt = new Date().toISOString();
           console.warn(`Chaster-Strike automatic analysis failed for ${code.share_code_hint}:`, error.message);
           processed += 1;
         }
@@ -29406,6 +29428,7 @@ function applicationHealthSnapshot() {
         chasterstrike_automation: {
           configured: CHASTER_STRIKE_AUTOMATION_CONFIGURED,
           enabled: CHASTER_STRIKE_AUTOMATION_ENABLED_VALUE && CHASTER_STRIKE_AUTOMATION_CONFIGURED,
+          resolver_online: chasterStrikeResolverHealthCache.expiresAt > 0 ? chasterStrikeResolverHealthCache.online : null,
           ...chasterStrikeAutomationStatus
         }
       }

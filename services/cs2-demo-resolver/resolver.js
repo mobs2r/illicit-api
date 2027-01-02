@@ -55,6 +55,8 @@ function uint64Text(value) {
 function extractValveReplay(match) {
   const rows = Array.isArray(match?.roundstatsall) ? match.roundstatsall : [];
   const candidates = [...rows].reverse().map(row => String(row?.map || '').trim()).filter(Boolean);
+  const legacyMap = String(match?.roundstats_legacy?.map || '').trim();
+  if (legacyMap) candidates.push(legacyMap);
   const replayUrl = candidates.find(value => /\.dem\.bz2(?:\?|$)/i.test(value));
   if (!replayUrl) throw Object.assign(new Error('Valve did not return a replay for this match. It may still be processing or may have expired.'), { statusCode: 404 });
   return {
@@ -92,7 +94,7 @@ async function safeValveReplayUrl(value) {
     throw Object.assign(new Error('Valve returned an invalid replay URL.'), { statusCode: 502 });
   }
   if (!['http:', 'https:'].includes(url.protocol)) throw Object.assign(new Error('Valve returned an unsupported replay protocol.'), { statusCode: 502 });
-  if (!/^replay\d*\.valve\.net$/i.test(url.hostname) || !/\.dem\.bz2$/i.test(url.pathname)) {
+  if (!/^replay[a-z0-9-]*\.(?:valve\.net|csgo\.com\.cn)$/i.test(url.hostname) || !/\.dem\.bz2$/i.test(url.pathname)) {
     throw Object.assign(new Error('The replay URL was not on an approved Valve replay host.'), { statusCode: 502 });
   }
   const addresses = await dns.lookup(url.hostname, { all: true, verbatim: true }).catch(() => []);

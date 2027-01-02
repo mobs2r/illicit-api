@@ -69,6 +69,13 @@ test('extracts the newest Valve replay and stable metadata', () => {
   assert.equal(replay.matchTime, 1712345678);
   assert.equal(replay.replayUrl, 'http://replay123.valve.net/730/abc.dem.bz2');
   assert.equal(uint64Text(123n), '123');
+  const legacy = extractValveReplay({
+    matchid: 42n,
+    matchtime: 1712345679,
+    roundstatsall: [],
+    roundstats_legacy: { map: 'http://replay200.csgo.com.cn/730/def.dem.bz2' }
+  });
+  assert.equal(legacy.replayUrl, 'http://replay200.csgo.com.cn/730/def.dem.bz2');
 });
 
 test('recognizes loopback and private address families', () => {
