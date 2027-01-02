@@ -171,6 +171,9 @@ CREATE TABLE IF NOT EXISTS chasterstrike_contracts (
 ALTER TABLE chasterstrike_contracts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON chasterstrike_contracts FROM PUBLIC, anon, authenticated;
 ALTER TABLE chasterstrike_demo_logs ADD COLUMN IF NOT EXISTS relief_reserved_at timestamptz;
+ALTER TABLE chasterstrike_share_codes ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0;
+ALTER TABLE chasterstrike_share_codes ADD COLUMN IF NOT EXISTS next_attempt_at timestamptz;
+ALTER TABLE chasterstrike_share_codes ADD COLUMN IF NOT EXISTS reprocess_attempted_at timestamptz;
 CREATE INDEX IF NOT EXISTS idx_chasterstrike_relief_reservations
   ON chasterstrike_demo_logs(account_id, relief_reserved_at) WHERE relief_reserved_at IS NOT NULL;
 

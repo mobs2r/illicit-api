@@ -114,7 +114,7 @@ const {
   positiveInteger,
   retryableAutomationError, resolverFailureStatus
 } = require('./support/chasterstrike/automation');
-const { shareCodeResultStatus } = require('./support/chasterstrike/share-status');
+const { DEFAULT_MAX_SHARE_CODE_ATTEMPTS, shareCodeResultStatus, shareCodeRetryDelayMs } = require('./support/chasterstrike/share-status');
 const {
   IDLE_IN_TRANSACTION_MS: CHASTER_STRIKE_SYNC_IDLE_MS,
   LOCK_TIMEOUT_MS: CHASTER_STRIKE_SYNC_LOCK_TIMEOUT_MS,
@@ -638,6 +638,7 @@ const MAX_CS2_DEMO_BYTES_VALUE = Math.min(
 );
 const CHASTER_STRIKE_AUTOMATION_INTERVAL_MS = positiveInteger(CHASTER_STRIKE_AUTOMATION_INTERVAL_SECONDS, 90, 3600) * 1000;
 const CHASTER_STRIKE_AUTOMATION_BATCH_SIZE_VALUE = positiveInteger(CHASTER_STRIKE_AUTOMATION_BATCH_SIZE, 4, 20);
+const CHASTER_STRIKE_MAX_SHARE_CODE_ATTEMPTS_VALUE = positiveInteger(process.env.CHASTER_STRIKE_MAX_SHARE_CODE_ATTEMPTS, DEFAULT_MAX_SHARE_CODE_ATTEMPTS, 20);
 const CHASTER_STRIKE_AUTOMATION_CONFIGURED = Boolean(
   String(CS2_DEMO_RESOLVER_URL || '').trim()
   && String(CS2_DEMO_RESOLVER_TOKEN || '').trim()
@@ -9643,19 +9644,23 @@ async function loadChasterStrikeShareCode(accountId, shareCodeId) {
   };
 }
 
-async function markChasterStrikeShareCodeAttempt(accountId, shareCodeId, status, analysisId = null, error = null) {
+async function markChasterStrikeShareCodeAttempt(accountId, shareCodeId, status, analysisId = null, error = null, options = {}) {
   if (!shareCodeId) return;
   const normalizedStatus = ['queued', 'analyzing', 'analyzed', 'expired', 'failed'].includes(status) ? status : 'failed';
+  const retryDelaySeconds = normalizedStatus === 'queued'
+    ? Math.max(60, Math.ceil(shareCodeRetryDelayMs(options?.attempts || 1) / 1000))
+    : null;
   await pool.query(
     `UPDATE chasterstrike_share_codes
      SET status = $1,
          analysis_id = COALESCE($2, analysis_id),
          analyzed_at = CASE WHEN $1 = 'analyzed' THEN NOW() ELSE analyzed_at END,
          last_attempt_at = NOW(),
+         next_attempt_at = CASE WHEN $1 = 'queued' AND $6::double precision IS NOT NULL THEN NOW() + make_interval(secs => $6::double precision) ELSE NULL END,
          last_error = $3,
          updated_at = NOW()
      WHERE id = $4 AND account_id = $5`,
-    [normalizedStatus, analysisId, error ? String(error).slice(0, 240) : null, shareCodeId, accountId]
+    [normalizedStatus, analysisId, error ? String(error).slice(0, 240) : null, shareCodeId, accountId, retryDelaySeconds]
   );
 }
 
@@ -9999,7 +10004,9 @@ async function downloadCs2DemoForShareCodeOnce(shareCode, demoPath) {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.demoUrl) {
-    throw chasterStrikeHttpError(resolverFailureStatus(response.status), String(payload.error || 'The share-code resolver could not find a live Valve demo.').slice(0, 240));
+    const err = chasterStrikeHttpError(resolverFailureStatus(response.status), String(payload.error || 'The share-code resolver could not find a live Valve demo.').slice(0, 240));
+    err.resolverStatus = Number(response.status);
+    throw err;
   }
   const demoUrl = await safePublicCs2DemoUrl(payload.demoUrl);
   if (demoUrl.pathname.toLowerCase().endsWith('.bz2')) {
@@ -15089,17 +15096,26 @@ async function claimQueuedChasterStrikeShareCode(accountId, sessionCreatedAt) {
        WHERE account_id = $1
          AND status = 'queued'
          AND discovered_at >= $2
-         AND (last_attempt_at IS NULL OR last_attempt_at < NOW() - INTERVAL '5 minutes')
+         AND COALESCE(attempts, 0) < $3
+         AND (
+           (next_attempt_at IS NOT NULL AND next_attempt_at <= NOW())
+           OR (next_attempt_at IS NULL AND (last_attempt_at IS NULL OR last_attempt_at < NOW() - INTERVAL '5 minutes'))
+         )
        ORDER BY discovered_at ASC
        FOR UPDATE SKIP LOCKED
        LIMIT 1
      )
      UPDATE chasterstrike_share_codes code
-     SET status = 'analyzing', last_attempt_at = NOW(), last_error = NULL, updated_at = NOW()
+     SET status = 'analyzing',
+         attempts = COALESCE(code.attempts, 0) + 1,
+         next_attempt_at = NULL,
+         last_attempt_at = NOW(),
+         last_error = NULL,
+         updated_at = NOW()
      FROM candidate
      WHERE code.id = candidate.id
      RETURNING code.*`,
-    [accountId, sessionCreatedAt]
+    [accountId, sessionCreatedAt, CHASTER_STRIKE_MAX_SHARE_CODE_ATTEMPTS_VALUE]
   );
   return result.rows[0] || null;
 }
@@ -15125,15 +15141,20 @@ async function persistAutomatedChasterStrikeAnalysis(accountId, code, session) {
     }
     stats.matchId = resolver.matchId;
     stats.matchTime = resolver.matchTime;
-    stats.automation = { provider: 'valve_gc', extensionSessionId: session.session_id };
+    stats.automation = { provider: 'valve_gc', extensionSessionId: session.session_id, shareCodeHash: code.share_code_hash };
     stats.chasterParticipants = await strikePublicFeed.publicChasterParticipants(stats, session.lock_id, strikeParticipantDeps).catch(() => []);
     await strikeWorkspace.coop(stats, session);
     const demoSha256 = await sha256File(demoPath);
     const existing = await pool.query(
       `SELECT * FROM chasterstrike_demo_logs
-       WHERE account_id = $1 AND demo_sha256 = $2 AND player_steam_id = $3
+       WHERE account_id = $1 AND player_steam_id = $3
+         AND (
+           demo_sha256 = $2
+           OR ($4::text IS NOT NULL AND id = $4::text)
+           OR ($5::text IS NOT NULL AND stats->'automation'->>'shareCodeHash' = $5::text)
+         )
        LIMIT 1`,
-      [accountId, demoSha256, stats.playerSteamId]
+      [accountId, demoSha256, stats.playerSteamId, code.analysis_id || null, code.share_code_hash || null]
     );
     let analysis;
     let plan;
@@ -15239,13 +15260,14 @@ async function runChasterStrikeAutomation() {
           chasterStrikeAutomationStatus.lastFailureReason = null;
           chasterStrikeAutomationStatus.lastFailureAt = null;
         } catch (error) {
-          const nextStatus = shareCodeResultStatus(error);
+          const nextStatus = shareCodeResultStatus(error, code.attempts, CHASTER_STRIKE_MAX_SHARE_CODE_ATTEMPTS_VALUE);
           await markChasterStrikeShareCodeAttempt(
             accountId,
             code.id,
             nextStatus,
             null,
-            error.message
+            error.message,
+            { attempts: code.attempts }
           ).catch(() => {});
           chasterStrikeAutomationStatus.failed += 1;
           chasterStrikeAutomationStatus.lastFailureStatus = Number(error?.statusCode) || null;
@@ -29923,6 +29945,15 @@ if(process.env.CHASTER_PARSER_DIAGNOSTIC_ID){
   setTimeout(()=>require('./support/chasterstrike/parser-diagnostic').diagnoseParser(process.env.CHASTER_PARSER_DIAGNOSTIC_ID,{
     pool,download:(row,file)=>downloadCs2DemoForShareCode(decryptOAuthToken(row.share_code_cipher),file),analyze:analyzeCs2DemoFile
   }).catch(()=>console.warn('[parser-check] Diagnostic unavailable')),45000).unref?.();
+}
+{
+  const reprocessMod = require('./support/chasterstrike/reprocess-failed');
+  const reprocessCfg = reprocessMod.reprocessConfigFromEnv(process.env);
+  if (reprocessCfg.enabled) {
+    setTimeout(() => reprocessMod.requeueFailedChasterStrikeShareCodes({ pool, ...reprocessCfg })
+      .then(summary => console.info('[chasterstrike-reprocess]', JSON.stringify(summary)))
+      .catch(error => console.warn('[chasterstrike-reprocess] Failed:', error?.message || error)), 30000).unref?.();
+  }
 }
 const chasterStrikeNotificationInterval = setInterval(() => {
   strikeBotOnboarding.tick().catch(() => console.warn('Steam bot onboarding deferred.'));

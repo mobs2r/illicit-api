@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { environmentFlag, matchBelongsToSession, positiveInteger, retryableAutomationError, resolverFailureStatus } = require('./automation');
-const { shareCodeResultStatus } = require('./share-status');
+const { DEFAULT_MAX_SHARE_CODE_ATTEMPTS, shareCodeResultStatus, shareCodeRetryDelayMs } = require('./share-status');
 
 test('automation settings have bounded, explicit parsing', () => {
   assert.equal(environmentFlag('false', true), false);
@@ -38,4 +38,22 @@ test('only transient upstream failures are retried', () => {
   assert.equal(shareCodeResultStatus({ statusCode: 503, message: 'Demo parsing timed out. The match stays queued.' }), 'queued');
   assert.equal(shareCodeResultStatus({ statusCode: 409, message: 'This match began before the active Chaster-Strike extension session and was not applied.' }), 'expired');
   assert.equal(shareCodeResultStatus({ statusCode: 404, message: 'Valve did not return a replay for this match. It may still be processing or may have expired.' }), 'expired');
+});
+
+test('retryable share-code failures back off exponentially and stop permanently at the attempt cap', () => {
+  assert.equal(DEFAULT_MAX_SHARE_CODE_ATTEMPTS, 8);
+  assert.equal(shareCodeRetryDelayMs(1), 5 * 60 * 1000);
+  assert.equal(shareCodeRetryDelayMs(2), 10 * 60 * 1000);
+  assert.equal(shareCodeRetryDelayMs(3), 20 * 60 * 1000);
+  assert.equal(shareCodeRetryDelayMs(8), 360 * 60 * 1000);
+  assert.equal(shareCodeRetryDelayMs(99), 360 * 60 * 1000);
+
+  const missingReplay = Object.assign(new Error('Valve did not return a replay for this match.'), { statusCode: 502, resolverStatus: 404 });
+  assert.equal(shareCodeResultStatus(missingReplay, 1, 8), 'queued');
+  assert.equal(shareCodeResultStatus(missingReplay, 7, 8), 'queued');
+  assert.equal(shareCodeResultStatus(missingReplay, 8, 8), 'expired');
+
+  const transient503 = Object.assign(new Error('Resolver busy'), { statusCode: 503, resolverStatus: 503 });
+  assert.equal(shareCodeResultStatus(transient503, 7, 8), 'queued');
+  assert.equal(shareCodeResultStatus(transient503, 8, 8), 'failed');
 });
